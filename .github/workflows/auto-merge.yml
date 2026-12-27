@@ -1,4 +1,5 @@
 name: auto-merge
+# auto-merge aktif untuk semua PR (uji 2026-12-27)
 
 on:
   pull_request:
