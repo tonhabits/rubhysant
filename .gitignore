@@ -1,0 +1,9 @@
+/target
+**/target
+/data
+*.db
+*.log
+.DS_Store
+Thumbs.db
+node_modules/
+web/.dev/

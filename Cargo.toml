@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rubhysant-core",
+    "crates/rubhysant-server",
+    "crates/rubhysant-desktop",
+    "crates/rubhysant-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["RUBHYSANT"]
+repository = "https://github.com/tonhabits/rubhysant"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-rubiks-solver = "0.2.0"
+bincode = "=2.0.0-rc.3"
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+tower = "0.5"
+futures-util = "0.3"
+include_dir = "0.7"
+argon2 = "0.5"
+sha2 = "0.10"
+hex = "0.4"
+clap = { version = "4", features = ["derive"] }
+wry = "0.58"
+tao = "0.38"
+time = { version = "0.3", features = ["formatting", "macros"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
