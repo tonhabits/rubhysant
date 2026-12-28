@@ -23,7 +23,7 @@ INITIAL_DELAY="${RUBHYSANT_LOOP_INITIAL_DELAY:-$INTERVAL}"
 DRY="${RUBHYSANT_LOOP_DRY_RUN:-0}"
 API="${CAPY_API:-https://api.capy.ai/api/v1}"
 ONCE=0
-if [ "$1" = "--once" ]; then ONCE=1; fi
+if [ "${1:-}" = "--once" ]; then ONCE=1; fi
 log() { echo "[$(date -u +%FT%TZ)] $*"; }
 
 thread_state() {
