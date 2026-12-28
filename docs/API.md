@@ -101,7 +101,7 @@ Body:
 | `trial_id` | trial | Defaults to the trial for `puzzle_id`. Prerequisites are enforced (403 with `requires`). |
 | `event_id`, `challenge_id` | event | Event must be active. |
 | `expedition_id` | expedition | Increments `plays`. |
-| `room_id` | room | Uses the room's puzzle and seed. |
+| `room_id` | room | Uses the room's puzzle, current seed and round scramble. |
 | `seed`, `scramble_len` | free | Optional overrides (scramble length clamped 1–200). |
 
 Response:
@@ -295,7 +295,7 @@ Marks all notifications read → `{ "user": User }`.
 
 Rooms are real-time race lobbies. Up to 8 explorers (real or simulated Archivists) share a puzzle, scramble, live progress, chat and rematch rounds. Every room mutation broadcasts `{"type":"room","room":RoomView}` and a refreshed `{"type":"rooms","rooms":[RoomView]}` summary to all WebSocket clients.
 
-`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms}], created_at, started_at, simulated, puzzle_name, accent, size_label, difficulty, member_count, scramble [tokens], chat [ChatMessage], round`.
+`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms}], created_at, started_at, simulated, puzzle_name, accent, size_label, difficulty, member_count, scramble [tokens], chat [ChatMessage], round`. The room `scramble` uses the puzzle's catalog `scramble_len` and is the same move sequence returned by a room-mode session.
 
 ### `GET /api/rooms`
 
@@ -335,7 +335,7 @@ Body: `{ "progress": 0–100, "moves": 12 }` → `{ "room": RoomView, "changed":
 
 ### `POST /api/rooms/{id}/finish`
 
-Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards.
+Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards; a session created before a rematch is rejected with `409` because it no longer matches the room's current seed.
 
 ### `POST /api/rooms/{id}/rematch`
 

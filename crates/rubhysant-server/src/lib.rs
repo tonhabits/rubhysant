@@ -1196,6 +1196,72 @@ mod tests {
         assert_eq!(s, StatusCode::CONFLICT);
     }
 
+    #[tokio::test]
+    async fn room_sessions_track_current_round_scramble() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "round_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Ronde", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let tokens = |scramble: &Value| -> Vec<String> {
+            scramble.as_array().unwrap().iter().map(|x| x["token"].as_str().map(str::to_string).or_else(|| x.as_str().map(str::to_string)).unwrap()).collect()
+        };
+        let expected_len = rubhysant_core::find_puzzle("cube-2").unwrap().scramble_len as usize;
+        let round0_scramble = tokens(&v["room"]["scramble"]);
+        assert_eq!(round0_scramble.len(), expected_len);
+
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let old_sid = v["session"]["id"].as_str().unwrap().to_string();
+        assert_eq!(tokens(&v["session"]["scramble"]), round0_scramble);
+
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["round"], 1);
+        let round1_scramble = tokens(&v["room"]["scramble"]);
+        assert_eq!(round1_scramble.len(), expected_len);
+        assert_ne!(round1_scramble, round0_scramble);
+
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["status"], "racing");
+
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", old_sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let old_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let xp_before = v["user"]["xp"].as_u64().unwrap();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", old_sid), Some(&token), Some(json!({"moves": old_solution, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::CONFLICT, "{:?}", v);
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["user"]["xp"].as_u64().unwrap(), xp_before);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        assert_eq!(room["members"][0]["finished"], false);
+
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let new_sid = v["session"]["id"].as_str().unwrap().to_string();
+        assert_eq!(tokens(&v["session"]["scramble"]), round1_scramble);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", new_sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let new_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", new_sid), Some(&token), Some(json!({"moves": new_solution, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["accepted"], true);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        assert_eq!(room["status"], "finished");
+    }
+
     #[test]
     fn http_post_plain_checks_status() {
         use std::io::{Read, Write};

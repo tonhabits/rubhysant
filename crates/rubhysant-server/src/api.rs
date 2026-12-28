@@ -21,7 +21,7 @@ use axum::{
 use rubhysant_core::{
     achievements, achievements_ref, acts, basic_moves, catalog, catalog_ref, find_puzzle, find_trial, is_solved,
     label_for_move, metrics, parse_token, scramble_defs, scramble_tokens, seed_from, solve_tokens, state_hash,
-    trial_for_puzzle, trials_ref, MoveDef, Puzzle, PuzzleDef, Rng, Trial,
+    trial_for_puzzle, trials_ref, MoveDef, Puzzle, PuzzleDef, Rng, ScrambleMove, Trial,
 };
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -710,8 +710,25 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
         }
         let def = defs.iter().find(|d| d.id == puzzle_id).cloned().ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
         let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
-        let scramble = scramble_tokens(&puzzle, scramble_len, seed);
-        let scramble_defs = scramble_defs(&puzzle, scramble_len, seed);
+        let (scramble, scramble_views) = match &room_obj {
+            Some(room) if !room.scramble.is_empty() => {
+                let views: Vec<ScrambleMove> = room
+                    .scramble
+                    .iter()
+                    .map(|tok| {
+                        let moves = parse_token(&puzzle, tok).unwrap_or_default();
+                        let label = moves.first().map(|m| label_for_move(&puzzle, m)).unwrap_or_else(|| tok.clone());
+                        ScrambleMove { token: tok.clone(), label, moves }
+                    })
+                    .collect();
+                (room.scramble.clone(), views)
+            }
+            _ => {
+                let tokens = scramble_tokens(&puzzle, scramble_len, seed);
+                let views = scramble_defs(&puzzle, scramble_len, seed);
+                (tokens, views)
+            }
+        };
         let sid = st.next_id("ses");
         let sess = Session {
             id: sid.clone(),
@@ -742,7 +759,7 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 "challenge_id": challenge_id,
                 "trial_id": trial_id,
                 "started_at": at,
-                "scramble": scramble_defs,
+                "scramble": scramble_views,
             },
             "puzzle": enrich_puzzle(&def),
             "generators": gens,
@@ -949,6 +966,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 let room = st.rooms.get_mut(&rid).ok_or_else(|| ApiError::conflict("Room sudah tidak tersedia."))?;
                 if room.status != "racing" {
                     return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
+                }
+                if sess.seed != room.seed {
+                    return Err(ApiError::conflict("Sesi room ini berasal dari ronde sebelumnya. Mulai ulang balapan."));
                 }
                 let m = room.members.iter_mut().find(|m| m.user_id == user.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
                 if m.finished {
@@ -1808,11 +1828,11 @@ fn room_view(_st: &UniverseState, r: &Room) -> Value {
     let scramble = if !r.scramble.is_empty() {
         r.scramble.clone()
     } else {
-        let kind = find_puzzle(&r.puzzle_id)
-            .map(|d| d.kind)
-            .unwrap_or(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] });
+        let (kind, scramble_len) = find_puzzle(&r.puzzle_id)
+            .map(|d| (d.kind, d.scramble_len as usize))
+            .unwrap_or((rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }, 20));
         let puzzle = Puzzle::new(kind).unwrap_or_else(|_| Puzzle::new(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }).expect("3x3"));
-        scramble_tokens(&puzzle, 20, r.seed)
+        scramble_tokens(&puzzle, scramble_len, r.seed)
     };
     v["scramble"] = json!(scramble);
     let chat: Vec<&ChatMessage> = r.chat.iter().rev().take(30).collect::<Vec<_>>().into_iter().rev().collect();
@@ -1857,7 +1877,7 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
         }
         let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
         let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
-        let scramble = scramble_tokens(&puzzle, 20, seed);
+        let scramble = scramble_tokens(&puzzle, def.scramble_len as usize, seed);
         let room = Room {
             id: id.clone(),
             code,
@@ -1994,11 +2014,11 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
         room.status = "racing".into();
         room.started_at = at;
         if room.scramble.is_empty() {
-            let kind = find_puzzle(&room.puzzle_id)
-                .map(|d| d.kind)
-                .unwrap_or(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] });
+            let (kind, scramble_len) = find_puzzle(&room.puzzle_id)
+                .map(|d| (d.kind, d.scramble_len as usize))
+                .unwrap_or((rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }, 20));
             if let Ok(puzzle) = Puzzle::new(kind) {
-                room.scramble = scramble_tokens(&puzzle, 20, room.seed);
+                room.scramble = scramble_tokens(&puzzle, scramble_len, room.seed);
             }
         }
         let base = 16_000 + (room.seed % 22_000);
@@ -2114,7 +2134,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                 let id = st.next_id("room");
                 let code = format!("{:04X}", seed_from(&["room-code", &id, &at.to_string()]) & 0xffff);
                 let seed = seed_from(&["room", &id, &at.to_string()]);
-                let scramble = scramble_tokens(&puzzle, 20, seed);
+                let scramble = scramble_tokens(&puzzle, def.scramble_len as usize, seed);
                 let room = Room {
                     id: id.clone(),
                     code,
@@ -2169,11 +2189,11 @@ pub async fn room_rematch(State(state): State<AppState>, headers: HeaderMap, Pat
         let host = room.host_id.clone();
         room.round += 1;
         room.seed = seed_from(&["room-rematch", &room.id, &at.to_string(), &room.round.to_string()]);
-        let kind = find_puzzle(&room.puzzle_id)
-            .map(|d| d.kind)
-            .unwrap_or(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] });
+        let (kind, scramble_len) = find_puzzle(&room.puzzle_id)
+            .map(|d| (d.kind, d.scramble_len as usize))
+            .unwrap_or((rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }, 20));
         let puzzle = Puzzle::new(kind).map_err(ApiError::bad)?;
-        room.scramble = scramble_tokens(&puzzle, 20, room.seed);
+        room.scramble = scramble_tokens(&puzzle, scramble_len, room.seed);
         room.status = "waiting".into();
         room.started_at = 0;
         for m in room.members.iter_mut() {
