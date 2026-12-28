@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer | Hear toast notifications with a screen reader | Toasts now carry role=status with aria-live=polite (role=alert, assertive for errors) so screen readers announce them (15819b1) | node --check web/js/ui.js; cargo build --release -p rubhysant-cli; server restarted and /js/ui.js serves the new toast markup |
 | 2026-12-28 | Consumer | Know what icon-only buttons do with a screen reader | Added title and aria-label to the room chat send buttons, Commons chat send, expedition play buttons in Commons and Studio, and the modal close button (17420b2) | node --check on arena.js, play.js, commons.js, studio.js, ui.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-28 | Consumer | Copy the room code from inside a live room and the Play Lab room panel | Room code chips in the Arena live-watch modal and the Play Lab room panel are now copy buttons with toast confirmation (dd9534b) | node --check web/js/pages/arena.js; node --check web/js/pages/play.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Consumer | Share a room code without typing it out | Room code on each Arena room card is now a copy button that puts the code on the clipboard and confirms with a toast (2d772bc) | node --check web/js/pages/arena.js; cargo build --release -p rubhysant-cli; persistent server restarted with the new bundle |
