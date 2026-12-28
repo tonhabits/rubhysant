@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
-# Install the outside-Capy RUBHYSANT loop as a systemd user service.
+# Install the RUBHYSANT loop routine as a systemd user service.
+# Default: trigger the Capy automation from instabox (the cycle runs in Capy).
+# RUBHYSANT_LOOP_MODE=opencode: run the local OpenCode fallback instead.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 UNIT_DIR="$HOME/.config/systemd/user"
 mkdir -p "$UNIT_DIR" "$REPO/data"
+MODE="${RUBHYSANT_LOOP_MODE:-capy}"
+if [ "$MODE" = "opencode" ]; then
+  EXEC="$REPO/scripts/loop-outside-capy.sh"
+  DESC="RUBHYSANT perpetual developer + consumer loop (OpenCode fallback)"
+else
+  EXEC="$REPO/scripts/loop-trigger-capy.sh"
+  DESC="RUBHYSANT perpetual loop trigger (Capy automation)"
+fi
 cat > "$UNIT_DIR/rubhysant-loop.service" <<UNIT
 [Unit]
-Description=RUBHYSANT perpetual developer + consumer loop (outside Capy)
+Description=$DESC
 After=network-online.target
 
 [Service]
@@ -16,7 +26,7 @@ Environment=HOME=$HOME
 Environment=PATH=$PATH
 Environment=RUBHYSANT_LOOP_INTERVAL=900
 Environment=RUBHYSANT_LOOP_TIMEOUT=1500
-ExecStart=$REPO/scripts/loop-outside-capy.sh
+ExecStart=$EXEC
 Restart=always
 RestartSec=30
 StandardOutput=append:$REPO/data/loop.log
