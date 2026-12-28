@@ -22,7 +22,7 @@ export async function renderStudio(view, param, query) {
   let expeditions = [];
   let replayRuns = [];
 
-  const tabsEl = h('div', { class: 'tabs' });
+  const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Studio' });
   const formCol = h('div', { class: 'col' });
   const previewCanvas = h('canvas', { 'aria-label': 'Pratinjau' });
   const previewBox = h('div', { class: 'studio-preview' }, previewCanvas);
@@ -68,7 +68,7 @@ export async function renderStudio(view, param, query) {
   function renderTabs() {
     clear(tabsEl);
     for (const [id, label, ico] of TABS) {
-      tabsEl.appendChild(h('button', { class: `tab ${tab === id ? 'active' : ''}`, onClick: () => { tab = id; sound.click(); renderTabs(); renderTab(); } }, `${icon(ico)} ${label}`));
+      tabsEl.appendChild(h('button', { class: `tab ${tab === id ? 'active' : ''}`, role: 'tab', 'aria-selected': tab === id ? 'true' : 'false', onClick: () => { tab = id; sound.click(); renderTabs(); renderTab(); } }, `${icon(ico)} ${label}`));
     }
   }
 
