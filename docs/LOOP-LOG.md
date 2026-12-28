@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Head of dev | Fail CI when JS and WASM engine hashes drift instead of only printing a warning | bench-engine.mjs now counts JS/WASM state hash mismatches and exits non-zero, failing the CI benchmark step on drift (7017e7d) | node --check scripts/bench-engine.mjs; node scripts/bench-engine.mjs (exit 0, no mismatches) |
 | 2026-12-28 | Consumer | See who is ready in the Play Lab room panel and the Arena live watch | Member lists in Play Lab and the Arena watch modal now show ✓ next to members marked ready while the room is waiting (0fdb8b6) | node --check web/js/pages/play.js; node --check web/js/pages/arena.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-28 | Consumer | Join a room by typing its code and pressing Enter | The Arena room-code input now submits the join on Enter, matching the Join button (cc96759) | node --check web/js/pages/arena.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Consumer | Press Space or Enter on a focused button in Ruang Main without toggling auto-rotate or jumping to the console | The global shortcut handler leaves Space/Enter to focused native controls and ARIA buttons instead of hijacking them (80f9950) | node --check web/js/pages/play.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
