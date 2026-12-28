@@ -18,7 +18,7 @@ export async function renderArena(view, param, query) {
   let boardData = null;
   let disposed = false;
 
-  const tabsEl = h('div', { class: 'tabs' });
+  const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Arena' });
   const contentEl = h('div', { style: { marginTop: '14px' } });
 
   const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
@@ -34,6 +34,8 @@ export async function renderArena(view, param, query) {
     for (const [id, label, ico] of defs) {
       tabsEl.appendChild(h('button', {
         class: 'tab ' + (tab === id ? 'active' : ''),
+        role: 'tab',
+        'aria-selected': tab === id ? 'true' : 'false',
         onClick: () => { tab = id; sound.click(); renderTabs(); loadTab(); },
       }, icon(ico) + ' ' + label));
     }

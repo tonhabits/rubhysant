@@ -336,7 +336,7 @@ export async function renderFeedback(view, param, query) {
   const selected = new Set();
   let selectionSync = () => {};
 
-  const tabsEl = h('div', { class: 'tabs' });
+  const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Masukan' });
   const contentEl = h('div', { style: { marginTop: '14px' } });
   const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
     h('div', { class: 'row wrap', style: { justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' } },
@@ -364,6 +364,8 @@ export async function renderFeedback(view, param, query) {
       const unread = id === 'inbox' ? app.me?.feedback_inbox?.unread || 0 : 0;
       tabsEl.appendChild(h('button', {
         class: `tab ${tab === id ? 'active' : ''}`,
+        role: 'tab',
+        'aria-selected': tab === id ? 'true' : 'false',
         onClick: () => { tab = id; selected.clear(); sound.click(); renderTabs(); load(); },
       }, h('span', { html: icon(ico) }), label, unread > 0 ? h('span', { class: 'fb-badge' }, String(unread)) : null));
     }
