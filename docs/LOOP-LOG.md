@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer | Pick a star rating in Bazaar without guessing what each star button does | Bazaar rating star buttons now carry aria-label and title (Beri 1-5 bintang) (679c513) | node --check web/js/pages/bazaar.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Consumer | Know which page the side rail link points to with a screen reader | The active rail nav link now carries aria-current=page and loses it when another route is opened (99358d2) | node --check web/js/main.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Head of dev | Fail CI when JS and WASM engine hashes drift instead of only printing a warning | bench-engine.mjs now counts JS/WASM state hash mismatches and exits non-zero, failing the CI benchmark step on drift (7017e7d) | node --check scripts/bench-engine.mjs; node scripts/bench-engine.mjs (exit 0, no mismatches) |
 | 2026-12-28 | Consumer | See who is ready in the Play Lab room panel and the Arena live watch | Member lists in Play Lab and the Arena watch modal now show ✓ next to members marked ready while the room is waiting (0fdb8b6) | node --check web/js/pages/play.js; node --check web/js/pages/arena.js; cargo build --release -p rubhysant-cli; server restarted |
