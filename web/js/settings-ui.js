@@ -55,7 +55,7 @@ function selectRow(label, path, options, hint = '') {
 
 export function openSettingsModal(initialTab = 'physics') {
   let tab = initialTab;
-  const tabsEl = h('div', { class: 'tabs set-tabs' });
+  const tabsEl = h('div', { class: 'tabs set-tabs', role: 'tablist' });
   const bodyEl = h('div', { class: 'set-body' });
   const TABS = [
     ['physics', 'Fisika & Gerak', 'bolt'],
@@ -64,7 +64,7 @@ export function openSettingsModal(initialTab = 'physics') {
     ['audio', 'Suara & Aksesibilitas', 'volume'],
   ];
   const render = () => {
-    for (const b of tabsEl.querySelectorAll('button')) b.classList.toggle('active', b.dataset.tab === tab);
+    for (const b of tabsEl.querySelectorAll('button')) { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
     bodyEl.replaceChildren();
     if (tab === 'physics') {
       bodyEl.append(
@@ -107,7 +107,7 @@ export function openSettingsModal(initialTab = 'physics') {
     }
   };
   for (const [id, label, ico] of TABS) {
-    tabsEl.appendChild(h('button', { class: 'tab', dataset: { tab: id }, onClick: () => { tab = id; sound.click(); render(); } }, h('span', { html: icon(ico) }), label));
+    tabsEl.appendChild(h('button', { class: 'tab', role: 'tab', 'aria-selected': 'false', dataset: { tab: id }, onClick: () => { tab = id; sound.click(); render(); } }, h('span', { html: icon(ico) }), label));
   }
   const wrap = h('div', { class: 'settings-modal' }, tabsEl, bodyEl,
     h('div', { class: 'row', style: { justifyContent: 'space-between', marginTop: '14px', flexWrap: 'wrap', gap: '8px' } },
