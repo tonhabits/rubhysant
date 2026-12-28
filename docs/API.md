@@ -354,16 +354,16 @@ Kinds: `feature`, `bug`, `idea`, `other`. Statuses: `new`, `triaged`, `planned`,
 
 ### `GET /api/feedback`
 
-Auth optional. Query: `kind`, `status`, `mine=1`, `q`, `sort=new|votes`, `box=inbox` (owner only; supports the same kind, status and q filters). Response:
+Auth optional. Query: `kind`, `status`, `mine=1`, `q`, `sort=new|votes`, `box=inbox` (owner only; supports the same kind, status and q filters), `include_archived=1` (owner only; also returns archived items, which are hidden everywhere else). Response:
 
 ```json
-{ "items": [FeedbackView...], "counts": { "total": 4, "unread": 1, "new": 1, "open": 3, "by_status": {}, "by_kind": {} },
+{ "items": [FeedbackView...], "counts": { "total": 4, "unread": 1, "new": 1, "open": 3, "archived": 0, "by_status": {}, "by_kind": {} },
   "is_owner": true, "owner_name": "Explorer", "kinds": ["feature","bug","idea","other"],
   "statuses": ["new","triaged","planned","in_progress","fixed","closed","declined"],
   "priorities": ["low","normal","high","critical"] }
 ```
 
-`FeedbackView` includes `id, kind, title, body, user_name, page, puzzle_id, source, status, priority, votes, voted, mine, owner_note, seen_by_owner, created_at, updated_at, resolved_at, history, github_url`; `contact` and `user_id` are included for the owner and the submitter. The owner view additionally includes `delivery: { configured, status, attempts, http_status, last_attempt_at, delivered_at, history }` for the webhook delivery log; `history` keeps up to 10 recent delivery outcomes `{ at, status, attempts, http_status }`, including manual retries.
+`FeedbackView` includes `id, kind, title, body, user_name, page, puzzle_id, source, status, priority, votes, voted, mine, owner_note, seen_by_owner, archived, created_at, updated_at, resolved_at, history, github_url`; `contact` and `user_id` are included for the owner and the submitter. The owner view additionally includes `delivery: { configured, status, attempts, http_status, last_attempt_at, delivered_at, history }` for the webhook delivery log; `history` keeps up to 10 recent delivery outcomes `{ at, status, attempts, http_status }`, including manual retries.
 
 ### `POST /api/feedback`
 
@@ -376,7 +376,7 @@ Auth optional (anonymous allowed). Body: `{ "kind"?, "title", "body", "contact"?
 
 ### `GET /api/feedback/inbox`
 
-Owner only. Returns every item sorted oldest-first plus counts: `{ "items": [FeedbackView...], "counts": {...} }`.
+Owner only. Returns every active (non-archived) item sorted oldest-first plus counts: `{ "items": [FeedbackView...], "counts": {...} }`.
 
 ### `POST /api/feedback/seen`
 
@@ -384,7 +384,7 @@ Owner only. Marks every unseen feedback item as seen and returns `{ "changed": N
 
 ### `POST /api/feedback/bulk`
 
-Owner only. Body: `{ "ids": ["fb_..."], "status"?, "priority"?, "owner_note"? }` (at least one of `status`, `priority` or `owner_note`). Applies the change to every matching item, appends one history entry per changed item, marks changed items seen, notifies their submitters and broadcasts a refresh frame. `owner_note` is trimmed and truncated to 1000 chars like `PATCH`. Unknown ids are ignored; unchanged items are not rewritten. Rejects empty `ids` and unknown status/priority values with `400`, and non-owners with `403`. → `{ "matched": 2, "updated": 2, "items": [FeedbackView...], "counts": {...} }`.
+Owner only. Body: `{ "ids": ["fb_..."], "status"?, "priority"?, "owner_note"?, "archived"? }` (at least one of `status`, `priority`, `owner_note` or `archived`). Applies the change to every matching item, appends one history entry per changed item, marks changed items seen, notifies their submitters and broadcasts a refresh frame. `owner_note` is trimmed and truncated to 1000 chars like `PATCH`. `archived: true` hides the items from the board, the inbox and the counts while keeping them stored; the owner can list them with `include_archived=1` and restore them with `archived: false`. Archiving does not notify submitters. Unknown ids are ignored; unchanged items are not rewritten. Rejects empty `ids`, unknown status/priority values and non-boolean `archived` with `400`, and non-owners with `403`. → `{ "matched": 2, "updated": 2, "items": [FeedbackView...], "counts": {...} }`.
 
 ### `PATCH /api/feedback/{id}`
 

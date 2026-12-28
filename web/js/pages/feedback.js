@@ -329,6 +329,7 @@ export async function renderFeedback(view, param, query) {
   let statusFilter = query.status || 'all';
   let sort = query.sort || 'new';
   let search = query.q || '';
+  let showArchived = false;
   let searchTimer = null;
   let data = null;
   let disposed = false;
@@ -375,6 +376,7 @@ export async function renderFeedback(view, param, query) {
     try {
       const qs = new URLSearchParams();
       if (tab === 'inbox') qs.set('box', 'inbox');
+      if (tab === 'inbox' && showArchived) qs.set('include_archived', '1');
       else if (tab === 'mine') qs.set('mine', '1');
       if (kindFilter !== 'all') qs.set('kind', kindFilter);
       if (statusFilter !== 'all') qs.set('status', statusFilter);
@@ -430,6 +432,7 @@ export async function renderFeedback(view, param, query) {
           h('span', { class: `chip ${sm.chip}` }, statusLabel(item.status)),
           item.priority !== 'normal' ? h('span', { class: `chip ${pm.chip}` }, `Prioritas ${pm.label}`) : null,
           item.source === 'repo' ? h('span', { class: 'chip' }, 'GitHub') : null,
+          item.archived ? h('span', { class: 'chip' }, 'Arsip') : null,
           ownerView && item.delivery && item.delivery.status && item.delivery.status !== 'skipped'
             ? h('span', { class: `chip ${item.delivery.status === 'delivered' ? 'green' : item.delivery.status === 'failed' ? 'red' : 'amber'}`, title: deliveryDetail(item.delivery) }, 'Webhook ' + deliveryLabel(item.delivery))
             : null,
@@ -481,7 +484,7 @@ export async function renderFeedback(view, param, query) {
     if (tab === 'inbox') {
       const stats = [
         [counts.new || 0, 'Baru', 'cyan'], [counts.unread || 0, 'Belum dibaca', 'amber'],
-        [counts.open || 0, 'Terbuka', 'violet'], [counts.total || 0, 'Total', ''],
+        [counts.open || 0, 'Terbuka', 'violet'], [counts.total || 0, 'Total', ''], [counts.archived || 0, 'Arsip', ''],
       ];
       contentEl.appendChild(h('div', { class: 'fb-stats' }, ...stats.map(([v, l, c]) => h('div', { class: `fb-stat ${c}` }, h('b', {}, fmtNum(v)), h('small', {}, l)))));
       contentEl.appendChild(h('div', { class: 'row wrap', style: { justifyContent: 'space-between', marginBottom: '10px', gap: '8px' } },
@@ -489,6 +492,9 @@ export async function renderFeedback(view, param, query) {
         h('div', { class: 'row wrap', style: { gap: '6px' } },
           h('button', { class: 'btn btn-sm btn-soft', disabled: !(counts.unread > 0), onClick: async () => { try { await api.post('/feedback/seen'); toast('Inbox diperbarui', 'Semua masukan ditandai sudah dibaca.', 'success'); await app.refreshMe?.().catch(() => {}); load(); } catch (e) { toast('Gagal', e?.message || String(e), 'error'); } } }, h('span', { html: icon('check') }), 'Tandai Semua Dibaca'),
           h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown(items)); toast(ok ? 'Disalin' : 'Gagal', ok ? (items.length + ' masukan disalin sebagai Markdown.') : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Salin Semua Markdown'),
+          h('label', { class: 'row small muted', style: { gap: '6px' } },
+            h('input', { type: 'checkbox', class: 'fb-select', checked: showArchived, 'aria-label': 'Tampilkan masukan yang diarsipkan', onChange: (e) => { showArchived = e.target.checked; load(); } }),
+            'Tampilkan arsip'),
         ),
       ));
       contentEl.appendChild(buildFilters(false));
@@ -517,6 +523,10 @@ export async function renderFeedback(view, param, query) {
           placeholder: 'Catatan pemilik (opsional)…',
           'aria-label': 'Catatan pemilik untuk masukan terpilih',
         });
+        const bulkArchiveSel = h('select', { 'aria-label': 'Arsip untuk masukan terpilih' },
+          h('option', { value: '' }, 'Arsip: tidak diubah'),
+          h('option', { value: 'archive' }, 'Arsipkan'),
+          h('option', { value: 'restore' }, 'Pulihkan'));
         const bulkCountEl = h('span', { class: 'small muted fb-bulk-count' }, '');
         const bulkApplyBtn = h('button', { class: 'btn btn-sm btn-primary', disabled: selected.size === 0, onClick: applyBulk }, h('span', { html: icon('check') }), 'Terapkan');
         const bulkClearBtn = h('button', { class: 'btn btn-sm btn-ghost', disabled: selected.size === 0, onClick: () => { selected.clear(); render(); } }, 'Batal');
@@ -527,8 +537,10 @@ export async function renderFeedback(view, param, query) {
           if (bulkPrioritySel.value) payload.priority = bulkPrioritySel.value;
           const bulkNote = bulkNoteIn.value.trim();
           if (bulkNote) payload.owner_note = bulkNote;
-          if (!payload.status && !payload.priority && !payload.owner_note) {
-            toast('Pilih perubahan', 'Tentukan status, prioritas, atau catatan pemilik untuk masukan terpilih.', 'error');
+          if (bulkArchiveSel.value === 'archive') payload.archived = true;
+          if (bulkArchiveSel.value === 'restore') payload.archived = false;
+          if (!payload.status && !payload.priority && !payload.owner_note && typeof payload.archived !== 'boolean') {
+            toast('Pilih perubahan', 'Tentukan status, prioritas, catatan pemilik, atau arsip untuk masukan terpilih.', 'error');
             return;
           }
           bulkApplyBtn.disabled = true;
@@ -550,6 +562,7 @@ export async function renderFeedback(view, param, query) {
           bulkStatusSel,
           bulkPrioritySel,
           bulkNoteIn,
+          bulkArchiveSel,
           bulkApplyBtn,
           bulkClearBtn,
           bulkCountEl,

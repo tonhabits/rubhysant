@@ -580,11 +580,12 @@ pub async fn me_get(State(state): State<AppState>, headers: HeaderMap) -> Result
             .map(|i| json!({"id": i.id, "kind": i.kind, "name": i.name, "payload": i.payload}))
             .collect();
         let inbox = if fresh.is_owner {
-            let total = st.feedback.len();
-            let unread = st.feedback.iter().filter(|f| !f.seen_by_owner).count();
-            let fresh_new = st.feedback.iter().filter(|f| f.status == "new").count();
-            let open = st.feedback.iter().filter(|f| !matches!(f.status.as_str(), "fixed" | "closed" | "declined")).count();
-            Some(json!({"total": total, "unread": unread, "new": fresh_new, "open": open}))
+            let active: Vec<&Feedback> = st.feedback.iter().filter(|f| !f.archived).collect();
+            let total = active.len();
+            let unread = active.iter().filter(|f| !f.seen_by_owner).count();
+            let fresh_new = active.iter().filter(|f| f.status == "new").count();
+            let open = active.iter().filter(|f| !matches!(f.status.as_str(), "fixed" | "closed" | "declined")).count();
+            Some(json!({"total": total, "unread": unread, "new": fresh_new, "open": open, "archived": st.feedback.len() - active.len()}))
         } else {
             None
         };
@@ -2326,6 +2327,7 @@ fn feedback_view(f: &Feedback, viewer: Option<&User>, is_owner: bool) -> Value {
         "mine": mine,
         "owner_note": f.owner_note,
         "seen_by_owner": f.seen_by_owner,
+        "archived": f.archived,
         "created_at": f.created_at,
         "updated_at": f.updated_at,
         "resolved_at": f.resolved_at,
@@ -2343,19 +2345,21 @@ fn feedback_view(f: &Feedback, viewer: Option<&User>, is_owner: bool) -> Value {
 }
 
 fn feedback_counts(st: &UniverseState) -> Value {
-    let total = st.feedback.len();
-    let unread = st.feedback.iter().filter(|f| !f.seen_by_owner).count();
-    let fresh = st.feedback.iter().filter(|f| f.status == "new").count();
-    let open = st.feedback.iter().filter(|f| !matches!(f.status.as_str(), "fixed" | "closed" | "declined")).count();
+    let active: Vec<&Feedback> = st.feedback.iter().filter(|f| !f.archived).collect();
+    let archived = st.feedback.len() - active.len();
+    let total = active.len();
+    let unread = active.iter().filter(|f| !f.seen_by_owner).count();
+    let fresh = active.iter().filter(|f| f.status == "new").count();
+    let open = active.iter().filter(|f| !matches!(f.status.as_str(), "fixed" | "closed" | "declined")).count();
     let mut by_status = serde_json::Map::new();
     for s in FEEDBACK_STATUSES {
-        by_status.insert(s.to_string(), json!(st.feedback.iter().filter(|f| f.status == s).count()));
+        by_status.insert(s.to_string(), json!(active.iter().filter(|f| f.status == s).count()));
     }
     let mut by_kind = serde_json::Map::new();
     for k in FEEDBACK_KINDS {
-        by_kind.insert(k.to_string(), json!(st.feedback.iter().filter(|f| f.kind == k).count()));
+        by_kind.insert(k.to_string(), json!(active.iter().filter(|f| f.kind == k).count()));
     }
-    json!({"total": total, "unread": unread, "new": fresh, "open": open, "by_status": by_status, "by_kind": by_kind})
+    json!({"total": total, "unread": unread, "new": fresh, "open": open, "archived": archived, "by_status": by_status, "by_kind": by_kind})
 }
 
 pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
@@ -2403,6 +2407,7 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
             votes: vec![],
             owner_note: String::new(),
             seen_by_owner: false,
+            archived: false,
             delivery,
             created_at: at,
             updated_at: at,
@@ -2453,8 +2458,12 @@ pub async fn feedback_list(State(state): State<AppState>, headers: HeaderMap, Qu
     let mine = q.get("mine").map(|m| m == "1" || m == "true").unwrap_or(false);
     let search = q.get("q").map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
     let sort = q.get("sort").cloned().unwrap_or_else(|| "new".into());
+    let include_archived = is_owner && q.get("include_archived").map(|v| v == "1" || v == "true").unwrap_or(false);
     let v = state.read(|st| {
         let mut items: Vec<&Feedback> = st.feedback.iter().collect();
+        if !include_archived {
+            items.retain(|f| !f.archived);
+        }
         if let Some(k) = &kind {
             items.retain(|f| &f.kind == k);
         }
@@ -2498,7 +2507,7 @@ pub async fn feedback_inbox(State(state): State<AppState>, headers: HeaderMap) -
         return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat membuka kotak masuk."));
     }
     let v = state.read(|st| {
-        let mut items: Vec<&Feedback> = st.feedback.iter().collect();
+        let mut items: Vec<&Feedback> = st.feedback.iter().filter(|f| !f.archived).collect();
         items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
         let rows: Vec<Value> = items.iter().map(|f| feedback_view(f, Some(&viewer), true)).collect();
         json!({"items": rows, "counts": feedback_counts(st)})
@@ -2740,8 +2749,9 @@ pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Js
         }
     }
     let owner_note = body.get("owner_note").and_then(|v| v.as_str()).map(|s| s.trim().to_string());
-    if status.is_none() && priority.is_none() && owner_note.is_none() {
-        return Err(ApiError::bad("Pilih status, prioritas, atau catatan yang ingin diubah."));
+    let archived = body.get("archived").and_then(|v| v.as_bool());
+    if status.is_none() && priority.is_none() && owner_note.is_none() && archived.is_none() {
+        return Err(ApiError::bad("Pilih status, prioritas, catatan, atau arsip yang ingin diubah."));
     }
     let at = now();
     let out = state.write(|st| -> Value {
@@ -2763,10 +2773,20 @@ pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Js
                 &u.display_name,
                 at,
             );
-            if change.changed {
+            let mut archived_changed = false;
+            if let Some(a) = archived {
+                if f.archived != a {
+                    f.archived = a;
+                    f.updated_at = at;
+                    archived_changed = true;
+                }
+            }
+            if change.changed || archived_changed {
                 updated += 1;
-                if let Some(uid) = f.user_id.clone() {
-                    notifications.push((uid, f.title.clone(), feedback_update_notification(f, &change)));
+                if change.changed {
+                    if let Some(uid) = f.user_id.clone() {
+                        notifications.push((uid, f.title.clone(), feedback_update_notification(f, &change)));
+                    }
                 }
                 items.push(feedback_view(f, Some(&u), true));
             }

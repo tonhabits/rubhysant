@@ -441,6 +441,8 @@ pub struct Feedback {
     #[serde(default)]
     pub seen_by_owner: bool,
     #[serde(default)]
+    pub archived: bool,
+    #[serde(default)]
     pub delivery: FeedbackDelivery,
     #[serde(default)]
     pub created_at: i64,

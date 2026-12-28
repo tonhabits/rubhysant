@@ -40,6 +40,7 @@ The owner sees an extra **Kotak Masuk** tab and a badge in the topbar. For every
 - Set **status**: `new` → `triaged` → `planned` → `in_progress` → `fixed` / `closed` / `declined`.
 - Set **priority**: `low`, `normal`, `high`, `critical`.
 - **Bulk triage**: tick several inbox items and apply a status, priority and/or a shared owner note to all of them at once; submitters of changed items are notified.
+- **Archive**: tick inbox items and choose **Arsipkan** to hide resolved or stale items from the board, the inbox and the counts without deleting them or their history. Toggle **Tampilkan arsip** in the inbox to see them again and restore them with **Pulihkan**.
 - Write an **owner note** (visible to the submitter and on the board).
 - Mark items **seen** (clears the unread count).
 - Open the **GitHub issue** link to move the item into the repository's issue tracker.
@@ -122,11 +123,11 @@ See [API.md](API.md#feedback) for full request/response shapes.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/feedback` | optional | Board list; query `kind`, `status`, `mine=1`, `q`, `sort=votes`, `box=inbox` (owner; filters apply to the inbox too). |
+| `GET` | `/api/feedback` | optional | Board list; query `kind`, `status`, `mine=1`, `q`, `sort=votes`, `box=inbox` (owner; filters apply to the inbox too), `include_archived=1` (owner). |
 | `POST` | `/api/feedback` | optional | Create feedback; notifies owner + webhook. |
 | `GET` | `/api/feedback/inbox` | owner | Full inbox with counts. |
 | `POST` | `/api/feedback/seen` | owner | Mark every unseen item as seen; returns changed count and counts. |
-| `POST` | `/api/feedback/bulk` | owner | Bulk update `status`, `priority` and/or `owner_note` for multiple ids; returns matched/updated counts, items and counts. |
+| `POST` | `/api/feedback/bulk` | owner | Bulk update `status`, `priority`, `owner_note` and/or `archived` for multiple ids; returns matched/updated counts, items and counts. |
 | `PATCH` | `/api/feedback/{id}` | owner | Update `status`, `priority`, `owner_note`, `seen_by_owner`. |
 | `POST` | `/api/feedback/{id}/vote` | required | Toggle vote. |
 
