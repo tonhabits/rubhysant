@@ -985,14 +985,15 @@ export async function renderPlay(view, param, query) {
     const typing = tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable);
     if (document.getElementById('modal-root')?.firstChild) return;
     if (typing) return;
+    const onControl = !!(tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A' || tgt.tagName === 'SUMMARY' || tgt.getAttribute?.('role') === 'button'));
     const key = e.key;
     const lower = key.length === 1 ? key.toLowerCase() : key;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && lower === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && lower === 'y') { e.preventDefault(); redo(); return; }
     if (key === '?' || (lower === 'h' && !mod)) { e.preventDefault(); openShortcutsModal(); return; }
-    if (key === ' ') { e.preventDefault(); toggleAuto(); return; }
-    if (key === 'Enter') { e.preventDefault(); consoleInput.focus(); return; }
+    if (key === ' ') { if (onControl) return; e.preventDefault(); toggleAuto(); return; }
+    if (key === 'Enter') { if (onControl) return; e.preventDefault(); consoleInput.focus(); return; }
     if (key === 'Escape') { consoleInput.blur(); return; }
     if (key === 'ArrowLeft') { e.preventDefault(); renderer.rotateView(1, -1); return; }
     if (key === 'ArrowRight') { e.preventDefault(); renderer.rotateView(1, 1); return; }
