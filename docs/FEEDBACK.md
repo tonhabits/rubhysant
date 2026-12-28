@@ -90,7 +90,7 @@ A healthy cycle:
 1. **Intake** — consumers submit and vote; the owner reads the inbox daily.
 2. **Triage** — mark `triaged`/`planned` with priority and a short owner note; open a GitHub issue when work starts.
 3. **Build** — implement in the repo, add tests, run `cargo test`, `scripts/build-wasm.sh`, `scripts/verify-engine.mjs`, `scripts/bench-engine.mjs`.
-4. **Ship** — push to `main` (auto-merge workflow is enabled for PRs) and restart the server; the embedded web client updates automatically.
+4. **Ship** — push to `main` (or merge a PR after CI is green) and restart the server; the embedded web client updates automatically.
 5. **Close the loop** — set the item to `fixed` (or `closed`/`declined` with a note); the submitter gets a notification and sees the change in the app.
 6. **Repeat** — new features create new feedback. There is always another dimension to open.
 
@@ -108,7 +108,7 @@ node scripts/feedback-digest.mjs --api http://127.0.0.1:8787 --token <owner-toke
 # Markdown digest for a GitHub issue / release note
 node scripts/feedback-digest.mjs --data data/universe.json --markdown
 
-# Create GitHub issues for every new item (requires gh auth)
+# Create GitHub issues for new items that do not have one yet (idempotent; requires gh auth)
 node scripts/feedback-digest.mjs --data data/universe.json --create-issues
 ```
 

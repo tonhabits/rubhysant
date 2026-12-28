@@ -98,7 +98,22 @@ for (const f of fresh) {
   console.log('  ' + (f.github_url || githubUrl(f)));
 }
 if (createIssues) {
+  const existingByFeedbackId = new Map();
+  try {
+    const existing = JSON.parse(execFileSync('gh', ['issue', 'list', '--repo', REPO, '--state', 'all', '--limit', '1000', '--json', 'number,title,body,url'], { encoding: 'utf8' }) || '[]');
+    for (const issue of existing) {
+      const match = String(issue.body || '').match(/Feedback id:\s*(\S+)/);
+      if (match) existingByFeedbackId.set(match[1], issue);
+    }
+  } catch (e) {
+    console.error('gh issue list failed; cannot check for existing issues: ' + (e.message || e));
+  }
   for (const f of fresh) {
+    const existing = existingByFeedbackId.get(f.id);
+    if (existing) {
+      console.log('issue already exists for ' + f.id + ':', existing.url);
+      continue;
+    }
     const label = f.kind === 'bug' ? 'bug' : 'enhancement';
     const body = (f.body || '') + '\n\n— ' + (f.user_name || 'Anonim') + '\nHalaman: ' + (f.page || '-') + '\nKontak: ' + (f.contact || '-') + '\nFeedback id: ' + f.id;
     try {
