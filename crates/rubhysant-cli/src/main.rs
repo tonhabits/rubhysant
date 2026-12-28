@@ -18,6 +18,21 @@ use std::{
     time::{Duration, Instant},
 };
 
+fn emit(args: std::fmt::Arguments<'_>) {
+    use std::io::Write;
+    let stdout = std::io::stdout();
+    let mut lock = stdout.lock();
+    if writeln!(lock, "{args}").is_err() {
+        std::process::exit(0);
+    }
+}
+
+macro_rules! outln {
+    ($($arg:tt)*) => {
+        emit(format_args!($($arg)*))
+    };
+}
+
 #[derive(Parser)]
 #[command(
     name = "rubhysant",
@@ -132,9 +147,9 @@ fn cmd_serve(addr: String, data_dir: PathBuf, no_seed: bool, web_dir: Option<Pat
         }
     };
     rt.block_on(async move {
-        println!("RUBHYSANT — menyiapkan semesta (data: {})…", data_dir.display());
+        outln!("RUBHYSANT — menyiapkan semesta (data: {})…", data_dir.display());
         let state = rubhysant_server::AppState::new(Some(data_dir), !no_seed);
-        println!("Semesta siap. Membuka gerbang di http://{}", addr);
+        outln!("Semesta siap. Membuka gerbang di http://{}", addr);
         if let Err(e) = rubhysant_server::serve(state, &addr).await {
             eprintln!("server berhenti: {e}");
             return 1;
@@ -187,7 +202,7 @@ fn cmd_desktop(addr: String, data_dir: PathBuf, no_seed: bool) -> i32 {
         eprintln!("server tertanam tidak merespons di {}", url);
         return 1;
     }
-    println!("RUBHYSANT desktop → {}", url);
+    outln!("RUBHYSANT desktop → {}", url);
     let result = rubhysant_desktop::run(&url, "RUBHYSANT — Semesta Rubik yang Hidup");
     let _ = server;
     match result {
@@ -203,7 +218,7 @@ fn cmd_catalog(json: bool) -> i32 {
     let defs = catalog();
     if json {
         match serde_json::to_string_pretty(&defs) {
-            Ok(s) => println!("{}", s),
+            Ok(s) => outln!("{}", s),
             Err(e) => {
                 eprintln!("gagal serialisasi katalog: {e}");
                 return 1;
@@ -211,11 +226,11 @@ fn cmd_catalog(json: bool) -> i32 {
         }
         return 0;
     }
-    println!("{:<22} {:>3} {:<10} {:>8} {:>6} {:>5}  {}", "ID", "DIM", "UKURAN", "STIKER", "SOLVER", "AKTA", "NAMA");
-    println!("{}", "-".repeat(88));
+    outln!("{:<22} {:>3} {:<10} {:>8} {:>6} {:>5}  {}", "ID", "DIM", "UKURAN", "STIKER", "SOLVER", "AKTA", "NAMA");
+    outln!("{}", "-".repeat(88));
     for d in &defs {
         let p = Puzzle::new(d.kind.clone()).expect("catalog puzzle");
-        println!(
+        outln!(
             "{:<22} {:>3} {:<10} {:>8} {:>6} {:>5}  {}",
             d.id,
             d.dim,
@@ -226,7 +241,7 @@ fn cmd_catalog(json: bool) -> i32 {
             d.name
         );
     }
-    println!("\n{} dunia simulasi · {} dimensi tertinggi · {} ujian Ladder", defs.len(), defs.iter().map(|d| d.dim).max().unwrap_or(0), rubhysant_core::trials().len());
+    outln!("\n{} dunia simulasi · {} dimensi tertinggi · {} ujian Ladder", defs.len(), defs.iter().map(|d| d.dim).max().unwrap_or(0), rubhysant_core::trials().len());
     0
 }
 
@@ -239,11 +254,11 @@ fn cmd_scramble(puzzle: &str, len: usize, seed: u64) -> i32 {
         }
     };
     let defs = scramble_defs(&p, len, seed);
-    println!("{} · {} stiker · seed {} · {} gerakan", puzzle, p.sticker_count, seed, defs.len());
+    outln!("{} · {} stiker · seed {} · {} gerakan", puzzle, p.sticker_count, seed, defs.len());
     for (i, d) in defs.iter().enumerate() {
-        println!("{:>3}. {:<18} {}", i + 1, d.token, d.label);
+        outln!("{:>3}. {:<18} {}", i + 1, d.token, d.label);
     }
-    println!("\n{}", defs.iter().map(|d| d.token.clone()).collect::<Vec<_>>().join(" "));
+    outln!("\n{}", defs.iter().map(|d| d.token.clone()).collect::<Vec<_>>().join(" "));
     0
 }
 
@@ -279,15 +294,15 @@ fn cmd_solve(puzzle: &str, seed: u64, len: Option<usize>, moves: Option<String>)
             }
         }
     }
-    println!("Puzzle   : {} ({}D · {} stiker)", def.name, def.dim, p.sticker_count);
-    println!("Kocokan  : {}", scramble.join(" "));
-    println!("Solver   : {}", if solver_available(&p) { "tersedia" } else { "tidak tersedia" });
+    outln!("Puzzle   : {} ({}D · {} stiker)", def.name, def.dim, p.sticker_count);
+    outln!("Kocokan  : {}", scramble.join(" "));
+    outln!("Solver   : {}", if solver_available(&p) { "tersedia" } else { "tidak tersedia" });
     let t0 = Instant::now();
     match solve_tokens(&p, &state) {
         Ok(sol) => {
             let elapsed = t0.elapsed();
-            println!("Solusi   : {} gerakan ({} ms)", sol.len(), elapsed.as_millis());
-            println!("{}", sol.join(" "));
+            outln!("Solusi   : {} gerakan ({} ms)", sol.len(), elapsed.as_millis());
+            outln!("{}", sol.join(" "));
             for tok in &sol {
                 if let Ok(mvs) = parse_token(&p, tok) {
                     for mv in mvs {
@@ -296,13 +311,13 @@ fn cmd_solve(puzzle: &str, seed: u64, len: Option<usize>, moves: Option<String>)
                 }
             }
             let solved = is_solved(&state);
-            println!("Verifikasi: {}", if solved { "TERPECAHKAN ✓" } else { "GAGAL ✗" });
+            outln!("Verifikasi: {}", if solved { "TERPECAHKAN ✓" } else { "GAGAL ✗" });
             if solved { 0 } else { 1 }
         }
         Err(e) => {
-            println!("Solver tidak dapat menyelesaikan: {}", e);
+            outln!("Solver tidak dapat menyelesaikan: {}", e);
             let m = metrics(&state);
-            println!("Telemetri: {} stiker, {} di tempat, {} siklus, orde {}, paritas {}", m.stickers, m.in_place, m.cycles, m.order, m.parity);
+            outln!("Telemetri: {} stiker, {} di tempat, {} siklus, orde {}, paritas {}", m.stickers, m.in_place, m.cycles, m.order, m.parity);
             1
         }
     }
@@ -310,9 +325,9 @@ fn cmd_solve(puzzle: &str, seed: u64, len: Option<usize>, moves: Option<String>)
 
 fn cmd_bench(iters: usize) -> i32 {
     let cases = ["mosaic-3", "cube-2", "cube-3", "hyper-34", "hyper-25", "torus-3", "hyper-28"];
-    println!("RUBHYSANT engine benchmark ({} iterasi)", iters);
-    println!("{:<14} {:>10} {:>12} {:>12} {:>12}", "PUZZLE", "STIKER", "KOCOK (ms)", "GERAK (ms)", "METRIK (ms)");
-    println!("{}", "-".repeat(64));
+    outln!("RUBHYSANT engine benchmark ({} iterasi)", iters);
+    outln!("{:<14} {:>10} {:>12} {:>12} {:>12}", "PUZZLE", "STIKER", "KOCOK (ms)", "GERAK (ms)", "METRIK (ms)");
+    outln!("{}", "-".repeat(64));
     for id in cases {
         let Ok(p) = build_puzzle(id) else { continue };
         let def = find_puzzle(id).unwrap();
@@ -341,7 +356,7 @@ fn cmd_bench(iters: usize) -> i32 {
             sink ^= metrics(&state).in_place;
         }
         let metrics_ms = t2.elapsed().as_secs_f64() * 1000.0 / iters as f64;
-        println!("{:<14} {:>10} {:>12.3} {:>12.3} {:>12.3}", id, p.sticker_count, scramble_ms, apply_ms, metrics_ms);
+        outln!("{:<14} {:>10} {:>12.3} {:>12.3} {:>12.3}", id, p.sticker_count, scramble_ms, apply_ms, metrics_ms);
         std::hint::black_box(sink);
     }
     0
