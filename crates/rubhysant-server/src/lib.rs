@@ -831,6 +831,12 @@ mod tests {
         let (s, v) = call(&app, "PATCH", &format!("/api/feedback/{}", fid), Some(&token), Some(json!({"status": "planned", "priority": "high", "owner_note": "Masuk roadmap."}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["feedback"]["status"], "planned");
+        let history = v["feedback"]["history"].as_array().unwrap();
+        assert_eq!(history.len(), 2);
+        assert_eq!(history[0]["status"], "new");
+        assert_eq!(history[1]["status"], "planned");
+        assert_eq!(history[1]["priority"], "high");
+        assert_eq!(history[1]["note"], "Masuk roadmap.");
         let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
         assert!(v["user"]["notifications"].as_array().unwrap().iter().any(|n| n["kind"] == "feedback"));

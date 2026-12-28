@@ -362,7 +362,7 @@ Auth optional. Query: `kind`, `status`, `mine=1`, `sort=new|votes`, `box=inbox` 
   "priorities": ["low","normal","high","critical"] }
 ```
 
-`FeedbackView` includes `id, kind, title, body, user_name, page, puzzle_id, source, status, priority, votes, voted, mine, owner_note, seen_by_owner, created_at, updated_at, resolved_at, github_url`; `contact` and `user_id` are included for the owner and the submitter.
+`FeedbackView` includes `id, kind, title, body, user_name, page, puzzle_id, source, status, priority, votes, voted, mine, owner_note, seen_by_owner, created_at, updated_at, resolved_at, history, github_url`; `contact` and `user_id` are included for the owner and the submitter.
 
 ### `POST /api/feedback`
 
@@ -379,7 +379,7 @@ Owner only. Returns every item sorted oldest-first plus counts: `{ "items": [Fee
 
 ### `PATCH /api/feedback/{id}`
 
-Owner only. Body: `{ "status"?, "priority"?, "owner_note"?, "seen_by_owner"? }`. Changing status sets `resolved_at` for `fixed`/`closed`/`declined`, notifies the submitter and broadcasts the updated item. → `{ "feedback": FeedbackView }`.
+Owner only. Body: `{ "status"?, "priority"?, "owner_note"?, "seen_by_owner"? }`. Changing status, priority or owner_note appends an entry to history; changing status sets `resolved_at` for `fixed`/`closed`/`declined`, notifies the submitter and broadcasts the updated item. → `{ "feedback": FeedbackView }`.
 
 ### `POST /api/feedback/{id}/vote`
 

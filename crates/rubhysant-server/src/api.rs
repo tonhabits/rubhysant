@@ -2261,6 +2261,7 @@ fn feedback_view(f: &Feedback, viewer: Option<&User>, is_owner: bool) -> Value {
         "created_at": f.created_at,
         "updated_at": f.updated_at,
         "resolved_at": f.resolved_at,
+        "history": f.history,
         "github_url": github_issue_url(&f.kind, &f.title, &issue_body),
     });
     if is_owner || mine {
@@ -2305,6 +2306,7 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
     let priority_raw = s_val(&body, "priority").unwrap_or_else(|| "normal".into());
     let priority = if FEEDBACK_PRIORITIES.contains(&priority_raw.as_str()) { priority_raw } else { "normal".into() };
     let at = now();
+    let user_name = viewer.as_ref().map(|u| u.display_name.clone()).unwrap_or_else(|| "Anonim".into());
     let (fb, owner_notified) = state.write(|st| -> (Feedback, bool) {
         let id = st.next_id("fb");
         let fb = Feedback {
@@ -2314,18 +2316,25 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
             body: text.clone(),
             contact: contact.clone(),
             user_id: viewer.as_ref().map(|u| u.id.clone()),
-            user_name: viewer.as_ref().map(|u| u.display_name.clone()).unwrap_or_else(|| "Anonim".into()),
+            user_name: user_name.clone(),
             page: page.clone(),
             puzzle_id: puzzle_id.clone(),
             source: source.clone(),
             status: "new".into(),
-            priority,
+            priority: priority.clone(),
             votes: vec![],
             owner_note: String::new(),
             seen_by_owner: false,
             created_at: at,
             updated_at: at,
             resolved_at: None,
+            history: vec![FeedbackEvent {
+                at,
+                status: "new".into(),
+                priority: priority.clone(),
+                note: String::new(),
+                by: user_name.clone(),
+            }],
         };
         st.feedback.push(fb.clone());
         if st.feedback.len() > 2000 {
@@ -2449,6 +2458,8 @@ pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, P
         let (view, submitter, title, status_label, note) = {
             let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
             let old_status = f.status.clone();
+            let old_priority = f.priority.clone();
+            let old_note = f.owner_note.clone();
             if let Some(s) = s_val(&body, "status") {
                 if !FEEDBACK_STATUSES.contains(&s.as_str()) {
                     return Err(ApiError::bad("Status masukan tidak dikenal."));
@@ -2471,6 +2482,19 @@ pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, P
             }
             if f.status != old_status {
                 f.resolved_at = if matches!(f.status.as_str(), "fixed" | "closed" | "declined") { Some(at) } else { None };
+            }
+            if f.status != old_status || f.priority != old_priority || f.owner_note != old_note {
+                f.history.push(FeedbackEvent {
+                    at,
+                    status: f.status.clone(),
+                    priority: f.priority.clone(),
+                    note: f.owner_note.clone(),
+                    by: u.display_name.clone(),
+                });
+                if f.history.len() > 50 {
+                    let excess = f.history.len() - 50;
+                    f.history.drain(0..excess);
+                }
             }
             f.updated_at = at;
             let status_label = match f.status.as_str() {

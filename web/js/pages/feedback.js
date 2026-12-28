@@ -59,6 +59,25 @@ function openExternal(url) {
   try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* ignore */ }
 }
 
+function historyList(history) {
+  const events = Array.isArray(history) ? history.slice().reverse() : [];
+  if (!events.length) return null;
+  return h('ol', { class: 'fb-history-list' },
+    ...events.map((ev) => h('li', { class: 'fb-history-item' },
+      h('span', { class: 'fb-history-dot' }),
+      h('div', { class: 'fb-history-body' },
+        h('div', { class: 'fb-history-head' },
+          h('b', {}, statusLabel(ev.status || 'new')),
+          ev.priority && ev.priority !== 'normal' ? h('span', { class: 'chip ' + prioMeta(ev.priority).chip }, prioMeta(ev.priority).label) : null,
+          h('span', { class: 'small muted' }, timeAgo(ev.at || 0)),
+        ),
+        ev.note ? h('div', { class: 'fb-history-note' }, ev.note) : null,
+        ev.by ? h('div', { class: 'small muted' }, 'oleh ' + ev.by) : null,
+      ),
+    )),
+  );
+}
+
 // ── Send feedback modal ─────────────────────────────────────────────────
 
 export function openFeedbackModal(opts = {}) {
@@ -177,6 +196,7 @@ function openManageModal(item, onSaved) {
       h('div', { class: 'field' }, h('label', {}, 'Prioritas'), prioSel),
     ),
     h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Catatan pemilik'), noteIn),
+    Array.isArray(item.history) && item.history.length ? h('div', { class: 'fb-manage-history' }, h('label', {}, 'Riwayat perubahan'), historyList(item.history)) : null,
   );
   openModal({
     title: 'Kelola Masukan',
@@ -303,6 +323,10 @@ export async function renderFeedback(view, param, query) {
         h('h3', { class: 'fb-title' }, item.title),
         h('p', { class: 'fb-body' }, item.body),
         item.owner_note ? h('div', { class: 'fb-owner-note' }, h('b', {}, 'Tanggapan pemilik: '), item.owner_note) : null,
+        Array.isArray(item.history) && item.history.length > 1 ? h('details', { class: 'fb-history' },
+          h('summary', {}, 'Riwayat status (' + item.history.length + ')'),
+          historyList(item.history),
+        ) : null,
         h('div', { class: 'fb-meta' },
           h('span', {}, h('b', {}, item.user_name)),
           h('span', {}, timeAgo(item.created_at)),

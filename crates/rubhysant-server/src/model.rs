@@ -365,6 +365,20 @@ pub struct Room {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct FeedbackEvent {
+    #[serde(default)]
+    pub at: i64,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub priority: String,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub by: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct Feedback {
     pub id: String,
     pub kind: String,
@@ -398,6 +412,8 @@ pub struct Feedback {
     pub updated_at: i64,
     #[serde(default)]
     pub resolved_at: Option<i64>,
+    #[serde(default)]
+    pub history: Vec<FeedbackEvent>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

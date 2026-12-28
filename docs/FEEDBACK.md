@@ -42,7 +42,7 @@ The owner sees an extra **Kotak Masuk** tab and a badge in the topbar. For every
 - Mark items **seen** (clears the unread count).
 - Open the **GitHub issue** link to move the item into the repository's issue tracker.
 
-Status changes notify the submitter in their notification bell. Every mutation is broadcast over WebSocket (`{"type":"feedback", ...}`) so open boards update live.
+Every status, priority or owner-note change is recorded in the feedback history timeline. Status changes notify the submitter in their notification bell. Every mutation is broadcast over WebSocket (`{"type":"feedback", ...}`) so open boards update live.
 
 ### Status meanings
 
