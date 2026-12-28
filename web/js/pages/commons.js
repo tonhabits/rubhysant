@@ -142,7 +142,7 @@ export async function renderCommons(view, param, query) {
         sound.click();
         renderPosts();
       } catch (err) { toast(t('toast.error'), err.message, 'error'); }
-    } }, input, h('button', { class: 'btn btn-sm btn-soft', type: 'submit' }, icon('send')));
+    } }, input, h('button', { class: 'btn btn-sm btn-soft', type: 'submit', title: 'Kirim pesan', 'aria-label': 'Kirim pesan' }, icon('send')));
     list.appendChild(form);
     return list;
   }
@@ -291,7 +291,7 @@ export async function renderCommons(view, param, query) {
           h('b', {}, ex.title),
           h('small', {}, `${ex.author_name} · ${ex.puzzle_name || ex.puzzle_id} · ${ex.par_moves} ${t('common.moves')} · ${fmtNum(ex.plays)} dimainkan`),
         ),
-        h('button', { class: 'btn btn-sm btn-soft', onClick: () => app.go(`#/play/${ex.puzzle_id}?mode=expedition&expedition=${ex.id}`) }, icon('play')),
+        h('button', { class: 'btn btn-sm btn-soft', title: 'Mainkan ekspedisi', 'aria-label': 'Mainkan ekspedisi ' + ex.title, onClick: () => app.go(`#/play/${ex.puzzle_id}?mode=expedition&expedition=${ex.id}`) }, icon('play')),
       ));
     }
   }

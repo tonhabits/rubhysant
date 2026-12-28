@@ -132,7 +132,7 @@ export function openModal({ title = '', body = '', wide = false, actions = null,
   const modal = h('div', { class: `modal ${wide ? 'wide' : ''}` });
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const head = h('div', { class: 'modal-head' }, h('h3', {}, title), h('button', { class: 'modal-close', onClick: close, html: icon('x') }));
+  const head = h('div', { class: 'modal-head' }, h('h3', {}, title), h('button', { class: 'modal-close', onClick: close, title: 'Tutup', 'aria-label': 'Tutup', html: icon('x') }));
   const bodyEl = h('div', { class: 'modal-body' });
   if (body instanceof Node) bodyEl.appendChild(body); else bodyEl.innerHTML = body;
   modal.appendChild(head); modal.appendChild(bodyEl);

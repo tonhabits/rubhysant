@@ -277,7 +277,7 @@ export async function renderArena(view, param, query) {
         h('span', { class: 'small muted' }, 'host ' + cur.host_name),
       ),
       membersEl,
-      h('div', { class: 'room-chat-wrap' }, chatEl, h('div', { class: 'room-chat-form' }, chatInput, h('button', { class: 'btn btn-sm btn-soft', onClick: send }, h('span', { html: icon('send') })))),
+      h('div', { class: 'room-chat-wrap' }, chatEl, h('div', { class: 'room-chat-form' }, chatInput, h('button', { class: 'btn btn-sm btn-soft', title: 'Kirim pesan', 'aria-label': 'Kirim pesan', onClick: send }, h('span', { html: icon('send') })))),
     );
     openModal({ title: 'Tonton Langsung: ' + cur.name, body, wide: true, onClose: () => { offRoom(); offChat(); } });
   }

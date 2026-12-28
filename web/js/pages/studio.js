@@ -136,7 +136,7 @@ export async function renderStudio(view, param, query) {
     for (const ex of expeditions.slice(0, 8)) {
       box.appendChild(h('div', { class: 'blueprint-row' },
         h('div', { class: 'bp-main' }, h('b', {}, ex.title), h('small', {}, `${ex.author_name} · ${ex.puzzle_name || ex.puzzle_id} · ${ex.par_moves} ${t('common.moves')} · ${fmtNum(ex.plays)} dimainkan`)),
-        h('button', { class: 'btn btn-sm btn-soft', onClick: () => app.go(`#/play/${ex.puzzle_id}?mode=expedition&expedition=${ex.id}`) }, icon('play')),
+        h('button', { class: 'btn btn-sm btn-soft', title: 'Mainkan ekspedisi', 'aria-label': 'Mainkan ekspedisi ' + ex.title, onClick: () => app.go(`#/play/${ex.puzzle_id}?mode=expedition&expedition=${ex.id}`) }, icon('play')),
       ));
     }
   }

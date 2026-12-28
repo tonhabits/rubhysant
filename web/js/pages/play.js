@@ -603,7 +603,7 @@ export async function renderPlay(view, param, query) {
       roomLiveEl = h('div', { class: 'room-live' });
       roomChatEl = h('div', { class: 'room-chat' });
       roomChatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke room…', maxlength: '300', autocomplete: 'off' });
-      const sendBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: () => sendRoomChat() }, h('span', { html: icon('send') }));
+      const sendBtn = h('button', { class: 'btn btn-sm btn-soft', title: 'Kirim pesan', 'aria-label': 'Kirim pesan', onClick: () => sendRoomChat() }, h('span', { html: icon('send') }));
       roomChatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); sendRoomChat(); } });
       infoBox.appendChild(roomStatusEl);
       infoBox.appendChild(roomLiveEl);
