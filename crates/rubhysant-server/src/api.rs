@@ -945,16 +945,21 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "room" => {
                 xp = 20 + diff * 4;
                 credits = 10 + diff * 3;
-                if let Some(room) = st.rooms.get_mut(&sess.ref_id.clone().unwrap_or_default()) {
-                    if let Some(m) = room.members.iter_mut().find(|m| m.user_id == user.id) {
-                        m.finished = true;
-                        m.time_ms = elapsed_ms;
-                        m.moves = move_count;
-                        m.progress = 100;
-                    }
-                    refresh_room(room, at);
-                    room_broadcast = Some(room.clone());
+                let rid = sess.ref_id.clone().unwrap_or_default();
+                let room = st.rooms.get_mut(&rid).ok_or_else(|| ApiError::conflict("Room sudah tidak tersedia."))?;
+                if room.status != "racing" {
+                    return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
                 }
+                let m = room.members.iter_mut().find(|m| m.user_id == user.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
+                if m.finished {
+                    return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
+                }
+                m.finished = true;
+                m.time_ms = elapsed_ms;
+                m.moves = move_count;
+                m.progress = 100;
+                refresh_room(room, at);
+                room_broadcast = Some(room.clone());
             }
             _ => {
                 xp = 10 + diff * 5;
@@ -1881,10 +1886,10 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
 
 fn join_room_inner(st: &mut UniverseState, id: &str, u: &User, at: i64) -> Result<Value, ApiError> {
     let room = st.rooms.get_mut(id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+    refresh_room(room, at);
     if room.status == "finished" {
         return Err(ApiError::conflict("Room ini sudah selesai. Buat room baru atau minta rematch."));
     }
-    refresh_room(room, at);
     if !room.members.iter().any(|m| m.user_id == u.id) {
         if room.members.len() >= 8 {
             return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
@@ -2022,13 +2027,15 @@ pub async fn room_progress(State(state): State<AppState>, headers: HeaderMap, Pa
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        if room.status != "racing" {
+            return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
+        }
         let mut changed = false;
-        if let Some(m) = room.members.iter_mut().find(|m| m.user_id == u.id) {
-            if !m.finished && (m.progress != progress || m.moves != moves) {
-                m.progress = progress;
-                m.moves = moves;
-                changed = true;
-            }
+        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
+        if !m.finished && (m.progress != progress || m.moves != moves) {
+            m.progress = progress;
+            m.moves = moves;
+            changed = true;
         }
         refresh_room(room, at);
         let rc = room.clone();
@@ -2048,12 +2055,18 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
-        if let Some(m) = room.members.iter_mut().find(|m| m.user_id == u.id) {
-            m.finished = true;
-            m.progress = 100;
-            m.time_ms = time_ms;
-            m.moves = moves;
+        refresh_room(room, at);
+        if room.status != "racing" {
+            return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
         }
+        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
+        if m.finished {
+            return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
+        }
+        m.finished = true;
+        m.progress = 100;
+        m.time_ms = time_ms;
+        m.moves = moves;
         refresh_room(room, at);
         let rc = room.clone();
         let rv = room_view(st, &rc);

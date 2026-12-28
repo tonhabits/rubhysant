@@ -91,7 +91,7 @@ Open **Arena → Live Rooms**:
 
 - **Quick Match** joins the best waiting room for the chosen puzzle, or creates a real-player room with you ready.
 - **Join by code** enters a 4-character room code shared by a friend.
-- Inside a room: live member list, ready toggle, host **Start**, real-time progress bars, **room chat**, results and host **Rematch** (fresh scramble, next round).
+- Inside a room: live member list, ready toggle, host **Start**, real-time progress bars, **room chat**, results and host **Rematch** (fresh scramble, next round). The puzzle board stays locked while the room is waiting or finished and resets to the race scramble the moment the host starts, so nobody can pre-solve the round.
 - Real explorers and simulated Archivists share the same room model; real players are marked and counted separately.
 
 ## Feedback

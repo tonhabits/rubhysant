@@ -331,11 +331,11 @@ Host only. Sets status to `racing`, assigns simulated Archivists target times �
 
 ### `POST /api/rooms/{id}/progress`
 
-Body: `{ "progress": 0–100, "moves": 12 }` → `{ "room": RoomView, "changed": boolean }`. Ignored once the member has finished; broadcasts only when progress or moves changed.
+Body: `{ "progress": 0–100, "moves": 12 }` → `{ "room": RoomView, "changed": boolean }`. Requires a `racing` room and membership (`403` for non-members, `409` outside a race); ignored once the member has finished; broadcasts only when progress or moves changed.
 
 ### `POST /api/rooms/{id}/finish`
 
-Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. (Completing a room session via `/api/sessions/{id}/complete` also marks the member finished.)
+Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards.
 
 ### `POST /api/rooms/{id}/rematch`
 

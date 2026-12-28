@@ -180,6 +180,27 @@ export async function renderPlay(view, param, query) {
   let disposed = false;
   let latestRoom = room;
   let lastRound = room?.round || 0;
+  const ROOM_RANK = { waiting: 0, racing: 1, finished: 2 };
+  let lastWaitToastAt = 0;
+  function updateRoom(r) {
+    if (!r) return;
+    if (latestRoom && r.id === latestRoom.id) {
+      const nextRound = r.round || 0;
+      const curRound = latestRoom.round || 0;
+      if (nextRound < curRound) return;
+      if (nextRound === curRound && (ROOM_RANK[r.status] ?? 0) < (ROOM_RANK[latestRoom.status] ?? 0)) return;
+    }
+    latestRoom = r;
+  }
+  function blockIfRoomWaiting() {
+    if (mode !== 'room' || (latestRoom && latestRoom.status === 'racing')) return false;
+    const now = performance.now();
+    if (now - lastWaitToastAt > 1500) {
+      lastWaitToastAt = now;
+      toast('Balapan belum dimulai', 'Tunggu host memulai balapan.', 'info', 1800);
+    }
+    return true;
+  }
   let widePending = false;
   let wideTimer = null;
 
@@ -470,7 +491,7 @@ export async function renderPlay(view, param, query) {
     if (!latestRoom) return;
     try {
       const res = await api.post('/rooms/' + latestRoom.id + '/start');
-      latestRoom = res.room;
+      updateRoom(res.room);
       renderRoomLive();
       sound.click();
     } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
@@ -480,7 +501,7 @@ export async function renderPlay(view, param, query) {
     const me = (latestRoom.members || []).find((m) => m.user_id === app.user?.id);
     try {
       const res = await api.post('/rooms/' + latestRoom.id + '/ready', { ready: !(me?.ready) });
-      latestRoom = res.room;
+      updateRoom(res.room);
       renderRoomLive();
       sound.click();
     } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
@@ -497,6 +518,8 @@ export async function renderPlay(view, param, query) {
       if (isHost) roomStatusEl.appendChild(h('button', { class: 'btn btn-sm btn-primary', onClick: startRoom }, h('span', { html: icon('bolt') }), 'Mulai'));
       else roomStatusEl.appendChild(h('button', { class: 'btn btn-sm ' + (me?.ready ? 'btn-soft' : ''), onClick: toggleReady }, me?.ready ? 'Siap ✓' : 'Siap'));
     }
+    const hint = st === 'waiting' ? 'Papan terkunci sampai host memulai balapan.' : st === 'finished' ? 'Balapan selesai — tunggu host memulai rematch.' : 'Timer dimulai pada langkah pertamamu.';
+    roomStatusEl.appendChild(h('div', { class: 'small muted', style: { width: '100%' } }, hint));
     renderRoomMembers();
   }
   async function sendRoomChat() {
@@ -574,6 +597,7 @@ export async function renderPlay(view, param, query) {
   // ── Actions ───────────────────────────────────────────────────────────
   function doToken(token, opts = {}) {
     if (finished || disposed) return false;
+    if (blockIfRoomWaiting()) return false;
     let moves;
     try { moves = engine.parseToken(token); } catch (e) {
       toast(t('toast.error'), e.message || String(e), 'error');
@@ -603,6 +627,7 @@ export async function renderPlay(view, param, query) {
     } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
   }
   async function doMacro(tokens) {
+    if (blockIfRoomWaiting()) return;
     for (const tok of tokens) {
       if (finished || disposed) break;
       doToken(tok, { ms: animMs(false) });
@@ -623,6 +648,7 @@ export async function renderPlay(view, param, query) {
 
   function undo() {
     if (finished || mode === 'replay' || !history.length) return;
+    if (blockIfRoomWaiting()) return;
     redoStack.push(history.pop());
     state = rebuildState();
     renderer.setState(state);
@@ -633,6 +659,7 @@ export async function renderPlay(view, param, query) {
 
   function redo() {
     if (finished || mode === 'replay' || !redoStack.length) return;
+    if (blockIfRoomWaiting()) return;
     const item = redoStack.pop();
     let moves;
     try { moves = engine.parseToken(item.token); } catch { return; }
@@ -669,7 +696,7 @@ export async function renderPlay(view, param, query) {
       session = res.session;
       scramble = session.scramble || [];
       sessionDone = false;
-      if (res.room) { latestRoom = res.room; room = res.room; }
+      if (res.room) { updateRoom(res.room); room = res.room; }
       resetLocal();
       renderRoomLive();
       toast(t('play.scramble'), scramble.length + ' ' + t('common.moves'), 'info', 2200);
@@ -687,7 +714,7 @@ export async function renderPlay(view, param, query) {
     if (!room) return;
     try {
       const res = await api.post('/rooms/' + room.id + '/rematch');
-      latestRoom = res.room;
+      updateRoom(res.room);
       lastRound = res.room.round || 0;
       await newSession();
       toast('Rematch dimulai', 'Scramble baru siap — semoga beruntung!', 'success');
@@ -696,6 +723,7 @@ export async function renderPlay(view, param, query) {
 
   async function useSolver() {
     if (finished || mode === 'replay' || !session) return;
+    if (blockIfRoomWaiting()) return;
     const btn = solverBtn;
     btn.disabled = true;
     toast(t('play.solving'), '', 'info', 2200);
@@ -754,7 +782,7 @@ export async function renderPlay(view, param, query) {
         try {
           const rr = await api.get('/rooms');
           const cur = (rr.rooms || []).find((x) => x.id === room.id);
-          if (cur) { latestRoom = cur; renderRoomLive(); }
+          if (cur) { updateRoom(cur); renderRoomLive(); }
         } catch { /* ignore */ }
       }
       showResult(res, timeMs);
@@ -978,11 +1006,13 @@ export async function renderPlay(view, param, query) {
   if (mode === 'room' && room) {
     offRoom = app.on('room', (r) => {
       if (!r || !room || r.id !== room.id) return;
-      latestRoom = r;
+      const prevStatus = latestRoom?.status;
+      updateRoom(r);
       if ((r.round || 0) !== lastRound) {
         lastRound = r.round || 0;
-        if (finished) newSession();
+        newSession();
       }
+      if (r.status === 'racing' && prevStatus !== 'racing') resetLocal();
       renderRoomLive();
     });
     offRoomChat = app.on('room_chat', (ev) => {
