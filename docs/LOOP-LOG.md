@@ -1,0 +1,11 @@
+# RUBHYSANT loop log
+
+One line per cycle: consumer/head-of-dev request → developer result → proof.
+Newest entries first.
+
+| Date | Role | Request | Shipped | Proof |
+| --- | --- | --- | --- | --- |
+| 2026-12-28 | Head of dev | Make the feedback webhook reliable when the endpoint is briefly down | HTTP status check + 3 attempts with backoff in deliver_feedback_webhook (b6cffbf) | cargo test -p rubhysant-server (2 passed); local endpoint returning 500, 500, 200 received 3 requests |
+| 2026-12-28 | Consumer | Show the history of status, priority and owner-note changes on each feedback item | FeedbackEvent history in model/API + timeline in board card and manage modal (3ee4fb2) | cargo test -p rubhysant-server; headless Chromium E2E: 2 history entries, planned note visible, zero console/page errors |
+| 2026-12-28 | Head of dev | Make feedback issue creation safe to run repeatedly | Idempotent --create-issues via existing issue body Feedback id (8709a68) | node --check; fake gh test: existing issue skipped, new issue created |
+| 2026-12-28 | Consumer | Keep the universe alive on instabox and make the loop durable | Persistent server with data/, SHA-256 CI checkout, broken-pipe-safe CLI, docs/LOOP.md | CI green on Ubuntu/Windows/macOS (52291394716); restart persistence test found the feedback item after restart |

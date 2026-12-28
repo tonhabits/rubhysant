@@ -241,6 +241,8 @@ The JS engine and the WASM core must reproduce the exact FNV-1a state hash, cycl
 - [docs/WHY-RUST.md](docs/WHY-RUST.md) — why the platform is 100% Rust (and why not Blood).
 - [docs/PLAYING.md](docs/PLAYING.md) — controls, shortcuts, settings, multiplayer, feedback, notation cheat sheet, solver etiquette, progression.
 - [docs/FEEDBACK.md](docs/FEEDBACK.md) — the community feedback → owner inbox → development loop.
+- [docs/LOOP.md](docs/LOOP.md) — the perpetual consumer ↔ developer loop protocol, automation contract and instabox runbook.
+- [docs/LOOP-LOG.md](docs/LOOP-LOG.md) — shipped loop cycles with commits and verification.
 
 ---
 
