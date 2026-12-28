@@ -15,7 +15,7 @@ export const app = {
   chat: [],
   rooms: [],
   online: { count: 0, real: 0, archivists: 0, explorers: [] },
-  listeners: { chat: new Set(), rooms: new Set(), room: new Set(), presence: new Set(), activity: new Set() },
+  listeners: { chat: new Set(), rooms: new Set(), room: new Set(), room_chat: new Set(), feedback: new Set(), presence: new Set(), activity: new Set() },
   on(evt, fn) {
     const set = this.listeners[evt];
     if (!set) return () => {};

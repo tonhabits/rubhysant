@@ -5,6 +5,7 @@ members = [
     "crates/rubhysant-server",
     "crates/rubhysant-desktop",
     "crates/rubhysant-cli",
+    "crates/rubhysant-wasm",
 ]
 
 [workspace.package]

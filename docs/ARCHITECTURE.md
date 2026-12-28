@@ -1,6 +1,6 @@
 # RUBHYSANT Architecture
 
-RUBHYSANT is a Cargo workspace of four crates around one simulation core. The server, CLI, desktop shell and browser client all speak the same puzzle model; the server is always the authority.
+RUBHYSANT is a Cargo workspace of five crates around one simulation core. The server, CLI, desktop shell and browser client all speak the same puzzle model; the server is always the authority.
 
 ```mermaid
 flowchart TB
@@ -34,6 +34,10 @@ flowchart TB
     Rng["rng.rs"]
   end
 
+  subgraph Wasm["rubhysant-wasm"]
+    Bridge["raw C ABI bridge → web/assets/rubhysant_core.wasm"]
+  end
+
   subgraph Bin["rubhysant-cli"]
     Cli["main.rs"]
     Desk["rubhysant-desktop (tao + wry)"]
@@ -46,6 +50,8 @@ flowchart TB
   Cli --> Core
   Cli --> Desk
   Desk --> Browser
+  Bridge --> Core
+  Browser -. "WebAssembly fast path" .-> Bridge
 ```
 
 ## 1. `rubhysant-core`
@@ -61,6 +67,8 @@ The simulation heart. No I/O, no async, no globals — pure deterministic comput
 | `group.rs` | Cycle decomposition, order (LCM capped at 10¹⁸), parity, max cycle. |
 | `catalog.rs` | 34 `PuzzleDef`s across 5 acts, 34 `Trial`s with prerequisites and rewards, 18 `AchievementDef`s, `acts()`. |
 | `rng.rs` | SplitMix64-style deterministic RNG and `seed_from(&[&str])` FNV-based seed derivation. |
+
+The `solver` Cargo feature (default on) gates the heavy two-phase solver so the WASM build stays small; `catalog.rs` caches the catalog, trials, achievements and acts in `OnceLock` for zero-allocation lookups.
 
 ### Sticker model
 
@@ -85,8 +93,9 @@ Axum 0.8 server with an in-memory `UniverseState` behind a `Mutex`, persisted at
 - `runs` — every accepted run (user, puzzle, mode, time, moves, assisted, scramble, solution, stars).
 - `market` — Bazaar items (skins, skylines, soundscapes, packs, templates) with ratings and downloads.
 - `posts`, `crews`, `expeditions`, `blueprints`, `events`, `rooms`, `chat`, `season`, `counter`.
+- `feedback`, `owner_id` — community feedback items and the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
 
-`AppState::new(data_dir, seed_if_empty)` loads `universe.json` when present, otherwise seeds a living universe (`seed.rs`): 12 Archivists, 24 market items, 12 posts, 5 crews, 3 events, 6 expeditions, a season with tiers, seeded runs for every puzzle, chat history and a daily room. Writes go to `universe.json.tmp` then rename.
+`AppState::new(data_dir, seed_if_empty)` loads `universe.json` when present, otherwise seeds a living universe (`seed.rs`): 12 Archivists, 24 market items, 12 posts, 5 crews, 3 events, 6 expeditions, a season with tiers, seeded runs for every puzzle, chat history and a daily room. Writes are debounced: mutations mark the state dirty and a background saver flushes to `universe.json.tmp` then renames (and `Drop` flushes on shutdown). The server caches the catalog JSON, solver results and serves static assets with ETag/304 + cache headers.
 
 ### Request flow: one run
 
@@ -126,16 +135,20 @@ The solver endpoint `POST /api/sessions/{id}/solve` replays the current moves, c
 | `expedition` | expedition seed | `15 + 3·difficulty` XP, `8 + 2·difficulty` credits | Increments expedition plays/completions. |
 | `room` | room seed | `20 + 4·difficulty` XP, `10 + 3·difficulty` credits | Marks room member finished; broadcasts room. |
 
+### Feedback flow
+
+`POST /api/feedback` stores a `Feedback` item in `UniverseState.feedback`, notifies every owner account, broadcasts a `feedback` WebSocket frame, and (when `RUBHYSANT_FEEDBACK_WEBHOOK` is set) POSTs a JSON payload to Discord/Slack/ntfy/generic endpoints. The owner triages via `PATCH /api/feedback/{id}` (status, priority, owner note, seen); status changes notify the submitter. `GET /api/feedback` serves the public board with votes and filters; `GET /api/feedback/inbox` is owner-only. Every view includes a prefilled GitHub issue URL built from `.github/ISSUE_TEMPLATE/`.
+
 ### WebSocket (`/ws?token=`)
 
-- On connect: sends `hello` with `server_time`, `rooms` summary, last 30 `chat` messages and `you`.
-- Broadcasts: `presence` (online counts + explorers), `chat` (new message), `rooms` (room summaries), `room` (full room view), `activity` (universe feed).
+- On connect: sends `hello` with `server_time`, full `rooms` payloads, last 30 `chat` messages and `you`.
+- Broadcasts: `presence` (online counts + explorers), `chat` (new message), `rooms` (full room payloads), `room` (full room view), `room_chat` (room chat message), `feedback` (board/inbox update), `activity` (universe feed).
 - Incoming: `{type:"chat", body}` (auth required, 500 chars max), `{type:"ping"}`, `{type:"rooms"}`.
 - Presence is refreshed every 30 s; a user counts as online if seen within 180 s.
 
 ### Static web client
 
-`serve_web` serves files from `RUBHYSANT_WEB_DIR` when set (useful for development), otherwise from the embedded `web/` directory compiled with `include_dir!`. Unknown extension-less paths fall back to `index.html` (SPA routing via hash is client-side). Assets under `assets/` are cached for a day; HTML/CSS/JS are `no-cache`.
+`serve_web` serves files from `RUBHYSANT_WEB_DIR` when set (useful for development), otherwise from the embedded `web/` directory compiled with `include_dir!`. Unknown extension-less paths fall back to `index.html` (SPA routing via hash is client-side). Responses carry ETag/304 validation and cache headers: assets under `assets/` (including `rubhysant_core.wasm`) are cached for a day; HTML/CSS/JS are `no-cache`.
 
 ### Security
 
@@ -161,7 +174,9 @@ One binary, `rubhysant`:
 | `scramble` | Prints a deterministic scramble with canonical tokens and friendly labels. |
 | `solve` | Scrambles (or applies `--moves`) and solves with the built-in solver, verifying the result. |
 | `bench` | Measures scramble, move application and metrics per puzzle. |
-| `export-fixtures` | Writes deterministic fixtures (scramble, state hash, metrics, solution) for the JS engine cross-check. |
+| `export-fixtures` | Writes deterministic fixtures (scramble, state hash, metrics, solution) for the JS + WASM engine cross-check. |
+
+The `desktop` feature is enabled by default; build with `--no-default-features` for a headless server/CLI on Linux without webkit2gtk.
 
 ## 5. Web client
 
@@ -170,8 +185,11 @@ One binary, `rubhysant`:
 - `main.js` — auth gate (login / register / guest) with a live tesseract demo, app shell chrome, hash router, WebSocket wiring, command palette (`Ctrl+K`), notifications, theme application.
 - `store.js` — shared `app` state, event emitter, catalog helpers, equipped item payloads.
 - `api.js` — fetch wrapper with bearer token and `ApiError`; reconnecting WebSocket client.
-- `engine.js` — line-for-line mirror of the Rust engine (permutations, notation parsing, metrics, FNV-1a state hash).
-- `renderer.js` — WebGL2 renderer: quads / billboards / surface modes, lens planes, orbit + zoom, animated moves, skeleton edges, core cube.
+- `wasm.js` — loads `assets/rubhysant_core.wasm` (raw C ABI) and exposes `initWasm()`, `setWasm()`, `wasm()`.
+- `engine.js` — line-for-line mirror of the Rust engine (permutations, notation parsing, metrics, FNV-1a state hash) with WASM fast paths for `applyMove`, `applyToken`, `metrics`, `stateHash`, `isSolved` and `scramble`, plus token/permutation caches and automatic JS fallback.
+- `settings.js` / `settings-ui.js` — persistent physics/visual/control/audio settings, colorblind palette, settings modal and shortcuts overlay.
+- `renderer.js` — WebGL2 renderer: quads / billboards / surface modes, lens planes, orbit + zoom, multi-move animation with easing and inertia, drag-to-turn 3D faces, adaptive DPR, colorblind palette, skeleton edges, core cube.
+- `pages/feedback.js` — Masukan board, my submissions, owner inbox, send/manage modals, voting, markdown copy and GitHub issue links.
 - `ui.js` — DOM helpers (`h`, `icon`, `toast`, `openModal`, `confirmDialog`), formatters, procedural sigils, cosmos starfield.
 - `audio.js` — procedural WebAudio soundscape (no audio files).
 - `i18n.js` — Indonesian / English dictionary and `L(obj, field)` localization.
@@ -182,12 +200,13 @@ One binary, `rubhysant`:
 1. **Geometry** — for each sticker, compute its D-dimensional center and tangent directions; quads mode builds `(D−1)(D−2)/2 · 2^(D−3)` quads per sticker (6 for 4D, 24 for 5D, 80 for 6D); billboards mode stores centers + cubie skeleton edges.
 2. **Lens rotation** — rotate coordinate pairs `(i, j)` by lens angles (e.g. `XW`, `YW`, `ZW` for 4D; plus `XV`, `YV` for 5D+). Dragging with right mouse / Shift adjusts lens planes; sliders expose them directly.
 3. **Iterative perspective** — for `k = D−1 … 3`: `scale = f / max(dist − p[k], 0.25)`, multiply lower coordinates by `scale`.
-4. **Camera** — orbit camera (yaw/pitch/distance) and 42° perspective matrix; animated moves rotate the affected layer's vertices around the move plane while interpolating sticker colors from the previous state.
-5. **Shading** — face normal from projected quad, half-Lambert style shading, rounded-rectangle sticker mask in the fragment shader, soft point sprites for billboards, translucent skeleton lines.
+4. **Camera** — orbit camera (yaw/pitch/distance) and 42° perspective matrix; animated moves rotate the affected layer's vertices around the move plane while interpolating sticker colors from the previous state. Multi-move sequences animate in order with configurable easing/inertia; drag-to-turn picks a 3D face and commits a turn on release.
+5. **Shading** — face normal from projected quad, half-Lambert style shading, rounded-rectangle sticker mask in the fragment shader, soft point sprites for billboards, translucent skeleton lines. Settings control render scale/DPR, glow, trails, reduced motion and the colorblind-safe palette.
 
 ## 6. Persistence & operations
 
-- Single file `data/universe.json`; atomic temp-file + rename on every write.
-- Runs are capped at 6000 (oldest dropped); chat at 120 messages; notifications at 40 per user; sessions pruned after 24 h once completed.
+- Single file `data/universe.json`; debounced background saves with atomic temp-file + rename, plus a final flush on shutdown.
+- Runs are capped at 6000 (oldest dropped); chat at 120 messages; room chat at 60 per room; feedback at 2000 items; notifications at 40 per user; sessions pruned after 24 h once completed.
+- Optional `RUBHYSANT_FEEDBACK_WEBHOOK` delivers new feedback to Discord/Slack/ntfy/generic endpoints; `RUBHYSANT_OWNER` pins the owner username.
 - The server binds `127.0.0.1` by default. For LAN play, pass `--addr 0.0.0.0:8787` explicitly.
 - No external database, cache, CDN or font network calls: fonts are bundled WOFF2, audio is synthesized, sigils and starfield are procedural.

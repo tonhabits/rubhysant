@@ -97,7 +97,13 @@ fn main() {
     let cli = Cli::parse();
     let code = match cli.cmd {
         Cmd::Serve { addr, data_dir, no_seed, web_dir } => cmd_serve(addr, data_dir, no_seed, web_dir),
+        #[cfg(feature = "desktop")]
         Cmd::Desktop { addr, data_dir, no_seed } => cmd_desktop(addr, data_dir, no_seed),
+        #[cfg(not(feature = "desktop"))]
+        Cmd::Desktop { .. } => {
+            eprintln!("Desktop shell tidak dibangun pada biner ini (fitur 'desktop' nonaktif).");
+            1
+        }
         Cmd::Catalog { json } => cmd_catalog(json),
         Cmd::Scramble { puzzle, len, seed } => cmd_scramble(&puzzle, len, seed),
         Cmd::Solve { puzzle, seed, len, moves } => cmd_solve(&puzzle, seed, len, moves),
@@ -147,6 +153,7 @@ fn free_addr(preferred: &str) -> String {
     }
 }
 
+#[cfg(feature = "desktop")]
 fn cmd_desktop(addr: String, data_dir: PathBuf, no_seed: bool) -> i32 {
     let addr = free_addr(&addr);
     let url = format!("http://{}", addr);

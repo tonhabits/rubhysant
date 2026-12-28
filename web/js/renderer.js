@@ -3,8 +3,14 @@
 // 3D, then through an orbit camera. Supports 2D surfaces (plane / torus /
 // Klein bottle), 3D cubes, 4D–6D solid hypercube stickers and 7D–10D
 // billboard + skeleton mode.
+//
+// Performance notes: all per-frame buffers, matrices and scratch vectors are
+// preallocated; geometry (including 4D+ skeleton edges) is built once per
+// puzzle; GPU buffers are reused with bufferSubData; projection parameters
+// are cached; adaptive DPR keeps frame time smooth on weaker GPUs.
 
 import { PuzzleEngine, axisLetter } from './engine.js';
+import { COLORBLIND_PALETTE } from './settings.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,7 +31,6 @@ layout(location=3) in float aShade;
 layout(location=4) in float aMode;
 uniform mat4 uMvp;
 uniform float uPointScale;
-uniform float uAlpha;
 out vec3 vColor; out vec2 vUv; out float vShade; out float vMode;
 void main() {
   gl_Position = uMvp * vec4(aPos, 1.0);
@@ -66,40 +71,37 @@ void main() {
   }
 }`;
 
-function mat4Perspective(fov, aspect, near, far) {
+function mat4Perspective(out, fov, aspect, near, far) {
   const f = 1 / Math.tan(fov / 2);
   const nf = 1 / (near - far);
-  return new Float32Array([
-    f / aspect, 0, 0, 0,
-    0, f, 0, 0,
-    0, 0, (far + near) * nf, -1,
-    0, 0, 2 * far * near * nf, 0,
-  ]);
+  out[0] = f / aspect; out[1] = 0; out[2] = 0; out[3] = 0;
+  out[4] = 0; out[5] = f; out[6] = 0; out[7] = 0;
+  out[8] = 0; out[9] = 0; out[10] = (far + near) * nf; out[11] = -1;
+  out[12] = 0; out[13] = 0; out[14] = 2 * far * near * nf; out[15] = 0;
+  return out;
 }
-function mat4LookAt(eye, target, up) {
+function mat4LookAt(out, eye, target, up) {
   let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
   let zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
   let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
   let xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xy /= xl; xz /= xl;
   const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
-  return new Float32Array([
-    xx, yx, zx, 0,
-    xy, yy, zy, 0,
-    xz, yz, zz, 0,
-    -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
-    -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
-    -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
-    1,
-  ]);
+  out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+  out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+  out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+  out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+  out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+  out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+  out[15] = 1;
+  return out;
 }
-function mat4Mul(a, b) {
-  const o = new Float32Array(16);
+function mat4Mul(out, a, b) {
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
     let s = 0;
     for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
-    o[c * 4 + r] = s;
+    out[c * 4 + r] = s;
   }
-  return o;
+  return out;
 }
 
 export class NdimRenderer {
@@ -116,7 +118,8 @@ export class NdimRenderer {
     this.geo = null;
     this.anim = null;
     this.lens = {};
-    this.yaw = 0.62; this.pitch = 0.3; this.camDist = 5.6;
+    this.yaw = 0.62; this.pitch = 0.3; this.roll = 0; this.camDist = 5.6;
+    this.velYaw = 0; this.velPitch = 0;
     this.autoRotate = opts.autoRotate ?? true;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.drag = null;
@@ -125,6 +128,29 @@ export class NdimRenderer {
     this.fps = 60;
     this._frame = 0;
     this._onFrame = opts.onFrame || null;
+    this._autoScale = 1;
+    this._fpsAvg = 60;
+    this._fpsCheck = 0;
+    this.animMs = 150; this.easing = 'cubic'; this.inertia = 0.9; this.sensitivity = 1;
+    this.autoRotateSpeed = 1; this.dragTurn = true; this.quality = 'auto'; this.dprCap = 2;
+    this.fov = 42; this.wireframe = true; this.alpha4d = 0.66; this.colorblind = false;
+    this.reducedMotion = false; this.wheelZoom = true; this.invertDrag = false;
+    this._projM = new Float32Array(16);
+    this._viewM = new Float32Array(16);
+    this._mvp = new Float32Array(16);
+    this._lastMvp = new Float32Array(16);
+    this._eye = [0, 0, 0];
+    this._up = [0, 1, 0];
+    this._tmp = new Float64Array(12);
+    this._vtx = new Float64Array(12);
+    this._q0 = new Float64Array(3); this._q1 = new Float64Array(3);
+    this._q2 = new Float64Array(3); this._q3 = new Float64Array(3);
+    this._pp = { dist: 3.1, f: 1.9, norm: 1 };
+    this._planes = [];
+    this._angles = [];
+    this._light = [0.42, 0.78, 0.62];
+    const ll = Math.hypot(...this._light);
+    this._light[0] /= ll; this._light[1] /= ll; this._light[2] /= ll;
     if (!this.ok) return;
     this._initGL();
     this._bind();
@@ -164,7 +190,7 @@ export class NdimRenderer {
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 32);
       gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 36);
       gl.bindVertexArray(null);
-      return { vao, buf };
+      return { vao, buf, cap: 0 };
     };
     this.tri = mk(); this.line = mk(); this.point = mk();
     gl.enable(gl.DEPTH_TEST);
@@ -179,35 +205,104 @@ export class NdimRenderer {
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture?.(e.pointerId);
-      this.drag = { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey, id: e.pointerId };
+      this.velYaw = 0; this.velPitch = 0;
+      const drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, shift: e.shiftKey, id: e.pointerId, t: performance.now(), mode: 'orbit', hit: null };
+      if (this.dragTurn && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.altKey && this.engine?.family === 'hypercube' && this.engine.dim === 3) {
+        const hit = this._pickSticker(e);
+        if (hit) { drag.mode = 'face'; drag.hit = hit; }
+      }
+      this.drag = drag;
     });
     c.addEventListener('pointermove', (e) => {
-      if (!this.drag || this.drag.id !== e.pointerId) return;
-      const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
-      this.drag.x = e.clientX; this.drag.y = e.clientY;
+      const drag = this.drag;
+      if (!drag || drag.id !== e.pointerId) return;
+      if (drag.mode === 'done') return;
+      if (drag.mode === 'face') {
+        const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+        if (Math.hypot(dx, dy) < 9) return;
+        const mv = this._faceTurn(drag.hit, dx, dy);
+        if (mv) {
+          drag.mode = 'done';
+          this.opts.onFaceTurn?.(mv);
+          return;
+        }
+        drag.mode = 'orbit';
+        drag.x = e.clientX; drag.y = e.clientY; drag.t = performance.now();
+        return;
+      }
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX; drag.y = e.clientY;
+      const now = performance.now();
+      const dt = Math.max(4, now - drag.t) / 1000;
+      drag.t = now;
       const D = this.engine?.dim ?? 3;
-      const extra = this.drag.button === 2 || this.drag.shift;
+      const extra = drag.button === 2 || drag.shift;
       if (extra && D >= 4) {
         this._lensTouched = true;
         const k0 = `${0},${D - 1}`, k1 = `${1},${D - 1}`;
-        this.lens[k0] = (this.lens[k0] || 0) + dx * 0.0085;
-        this.lens[k1] = (this.lens[k1] || 0) + dy * 0.0085;
+        this.lens[k0] = (this.lens[k0] || 0) + dx * 0.0085 * this.sensitivity;
+        this.lens[k1] = (this.lens[k1] || 0) + dy * 0.0085 * this.sensitivity;
         this._emitLens();
       } else {
-        this.yaw -= dx * 0.0075;
-        this.pitch = clamp(this.pitch + dy * 0.0075, -1.45, 1.45);
+        const k = 0.0075 * this.sensitivity * (this.invertDrag ? -1 : 1);
+        const dYaw = -dx * k;
+        const dPitch = dy * k;
+        this.yaw += dYaw;
+        this.pitch = clamp(this.pitch + dPitch, -1.45, 1.45);
+        this.velYaw = clamp(0.65 * this.velYaw + 0.35 * (dYaw / dt), -9, 9);
+        this.velPitch = clamp(0.65 * this.velPitch + 0.35 * (dPitch / dt), -9, 9);
       }
     });
-    const end = (e) => { if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
+    const end = (e) => {
+      if (!this.drag || this.drag.id !== e.pointerId) return;
+      if (this.drag.mode !== 'orbit' || this.inertia <= 0.01) { this.velYaw = 0; this.velPitch = 0; }
+      this.drag = null;
+    };
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
     c.addEventListener('wheel', (e) => {
+      if (!this.wheelZoom) return;
       e.preventDefault();
       this.camDist = clamp(this.camDist * (1 + e.deltaY * 0.0011), 2.4, 16);
     }, { passive: false });
   }
 
   _emitLens() { this.opts.onLens?.(this.lens); }
+
+  applySettings(s) {
+    if (!s) return;
+    const p = s.physics || {}, v = s.visuals || {}, c = s.controls || {};
+    this.animMs = clamp(Number(p.animMs ?? 150), 0, 1000);
+    this.easing = p.easing || 'cubic';
+    this.inertia = clamp(Number(p.inertia ?? 0.9), 0, 0.98);
+    this.sensitivity = clamp(Number(p.sensitivity ?? 1), 0.2, 3);
+    this.autoRotateSpeed = clamp(Number(p.autoRotateSpeed ?? 1), 0, 4);
+    this.dragTurn = p.dragTurn !== false;
+    this.quality = v.quality || 'auto';
+    this.dprCap = clamp(Number(v.dprCap ?? 2), 1, 3);
+    this.fov = clamp(Number(v.fov ?? 42), 25, 80);
+    this.wireframe = v.wireframe !== false;
+    this.alpha4d = clamp(Number(v.alpha4d ?? 0.66), 0.1, 1);
+    this.colorblind = !!v.colorblind;
+    this.reducedMotion = !!v.reducedMotion;
+    this.wheelZoom = c.wheelZoom !== false;
+    this.invertDrag = !!c.invertDrag;
+    if (this.reducedMotion) this.autoRotate = false;
+    const target = this._targetDpr();
+    if (this.ok && Math.abs(target - this.dpr) > 0.01) {
+      this.dpr = target;
+      this.resize();
+    }
+    if (this.engine) this._buildColors();
+  }
+
+  _targetDpr() {
+    const base = Math.min(window.devicePixelRatio || 1, this.dprCap);
+    if (this.quality === 'performance') return Math.min(base, 1);
+    if (this.quality === 'balanced') return Math.min(base, 1.25);
+    if (this.quality === 'high') return base;
+    return Math.max(0.6, base * this._autoScale);
+  }
 
   resize() {
     if (!this.ok) return;
@@ -231,6 +326,7 @@ export class NdimRenderer {
 
   setPuzzle(def, palette, skinColors = null) {
     if (!this.ok) return;
+    try { this.engine?.dispose?.(); } catch { /* ignore */ }
     const engine = new PuzzleEngine(def);
     this.engine = engine;
     this.palette = palette || [];
@@ -238,6 +334,8 @@ export class NdimRenderer {
     this.state = engine.solvedState();
     this.anim = null;
     this.lens = {};
+    this.roll = 0;
+    this.velYaw = 0; this.velPitch = 0;
     const D = engine.dim;
     this._lensTouched = false;
     if (D >= 4) {
@@ -253,6 +351,7 @@ export class NdimRenderer {
     } else {
       this.yaw = 0.5; this.pitch = 0.28; this.camDist = 6.8 + (D - 4) * 0.3;
     }
+    this._pp = this._projParams();
     this._buildGeometry(def);
     this._buildColors();
     this._emitLens();
@@ -265,7 +364,8 @@ export class NdimRenderer {
 
   _buildColors() {
     const e = this.engine;
-    const arr = this.skinColors?.length ? this.skinColors : this.palette;
+    if (!e) return;
+    const arr = this.colorblind ? COLORBLIND_PALETTE : (this.skinColors?.length ? this.skinColors : this.palette);
     const rgb = arr.map(hexToRgb);
     const out = new Float32Array(e.stickerCount * 3);
     for (let h = 0; h < e.stickerCount; h++) {
@@ -290,6 +390,29 @@ export class NdimRenderer {
     return c;
   }
 
+  _buildEdges(e) {
+    const D = e.dim;
+    const dims = e.dims;
+    const total = dims.reduce((a, b) => a * b, 1);
+    let edgeCount = 0;
+    for (let idx = 0; idx < total; idx++) {
+      const p = new Array(D); let rem = idx;
+      for (let j = 0; j < D; j++) { p[j] = rem % dims[j]; rem = Math.floor(rem / dims[j]); }
+      for (let a = 0; a < D; a++) if (p[a] + 1 < dims[a]) edgeCount++;
+    }
+    const arr = new Float32Array(edgeCount * 2 * D);
+    let o = 0;
+    for (let idx = 0; idx < total; idx++) {
+      const p = new Array(D); let rem = idx;
+      for (let j = 0; j < D; j++) { p[j] = rem % dims[j]; rem = Math.floor(rem / dims[j]); }
+      for (let a = 0; a < D; a++) if (p[a] + 1 < dims[a]) {
+        for (let j = 0; j < D; j++) arr[o++] = this._cellCenter(p[j], dims[j]);
+        for (let j = 0; j < D; j++) arr[o++] = this._cellCenter(p[j] + (j === a ? 1 : 0), dims[j]);
+      }
+    }
+    return { edges: arr, edgeCount };
+  }
+
   _buildGeometry(def) {
     const e = this.engine;
     const D = e.dim;
@@ -312,31 +435,13 @@ export class NdimRenderer {
     if (renderMode === 'billboards') {
       const centers = new Float32Array(e.stickerCount * D);
       for (let i = 0; i < e.stickerCount; i++) centers.set(this._stickerCenter(e, i), i * D);
-      // cubie grid skeleton edges
-      const edges = [];
-      const dims = e.dims;
-      const total = dims.reduce((a, b) => a * b, 1);
-      for (let idx = 0; idx < total; idx++) {
-        const p = new Array(D); let rem = idx;
-        for (let j = 0; j < D; j++) { p[j] = rem % dims[j]; rem = Math.floor(rem / dims[j]); }
-        for (let a = 0; a < D; a++) {
-          if (p[a] + 1 < dims[a]) {
-            const q = p.slice(); q[a] += 1;
-            const c1 = p.map((v, j) => this._cellCenter(v, dims[j]));
-            const c2 = q.map((v, j) => this._cellCenter(v, dims[j]));
-            edges.push(c1, c2);
-          }
-        }
-      }
-      const edgeArr = new Float32Array(edges.length * D);
-      edges.forEach((pt, i) => edgeArr.set(pt, i * D));
-      this.geo = { mode: 'billboards', centers, edges: edgeArr, edgeCount: edges.length / 2 };
+      const { edges, edgeCount } = this._buildEdges(e);
+      this.geo = { mode: 'billboards', centers, edges, edgeCount };
       this.triBuf = new Float32Array(8 * 10);
-      this.lineBuf = new Float32Array(Math.max(1, edges.length * 2) * 10);
+      this.lineBuf = new Float32Array(Math.max(1, edgeCount * 2) * 10);
       this.pointBuf = new Float32Array(e.stickerCount * 10);
       return;
     }
-    // quads mode (D = 3..6, hypercube/cuboid/torus)
     const qps = this._quadsPerSticker(D);
     const quadCount = e.stickerCount * qps;
     const verts = new Float32Array(quadCount * 4 * D);
@@ -368,20 +473,14 @@ export class NdimRenderer {
         }
       }
     }
-    this.geo = { mode: 'quads', qps, quadCount, verts, faceIds };
+    let edges = null, edgeCount = 0;
+    if (D >= 4) {
+      const built = this._buildEdges(e);
+      edges = built.edges; edgeCount = built.edgeCount;
+    }
+    this.geo = { mode: 'quads', qps, quadCount, verts, faceIds, edges, edgeCount };
     const coreQuads = D === 3 && e.family === 'hypercube' ? 6 : 0;
     this.triBuf = new Float32Array((quadCount * 6 + coreQuads * 6) * 10);
-    // skeleton edges for D>=4
-    let edgeCount = 0;
-    if (D >= 4) {
-      const total = e.dims.reduce((a, b) => a * b, 1);
-      for (let idx = 0; idx < total; idx++) {
-        const p = new Array(D); let rem = idx;
-        for (let j = 0; j < D; j++) { p[j] = rem % e.dims[j]; rem = Math.floor(rem / e.dims[j]); }
-        for (let a = 0; a < D; a++) if (p[a] + 1 < e.dims[a]) edgeCount++;
-      }
-    }
-    this.geo.edgeCount = edgeCount;
     this.lineBuf = new Float32Array(Math.max(1, edgeCount * 2) * 10);
     this.pointBuf = new Float32Array(8 * 10);
   }
@@ -404,7 +503,6 @@ export class NdimRenderer {
       const rr = R + r * Math.cos(v);
       return [rr * Math.cos(u), rr * Math.sin(u), r * Math.sin(v)];
     }
-    // Klein bottle figure-8 immersion
     const u = (TAU * gy) / N, v = (TAU * gx) / N;
     const a = 1.22;
     const rr = a + Math.cos(u / 2) * Math.sin(v) - Math.sin(u / 2) * Math.sin(2 * v);
@@ -417,13 +515,45 @@ export class NdimRenderer {
     this.anim = null;
   }
 
-  animateMove(move, prevState, newState, duration = 170) {
+  animateMove(moveOrMoves, prevState, newState, duration = null) {
     const e = this.engine;
-    const perm = e.permutation(move);
-    const inv = new Uint32Array(perm.length);
-    for (let i = 0; i < perm.length; i++) inv[perm[i]] = i;
-    this.anim = { move, start: performance.now(), duration, inv, prevState, newState };
+    if (!e) return;
+    const moves = Array.isArray(moveOrMoves) ? moveOrMoves : [moveOrMoves];
+    const dur = duration ?? (this.reducedMotion ? 0 : this.animMs);
+    if (!moves.length || dur <= 0) {
+      this.anim = null;
+      this.state = newState;
+      return;
+    }
+    const states = [prevState];
+    let s = prevState;
+    for (let k = 0; k < moves.length; k++) {
+      if (k === moves.length - 1) { states.push(newState); break; }
+      s = e.applyMove(s, moves[k]);
+      states.push(s);
+    }
+    const invs = moves.map((mv) => {
+      const perm = e.permutation(mv);
+      const inv = new Uint32Array(perm.length);
+      for (let i = 0; i < perm.length; i++) inv[perm[i]] = i;
+      return inv;
+    });
+    this.anim = { moves, states, invs, start: performance.now(), duration: dur };
     this.state = newState;
+  }
+
+  _ease(t) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    switch (this.easing) {
+      case 'linear': return t;
+      case 'quint': return 1 - Math.pow(1 - t, 5);
+      case 'back': {
+        const c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      default: return 1 - Math.pow(1 - t, 3);
+    }
   }
 
   _projParams() {
@@ -437,7 +567,7 @@ export class NdimRenderer {
 
   _project(v, planes, angles, out) {
     const D = this.engine.dim;
-    const p = this._tmp || (this._tmp = new Float64Array(12));
+    const p = this._tmp;
     for (let j = 0; j < D; j++) p[j] = v[j];
     for (let k = 0; k < planes.length; k++) {
       const [i, j] = planes[k];
@@ -447,7 +577,7 @@ export class NdimRenderer {
       p[i] = xi * c - xj * s;
       p[j] = xi * s + xj * c;
     }
-    const { dist, f, norm } = this._projParams();
+    const { dist, f, norm } = this._pp;
     for (let k = D - 1; k >= 3; k--) {
       const denom = Math.max(dist - p[k], 0.25);
       const sc = f / denom;
@@ -457,30 +587,135 @@ export class NdimRenderer {
     return out;
   }
 
+  rotateView(axis, dir = 1) {
+    if (axis === 0) this.pitch = clamp(this.pitch + dir * 0.35, -1.45, 1.45);
+    else if (axis === 1) this.yaw += dir * 0.35;
+    else this.roll += dir * 0.35;
+  }
+
+  zoom(factor) {
+    this.camDist = clamp(this.camDist * factor, 2.4, 16);
+  }
+
+  _pickSticker(e) {
+    const eng = this.engine;
+    if (!eng || eng.family !== 'hypercube' || eng.dim !== 3) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const px = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const py = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    const mvp = this._lastMvp;
+    const eye = this._eye;
+    const out = this._pickTmp || (this._pickTmp = new Float64Array(3));
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < eng.stickerCount; i++) {
+      const a = eng.axis[i], sd = eng.side[i];
+      const nx = a === 0 ? (sd === 1 ? 1 : -1) : 0;
+      const ny = a === 1 ? (sd === 1 ? 1 : -1) : 0;
+      const nz = a === 2 ? (sd === 1 ? 1 : -1) : 0;
+      if (nx * eye[0] + ny * eye[1] + nz * eye[2] <= 0.02) continue;
+      const c = this._stickerCenter(eng, i);
+      this._project(c, this._planes, this._angles, out);
+      const x = out[0], y = out[1], z = out[2];
+      const w = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+      if (w <= 0.01) continue;
+      const sx = (mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12]) / w;
+      const sy = (mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13]) / w;
+      const dx = (sx - px) * rect.width * 0.5, dy = (sy - py) * rect.height * 0.5;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = { i, a, sd, p: eng.coords[i] }; }
+    }
+    const limit = Math.min(rect.width, rect.height) * 0.24;
+    if (!best || bestD > limit * limit) return null;
+    return best;
+  }
+
+  _faceTurn(hit, dx, dy) {
+    const eng = this.engine;
+    if (!eng || !hit) return null;
+    const a = hit.a, sd = hit.sd;
+    const others = [0, 1, 2].filter((x) => x !== a);
+    const b = others[0], c = others[1];
+    if (eng.dims[b] !== eng.dims[c]) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const mvp = this._lastMvp;
+    const out = this._pickTmp2 || (this._pickTmp2 = new Float64Array(3));
+    const center = this._stickerCenter(eng, hit.i);
+    const projectToPx = (v) => {
+      this._project(v, this._planes, this._angles, out);
+      const w = mvp[3] * out[0] + mvp[7] * out[1] + mvp[11] * out[2] + mvp[15];
+      if (w <= 0.001) return null;
+      const sx = (mvp[0] * out[0] + mvp[4] * out[1] + mvp[8] * out[2] + mvp[12]) / w;
+      const sy = (mvp[1] * out[0] + mvp[5] * out[1] + mvp[9] * out[2] + mvp[13]) / w;
+      return [(sx * rect.width) / 2, (sy * rect.height) / 2];
+    };
+    const c0 = projectToPx(center);
+    if (!c0) return null;
+    const u = (2 * hit.p[b] + 1 - eng.dims[b]) / eng.dims[b];
+    const v = (2 * hit.p[c] + 1 - eng.dims[c]) / eng.dims[c];
+    const eps = 0.18;
+    const pB = center.slice(); pB[b] += eps;
+    const pC = center.slice(); pC[c] += eps;
+    const cB = projectToPx(pB), cC = projectToPx(pC);
+    if (!cB || !cC) return null;
+    const eBx = cB[0] - c0[0], eBy = cB[1] - c0[1];
+    const eCx = cC[0] - c0[0], eCy = cC[1] - c0[1];
+    const tx = -v * eBx + u * eCx;
+    const ty = -v * eBy + u * eCy;
+    const dot = dx * tx + (-dy) * ty;
+    if (Math.abs(dot) < 1e-6) return null;
+    const dir = dot > 0 ? 1 : -1;
+    const fixedVal = sd === 1 ? eng.dims[a] - 1 : 0;
+    const mv = { kind: 'slice', plane: [b, c], dir, fixed: [[a, fixedVal]] };
+    try { eng.permutation(mv); } catch { return null; }
+    return mv;
+  }
+
   _loop(now) {
     this.raf = requestAnimationFrame(this._loop);
     if (!this.ok || !this.engine) return;
-    const dt = Math.min(0.05, (now - this.lastT) / 1000);
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastT) / 1000));
     this.lastT = now;
     this.time += dt;
     this._frame++;
-    if (this.autoRotate && !this.drag) {
-      const D = this.engine.dim;
-      if (D >= 4) {
-        if (!this._lensTouched) {
-          const k0 = `${0},${D - 1}`, k1 = `${1},${D - 1}`;
-          this.lens[k0] = Math.sin(this.time * 0.24) * 0.62;
-          this.lens[k1] = Math.sin(this.time * 0.18 + 1.1) * 0.36;
-          if (this._frame % 6 === 0) this._emitLens();
+    this._fpsAvg = this._fpsAvg * 0.92 + (1 / dt) * 0.08;
+    if (!this.drag) {
+      if (Math.abs(this.velYaw) > 0.002 || Math.abs(this.velPitch) > 0.002) {
+        this.yaw += this.velYaw * dt;
+        this.pitch = clamp(this.pitch + this.velPitch * dt, -1.45, 1.45);
+        const decay = Math.pow(this.inertia, dt * 60);
+        this.velYaw *= decay;
+        this.velPitch *= decay;
+      }
+      if (this.autoRotate && !this.reducedMotion) {
+        const D = this.engine.dim;
+        if (D >= 4) {
+          if (!this._lensTouched) {
+            const k0 = `${0},${D - 1}`, k1 = `${1},${D - 1}`;
+            this.lens[k0] = Math.sin(this.time * 0.24 * this.autoRotateSpeed) * 0.62;
+            this.lens[k1] = Math.sin(this.time * 0.18 * this.autoRotateSpeed + 1.1) * 0.36;
+            if (this._frame % 6 === 0) this._emitLens();
+          }
+        } else if (this.engine.family === 'mosaic' && this.engine.topology === 'plane') {
+          // keep plane steady
+        } else {
+          this.yaw += dt * 0.14 * this.autoRotateSpeed;
         }
-      } else if (this.engine.family === 'mosaic' && this.engine.topology === 'plane') {
-        // keep plane steady
-      } else {
-        this.yaw += dt * 0.14;
       }
     }
     this._render(now);
-    if (this._onFrame && this._frame % 12 === 0) this._onFrame({ fps: Math.round(1 / Math.max(dt, 0.001)) });
+    if (this.quality === 'auto' && this._frame % 45 === 0) {
+      const fps = this._fpsAvg;
+      let next = this._autoScale;
+      if (fps < 44) next = Math.max(0.6, this._autoScale * 0.86);
+      else if (fps > 57) next = Math.min(1, this._autoScale * 1.06);
+      if (Math.abs(next - this._autoScale) > 0.03) {
+        this._autoScale = next;
+        const target = this._targetDpr();
+        if (Math.abs(target - this.dpr) > 0.01) { this.dpr = target; this.resize(); }
+      }
+    }
+    if (this._onFrame && this._frame % 12 === 0) this._onFrame({ fps: Math.round(this._fpsAvg) });
   }
 
   _render(now) {
@@ -491,81 +726,109 @@ export class NdimRenderer {
     gl.viewport(0, 0, W, H);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const aspect = W / Math.max(1, H);
-    const eye = [this.camDist * Math.cos(this.pitch) * Math.sin(this.yaw), this.camDist * Math.sin(this.pitch), this.camDist * Math.cos(this.pitch) * Math.cos(this.yaw)];
-    const proj = mat4Perspective((42 * Math.PI) / 180, aspect, 0.1, 120);
-    const view = mat4LookAt(eye, [0, 0, 0], [0, 1, 0]);
-    const mvp = mat4Mul(proj, view);
+    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const eye = this._eye;
+    eye[0] = this.camDist * cp * Math.sin(this.yaw);
+    eye[1] = this.camDist * sp;
+    eye[2] = this.camDist * cp * Math.cos(this.yaw);
+    let ux = 0, uy = 1, uz = 0;
+    if (Math.abs(this.roll) > 1e-5) {
+      let fx = -eye[0], fy = -eye[1], fz = -eye[2];
+      const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+      let rx = fy * 0 - fz * 1, ry = fz * 0 - fx * 0, rz = fx * 1 - fy * 0;
+      const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+      const u0x = ry * fz - rz * fy, u0y = rz * fx - rx * fz, u0z = rx * fy - ry * fx;
+      const cr = Math.cos(this.roll), sr = Math.sin(this.roll);
+      ux = u0x * cr + rx * sr; uy = u0y * cr + ry * sr; uz = u0z * cr + rz * sr;
+    }
+    this._up[0] = ux; this._up[1] = uy; this._up[2] = uz;
+    mat4Perspective(this._projM, (this.fov * Math.PI) / 180, aspect, 0.1, 120);
+    mat4LookAt(this._viewM, eye, [0, 0, 0], this._up);
+    mat4Mul(this._mvp, this._projM, this._viewM);
+    this._lastMvp.set(this._mvp);
     gl.useProgram(this.prog);
-    gl.uniformMatrix4fv(this.uMvp, false, mvp);
+    gl.uniformMatrix4fv(this.uMvp, false, this._mvp);
     gl.uniform1f(this.uPointScale, 46 * this.dpr * (this.camDist / 6.2));
-    gl.uniform1f(this.uAlpha, D >= 4 ? 0.66 : 1.0);
+    gl.uniform1f(this.uAlpha, D >= 4 ? this.alpha4d : 1.0);
 
-    const planes = this.lensPlanes();
-    const angles = planes.map(([i, j]) => this.lens[`${i},${j}`] || 0);
-    const light = [0.42, 0.78, 0.62];
-    const ll = Math.hypot(...light); light[0] /= ll; light[1] /= ll; light[2] /= ll;
+    const planes = this._planes;
+    planes.length = 0;
+    const angles = this._angles;
+    angles.length = 0;
+    if (D >= 4) {
+      for (let i = 0; i < D - 1; i++) { planes.push([i, D - 1]); angles.push(this.lens[`${i},${D - 1}`] || 0); }
+      if (D >= 5) for (let i = 0; i < D - 2; i++) { planes.push([i, D - 2]); angles.push(this.lens[`${i},${D - 2}`] || 0); }
+    }
+    const light = this._light;
     const state = this.state;
     const colors = this.homeColors;
     const anim = this.anim;
-    let t = 1;
+    let animMove = null, animState = state, animInv = null, ease = 0;
     if (anim) {
-      t = clamp((now - anim.start) / anim.duration, 0, 1);
-      if (t >= 1) { this.anim = null; }
+      const t = clamp((now - anim.start) / anim.duration, 0, 1);
+      if (t >= 1) {
+        this.anim = null;
+      } else {
+        const m = anim.moves.length;
+        const k = Math.min(m - 1, Math.floor(t * m));
+        const local = t * m - k;
+        animMove = anim.moves[k];
+        animState = anim.states[k];
+        animInv = anim.invs[k];
+        ease = this._ease(local);
+      }
     }
-    const ease = t < 1 ? 1 - Math.pow(1 - t, 3) : 1;
     const mode = this.geo.mode;
-    const tmp = [0, 0, 0], tmp2 = [0, 0, 0], tmp3 = [0, 0, 0], tmp4 = [0, 0, 0];
+    const q0 = this._q0, q1 = this._q1, q2 = this._q2, q3 = this._q3;
 
     if (mode === 'quads') {
-      const { qps, quadCount, verts } = this.geo;
+      const { qps, quadCount, verts, edges, edgeCount } = this.geo;
       const buf = this.triBuf;
       let o = 0;
-      const isAnim = !!anim && anim.move.kind === 'slice';
-      const [pb, pc] = isAnim ? anim.move.plane : [0, 0];
-      const theta = isAnim ? (ease * anim.move.dir * Math.PI) / 2 : 0;
+      const isAnim = !!animMove && animMove.kind === 'slice';
+      const pb = isAnim ? animMove.plane[0] : 0;
+      const pc = isAnim ? animMove.plane[1] : 0;
+      const theta = isAnim ? (ease * animMove.dir * Math.PI) / 2 : 0;
       const ct = Math.cos(theta), st = Math.sin(theta);
-      const vtx = new Float64Array(D);
-      const rot = (src, off) => {
+      const vtx = this._vtx;
+      const projectVtx = (src, off) => {
         for (let j = 0; j < D; j++) vtx[j] = src[off + j];
         if (isAnim) {
           const xb = vtx[pb], xc = vtx[pc];
           vtx[pb] = xb * ct - xc * st;
           vtx[pc] = xb * st + xc * ct;
         }
-        this._project(vtx, planes, angles, tmp);
-        return tmp;
+        this._project(vtx, planes, angles, q0);
       };
-      for (let q = 0; q < quadCount; q++) {
-        const sticker = Math.floor(q / qps);
-        const local = q % qps;
-        const prev = isAnim ? anim.inv[sticker] : sticker;
-        const base = (prev * qps + local) * 4 * D;
-        const p0 = rot(verts, base);
-        const x0 = p0[0], y0 = p0[1], z0 = p0[2];
-        const p1 = rot(verts, base + D);
-        const x1 = p1[0], y1 = p1[1], z1 = p1[2];
-        const p2 = rot(verts, base + 2 * D);
-        const x2 = p2[0], y2 = p2[1], z2 = p2[2];
-        const p3 = rot(verts, base + 3 * D);
-        const x3 = p3[0], y3 = p3[1], z3 = p3[2];
-        // normal from projected quad
-        const ax = x1 - x0, ay = y1 - y0, az = z1 - z0;
-        const bx = x3 - x0, by = y3 - y0, bz = z3 - z0;
-        let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-        const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-        const shade = 0.42 + 0.58 * Math.abs(nx * light[0] + ny * light[1] + nz * light[2]);
-        const home = state[sticker];
+      const stickers = e.stickerCount;
+      for (let i = 0; i < stickers; i++) {
+        const prev = isAnim ? animInv[i] : i;
+        const home = animState[i];
         const r = colors[home * 3], g = colors[home * 3 + 1], b = colors[home * 3 + 2];
-        const put = (x, y, z, u, v) => {
-          buf[o++] = x; buf[o++] = y; buf[o++] = z;
-          buf[o++] = r; buf[o++] = g; buf[o++] = b;
-          buf[o++] = u; buf[o++] = v;
-          buf[o++] = shade; buf[o++] = 0;
-        };
-        put(x0, y0, z0, 0, 0); put(x1, y1, z1, 1, 0); put(x2, y2, z2, 1, 1);
-        put(x0, y0, z0, 0, 0); put(x2, y2, z2, 1, 1); put(x3, y3, z3, 0, 1);
+        const baseSticker = prev * qps;
+        for (let local = 0; local < qps; local++) {
+          const base = (baseSticker + local) * 4 * D;
+          projectVtx(verts, base);
+          const x0 = q0[0], y0 = q0[1], z0 = q0[2];
+          projectVtx(verts, base + D);
+          const x1 = q0[0], y1 = q0[1], z1 = q0[2];
+          projectVtx(verts, base + 2 * D);
+          const x2 = q0[0], y2 = q0[1], z2 = q0[2];
+          projectVtx(verts, base + 3 * D);
+          const x3 = q0[0], y3 = q0[1], z3 = q0[2];
+          const ax = x1 - x0, ay = y1 - y0, az = z1 - z0;
+          const bx = x3 - x0, by = y3 - y0, bz = z3 - z0;
+          let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+          const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+          const shade = 0.42 + 0.58 * Math.abs(nx * light[0] + ny * light[1] + nz * light[2]);
+          buf[o++] = x0; buf[o++] = y0; buf[o++] = z0; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 0; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
+          buf[o++] = x1; buf[o++] = y1; buf[o++] = z1; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
+          buf[o++] = x2; buf[o++] = y2; buf[o++] = z2; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 1; buf[o++] = shade; buf[o++] = 0;
+          buf[o++] = x0; buf[o++] = y0; buf[o++] = z0; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 0; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
+          buf[o++] = x2; buf[o++] = y2; buf[o++] = z2; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 1; buf[o++] = shade; buf[o++] = 0;
+          buf[o++] = x3; buf[o++] = y3; buf[o++] = z3; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 0; buf[o++] = 1; buf[o++] = shade; buf[o++] = 0;
+        }
       }
-      // dark core cube for 3D cubes
       if (D === 3 && e.family === 'hypercube') {
         const s = 0.975;
         const faces = [
@@ -577,7 +840,8 @@ export class NdimRenderer {
           [[-s, s, -s], [-s, s, s], [s, s, s], [s, s, -s]],
         ];
         for (const f of faces) {
-          const pts = f.map((v) => this._project(v, planes, angles, [0, 0, 0]));
+          const pts = [q0, q1, q2, q3];
+          for (let k = 0; k < 4; k++) this._project(f[k], planes, angles, pts[k]);
           const order = [0, 1, 2, 0, 2, 3];
           for (const k of order) {
             buf[o++] = pts[k][0]; buf[o++] = pts[k][1]; buf[o++] = pts[k][2];
@@ -587,25 +851,15 @@ export class NdimRenderer {
         }
       }
       this._drawArray(this.tri, gl.TRIANGLES, buf, o, D < 4);
-      // skeleton lines for D>=4
-      if (D >= 4 && this.geo.edgeCount > 0) {
+      if (D >= 4 && edgeCount > 0 && this.wireframe) {
         const lb = this.lineBuf; let lo = 0;
-        const dims = e.dims; const total = dims.reduce((a, b) => a * b, 1);
-        for (let idx = 0; idx < total; idx++) {
-          const p = new Array(D); let rem = idx;
-          for (let j = 0; j < D; j++) { p[j] = rem % dims[j]; rem = Math.floor(rem / dims[j]); }
-          for (let a = 0; a < D; a++) if (p[a] + 1 < dims[a]) {
-            const q = p.slice(); q[a] += 1;
-            const c1 = p.map((v, j) => this._cellCenter(v, dims[j]));
-            const c2 = q.map((v, j) => this._cellCenter(v, dims[j]));
-            const a1 = this._project(c1, planes, angles, [0, 0, 0]);
-            const a2 = this._project(c2, planes, angles, [0, 0, 0]);
-            for (const pt of [a1, a2]) {
-              lb[lo++] = pt[0]; lb[lo++] = pt[1]; lb[lo++] = pt[2];
-              lb[lo++] = 0.55; lb[lo++] = 0.68; lb[lo++] = 1.0;
-              lb[lo++] = 0; lb[lo++] = 0; lb[lo++] = 0.2; lb[lo++] = 2;
-            }
-          }
+        const vtx2 = this._vtx;
+        for (let k = 0; k < edgeCount * 2; k++) {
+          for (let j = 0; j < D; j++) vtx2[j] = edges[k * D + j];
+          this._project(vtx2, planes, angles, q0);
+          lb[lo++] = q0[0]; lb[lo++] = q0[1]; lb[lo++] = q0[2];
+          lb[lo++] = 0.55; lb[lo++] = 0.68; lb[lo++] = 1.0;
+          lb[lo++] = 0; lb[lo++] = 0; lb[lo++] = 0.2; lb[lo++] = 2;
         }
         gl.disable(gl.DEPTH_TEST);
         this._drawArray(this.line, gl.LINES, lb, lo, false);
@@ -613,50 +867,49 @@ export class NdimRenderer {
       }
     } else if (mode === 'billboards') {
       const { centers, edges, edgeCount } = this.geo;
-      // skeleton
       const lb = this.lineBuf; let lo = 0;
-      const vtx = new Float64Array(D);
-      for (let k = 0; k < edgeCount * 2; k++) {
-        for (let j = 0; j < D; j++) vtx[j] = edges[k * D + j];
-        const pt = this._project(vtx, planes, angles, [0, 0, 0]);
-        lb[lo++] = pt[0]; lb[lo++] = pt[1]; lb[lo++] = pt[2];
-        lb[lo++] = 0.5; lb[lo++] = 0.66; lb[lo++] = 1.0;
-        lb[lo++] = 0; lb[lo++] = 0; lb[lo++] = 0.17; lb[lo++] = 2;
+      const vtx = this._vtx;
+      if (this.wireframe) {
+        for (let k = 0; k < edgeCount * 2; k++) {
+          for (let j = 0; j < D; j++) vtx[j] = edges[k * D + j];
+          this._project(vtx, planes, angles, q0);
+          lb[lo++] = q0[0]; lb[lo++] = q0[1]; lb[lo++] = q0[2];
+          lb[lo++] = 0.5; lb[lo++] = 0.66; lb[lo++] = 1.0;
+          lb[lo++] = 0; lb[lo++] = 0; lb[lo++] = 0.17; lb[lo++] = 2;
+        }
+        this._drawArray(this.line, gl.LINES, lb, lo, false);
       }
-      this._drawArray(this.line, gl.LINES, lb, lo, false);
-      // points
       const pb = this.pointBuf; let po = 0;
-      const isAnim = !!anim && anim.move.kind === 'slice';
-      const [mb, mc] = isAnim ? anim.move.plane : [0, 0];
-      const theta = isAnim ? (ease * anim.move.dir * Math.PI) / 2 : 0;
+      const isAnim = !!animMove && animMove.kind === 'slice';
+      const mb = isAnim ? animMove.plane[0] : 0;
+      const mc = isAnim ? animMove.plane[1] : 0;
+      const theta = isAnim ? (ease * animMove.dir * Math.PI) / 2 : 0;
       const ct = Math.cos(theta), st = Math.sin(theta);
       for (let i = 0; i < e.stickerCount; i++) {
-        const prev = isAnim ? anim.inv[i] : i;
+        const prev = isAnim ? animInv[i] : i;
         for (let j = 0; j < D; j++) vtx[j] = centers[prev * D + j];
         if (isAnim) {
           const xb = vtx[mb], xc = vtx[mc];
           vtx[mb] = xb * ct - xc * st;
           vtx[mc] = xb * st + xc * ct;
         }
-        const pt = this._project(vtx, planes, angles, [0, 0, 0]);
-        const home = state[i];
-        pb[po++] = pt[0]; pb[po++] = pt[1]; pb[po++] = pt[2];
+        this._project(vtx, planes, angles, q0);
+        const home = animState[i];
+        pb[po++] = q0[0]; pb[po++] = q0[1]; pb[po++] = q0[2];
         pb[po++] = colors[home * 3]; pb[po++] = colors[home * 3 + 1]; pb[po++] = colors[home * 3 + 2];
         pb[po++] = 0; pb[po++] = 0; pb[po++] = 1; pb[po++] = 1;
       }
       this._drawArray(this.point, gl.POINTS, pb, po, false);
     } else {
-      // mosaic surface
       const { corners } = this.geo;
       const buf = this.triBuf; let o = 0;
-      const isAnim = !!anim && anim.move.kind === 'block';
-      const N = e.mosaicSize;
-      const bx = isAnim ? anim.move.x + 0.5 : 0, by = isAnim ? anim.move.y + 0.5 : 0;
-      const theta = isAnim ? (ease * anim.move.dir * Math.PI) / 2 : 0;
+      const isAnim = !!animMove && animMove.kind === 'block';
+      const bx = isAnim ? animMove.x + 0.5 : 0, by = isAnim ? animMove.y + 0.5 : 0;
+      const theta = isAnim ? (ease * animMove.dir * Math.PI) / 2 : 0;
       const ct = Math.cos(theta), st = Math.sin(theta);
-      const pts = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      const pts = [q0, q1, q2, q3];
       for (let i = 0; i < e.stickerCount; i++) {
-        const prev = isAnim ? anim.inv[i] : i;
+        const prev = isAnim ? animInv[i] : i;
         const [px, py] = e.coords[prev];
         const cs = [[px, py], [px + 1, py], [px + 1, py + 1], [px, py + 1]];
         for (let k = 0; k < 4; k++) {
@@ -675,15 +928,14 @@ export class NdimRenderer {
         let nx = ay * bz2 - az * by2, ny = az * bx2 - ax * bz2, nz = ax * by2 - ay * bx2;
         const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
         const shade = 0.5 + 0.5 * Math.abs(nx * light[0] + ny * light[1] + nz * light[2]);
-        const home = state[i];
+        const home = animState[i];
         const r = colors[home * 3], g = colors[home * 3 + 1], b = colors[home * 3 + 2];
-        const put = (x, y, z, u, v) => {
-          buf[o++] = x; buf[o++] = y; buf[o++] = z;
-          buf[o++] = r; buf[o++] = g; buf[o++] = b;
-          buf[o++] = u; buf[o++] = v; buf[o++] = shade; buf[o++] = 0;
-        };
-        put(x0, y0, z0, 0, 0); put(x1, y1, z1, 1, 0); put(x2, y2, z2, 1, 1);
-        put(x0, y0, z0, 0, 0); put(x2, y2, z2, 1, 1); put(x3, y3, z3, 0, 1);
+        buf[o++] = x0; buf[o++] = y0; buf[o++] = z0; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 0; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
+        buf[o++] = x1; buf[o++] = y1; buf[o++] = z1; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
+        buf[o++] = x2; buf[o++] = y2; buf[o++] = z2; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 1; buf[o++] = shade; buf[o++] = 0;
+        buf[o++] = x0; buf[o++] = y0; buf[o++] = z0; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 0; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
+        buf[o++] = x2; buf[o++] = y2; buf[o++] = z2; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 1; buf[o++] = shade; buf[o++] = 0;
+        buf[o++] = x3; buf[o++] = y3; buf[o++] = z3; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 0; buf[o++] = 1; buf[o++] = shade; buf[o++] = 0;
       }
       this._drawArray(this.tri, gl.TRIANGLES, buf, o);
     }
@@ -694,7 +946,11 @@ export class NdimRenderer {
     const gl = this.gl;
     gl.bindVertexArray(target.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, target.buf);
-    gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, floats), gl.DYNAMIC_DRAW);
+    if (floats > target.cap) {
+      target.cap = Math.max(floats, Math.ceil(floats * 1.25));
+      gl.bufferData(gl.ARRAY_BUFFER, target.cap * 4, gl.DYNAMIC_DRAW);
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, floats);
     gl.depthMask(depthWrite);
     gl.drawArrays(mode, 0, floats / 10);
     gl.depthMask(true);
@@ -704,5 +960,6 @@ export class NdimRenderer {
   destroy() {
     cancelAnimationFrame(this.raf);
     this._ro?.disconnect();
+    try { this.engine?.dispose?.(); } catch { /* ignore */ }
   }
 }

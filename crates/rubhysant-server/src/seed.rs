@@ -24,6 +24,7 @@ fn bot(
         display_name: display_name.into(),
         is_guest: false,
         simulated: true,
+        is_owner: false,
         password_hash: String::new(),
         salt: String::new(),
         bio: bio.into(),
@@ -530,7 +531,7 @@ pub fn seed_state(now: i64) -> UniverseState {
     // ── Rooms ───────────────────────────────────────────────────────────
     let mut room = Room {
         id: "room_daily".into(),
-        code: "SPRINT".into(),
+        code: "SPRT".into(),
         name: "Sprint Harian".into(),
         host_id: "u_nyx".into(),
         host_name: "Nyx-7".into(),
@@ -544,6 +545,9 @@ pub fn seed_state(now: i64) -> UniverseState {
         created_at: now - 1_800,
         started_at: 0,
         simulated: true,
+        chat: Vec::new(),
+        scramble: Vec::new(),
+        round: 0,
     };
     room.members.shrink_to_fit();
     st.rooms.insert(room.id.clone(), room);

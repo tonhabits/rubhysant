@@ -28,9 +28,15 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+
+      - name: Build WASM core
+        shell: bash
+        run: bash scripts/build-wasm.sh
 
       - name: Core engine tests
         run: cargo test -p rubhysant-core
@@ -49,8 +55,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Cross-check browser JS engine against Rust fixtures
+      - name: Cross-check browser JS + WASM engine against Rust fixtures
         run: node scripts/verify-engine.mjs fixtures.json
+
+      - name: Benchmark JS mirror vs WASM core
+        run: node scripts/bench-engine.mjs
 
       - name: CLI smoke (catalog + scramble + solve)
         shell: bash

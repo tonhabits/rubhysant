@@ -1,5 +1,6 @@
 //! WebSocket hub: live presence, global chat and room broadcasts.
 
+use crate::api::rooms_payload;
 use crate::model::{ChatMessage, User};
 use crate::{bearer, now, online_counts, refresh_room, AppState};
 use axum::{
@@ -59,17 +60,12 @@ async fn handle_socket(socket: WebSocket, state: AppState, user: Option<User>) {
     state.broadcast(presence_payload(&state));
 
     // Hello payload
-    let hello = state.read(|st| {
+    let hello = state.write(|st| {
         let at = now();
-        let ids: Vec<String> = st.rooms.keys().cloned().collect();
-        let mut rooms: Vec<Value> = Vec::new();
-        for id in ids {
-            if let Some(r) = st.rooms.get(&id) {
-                let mut rr = r.clone();
-                refresh_room(&mut rr, at);
-                rooms.push(json!({"id": rr.id, "name": rr.name, "code": rr.code, "puzzle_id": rr.puzzle_id, "status": rr.status, "member_count": rr.members.len(), "host_name": rr.host_name}));
-            }
+        for r in st.rooms.values_mut() {
+            refresh_room(r, at);
         }
+        let rooms = rooms_payload(st)["rooms"].clone();
         let chat: Vec<&ChatMessage> = st.chat.iter().rev().take(30).collect::<Vec<_>>().into_iter().rev().collect();
         json!({"type": "hello", "server_time": at, "rooms": rooms, "chat": chat, "you": user.as_ref().map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title}))})
     });
@@ -123,11 +119,8 @@ async fn handle_socket(socket: WebSocket, state: AppState, user: Option<User>) {
                             "rooms" => {
                                 let rooms = state.write(|st| {
                                     let at = now();
-                                    let ids: Vec<String> = st.rooms.keys().cloned().collect();
-                                    for id in ids {
-                                        if let Some(r) = st.rooms.get_mut(&id) { refresh_room(r, at); }
-                                    }
-                                    st.rooms.values().map(|r| json!({"id": r.id, "name": r.name, "code": r.code, "puzzle_id": r.puzzle_id, "status": r.status, "member_count": r.members.len(), "host_name": r.host_name})).collect::<Vec<_>>()
+                                    for r in st.rooms.values_mut() { refresh_room(r, at); }
+                                    rooms_payload(st)["rooms"].clone()
                                 });
                                 let _ = sender.send(Message::Text(json!({"type":"rooms","rooms":rooms}).to_string().into())).await;
                             }

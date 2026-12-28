@@ -1,7 +1,7 @@
 // Play Lab — the N-dimensional twisty puzzle workbench.
-// Mirrors the Rust engine in the browser for instant feedback while the
-// universe server stays the authority: every completed run is replayed and
-// verified server-side before it is accepted.
+// Mirrors the Rust engine in the browser (accelerated by the WASM core when
+// available) for instant feedback while the universe server stays the
+// authority: every completed run is replayed and verified server-side.
 
 import { api } from '../api.js';
 import { app, puzzleById, trialForPuzzle, ownedItems } from '../store.js';
@@ -10,6 +10,9 @@ import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, stars
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 import { axisLetter } from '../engine.js';
+import { settings, onSettings } from '../settings.js';
+import { openSettingsModal, openShortcutsModal } from '../settings-ui.js';
+import { openFeedbackModal } from './feedback.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -17,6 +20,9 @@ const MODE_LABEL = {
   free: 'play.free', trial: 'play.trial', daily: 'play.daily', event: 'play.event',
   expedition: 'play.expedition', room: 'play.room', replay: 'play.replay',
 };
+
+const FACE_MAP = { R: [0, 1], L: [0, 0], U: [1, 1], D: [1, 0], F: [2, 1], B: [2, 0], A: [3, 1], K: [3, 0] };
+const SIMPLE_GROUPS = new Set(['R', 'L', 'U', 'D', 'F', 'B', 'A', 'K', 'Blok']);
 
 export async function renderPlay(view, param, query) {
   const replayId = query.replay || null;
@@ -32,7 +38,7 @@ export async function renderPlay(view, param, query) {
 
   try {
     if (replayId) {
-      data = await api.get(`/runs/${encodeURIComponent(replayId)}/replay`);
+      data = await api.get('/runs/' + encodeURIComponent(replayId) + '/replay');
       run = data.run;
       scramble = data.scramble || [];
       solution = data.solution || [];
@@ -59,7 +65,14 @@ export async function renderPlay(view, param, query) {
   const trial = data.trial || null;
   const event = data.event || null;
   const expedition = data.expedition || null;
-  const room = data.room || null;
+  let room = data.room || null;
+  if (mode === 'room' && room) {
+    try {
+      const rr = await api.get('/rooms');
+      const cur = (rr.rooms || []).find((x) => x.id === room.id);
+      if (cur) room = cur;
+    } catch { /* keep session snapshot */ }
+  }
   localStorage.setItem('rubhysant_last_puzzle', puzzle.id);
 
   // ── DOM skeleton ──────────────────────────────────────────────────────
@@ -74,14 +87,14 @@ export async function renderPlay(view, param, query) {
 
   const canvas = h('canvas', { 'aria-label': puzzle.name });
   const modeChip = h('span', { class: 'chip cyan' }, t(MODE_LABEL[mode] || 'play.free'));
-  const puzzleChip = h('span', { class: 'chip' }, `${puzzle.dim}D · ${puzzle.size_label}`);
+  const puzzleChip = h('span', { class: 'chip' }, puzzle.dim + 'D · ' + puzzle.size_label);
   const timerEl = h('b', {}, '0.00s');
   const movesEl = h('b', {}, '0');
   const fpsEl = h('b', {}, '60');
   const solvedBox = h('div', { class: 'hud-box' }, h('b', {}, '—'), h('small', {}, 'status'));
   const statusBox = solvedBox;
   const hudTop = h('div', { class: 'play-hud-top' },
-    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, trial ? h('span', { class: 'chip amber' }, `★ ${trial.par_moves} / ${fmtTime(trial.par_time_ms)}`) : null),
+    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
     h('div', { class: 'hud-cluster' },
       h('div', { class: 'hud-box' }, timerEl, h('small', {}, t('play.timer'))),
       h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
@@ -98,6 +111,7 @@ export async function renderPlay(view, param, query) {
   const stage = h('section', { class: 'play-stage' }, canvas, hudTop, hudBottom, burst);
 
   const moveGroupsEl = h('div', { class: 'move-groups' });
+  const moveModeEl = h('div', { class: 'move-mode-row' });
   const moveGridEl = h('div', { class: 'move-grid' });
   const lensListEl = h('div', { class: 'lens-list' });
   const telemetryEl = h('div', { class: 'telemetry' });
@@ -107,6 +121,7 @@ export async function renderPlay(view, param, query) {
 
   const rightPanel = h('aside', { class: 'play-panel card' },
     h('h4', {}, t('play.moves')),
+    moveModeEl,
     moveGroupsEl,
     moveGridEl,
     h('div', { class: 'divider' }),
@@ -132,9 +147,10 @@ export async function renderPlay(view, param, query) {
   let renderer;
   try {
     renderer = new NdimRenderer(canvas, {
-      autoRotate: app.prefs.autoRotate !== false,
+      autoRotate: app.prefs.autoRotate !== false && !settings.visuals.reducedMotion,
       onLens: (lens) => syncLens(lens),
       onFrame: (f) => { fpsEl.textContent = String(f.fps); },
+      onFaceTurn: (mv) => doMove(mv),
     });
   } catch (e) {
     stage.appendChild(h('div', { class: 'empty', style: { position: 'absolute', inset: '20px', zIndex: '5' } },
@@ -146,12 +162,15 @@ export async function renderPlay(view, param, query) {
       h('b', {}, 'WebGL2 tidak tersedia'), 'Peramban ini tidak dapat menjalankan renderer dimensi. Coba peramban modern dengan WebGL2.'));
     return () => {};
   }
+  renderer.applySettings(settings);
   renderer.setPuzzle(puzzle, palette, app.activeSkinColors || null);
   const engine = renderer.engine;
+  const offSettings = onSettings(() => { renderer.applySettings(settings); });
 
   // ── State ─────────────────────────────────────────────────────────────
   let state = engine.solvedState();
   let history = [];
+  let redoStack = [];
   let startedAt = null;
   let timerId = null;
   let finished = false;
@@ -159,6 +178,10 @@ export async function renderPlay(view, param, query) {
   let sessionDone = false;
   let roomTimer = null;
   let disposed = false;
+  let latestRoom = room;
+  let lastRound = room?.round || 0;
+  let widePending = false;
+  let wideTimer = null;
 
   function movesOf(item) {
     if (item && Array.isArray(item.moves) && item.moves.length) return item.moves;
@@ -180,6 +203,11 @@ export async function renderPlay(view, param, query) {
     timerId = setInterval(() => { if (!disposed) timerEl.textContent = fmtTime(elapsed()); }, 80);
   }
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function animMs(multi = false) {
+    if (settings.visuals.reducedMotion) return 0;
+    const base = Number(settings.physics.animMs) || 0;
+    return multi ? Math.max(180, Math.round(base * 1.4)) : base;
+  }
 
   // ── Telemetry / history / status ──────────────────────────────────────
   function updateTelemetry() {
@@ -195,6 +223,7 @@ export async function renderPlay(view, param, query) {
     ];
     for (const [v, k] of items) telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, v), h('small', {}, k)));
     telemetryEl.appendChild(h('div', { class: 'tel-item' }, fpsEl, h('small', {}, 'FPS')));
+    telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, engine._wasm ? 'WASM' : 'JS'), h('small', {}, 'Mesin')));
   }
   function updateHistory() {
     clear(historyEl);
@@ -226,18 +255,18 @@ export async function renderPlay(view, param, query) {
       return;
     }
     for (const [i, j] of planes) {
-      const key = `${i},${j}`;
+      const key = i + ',' + j;
       const out = h('output', {}, '0°');
       const input = h('input', {
         type: 'range', min: '-3.14', max: '3.14', step: '0.01', value: String(renderer.lens[key] || 0),
         onInput: () => {
           renderer._lensTouched = true;
           renderer.lens[key] = parseFloat(input.value);
-          out.textContent = `${Math.round((parseFloat(input.value) * 180) / Math.PI)}°`;
+          out.textContent = Math.round((parseFloat(input.value) * 180) / Math.PI) + '°';
         },
       });
       lensInputs.set(key, { input, out });
-      lensListEl.appendChild(h('div', { class: 'lens-row' }, h('label', {}, `${axisLetter(i)}${axisLetter(j)}`), input, out));
+      lensListEl.appendChild(h('div', { class: 'lens-row' }, h('label', {}, axisLetter(i) + axisLetter(j)), input, out));
     }
     syncLens(renderer.lens);
   }
@@ -245,8 +274,17 @@ export async function renderPlay(view, param, query) {
     for (const [key, { input, out }] of lensInputs) {
       const v = lens[key] || 0;
       if (document.activeElement !== input) input.value = String(v);
-      out.textContent = `${Math.round((v * 180) / Math.PI)}°`;
+      out.textContent = Math.round((v * 180) / Math.PI) + '°';
     }
+  }
+  function rotateLens(delta) {
+    if (engine.dim < 4) return;
+    const key = '0,' + (engine.dim - 1);
+    renderer._lensTouched = true;
+    renderer.lens[key] = (renderer.lens[key] || 0) + delta;
+    renderer._emitLens();
+    syncLens(renderer.lens);
+    sound.click();
   }
   function toggleAuto() {
     renderer.autoRotate = !renderer.autoRotate;
@@ -270,34 +308,91 @@ export async function renderPlay(view, param, query) {
     byGroup.get(k).push(g);
   }
   let activeGroup = groups[0] || null;
+  let moveMode = 'all';
+
+  function buildExtras() {
+    const extras = [];
+    if (engine.family === 'hypercube' && puzzle.dim === 3) {
+      extras.push({ key: 'Putar Pandangan', items: [
+        { label: 'X', action: () => renderer.rotateView(0, 1) }, { label: "X'", action: () => renderer.rotateView(0, -1) },
+        { label: 'Y', action: () => renderer.rotateView(1, 1) }, { label: "Y'", action: () => renderer.rotateView(1, -1) },
+        { label: 'Z', action: () => renderer.rotateView(2, 1) }, { label: "Z'", action: () => renderer.rotateView(2, -1) },
+      ] });
+      const dims = puzzle.dims || [];
+      const uniform3 = dims.length === 3 && dims.every((d) => d === 3);
+      if (uniform3) {
+        extras.push({ key: 'Macro 3×3', items: [
+          { label: 'Seksi', action: () => doMacro(['R', 'U', "R'", "U'"]) },
+          { label: 'Sune', action: () => doMacro(['R', 'U', "R'", 'U', 'R', 'U2', "R'"]) },
+          { label: 'T-Perm', action: () => doMacro(['R', 'U', "R'", "U'", "R'", 'F', 'R2', "U'", "R'", "U'", 'R', 'U', "R'", 'F']) },
+          { label: 'Superflip', action: () => doMacro(['U', 'R2', 'F', 'B', 'R', 'B2', 'R', 'U2', 'L', 'B2', 'R', "U'", "D'", 'R2', 'F', "R'", 'L', 'B2', 'U2', 'F2']) },
+        ] });
+      }
+      const uniform = dims.length === 3 && dims.every((d) => d === dims[0]);
+      if (uniform && dims[0] >= 4) {
+        const wide = [];
+        for (const f of ['R', 'L', 'U', 'D', 'F', 'B']) {
+          wide.push({ label: f + 'w', action: () => doToken(f + 'w') });
+          wide.push({ label: f + "w'", action: () => doToken(f + "w'") });
+        }
+        extras.push({ key: 'Lebar', items: wide });
+      }
+      if (uniform && dims[0] >= 5 && dims[0] % 2 === 1) {
+        const slices = [];
+        for (const f of ['M', 'E', 'S']) {
+          slices.push({ label: f, action: () => doToken(f) });
+          slices.push({ label: f + "'", action: () => doToken(f + "'") });
+        }
+        extras.push({ key: 'Irisan', items: slices });
+      }
+    }
+    return extras;
+  }
+  for (const ex of buildExtras()) {
+    if (!byGroup.has(ex.key)) { byGroup.set(ex.key, ex.items); groups.push(ex.key); }
+  }
+  const isComplexGroup = (k) => !SIMPLE_GROUPS.has(k);
+
   function renderMoveGrid() {
     clear(moveGridEl);
     if (!activeGroup) { moveGridEl.appendChild(h('div', { class: 'small muted' }, 'Tidak ada generator.')); return; }
     for (const g of byGroup.get(activeGroup) || []) {
       moveGridEl.appendChild(h('button', {
-        class: 'move-btn', title: g.token,
-        onClick: () => { doToken(g.token, { label: g.label }); },
+        class: 'move-btn', title: g.token || g.label,
+        onClick: () => { if (g.action) g.action(); else doToken(g.token, { label: g.label }); },
       }, g.label));
     }
   }
   function renderMoveGroups() {
     clear(moveGroupsEl);
-    for (const k of groups) {
+    const visible = groups.filter((k) => moveMode === 'all' || (moveMode === 'simple' ? !isComplexGroup(k) : isComplexGroup(k)));
+    if (!visible.includes(activeGroup)) activeGroup = visible[0] || null;
+    for (const k of visible) {
       moveGroupsEl.appendChild(h('button', {
-        class: `move-group-btn ${k === activeGroup ? 'active' : ''}`,
+        class: 'move-group-btn ' + (k === activeGroup ? 'active' : ''),
         onClick: () => { activeGroup = k; renderMoveGroups(); renderMoveGrid(); sound.click(); },
       }, k));
     }
     renderMoveGrid();
   }
+  function renderMoveMode() {
+    clear(moveModeEl);
+    for (const [id, label] of [['all', 'Semua'], ['simple', 'Sederhana'], ['complex', 'Kompleks']]) {
+      moveModeEl.appendChild(h('button', {
+        class: 'chip-btn ' + (moveMode === id ? 'active' : ''),
+        onClick: () => { moveMode = id; sound.click(); renderMoveMode(); renderMoveGroups(); },
+      }, label));
+    }
+  }
+  renderMoveMode();
   renderMoveGroups();
 
   // ── Skin row ──────────────────────────────────────────────────────────
   function renderSkins() {
     clear(skinRowEl);
     const def = h('button', {
-      class: `skin-dot ${!app.activeSkinColors ? 'active' : ''}`, title: 'Palet bawaan',
-      style: { background: `linear-gradient(135deg, ${palette[0] || '#5ef2ff'}, ${palette[1] || '#ff4fd8'}, ${palette[2] || '#ffc857'})` },
+      class: 'skin-dot ' + (!app.activeSkinColors ? 'active' : ''), title: 'Palet bawaan',
+      style: { background: 'linear-gradient(135deg, ' + (palette[0] || '#5ef2ff') + ', ' + (palette[1] || '#ff4fd8') + ', ' + (palette[2] || '#ffc857') + ')' },
       onClick: () => { app.activeSkinColors = null; renderer.setSkin(null); renderSkins(); sound.click(); },
     });
     skinRowEl.appendChild(def);
@@ -306,8 +401,8 @@ export async function renderPlay(view, param, query) {
       if (!Array.isArray(colors) || colors.length < 2) continue;
       const active = app.activeSkinColors && app.activeSkinColors[0] === colors[0] && app.activeSkinColors.length === colors.length;
       skinRowEl.appendChild(h('button', {
-        class: `skin-dot ${active ? 'active' : ''}`, title: item.name,
-        style: { background: `linear-gradient(135deg, ${colors[0]}, ${colors[1] || colors[0]}, ${colors[2] || colors[1] || colors[0]})` },
+        class: 'skin-dot ' + (active ? 'active' : ''), title: item.name,
+        style: { background: 'linear-gradient(135deg, ' + colors[0] + ', ' + (colors[1] || colors[0]) + ', ' + (colors[2] || colors[1] || colors[0]) + ')' },
         onClick: () => { app.activeSkinColors = colors; renderer.setSkin(colors); renderSkins(); sound.click(); },
       }));
     }
@@ -324,23 +419,103 @@ export async function renderPlay(view, param, query) {
       const cleared = trialP && progress[trialP.id];
       const active = p.id === puzzle.id;
       pickList.appendChild(h('div', {
-        class: `puzzle-pick-item ${active ? 'active' : ''}`, style: { '--pc': p.accent },
-        onClick: () => { if (!active) app.go(`#/play/${p.id}`); },
+        class: 'puzzle-pick-item ' + (active ? 'active' : ''), style: { '--pc': p.accent },
+        onClick: () => { if (!active) app.go('#/play/' + p.id); },
       },
-        h('span', { class: 'pp-dim' }, `${p.dim}D`),
-        h('span', {}, h('div', { class: 'pp-name' }, L(p, 'name')), h('div', { class: 'pp-sub' }, `${p.size_label} · ${p.family}`)),
+        h('span', { class: 'pp-dim' }, p.dim + 'D'),
+        h('span', {}, h('div', { class: 'pp-name' }, L(p, 'name')), h('div', { class: 'pp-sub' }, p.size_label + ' · ' + p.family)),
         h('span', { class: 'pp-stars' }, cleared ? '★'.repeat(cleared.stars) : ''),
       ));
     }
   }
   renderPicker();
 
+  // ── Room live state ───────────────────────────────────────────────────
+  let roomLiveEl = null;
+  let roomStatusEl = null;
+  let roomChatEl = null;
+  let roomChatInput = null;
+  const roomChat = [];
+  const chatIds = new Set();
+
+  function appendChat(msg) {
+    if (!msg || chatIds.has(msg.id)) return;
+    chatIds.add(msg.id);
+    roomChat.push(msg);
+    if (roomChat.length > 60) roomChat.shift();
+    renderRoomChat();
+  }
+  function renderRoomChat() {
+    if (!roomChatEl) return;
+    clear(roomChatEl);
+    for (const m of roomChat) {
+      const mine = m.user_id === app.user?.id;
+      roomChatEl.appendChild(h('div', { class: 'room-chat-msg ' + (mine ? 'mine' : '') },
+        h('b', {}, m.name), h('span', {}, m.body)));
+    }
+    roomChatEl.scrollTop = roomChatEl.scrollHeight;
+  }
+  function renderRoomMembers() {
+    if (!roomLiveEl || !latestRoom) return;
+    clear(roomLiveEl);
+    const members = [...(latestRoom.members || [])].sort((a, b) => (b.finished ? 1 : 0) - (a.finished ? 1 : 0) || (a.finished && b.finished ? a.time_ms - b.time_ms : (b.progress || 0) - (a.progress || 0)));
+    for (const m of members) {
+      roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') },
+        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? ' (kamu)' : '') + (m.simulated ? ' · arsiparis' : '')),
+        h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
+        h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
+    }
+  }
+  async function startRoom() {
+    if (!latestRoom) return;
+    try {
+      const res = await api.post('/rooms/' + latestRoom.id + '/start');
+      latestRoom = res.room;
+      renderRoomLive();
+      sound.click();
+    } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
+  }
+  async function toggleReady() {
+    if (!latestRoom) return;
+    const me = (latestRoom.members || []).find((m) => m.user_id === app.user?.id);
+    try {
+      const res = await api.post('/rooms/' + latestRoom.id + '/ready', { ready: !(me?.ready) });
+      latestRoom = res.room;
+      renderRoomLive();
+      sound.click();
+    } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
+  }
+  function renderRoomLive() {
+    if (!roomStatusEl || !latestRoom) return;
+    clear(roomStatusEl);
+    const st = latestRoom.status;
+    const isHost = latestRoom.host_id === app.user?.id;
+    const me = (latestRoom.members || []).find((m) => m.user_id === app.user?.id);
+    const label = st === 'waiting' ? 'Menunggu pemain siap…' : st === 'racing' ? 'Balapan berlangsung!' : 'Balapan selesai';
+    roomStatusEl.appendChild(h('span', { class: 'chip ' + (st === 'racing' ? 'amber' : st === 'finished' ? 'green' : 'cyan') }, label));
+    if (st === 'waiting') {
+      if (isHost) roomStatusEl.appendChild(h('button', { class: 'btn btn-sm btn-primary', onClick: startRoom }, h('span', { html: icon('bolt') }), 'Mulai'));
+      else roomStatusEl.appendChild(h('button', { class: 'btn btn-sm ' + (me?.ready ? 'btn-soft' : ''), onClick: toggleReady }, me?.ready ? 'Siap ✓' : 'Siap'));
+    }
+    renderRoomMembers();
+  }
+  async function sendRoomChat() {
+    if (!roomChatInput || !latestRoom) return;
+    const text = roomChatInput.value.trim();
+    if (!text) return;
+    roomChatInput.value = '';
+    try {
+      const res = await api.post('/rooms/' + latestRoom.id + '/chat', { body: text });
+      appendChat(res.message);
+    } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
+  }
+
   // ── Info box ──────────────────────────────────────────────────────────
   function renderInfo() {
     clear(infoBox);
     if (mode === 'replay' && run) {
       infoBox.appendChild(h('h3', {}, 'Replay Run'));
-      infoBox.appendChild(h('p', {}, `${run.user_name} · ${fmtTime(run.time_ms)} · ${run.moves} ${t('common.moves')}`));
+      infoBox.appendChild(h('p', {}, run.user_name + ' · ' + fmtTime(run.time_ms) + ' · ' + run.moves + ' ' + t('common.moves')));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Mode'), h('span', {}, run.mode)));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Puzzle'), h('span', {}, L(puzzle, 'name'))));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Tanggal'), h('span', {}, new Date(run.created_at * 1000).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'id-ID'))));
@@ -350,33 +525,49 @@ export async function renderPlay(view, param, query) {
     infoBox.appendChild(h('p', {}, L(puzzle, 'blurb')));
     if (trial) {
       infoBox.appendChild(h('div', { class: 'divider' }));
-      infoBox.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'chip amber' }, `★ ${trial.par_moves} ${t('common.moves')}`), h('span', { class: 'chip' }, fmtTime(trial.par_time_ms))));
+      infoBox.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' ' + t('common.moves')), h('span', { class: 'chip' }, fmtTime(trial.par_time_ms))));
       infoBox.appendChild(h('p', { style: { marginTop: '8px' } }, L(trial, 'brief')));
-      infoBox.appendChild(h('div', { class: 'small muted' }, `Hadiah: ${trial.reward_xp} XP · ${trial.reward_credits} ${t('common.credits')}`));
+      infoBox.appendChild(h('div', { class: 'small muted' }, 'Hadiah: ' + trial.reward_xp + ' XP · ' + trial.reward_credits + ' ' + t('common.credits')));
     }
     if (event) {
       infoBox.appendChild(h('div', { class: 'divider' }));
       infoBox.appendChild(h('h3', {}, L(event, 'title')));
       const ch = (event.challenges || []).find((c) => c.id === session?.challenge_id);
-      if (ch) infoBox.appendChild(h('p', {}, `${L(ch, 'title')} — ${ch.par_moves} ${t('common.moves')} / ${fmtTime(ch.par_time_ms)}`));
+      if (ch) infoBox.appendChild(h('p', {}, L(ch, 'title') + ' — ' + ch.par_moves + ' ' + t('common.moves') + ' / ' + fmtTime(ch.par_time_ms)));
     }
     if (expedition) {
       infoBox.appendChild(h('div', { class: 'divider' }));
       infoBox.appendChild(h('h3', {}, expedition.title));
       infoBox.appendChild(h('p', {}, expedition.description));
-      infoBox.appendChild(h('div', { class: 'small muted' }, `oleh ${expedition.author_name} · par ${expedition.par_moves} ${t('common.moves')} / ${fmtTime(expedition.par_time_ms)}`));
+      infoBox.appendChild(h('div', { class: 'small muted' }, 'oleh ' + expedition.author_name + ' · par ' + expedition.par_moves + ' ' + t('common.moves') + ' / ' + fmtTime(expedition.par_time_ms)));
     }
     if (room) {
       infoBox.appendChild(h('div', { class: 'divider' }));
       infoBox.appendChild(h('h3', {}, room.name));
-      infoBox.appendChild(h('p', {}, `Kode ${room.code} · host ${room.host_name}`));
+      infoBox.appendChild(h('p', {}, 'Kode ' + room.code + ' · host ' + room.host_name));
+      roomStatusEl = h('div', { class: 'room-status row wrap' });
+      roomLiveEl = h('div', { class: 'room-live' });
+      roomChatEl = h('div', { class: 'room-chat' });
+      roomChatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke room…', maxlength: '300', autocomplete: 'off' });
+      const sendBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: () => sendRoomChat() }, h('span', { html: icon('send') }));
+      roomChatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); sendRoomChat(); } });
+      infoBox.appendChild(roomStatusEl);
+      infoBox.appendChild(roomLiveEl);
+      infoBox.appendChild(h('div', { class: 'room-chat-wrap' }, roomChatEl, h('div', { class: 'room-chat-form' }, roomChatInput, sendBtn)));
+      for (const m of room.chat || []) appendChat(m);
+      renderRoomLive();
     }
     if (mode === 'free') {
       infoBox.appendChild(h('div', { class: 'divider' }));
-      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Par'), h('span', {}, `${puzzle.par_moves} ${t('common.moves')} · ${fmtTime(puzzle.par_time_ms)}`)));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Par'), h('span', {}, puzzle.par_moves + ' ' + t('common.moves') + ' · ' + fmtTime(puzzle.par_time_ms))));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Solver'), h('span', {}, puzzle.solver ? 'tersedia' : 'meditasi')));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Stiker'), h('span', {}, fmtNum(puzzle.sticker_count))));
     }
+    infoBox.appendChild(h('div', { class: 'divider' }));
+    infoBox.appendChild(h('button', {
+      class: 'btn btn-sm btn-ghost', style: { width: '100%' },
+      onClick: () => openFeedbackModal({ kind: 'bug', title: 'Masukan untuk ' + L(puzzle, 'name') }),
+    }, h('span', { html: icon('flag') }), 'Laporkan Bug / Masukan'));
   }
   renderInfo();
 
@@ -392,16 +583,31 @@ export async function renderPlay(view, param, query) {
     let prev = state;
     let cur = state;
     for (const mv of moves) cur = engine.applyMove(cur, mv);
-    const ms = opts.ms ?? (moves.length > 1 ? 210 : 150);
-    renderer.animateMove(moves[0], prev, cur, ms);
+    const ms = opts.ms ?? animMs(moves.length > 1);
+    renderer.animateMove(moves, prev, cur, ms);
     state = cur;
     history.push({ token, label: opts.label || token });
+    redoStack = [];
     if (!startedAt) startTimer();
     sound.move(history.length);
     refreshAll();
     if (mode === 'room') scheduleRoomProgress();
     if (engine.isSolved(state)) onSolved();
     return true;
+  }
+  function doMove(mv) {
+    try {
+      const token = engine.canonicalToken(mv);
+      const label = engine.labelForMove(mv);
+      doToken(token, { label });
+    } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
+  }
+  async function doMacro(tokens) {
+    for (const tok of tokens) {
+      if (finished || disposed) break;
+      doToken(tok, { ms: animMs(false) });
+      await sleep(Math.max(70, animMs(false)));
+    }
   }
 
   function scheduleRoomProgress() {
@@ -411,21 +617,40 @@ export async function renderPlay(view, param, query) {
       if (disposed || finished) return;
       const m = engine.metrics(state);
       const pct = Math.round((m.in_place / Math.max(1, m.stickers)) * 100);
-      try { await api.post(`/rooms/${room.id}/progress`, { progress: pct, moves: history.length }); } catch { /* ignore */ }
-    }, 700);
+      try { await api.post('/rooms/' + room.id + '/progress', { progress: pct, moves: history.length }); } catch { /* ignore */ }
+    }, 600);
   }
 
   function undo() {
     if (finished || mode === 'replay' || !history.length) return;
-    history.pop();
+    redoStack.push(history.pop());
     state = rebuildState();
     renderer.setState(state);
     sound.click();
     refreshAll();
+    if (mode === 'room') scheduleRoomProgress();
+  }
+
+  function redo() {
+    if (finished || mode === 'replay' || !redoStack.length) return;
+    const item = redoStack.pop();
+    let moves;
+    try { moves = engine.parseToken(item.token); } catch { return; }
+    let prev = state;
+    let cur = state;
+    for (const mv of moves) cur = engine.applyMove(cur, mv);
+    renderer.animateMove(moves, prev, cur, animMs(moves.length > 1));
+    state = cur;
+    history.push(item);
+    sound.move(history.length);
+    refreshAll();
+    if (mode === 'room') scheduleRoomProgress();
+    if (engine.isSolved(state)) onSolved();
   }
 
   function resetLocal() {
     history = [];
+    redoStack = [];
     state = applyScramble(engine.solvedState());
     renderer.setState(state);
     startedAt = null;
@@ -444,8 +669,10 @@ export async function renderPlay(view, param, query) {
       session = res.session;
       scramble = session.scramble || [];
       sessionDone = false;
+      if (res.room) { latestRoom = res.room; room = res.room; }
       resetLocal();
-      toast(t('play.scramble'), `${scramble.length} ${t('common.moves')}`, 'info', 2200);
+      renderRoomLive();
+      toast(t('play.scramble'), scramble.length + ' ' + t('common.moves'), 'info', 2200);
     } catch (e) {
       toast(t('toast.error'), e.message, 'error');
     }
@@ -456,13 +683,24 @@ export async function renderPlay(view, param, query) {
     if (sessionDone) newSession(); else resetLocal();
   }
 
+  async function rematch() {
+    if (!room) return;
+    try {
+      const res = await api.post('/rooms/' + room.id + '/rematch');
+      latestRoom = res.room;
+      lastRound = res.room.round || 0;
+      await newSession();
+      toast('Rematch dimulai', 'Scramble baru siap — semoga beruntung!', 'success');
+    } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
+  }
+
   async function useSolver() {
     if (finished || mode === 'replay' || !session) return;
     const btn = solverBtn;
     btn.disabled = true;
     toast(t('play.solving'), '', 'info', 2200);
     try {
-      const res = await api.post(`/sessions/${session.id}/solve`, { moves: history.map((x) => x.token) });
+      const res = await api.post('/sessions/' + session.id + '/solve', { moves: history.map((x) => x.token) });
       const sol = res.solution || [];
       if (!sol.length) { toast('Solver', 'Puzzle sudah terpecahkan.', 'info'); return; }
       assisted = true;
@@ -480,8 +718,8 @@ export async function renderPlay(view, param, query) {
   }
 
   async function share() {
-    const url = `${location.origin}/#/play/${puzzle.id}`;
-    const text = `RUBHYSANT — ${L(puzzle, 'name')} (${puzzle.dim}D · ${puzzle.size_label}) ${url}`;
+    const url = location.origin + '/#/play/' + puzzle.id;
+    const text = 'RUBHYSANT — ' + L(puzzle, 'name') + ' (' + puzzle.dim + 'D · ' + puzzle.size_label + ') ' + url;
     const ok = await copyText(text);
     toast(ok ? t('toast.copied') : 'Bagikan', text, ok ? 'success' : 'info');
   }
@@ -495,13 +733,13 @@ export async function renderPlay(view, param, query) {
     sound.solved();
     if (mode === 'replay') return;
     burst.classList.remove('hidden');
-    burst.querySelector('p').textContent = `${fmtTime(timeMs)} · ${history.length} ${t('common.moves')}`;
+    burst.querySelector('p').textContent = fmtTime(timeMs) + ' · ' + history.length + ' ' + t('common.moves');
     submitRun(timeMs);
   }
 
   async function submitRun(timeMs) {
     try {
-      const res = await api.post(`/sessions/${session.id}/complete`, {
+      const res = await api.post('/sessions/' + session.id + '/complete', {
         moves: history.map((x) => x.token),
         elapsed_ms: Math.max(1, timeMs),
         assisted,
@@ -512,6 +750,13 @@ export async function renderPlay(view, param, query) {
       if (res.season) app.me.season = res.season;
       app.updateChrome();
       app.refreshMe().catch(() => {});
+      if (mode === 'room' && room) {
+        try {
+          const rr = await api.get('/rooms');
+          const cur = (rr.rooms || []).find((x) => x.id === room.id);
+          if (cur) { latestRoom = cur; renderRoomLive(); }
+        } catch { /* ignore */ }
+      }
       showResult(res, timeMs);
     } catch (e) {
       toast(t('toast.error'), e.message || 'Run ditolak server.', 'error');
@@ -523,29 +768,42 @@ export async function renderPlay(view, param, query) {
     const rw = res.rewards || {};
     const tp = res.trial_progress;
     const parts = [];
-    parts.push(`<div class="row wrap" style="gap:8px;margin-bottom:12px">
-      <span class="chip cyan">${fmtTime(timeMs)}</span>
-      <span class="chip">${history.length} ${t('common.moves')}</span>
-      ${assisted ? `<span class="chip amber">${t('play.assisted')}</span>` : ''}
-      ${tp ? `<span class="stars" style="font-size:16px">${starsHtml(tp.stars)}</span>` : ''}
-    </div>`);
-    parts.push(`<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">
-      <div class="stat-card"><b>+${rw.xp || 0}</b><small>XP</small></div>
-      <div class="stat-card"><b>+${rw.credits || 0}</b><small>${t('common.credits')}</small></div>
-      <div class="stat-card"><b>Lv ${rw.level || app.user?.level || 1}</b><small>${esc(rw.rank || app.user?.rank || '')}</small></div>
-    </div>`);
-    if (rw.level_up) parts.push(`<p style="color:var(--green);margin:0 0 10px">⬆ Naik level! Gelar baru: <b>${esc(rw.rank || '')}</b></p>`);
+    parts.push('<div class="row wrap" style="gap:8px;margin-bottom:12px">' +
+      '<span class="chip cyan">' + fmtTime(timeMs) + '</span>' +
+      '<span class="chip">' + history.length + ' ' + t('common.moves') + '</span>' +
+      (assisted ? '<span class="chip amber">' + t('play.assisted') + '</span>' : '') +
+      (tp ? '<span class="stars" style="font-size:16px">' + starsHtml(tp.stars) + '</span>' : '') +
+      '</div>');
+    parts.push('<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">' +
+      '<div class="stat-card"><b>+' + (rw.xp || 0) + '</b><small>XP</small></div>' +
+      '<div class="stat-card"><b>+' + (rw.credits || 0) + '</b><small>' + t('common.credits') + '</small></div>' +
+      '<div class="stat-card"><b>Lv ' + (rw.level || app.user?.level || 1) + '</b><small>' + esc(rw.rank || app.user?.rank || '') + '</small></div>' +
+      '</div>');
+    if (rw.level_up) parts.push('<p style="color:var(--green);margin:0 0 10px">⬆ Naik level! Gelar baru: <b>' + esc(rw.rank || '') + '</b></p>');
     for (const a of res.achievements || []) {
-      parts.push(`<div class="notif-item unread" style="margin-bottom:6px"><b>🏆 ${esc(L(a, 'name'))}</b><small>${esc(L(a, 'desc'))} (+${a.xp} XP)</small></div>`);
+      parts.push('<div class="notif-item unread" style="margin-bottom:6px"><b>🏆 ' + esc(L(a, 'name')) + '</b><small>' + esc(L(a, 'desc')) + ' (+' + a.xp + ' XP)</small></div>');
+    }
+    if (mode === 'room' && latestRoom) {
+      const members = [...(latestRoom.members || [])].sort((a, b) => (b.finished ? 1 : 0) - (a.finished ? 1 : 0) || (a.finished && b.finished ? a.time_ms - b.time_ms : (b.progress || 0) - (a.progress || 0)));
+      parts.push('<div class="eyebrow" style="margin:12px 0 6px">KLASEMEN ROOM</div><div class="room-results">' +
+        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
+        '</div>');
     }
     const actions = [];
-    if (mode === 'trial' && trial) {
-      const next = (app.catalog?.trials || []).find((x) => x.requires?.includes(trial.id));
-      if (next) actions.push({ label: 'Ujian Berikutnya →', kind: 'btn-primary', onClick: (close) => { close(); app.go(`#/play/${next.puzzle_id}?mode=trial&trial=${next.id}`); } });
+    if (mode === 'room' && room) {
+      if (latestRoom?.host_id === app.user?.id) actions.push({ label: 'Rematch', kind: 'btn-primary', onClick: (close) => { close(); rematch(); } });
+      else actions.push({ label: 'Main Lagi', kind: 'btn-primary', onClick: (close) => { close(); newSession(); } });
+      actions.push({ label: 'Kembali ke Arena', kind: '', onClick: (close) => { close(); app.go('#/arena?tab=rooms'); } });
+      actions.push({ label: t('common.close'), kind: 'btn-ghost', onClick: (close) => close() });
+    } else {
+      if (mode === 'trial' && trial) {
+        const next = (app.catalog?.trials || []).find((x) => x.requires?.includes(trial.id));
+        if (next) actions.push({ label: 'Ujian Berikutnya →', kind: 'btn-primary', onClick: (close) => { close(); app.go('#/play/' + next.puzzle_id + '?mode=trial&trial=' + next.id); } });
+      }
+      actions.push({ label: 'Main Lagi', kind: mode === 'trial' ? '' : 'btn-primary', onClick: (close) => { close(); newSession(); } });
+      actions.push({ label: 'Bagikan', kind: 'btn-ghost', onClick: () => { share(); } });
+      actions.push({ label: t('common.close'), kind: 'btn-ghost', onClick: (close) => close() });
     }
-    actions.push({ label: 'Main Lagi', kind: mode === 'trial' ? '' : 'btn-primary', onClick: (close) => { close(); newSession(); } });
-    actions.push({ label: 'Bagikan', kind: 'btn-ghost', onClick: () => { share(); } });
-    actions.push({ label: t('common.close'), kind: 'btn-ghost', onClick: (close) => close() });
     openModal({ title: t('play.solved'), body: parts.join(''), actions });
   }
 
@@ -567,12 +825,12 @@ export async function renderPlay(view, param, query) {
     updateTelemetry();
     updateStatus();
     if (progressEl) progressEl.value = String(replayIdx);
-    if (stepLabel) stepLabel.textContent = `${replayIdx}/${solution.length}`;
+    if (stepLabel) stepLabel.textContent = replayIdx + '/' + solution.length;
   }
   function stopReplay() {
     replayPlaying = false;
     if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
-    if (playBtn) { playBtn.innerHTML = `${icon('play')}<span>Play</span>`; }
+    if (playBtn) { playBtn.innerHTML = icon('play') + '<span>Play</span>'; }
   }
   function stepReplay() {
     if (replayIdx >= solution.length) { stopReplay(); return; }
@@ -581,20 +839,20 @@ export async function renderPlay(view, param, query) {
     let prev = state;
     let cur = state;
     for (const mv of mvs) cur = engine.applyMove(cur, mv);
-    renderer.animateMove(mvs[0], prev, cur, Math.min(360, replaySpeed));
+    renderer.animateMove(mvs, prev, cur, Math.min(360, replaySpeed));
     state = cur;
     replayIdx++;
     updateTelemetry();
     updateStatus();
     if (progressEl) progressEl.value = String(replayIdx);
-    if (stepLabel) stepLabel.textContent = `${replayIdx}/${solution.length}`;
+    if (stepLabel) stepLabel.textContent = replayIdx + '/' + solution.length;
     if (replayIdx >= solution.length) { stopReplay(); sound.solved(); }
   }
   function toggleReplay() {
     if (replayPlaying) { stopReplay(); return; }
     if (replayIdx >= solution.length) setReplayIndex(0);
     replayPlaying = true;
-    if (playBtn) playBtn.innerHTML = `${icon('pause')}<span>Pause</span>`;
+    if (playBtn) playBtn.innerHTML = icon('pause') + '<span>Pause</span>';
     replayTimer = setInterval(stepReplay, replaySpeed);
   }
 
@@ -603,8 +861,8 @@ export async function renderPlay(view, param, query) {
   if (mode === 'replay') {
     clear(hudBottom);
     progressEl = h('input', { type: 'range', min: '0', max: String(solution.length), step: '1', value: '0', onInput: () => { stopReplay(); setReplayIndex(parseInt(progressEl.value, 10) || 0); } });
-    stepLabel = h('span', { class: 'mono small muted' }, `0/${solution.length}`);
-    playBtn = h('button', { class: 'btn btn-primary btn-sm', onClick: toggleReplay, html: `${icon('play')}<span>Play</span>` });
+    stepLabel = h('span', { class: 'mono small muted' }, '0/' + solution.length);
+    playBtn = h('button', { class: 'btn btn-primary btn-sm', onClick: toggleReplay, html: icon('play') + '<span>Play</span>' });
     const backBtn = h('button', { class: 'btn btn-sm', onClick: () => { stopReplay(); setReplayIndex(replayIdx - 1); } }, '◀');
     const fwdBtn = h('button', { class: 'btn btn-sm', onClick: () => { stopReplay(); stepReplay(); } }, '▶');
     const speedSel = h('select', { style: { width: '84px' }, onChange: () => { replaySpeed = parseInt(speedSel.value, 10); if (replayPlaying) { stopReplay(); toggleReplay(); } } },
@@ -612,16 +870,20 @@ export async function renderPlay(view, param, query) {
     hudBottom.appendChild(h('div', { class: 'move-console', style: { gap: '10px' } }, playBtn, backBtn, fwdBtn, progressEl, stepLabel, speedSel));
     setReplayIndex(0);
   } else {
-    const scrambleBtn = h('button', { class: 'btn btn-sm', onClick: () => { sound.click(); newSession(); } }, `${icon('shuffle')}<span>${t('play.scramble')}</span>`);
-    const undoBtn = h('button', { class: 'btn btn-sm', onClick: undo }, `${icon('undo')}<span>${t('play.undo')}</span>`);
-    const resetBtn = h('button', { class: 'btn btn-sm', onClick: reset }, `${icon('reset')}<span>${t('play.reset')}</span>`);
-    solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, `${icon('solve')}<span>${t('play.solve')}</span>`);
-    const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, `${icon('share')}<span>${t('play.share')}</span>`);
+    const scrambleBtn = h('button', { class: 'btn btn-sm', onClick: () => { sound.click(); newSession(); } }, icon('shuffle') + '<span>' + t('play.scramble') + '</span>');
+    const undoBtn = h('button', { class: 'btn btn-sm', onClick: undo }, icon('undo') + '<span>' + t('play.undo') + '</span>');
+    const resetBtn = h('button', { class: 'btn btn-sm', onClick: reset }, icon('reset') + '<span>' + t('play.reset') + '</span>');
+    solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, icon('solve') + '<span>' + t('play.solve') + '</span>');
+    const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, icon('share') + '<span>' + t('play.share') + '</span>');
+    const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pengaturan', onClick: () => openSettingsModal('physics') }, icon('settings'));
+    const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pintasan keyboard (?)', onClick: () => openShortcutsModal() }, icon('keyboard'));
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);
     if (puzzle.solver) actionsBox.appendChild(solverBtn);
     actionsBox.appendChild(shareBtn);
+    actionsBox.appendChild(setBtn);
+    actionsBox.appendChild(keyBtn);
   }
 
   consoleInput.addEventListener('keydown', (e) => {
@@ -632,35 +894,102 @@ export async function renderPlay(view, param, query) {
     consoleInput.value = '';
     const tokens = raw.split(/\s+/);
     for (const tok of tokens) {
+      if (/^[xyz]('|2)?$/.test(tok) && engine.family === 'hypercube' && puzzle.dim === 3) {
+        const axis = { x: 0, y: 1, z: 2 }[tok[0]];
+        const dir = tok.includes("'") ? -1 : 1;
+        renderer.rotateView(axis, dir);
+        if (tok.includes('2')) renderer.rotateView(axis, dir);
+        continue;
+      }
       if (!doToken(tok)) break;
     }
   });
 
-  // ── Room live updates ─────────────────────────────────────────────────
-  let offRooms = null;
-  if (mode === 'room' && room) {
-    offRooms = app.on('rooms', (rooms) => {
-      const cur = (rooms || []).find((r) => r.id === room.id);
-      if (!cur) return;
-      const box = infoBox.querySelector('.room-live');
-      if (box) {
-        clear(box);
-        for (const m of cur.members || []) {
-          box.appendChild(h('div', { class: `room-member ${m.finished ? 'finished' : ''}` },
-            h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '')),
-            h('div', { class: 'progress' }, h('i', { style: { width: `${m.progress || 0}%` } })),
-            h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : `${m.progress || 0}%`)));
-        }
-      }
-    });
-    const live = h('div', { class: 'room-live', style: { marginTop: '10px' } });
-    for (const m of room.members || []) {
-      live.appendChild(h('div', { class: `room-member ${m.finished ? 'finished' : ''}` },
-        h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '')),
-        h('div', { class: 'progress' }, h('i', { style: { width: `${m.progress || 0}%` } })),
-        h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : `${m.progress || 0}%`)));
+  // ── Keyboard shortcuts ────────────────────────────────────────────────
+  function onKeyDown(e) {
+    if (e.defaultPrevented) return;
+    const tgt = e.target;
+    const typing = tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable);
+    if (document.getElementById('modal-root')?.firstChild) return;
+    if (typing) return;
+    const key = e.key;
+    const lower = key.length === 1 ? key.toLowerCase() : key;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && lower === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && lower === 'y') { e.preventDefault(); redo(); return; }
+    if (key === '?' || (lower === 'h' && !mod)) { e.preventDefault(); openShortcutsModal(); return; }
+    if (key === ' ') { e.preventDefault(); toggleAuto(); return; }
+    if (key === 'Enter') { e.preventDefault(); consoleInput.focus(); return; }
+    if (key === 'Escape') { consoleInput.blur(); return; }
+    if (key === 'ArrowLeft') { e.preventDefault(); renderer.rotateView(1, -1); return; }
+    if (key === 'ArrowRight') { e.preventDefault(); renderer.rotateView(1, 1); return; }
+    if (key === 'ArrowUp') { e.preventDefault(); renderer.rotateView(0, -1); return; }
+    if (key === 'ArrowDown') { e.preventDefault(); renderer.rotateView(0, 1); return; }
+    if (key === '[' || key === ']') { e.preventDefault(); rotateLens(key === '[' ? -0.2 : 0.2); return; }
+    if (key === '+' || key === '=') { e.preventDefault(); renderer.zoom(0.9); return; }
+    if (key === '-' || key === '_') { e.preventDefault(); renderer.zoom(1.1); return; }
+    if (mod) return;
+    if (lower === 'n' && mode === 'free') { e.preventDefault(); newSession(); return; }
+    if (lower === '0') { e.preventDefault(); reset(); return; }
+    if ((lower === 'x' || lower === 'y' || lower === 'z') && engine.family === 'hypercube' && puzzle.dim === 3) {
+      e.preventDefault();
+      renderer.rotateView({ x: 0, y: 1, z: 2 }[lower], e.shiftKey ? -1 : 1);
+      return;
     }
-    infoBox.appendChild(live);
+    if (lower === 'w' && !e.altKey) {
+      e.preventDefault();
+      widePending = true;
+      clearTimeout(wideTimer);
+      wideTimer = setTimeout(() => { widePending = false; }, 1800);
+      toast('Gerakan lebar', 'Tekan huruf wajah (R/L/U/D/F/B) untuk Rw/Lw/…', 'info', 1800);
+      return;
+    }
+    if ((lower === 'm' || lower === 'e' || lower === 's') && puzzle.dim === 3 && engine.family === 'hypercube') {
+      e.preventDefault();
+      doToken(lower.toUpperCase() + (e.shiftKey ? "'" : e.altKey ? '2' : ''));
+      return;
+    }
+    const faces = { r: 'R', l: 'L', u: 'U', d: 'D', f: 'F', b: 'B', a: 'A', k: 'K' };
+    if (faces[lower]) {
+      e.preventDefault();
+      const face = faces[lower];
+      const modS = e.shiftKey ? "'" : e.altKey ? '2' : '';
+      let tok;
+      if (widePending && puzzle.dim === 3 && engine.family === 'hypercube') {
+        tok = face + 'w' + modS;
+        widePending = false;
+        clearTimeout(wideTimer);
+      } else if (puzzle.dim === 3) {
+        tok = face + modS;
+      } else {
+        const [axis] = FACE_MAP[face];
+        if (axis >= engine.dim) { toast('Wajah tidak tersedia', 'Puzzle ini ' + engine.dim + 'D.', 'error'); return; }
+        const [b, c] = engine.defaultPlaneForFace(axis);
+        tok = face + '(' + axisLetter(b) + axisLetter(c) + ')' + modS;
+      }
+      doToken(tok);
+    }
+  }
+  window.addEventListener('keydown', onKeyDown);
+
+  // ── Room live updates ─────────────────────────────────────────────────
+  let offRoom = null;
+  let offRoomChat = null;
+  if (mode === 'room' && room) {
+    offRoom = app.on('room', (r) => {
+      if (!r || !room || r.id !== room.id) return;
+      latestRoom = r;
+      if ((r.round || 0) !== lastRound) {
+        lastRound = r.round || 0;
+        if (finished) newSession();
+      }
+      renderRoomLive();
+    });
+    offRoomChat = app.on('room_chat', (ev) => {
+      if (!room || ev.room_id !== room.id) return;
+      appendChat(ev.message);
+      sound.chat();
+    });
   }
 
   // ── Initial state ─────────────────────────────────────────────────────
@@ -679,7 +1008,11 @@ export async function renderPlay(view, param, query) {
     stopTimer();
     stopReplay();
     if (roomTimer) clearTimeout(roomTimer);
-    if (offRooms) offRooms();
+    if (wideTimer) clearTimeout(wideTimer);
+    if (offRoom) offRoom();
+    if (offRoomChat) offRoomChat();
+    offSettings();
+    window.removeEventListener('keydown', onKeyDown);
     try { renderer.destroy(); } catch { /* noop */ }
   };
 }

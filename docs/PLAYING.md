@@ -16,12 +16,12 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 
 | Area | What it does |
 | --- | --- |
-| **Stage** | WebGL2 canvas. Drag to orbit the camera; scroll to zoom. On 4D+ puzzles, drag with the right mouse button or Shift + drag to rotate the lens planes. |
-| **HUD** | Mode chip, puzzle chip, par (for trials), timer, move count, FPS, solved status. |
+| **Stage** | WebGL2 canvas. Drag a 3D face to turn it; drag empty space to orbit; scroll to zoom. On 4D+ puzzles, right-drag or Shift + drag rotates lens planes. |
+| **HUD** | Mode chip, puzzle chip, par (for trials), timer, move count, FPS, solved status, WASM/JS engine badge. |
 | **Move console** | Type moves and press Enter: `R U R' U'`, `R(YZ) U(XW)'`, `B(0,0)+`. Multiple tokens separated by spaces run in order. |
-| **Actions** | Scramble (free mode), Undo, Reset, Solver (when available), Share. |
-| **Left panel** | Puzzle picker (all 34 worlds) and mode info: trial brief, event challenge, expedition, room, or replay details. |
-| **Right panel** | Move palette (grouped by face), lens sliders, group telemetry, history, skins. |
+| **Actions** | Scramble (free mode), Undo, Redo, Reset, Solver (when available), Share, Settings, Shortcuts, Report feedback. |
+| **Left panel** | Puzzle picker (all 34 worlds) and mode info: trial brief, event challenge, expedition, room (members, chat, ready/start/rematch), or replay details. |
+| **Right panel** | Move palette (grouped by face, with simple/complex/all filter and macros), lens sliders, group telemetry, history, skins. |
 
 ### Modes
 
@@ -35,15 +35,72 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 
 ## Controls
 
+### Mouse & touch
+
 | Input | Action |
 | --- | --- |
-| Left drag on stage | Orbit camera (yaw / pitch) |
+| Left drag on a 3D face | Turn that face (drag-to-turn; release to commit) |
+| Left drag on empty stage | Orbit camera (yaw / pitch) |
 | Right drag or Shift + drag (4D+) | Rotate lens planes |
 | Mouse wheel | Zoom |
 | Move palette buttons | Apply a move |
 | Move console + Enter | Apply typed moves |
-| `Ctrl+K` / `Cmd+K` | Command palette (pages, puzzles, actions) |
 | Lens sliders | Set any lens plane angle directly |
+
+### Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `R L U D F B` | Face turns (3D); on 4D+ use the plane picker or typed tokens |
+| `A K` | 4D face turns on the W axis |
+| `Shift` + face | Prime (inverse) turn, e.g. `Shift+R` = `R'` |
+| `Alt` + face | Double turn, e.g. `Alt+R` = `R2` |
+| `W` then face | Wide move (`W R` = `Rw`, cubes ≥ 4×4) |
+| `M E S` | Middle slices (odd cubes ≥ 5×5) |
+| `X` / `Y` / `Z` | Rotate the view around the X / Y / Z axis |
+| Arrow keys | Orbit camera |
+| `[` / `]` | Previous / next lens plane |
+| `+` / `-` | Zoom in / out |
+| `Ctrl+Z` / `Cmd+Z` | Undo |
+| `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |
+| `Space` | Toggle auto-rotate camera |
+| `N` | Scramble / new session (free mode) |
+| `0` | Reset session |
+| `Enter` | Focus the move console (then Enter applies typed moves) |
+| `?` or `H` | Shortcuts overlay |
+
+| `Esc` | Close modal / overlay |
+| `Ctrl+K` / `Cmd+K` | Command palette (pages, puzzles, actions) |
+
+Macros in the move palette: **Seksi** (`R U R' U'`), **Sune** (`R U R' U R U2 R'`), **T-Perm** (`R U R' U' R' F R2 U' R' U' R U R' F'`), **Superflip** (the classic 20-move flip). Use the **Sederhana / Kompleks / Semua** filter to show only simple face turns, advanced slices/wide moves, or everything.
+
+## Settings & comfort
+
+Open **Pengaturan** from the topbar or Play Lab. Settings persist in `localStorage` and apply live:
+
+- **Fisika** — animation speed, easing curve, inertia after drag, multi-move animation.
+- **Visual** — adaptive DPR / render scale, glow, trails, colorblind-safe palette, reduced motion, background intensity.
+- **Kontrol** — drag-to-turn sensitivity, invert orbit, keyboard shortcuts on/off.
+- **Audio** — master volume and mute (procedural WebAudio, no files).
+
+The **?** shortcut (or the keyboard button) opens the full shortcut reference.
+
+## Multiplayer rooms
+
+Open **Arena → Live Rooms**:
+
+- **Quick Match** joins the best waiting room for the chosen puzzle, or creates a real-player room with you ready.
+- **Join by code** enters a 4-character room code shared by a friend.
+- Inside a room: live member list, ready toggle, host **Start**, real-time progress bars, **room chat**, results and host **Rematch** (fresh scramble, next round).
+- Real explorers and simulated Archivists share the same room model; real players are marked and counted separately.
+
+## Feedback
+
+Open **Masukan** in the left rail (or the topbar feedback button, or **Laporkan** in the Play Lab):
+
+- Send a **feature**, **bug**, **idea** or **other** report; the current page and puzzle are attached automatically.
+- Vote on items, filter by kind/status, sort by votes, and follow **Masukan Saya**.
+- The universe owner sees **Kotak Masuk** with statuses (`new → triaged → planned → in_progress → fixed/closed/declined`), priorities, owner notes and GitHub issue links; status changes notify the submitter.
 
 ## Notation cheat sheet
 

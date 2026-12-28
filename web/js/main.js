@@ -6,6 +6,8 @@ import { t, L, getLang, setLang, toggleLang, onLang } from './i18n.js';
 import { h, icon, toast, openModal, fmtNum, timeAgo, setSigil, startCosmos, clear, esc } from './ui.js';
 import { sound } from './audio.js';
 import { NdimRenderer } from './renderer.js';
+import { initWasm } from './wasm.js';
+import { openSettingsModal, openShortcutsModal } from './settings-ui.js';
 import { renderObservatory } from './pages/observatory.js';
 import { renderPlay } from './pages/play.js';
 import { renderLadder } from './pages/ladder.js';
@@ -15,10 +17,12 @@ import { renderCommons } from './pages/commons.js';
 import { renderStudio } from './pages/studio.js';
 import { renderCodex } from './pages/codex.js';
 import { renderProfile } from './pages/profile.js';
+import { renderFeedback, openFeedbackModal } from './pages/feedback.js';
 
 const PAGES = {
   observatory: renderObservatory, play: renderPlay, ladder: renderLadder, arena: renderArena,
   bazaar: renderBazaar, commons: renderCommons, studio: renderStudio, codex: renderCodex, profile: renderProfile,
+  feedback: renderFeedback,
 };
 const ROUTE_META = {
   observatory: ['tb.observatory', 'h.observatory', 'orbit'],
@@ -30,6 +34,7 @@ const ROUTE_META = {
   studio: ['tb.studio', 'h.studio', 'wand'],
   codex: ['tb.codex', 'h.codex', 'book'],
   profile: ['tb.profile', 'h.profile', 'user'],
+  feedback: ['tb.feedback', 'h.feedback', 'flag'],
 };
 
 let authTab = 'login';
@@ -47,7 +52,7 @@ function startAuthDemo() {
   r.camDist = 4.3;
   r.yaw = 0.62;
   r.pitch = 0.3;
-  const tokens = ['R(YZ)', "U(XW)'", 'F(ZW)', 'A(XY)', "L(YW)'", 'D(XZ)', 'K(YZ)', "B(XW)'", 'R(YW)', "U(ZW)'", 'F(XY)', 'A(ZW)'];
+  const tokens = ['R(YZ)', "U(XW)'", 'F(XY)', 'A(XY)', "L(YW)'", 'D(XZ)', 'K(YZ)', "B(XW)'", 'R(YW)', "U(ZW)'", 'F(XY)', 'A(ZW)'];
   let i = 0;
   const timer = setInterval(() => {
     if (!r.engine) return;
@@ -75,7 +80,7 @@ function setAuthTab(tab) {
   document.querySelectorAll('.auth-tab').forEach((b) => b.classList.toggle('active', b.dataset.authTab === tab));
   document.querySelectorAll('[data-auth-field]').forEach((el) => el.classList.toggle('hidden', !el.dataset.authField.split(' ').includes(tab)));
   const btn = document.getElementById('auth-submit');
-  if (btn) btn.querySelector('span').textContent = t(`auth.submit.${tab}`);
+  if (btn) btn.querySelector('span').textContent = t('auth.submit.' + tab);
   document.getElementById('auth-error')?.classList.add('hidden');
   const note = document.getElementById('auth-note');
   if (note) {
@@ -202,7 +207,7 @@ app.applyTheme = applyTheme;
 
 function updateOnlinePill() {
   const el = document.getElementById('top-online-text');
-  if (el) el.textContent = `${app.online.count} ${t('common.online')}`;
+  if (el) el.textContent = app.online.count + ' ' + t('common.online');
 }
 
 function updateChrome() {
@@ -212,11 +217,11 @@ function updateChrome() {
   const rn = document.getElementById('rail-name');
   const rt = document.getElementById('rail-title');
   if (rn) rn.textContent = u.display_name;
-  if (rt) rt.textContent = `${u.title} · Lv ${u.level}`;
+  if (rt) rt.textContent = u.title + ' · Lv ' + u.level;
   const season = app.me?.season;
   if (season) {
     const days = document.getElementById('rs-days');
-    if (days) days.textContent = `${season.days_left} hari`;
+    if (days) days.textContent = season.days_left + ' hari';
     const title = document.getElementById('rs-title');
     if (title) title.textContent = L(season, 'title').replace(/^Musim [IVX]+ — /, '').replace(/^Season [IVX]+ — /, '');
     const tiers = season.tiers || [];
@@ -226,21 +231,34 @@ function updateChrome() {
     const target = next ? next.xp_required : (tiers[tiers.length - 1]?.xp_required || 1);
     const pct = next ? Math.max(0, Math.min(100, ((season.xp - prevXp) / Math.max(1, target - prevXp)) * 100)) : 100;
     const bar = document.getElementById('rs-progress');
-    if (bar) bar.style.width = `${pct}%`;
+    if (bar) bar.style.width = pct + '%';
     const xp = document.getElementById('rs-xp');
-    if (xp) xp.textContent = `${fmtNum(season.xp)} XP musim`;
+    if (xp) xp.textContent = fmtNum(season.xp) + ' XP musim';
     const tier = document.getElementById('rs-tier');
-    if (tier) tier.textContent = `Tier ${unlocked}/${tiers.length}`;
+    if (tier) tier.textContent = 'Tier ' + unlocked + '/' + tiers.length;
     const top = document.getElementById('top-season-text');
-    if (top) top.textContent = `${getLang() === 'en' ? 'Season' : 'Musim'} ${season.number} · ${season.days_left} ${getLang() === 'en' ? 'days' : 'hari'}`;
+    if (top) top.textContent = (getLang() === 'en' ? 'Season ' : 'Musim ') + season.number + ' · ' + season.days_left + (getLang() === 'en' ? ' days' : ' hari');
   }
   updateOnlinePill();
   const unread = (u.notifications || []).some((n) => !n.read);
   document.getElementById('notif-dot')?.classList.toggle('hidden', !unread);
+  const inbox = app.me?.feedback_inbox;
+  const badge = document.getElementById('inbox-badge');
+  if (badge) {
+    const n = inbox?.unread || 0;
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.classList.toggle('hidden', n <= 0);
+  }
+  const navBadge = document.getElementById('nav-feedback-badge');
+  if (navBadge) {
+    const n = inbox?.unread || 0;
+    navBadge.textContent = n > 99 ? '99+' : String(n);
+    navBadge.classList.toggle('hidden', n <= 0);
+  }
   const ll = document.getElementById('lang-label');
   if (ll) ll.textContent = getLang().toUpperCase();
   const fs = document.getElementById('foot-server');
-  if (fs) fs.textContent = `server ${new Date(app.serverTime * 1000).toLocaleTimeString(getLang() === 'en' ? 'en-US' : 'id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+  if (fs) fs.textContent = 'server ' + new Date(app.serverTime * 1000).toLocaleTimeString(getLang() === 'en' ? 'en-US' : 'id-ID', { hour: '2-digit', minute: '2-digit' });
 }
 app.updateChrome = updateChrome;
 
@@ -265,10 +283,33 @@ function connectRealtime() {
         app.emit('chat', ev.message);
         break;
       case 'rooms':
-        app.emit('rooms', ev.rooms);
+        app.rooms = ev.rooms || app.rooms;
+        app.emit('rooms', app.rooms);
         break;
-      case 'room':
-        app.emit('room', ev.room);
+      case 'room': {
+        const r = ev.room;
+        if (!r) break;
+        const idx = app.rooms.findIndex((x) => x.id === r.id);
+        if (idx >= 0) app.rooms[idx] = r; else app.rooms.unshift(r);
+        app.emit('room', r);
+        const me = app.user?.id;
+        const isMember = (r.members || []).some((m) => m.user_id === me);
+        const onThisRoom = location.hash.startsWith('#/play/') && location.hash.includes('room=' + r.id);
+        if (r.status === 'racing' && isMember && !onThisRoom && !location.hash.startsWith('#/play/')) {
+          toast('Balapan dimulai!', r.name + ' — bersiaplah!', 'info', 2600);
+          app.go('#/play/' + r.puzzle_id + '?mode=room&room=' + r.id);
+        }
+        break;
+      }
+      case 'room_chat':
+        app.emit('room_chat', ev);
+        break;
+      case 'feedback':
+        app.emit('feedback', ev.feedback);
+        if (ev.owner && app.me?.is_owner) {
+          toast('Masukan baru', ev.feedback?.title || 'Ada masukan komunitas baru di inbox.', 'info', 5200);
+          app.refreshMe().catch(() => {});
+        }
         break;
       case 'activity':
         app.activity.unshift(ev);
@@ -288,18 +329,18 @@ app.toastRewards = (res) => {
   if (!res) return;
   const rw = res.rewards;
   if (rw && (rw.xp || rw.credits)) {
-    toast(t('toast.reward'), `+${rw.xp} XP · +${rw.credits} ${t('common.credits')}`, 'reward');
+    toast(t('toast.reward'), '+' + rw.xp + ' XP · +' + rw.credits + ' ' + t('common.credits'), 'reward');
     sound.reward();
   }
-  if (rw?.level_up) toast(`Level ${rw.level}!`, `Gelar: ${rw.rank}`, 'success', 5200);
-  for (const a of res.achievements || []) toast(`Pencapaian: ${L(a, 'name')}`, `${L(a, 'desc')} (+${a.xp} XP)`, 'reward', 6200);
+  if (rw?.level_up) toast('Level ' + rw.level + '!', 'Gelar: ' + rw.rank, 'success', 5200);
+  for (const a of res.achievements || []) toast('Pencapaian: ' + L(a, 'name'), L(a, 'desc') + ' (+' + a.xp + ' XP)', 'reward', 6200);
 };
 
 async function openNotifications() {
   const u = app.user;
   if (!u) return;
-  const list = (u.notifications || []).map((n) => `<div class="notif-item ${n.read ? '' : 'unread'}"><b>${esc(n.title)}</b><small>${esc(n.body)}</small><time>${timeAgo(n.created_at)}</time></div>`).join('') || '<div class="empty">Belum ada notifikasi.</div>';
-  openModal({ title: 'Notifikasi', body: `<div class="notif-list">${list}</div>` });
+  const list = (u.notifications || []).map((n) => '<div class="notif-item ' + (n.read ? '' : 'unread') + '"><b>' + esc(n.title) + '</b><small>' + esc(n.body) + '</small><time>' + timeAgo(n.created_at) + '</time></div>').join('') || '<div class="empty">Belum ada notifikasi.</div>';
+  openModal({ title: 'Notifikasi', body: '<div class="notif-list">' + list + '</div>' });
   if ((u.notifications || []).some((n) => !n.read)) {
     try {
       const res = await api.post('/notifications/read');
@@ -316,13 +357,18 @@ function openPalette() {
   if (root.firstChild) { clear(root); return; }
   const items = [];
   for (const [route, meta] of Object.entries(ROUTE_META)) {
-    items.push({ label: t(meta[1]), sub: 'Halaman', ico: meta[2], run: () => app.go(`#/${route}`) });
+    items.push({ label: t(meta[1]), sub: 'Halaman', ico: meta[2], run: () => app.go('#/' + route) });
   }
   for (const p of app.catalog?.puzzles || []) {
-    items.push({ label: `Mainkan ${L(p, 'name')}`, sub: `${p.dim}D · ${p.size_label}`, ico: p.family === 'mosaic' ? 'grid' : p.family === 'torus' ? 'torus' : 'cube', run: () => app.go(`#/play/${p.id}`) });
+    items.push({ label: 'Mainkan ' + L(p, 'name'), sub: p.dim + 'D · ' + p.size_label, ico: p.family === 'mosaic' ? 'grid' : p.family === 'torus' ? 'torus' : 'cube', run: () => app.go('#/play/' + p.id) });
   }
+  items.push({ label: 'Kirim Masukan ke Pemilik', sub: 'Aksi', ico: 'send', run: () => openFeedbackModal() });
+  if (app.me?.is_owner) items.push({ label: 'Buka Inbox Pemilik', sub: 'Aksi', ico: 'inbox', run: () => app.go('#/feedback?tab=inbox') });
+  items.push({ label: 'Pengaturan Pengalaman', sub: 'Aksi', ico: 'settings', run: () => openSettingsModal() });
+  items.push({ label: 'Pintasan Keyboard', sub: 'Aksi', ico: 'keyboard', run: () => openShortcutsModal() });
   items.push({ label: 'Ganti bahasa (ID / EN)', sub: 'Aksi', ico: 'globe', run: () => toggleLang() });
   items.push({ label: sound.enabled ? 'Matikan suara' : 'Nyalakan suara', sub: 'Aksi', ico: 'volume', run: () => { sound.setEnabled(!sound.enabled); toast('Suara', sound.enabled ? 'Dinyalakan' : 'Dimatikan', 'info'); } });
+  items.push({ label: 'Buka Repositori GitHub', sub: 'Aksi', ico: 'globe', run: () => { try { window.open('https://github.com/tonhabits/rubhysant', '_blank', 'noopener,noreferrer'); } catch { /* ignore */ } } });
   items.push({ label: 'Keluar dari akun', sub: 'Aksi', ico: 'logout', run: () => logout() });
 
   const input = h('input', { type: 'text', placeholder: 'Cari halaman, puzzle, atau aksi…', autocomplete: 'off' });
@@ -335,7 +381,7 @@ function openPalette() {
   const renderList = () => {
     clear(listEl);
     filtered.slice(0, 40).forEach((it, i) => {
-      const row = h('div', { class: `palette-item ${i === sel ? 'sel' : ''}`, onClick: () => { close(); it.run(); } },
+      const row = h('div', { class: 'palette-item ' + (i === sel ? 'sel' : ''), onClick: () => { close(); it.run(); } },
         h('span', { class: 'pi-ico', html: icon(it.ico) }), h('span', {}, it.label), h('small', {}, it.sub));
       listEl.appendChild(row);
     });
@@ -391,17 +437,28 @@ async function renderRoute() {
 }
 
 async function boot() {
+  try { await initWasm(); } catch { /* JS fallback */ }
   startCosmos(document.getElementById('cosmos'));
   document.querySelectorAll('.auth-tab').forEach((b) => b.addEventListener('click', () => { sound.click(); setAuthTab(b.dataset.authTab); }));
   document.getElementById('auth-form')?.addEventListener('submit', onAuthSubmit);
   document.getElementById('lang-btn')?.addEventListener('click', () => { sound.click(); toggleLang(); });
   document.getElementById('notif-btn')?.addEventListener('click', openNotifications);
   document.getElementById('cmd-open')?.addEventListener('click', openPalette);
+  document.getElementById('fb-open')?.addEventListener('click', () => { sound.click(); openFeedbackModal(); });
+  document.getElementById('settings-btn')?.addEventListener('click', () => { sound.click(); openSettingsModal(); });
   window.addEventListener('hashchange', renderRoute);
   window.addEventListener('keydown', (e) => {
+    const tgt = e.target;
+    const typing = tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable);
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       if (app.user) openPalette();
+      return;
+    }
+    if (!app.user || typing) return;
+    if (e.key === '?' && !document.getElementById('modal-root')?.firstChild) {
+      e.preventDefault();
+      openShortcutsModal();
     }
   });
   onLang(() => {

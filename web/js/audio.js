@@ -3,6 +3,7 @@
 export class Sound {
   constructor() {
     this.enabled = localStorage.getItem('rubhysant_sound') !== 'off';
+    this.volume = 0.8;
     this.ctx = null;
     this.cfg = { wave: 'sine', base_hz: 392, scale: [0, 2, 4, 7, 9, 12, 14, 16], tempo: 96, decay: 0.9 };
   }
@@ -12,6 +13,10 @@ export class Sound {
   setEnabled(v) {
     this.enabled = !!v;
     localStorage.setItem('rubhysant_sound', this.enabled ? 'on' : 'off');
+  }
+  setVolume(v) {
+    const n = Number(v);
+    this.volume = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.8;
   }
   _ctx() {
     if (!this.ctx) {
@@ -27,6 +32,7 @@ export class Sound {
     const ctx = this._ctx();
     if (!ctx) return;
     const t0 = ctx.currentTime + when;
+    vol *= this.volume;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;

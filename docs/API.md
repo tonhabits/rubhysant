@@ -62,7 +62,7 @@ Dashboard payload (auth optional; when authenticated includes season progress).
 
 Body: `{ "username": "explorer_01", "password": "secret", "display_name": "Explorer" }` (username 3–20 `[a-z0-9_]`, password ≥ 4 chars).
 
-Response: `{ "token": "...", "user": User }`. New accounts receive 150 Prism Credits and starter items `skin-aurora`, `sky-deep-field`, `sound-prism-chimes`.
+Response: `{ "token": "...", "user": User }`. New accounts receive 150 Prism Credits and starter items `skin-aurora`, `sky-deep-field`, `sound-prism-chimes`. The first non-guest, non-simulated account to register becomes the universe owner (`is_owner: true`) unless `RUBHYSANT_OWNER` pins a username.
 
 ### `POST /api/auth/login`
 
@@ -77,11 +77,12 @@ Body: `{ "display_name": "Optional" }` → `{ "token", "user" }` with `is_guest:
 Response:
 
 ```json
-{ "user": User, "season": SeasonView, "owned_items": [{ "id", "kind", "name", "payload" }],
+{ "user": User, "is_owner": true, "feedback_inbox": { "total": 3, "unread": 1, "new": 1, "open": 2 },
+  "season": SeasonView, "owned_items": [{ "id", "kind", "name", "payload" }],
   "achievement_defs": [AchievementDef], "server_time": 1766900000 }
 ```
 
-`User` fields: `id, username, display_name, title, bio, is_guest, simulated, xp, level, rank, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, title, body, created_at, read}]`.
+`User` fields: `id, username, display_name, title, bio, is_guest, simulated, is_owner, xp, level, rank, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, title, body, created_at, read}]`. `is_owner` is true for the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
 
 ### `PATCH /api/me`
 
@@ -292,17 +293,29 @@ Marks all notifications read → `{ "user": User }`.
 
 ## Live rooms
 
+Rooms are real-time race lobbies. Up to 8 explorers (real or simulated Archivists) share a puzzle, scramble, live progress, chat and rematch rounds. Every room mutation broadcasts `{"type":"room","room":RoomView}` and a refreshed `{"type":"rooms","rooms":[RoomView]}` summary to all WebSocket clients.
+
+`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms}], created_at, started_at, simulated, puzzle_name, accent, size_label, difficulty, member_count, scramble [tokens], chat [ChatMessage], round`.
+
 ### `GET /api/rooms`
 
-`{ "rooms": [RoomView...] }` — `RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms}], created_at, started_at, simulated, puzzle_name, accent, size_label, difficulty, member_count, scramble [tokens]`.
+`{ "rooms": [RoomView...] }`.
 
 ### `POST /api/rooms`
 
 Body: `{ "puzzle_id"?: "cube-3", "name"?: "≤40 chars", "simulated"?: true }` → `{ "room": RoomView }`. With `simulated: true` two Archivists join automatically.
 
+### `POST /api/rooms/quick`
+
+Body: `{ "puzzle_id"?: "cube-3" }`. Joins the best real-player waiting room (matching the puzzle when given, or one the caller is already in; simulated-only rooms are skipped), or creates a new real-player room with the caller ready. → `{ "room": RoomView, "created": true|false }`.
+
+### `POST /api/rooms/join-code`
+
+Body: `{ "code": "A1B2" }` (case-insensitive 4-character room code) → `{ "room": RoomView }`. Fails `404` when no room has that code, `409` when full or finished.
+
 ### `POST /api/rooms/{id}/join`
 
-→ `{ "room": RoomView }`. Fails with `409` if the room is finished.
+→ `{ "room": RoomView }`. Fails with `409` if the room is finished or full.
 
 ### `POST /api/rooms/{id}/leave`
 
@@ -318,11 +331,59 @@ Host only. Sets status to `racing`, assigns simulated Archivists target times �
 
 ### `POST /api/rooms/{id}/progress`
 
-Body: `{ "progress": 0–100, "moves": 12 }` → `{ "room": RoomView }`. Ignored once the member has finished.
+Body: `{ "progress": 0–100, "moves": 12 }` → `{ "room": RoomView, "changed": boolean }`. Ignored once the member has finished; broadcasts only when progress or moves changed.
 
 ### `POST /api/rooms/{id}/finish`
 
 Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. (Completing a room session via `/api/sessions/{id}/complete` also marks the member finished.)
+
+### `POST /api/rooms/{id}/rematch`
+
+Host only. Resets the room to `waiting` with a fresh scramble and increments `round`; the host is ready, others must ready up. Fails `409` while racing. → `{ "room": RoomView }`.
+
+### `POST /api/rooms/{id}/chat`
+
+Body: `{ "body": "text" }` (≤300 chars) → `{ "message": ChatMessage }`. Broadcasts `{"type":"room_chat","room_id":id,"message":ChatMessage}`.
+
+## Feedback
+
+Community feedback flows from the in-app **Masukan** board to the owner's inbox. See [FEEDBACK.md](FEEDBACK.md) for the full loop.
+
+Kinds: `feature`, `bug`, `idea`, `other`. Statuses: `new`, `triaged`, `planned`, `in_progress`, `fixed`, `closed`, `declined`. Priorities: `low`, `normal`, `high`, `critical`.
+
+### `GET /api/feedback`
+
+Auth optional. Query: `kind`, `status`, `mine=1`, `sort=new|votes`, `box=inbox` (owner only; returns all items regardless of filters). Response:
+
+```json
+{ "items": [FeedbackView...], "counts": { "total": 4, "unread": 1, "new": 1, "open": 3, "by_status": {}, "by_kind": {} },
+  "is_owner": true, "owner_name": "Explorer", "kinds": ["feature","bug","idea","other"],
+  "statuses": ["new","triaged","planned","in_progress","fixed","closed","declined"],
+  "priorities": ["low","normal","high","critical"] }
+```
+
+`FeedbackView` includes `id, kind, title, body, user_name, page, puzzle_id, source, status, priority, votes, voted, mine, owner_note, seen_by_owner, created_at, updated_at, resolved_at, github_url`; `contact` and `user_id` are included for the owner and the submitter.
+
+### `POST /api/feedback`
+
+Auth optional (anonymous allowed). Body: `{ "kind"?, "title", "body", "contact"?, "page"?, "puzzle_id"?, "source"?, "priority"? }`. Title ≥3 chars, body ≥5 chars. Stores the item, notifies every owner, broadcasts `{"type":"feedback","feedback":FeedbackView,"owner":true}` and POSTs to `RUBHYSANT_FEEDBACK_WEBHOOK` when configured. Response:
+
+```json
+{ "feedback": FeedbackView, "delivered": { "stored": true, "webhook": false, "owner_notified": true },
+  "github_url": "https://github.com/tonhabits/rubhysant/issues/new?..." }
+```
+
+### `GET /api/feedback/inbox`
+
+Owner only. Returns every item sorted oldest-first plus counts: `{ "items": [FeedbackView...], "counts": {...} }`.
+
+### `PATCH /api/feedback/{id}`
+
+Owner only. Body: `{ "status"?, "priority"?, "owner_note"?, "seen_by_owner"? }`. Changing status sets `resolved_at` for `fixed`/`closed`/`declined`, notifies the submitter and broadcasts the updated item. → `{ "feedback": FeedbackView }`.
+
+### `POST /api/feedback/{id}/vote`
+
+Auth required. Toggles the caller's vote. → `{ "feedback": FeedbackView }`.
 
 ## WebSocket
 
@@ -332,11 +393,13 @@ Server → client frames:
 
 | `type` | Payload |
 | --- | --- |
-| `hello` | `{ server_time, rooms: [RoomSummary], chat: [ChatMessage], you: {id, name, title} \| null }` |
+| `hello` | `{ server_time, rooms: [RoomView], chat: [ChatMessage], you: {id, name, title} \| null }` |
 | `presence` | `{ online, online_real, online_archivists, explorers: [{id, name, title, simulated}] }` |
 | `chat` | `{ message: { id, user_id, name, title, body, at, simulated } }` |
-| `rooms` | `{ rooms: [{ id, name, code, puzzle_id, status, member_count, host_name }] }` |
+| `rooms` | `{ rooms: [RoomView] }` |
 | `room` | `{ room: RoomView }` |
+| `room_chat` | `{ room_id, message: ChatMessage }` |
+| `feedback` | `{ feedback: FeedbackView, owner: boolean }` |
 | `activity` | `{ text, at }` |
 | `tick` | `{ t }` |
 | `error` | `{ error }` |
@@ -347,4 +410,4 @@ Client → server frames:
 | --- | --- |
 | `{ "type": "chat", "body": "text" }` | Broadcasts a chat message (auth required, ≤500 chars). |
 | `{ "type": "ping" }` | Replies `{ "type": "pong", "t": <unix> }`. |
-| `{ "type": "rooms" }` | Replies with the current room summary list. |
+| `{ "type": "rooms" }` | Replies with the current full room payload list. |

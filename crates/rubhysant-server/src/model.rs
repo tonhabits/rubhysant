@@ -72,6 +72,8 @@ pub struct User {
     #[serde(default)]
     pub simulated: bool,
     #[serde(default)]
+    pub is_owner: bool,
+    #[serde(default)]
     pub password_hash: String,
     #[serde(default)]
     pub salt: String,
@@ -354,6 +356,48 @@ pub struct Room {
     pub started_at: i64,
     #[serde(default)]
     pub simulated: bool,
+    #[serde(default)]
+    pub chat: Vec<ChatMessage>,
+    #[serde(default)]
+    pub scramble: Vec<String>,
+    #[serde(default)]
+    pub round: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Feedback {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub body: String,
+    #[serde(default)]
+    pub contact: String,
+    #[serde(default)]
+    pub user_id: Option<String>,
+    #[serde(default)]
+    pub user_name: String,
+    #[serde(default)]
+    pub page: String,
+    #[serde(default)]
+    pub puzzle_id: Option<String>,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub priority: String,
+    #[serde(default)]
+    pub votes: Vec<String>,
+    #[serde(default)]
+    pub owner_note: String,
+    #[serde(default)]
+    pub seen_by_owner: bool,
+    #[serde(default)]
+    pub created_at: i64,
+    #[serde(default)]
+    pub updated_at: i64,
+    #[serde(default)]
+    pub resolved_at: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -395,6 +439,10 @@ pub struct UniverseState {
     pub rooms: HashMap<String, Room>,
     #[serde(default)]
     pub chat: Vec<ChatMessage>,
+    #[serde(default)]
+    pub feedback: Vec<Feedback>,
+    #[serde(default)]
+    pub owner_id: Option<String>,
     #[serde(default)]
     pub online: HashMap<String, i64>,
     #[serde(default)]

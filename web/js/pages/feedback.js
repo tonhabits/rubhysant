@@ -1,0 +1,372 @@
+// Community feedback board + owner inbox.
+// Anyone can send a feature request, bug report or idea straight to the
+// owner's inbox from inside the app; the owner triages everything here.
+
+import { api } from '../api.js';
+import { app } from '../store.js';
+import { h, icon, toast, openModal, timeAgo, clear, esc, copyText, fmtNum } from '../ui.js';
+import { sound } from '../audio.js';
+import { getLang } from '../i18n.js';
+
+const REPO = 'https://github.com/tonhabits/rubhysant';
+
+export const FEEDBACK_KINDS = {
+  feature: { label: 'Fitur Baru', en: 'Feature', icon: 'sparkles', color: 'var(--cyan)' },
+  bug: { label: 'Laporan Bug', en: 'Bug report', icon: 'flag', color: 'var(--red)' },
+  idea: { label: 'Ide & Saran', en: 'Idea', icon: 'bolt', color: 'var(--amber)' },
+  other: { label: 'Lainnya', en: 'Other', icon: 'chat', color: 'var(--violet)' },
+};
+
+export const FEEDBACK_STATUS = {
+  new: { label: 'Baru', en: 'New', chip: 'cyan' },
+  triaged: { label: 'Ditriase', en: 'Triaged', chip: 'violet' },
+  planned: { label: 'Direncanakan', en: 'Planned', chip: 'amber' },
+  in_progress: { label: 'Dikerjakan', en: 'In progress', chip: 'amber' },
+  fixed: { label: 'Diperbaiki', en: 'Fixed', chip: 'green' },
+  closed: { label: 'Ditutup', en: 'Closed', chip: '' },
+  declined: { label: 'Ditolak', en: 'Declined', chip: 'red' },
+};
+
+export const FEEDBACK_PRIORITY = {
+  low: { label: 'Rendah', en: 'Low', chip: '' },
+  normal: { label: 'Normal', en: 'Normal', chip: 'cyan' },
+  high: { label: 'Tinggi', en: 'High', chip: 'amber' },
+  critical: { label: 'Kritis', en: 'Critical', chip: 'red' },
+};
+
+const kindMeta = (k) => FEEDBACK_KINDS[k] || FEEDBACK_KINDS.other;
+const statusMeta = (s) => FEEDBACK_STATUS[s] || FEEDBACK_STATUS.new;
+const prioMeta = (p) => FEEDBACK_PRIORITY[p] || FEEDBACK_PRIORITY.normal;
+const kindLabel = (k) => (getLang() === 'en' ? kindMeta(k).en : kindMeta(k).label);
+const statusLabel = (s) => (getLang() === 'en' ? statusMeta(s).en : statusMeta(s).label);
+
+function currentRoute() {
+  return location.hash.replace(/^#\/?/, '') || 'observatory';
+}
+
+function currentPuzzleId() {
+  const m = location.hash.match(/^#\/play\/([^?]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+function githubUrl(kind, title, body, contact, page) {
+  const template = kind === 'bug' ? 'bug_report.yml' : 'feature_request.yml';
+  const full = `${body}\n\n— ${app.user?.display_name || 'Anonim'}\nHalaman: ${page || currentRoute()}\nKontak: ${contact || '-'}`;
+  return `${REPO}/issues/new?template=${template}&title=${encodeURIComponent(title)}&body=${encodeURIComponent(full)}`;
+}
+
+function openExternal(url) {
+  try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* ignore */ }
+}
+
+// ── Send feedback modal ─────────────────────────────────────────────────
+
+export function openFeedbackModal(opts = {}) {
+  let kind = opts.kind || 'feature';
+  const page = currentRoute();
+  const puzzleId = currentPuzzleId();
+  const kindRow = h('div', { class: 'fb-kind-row' });
+  const titleIn = h('input', { type: 'text', placeholder: 'mis. Tambahkan mode latihan buta / perbaiki gerakan lebar 4D', maxlength: '120', value: opts.title || '' });
+  const bodyIn = h('textarea', { placeholder: 'Ceritakan fitur yang kamu inginkan, langkah mereproduksi bug, atau ide yang membuat semesta ini lebih hidup…', maxlength: '4000', rows: '6' });
+  if (opts.body) bodyIn.value = opts.body;
+  const contactIn = h('input', { type: 'text', placeholder: 'Username, email, atau Discord (opsional)', maxlength: '120', value: app.user?.username || '' });
+  const techChk = h('input', { type: 'checkbox', checked: true, style: { width: '16px', height: '16px' } });
+  const ghBtn = h('button', { class: 'btn btn-sm btn-ghost', type: 'button' }, h('span', { html: icon('globe') }), 'Buka di GitHub');
+  const renderKinds = () => {
+    clear(kindRow);
+    for (const [k, meta] of Object.entries(FEEDBACK_KINDS)) {
+      kindRow.appendChild(h('button', {
+        type: 'button', class: `fb-kind-btn ${kind === k ? 'active' : ''}`, style: { '--kc': meta.color },
+        onClick: () => { kind = k; renderKinds(); sound.click(); },
+      }, h('span', { class: 'fb-kind-ico', html: icon(meta.icon) }), kindLabel(k)));
+    }
+  };
+  renderKinds();
+  const form = h('div', { class: 'fb-form' },
+    h('div', { class: 'field' }, h('label', {}, 'Jenis masukan'), kindRow),
+    h('div', { class: 'field' }, h('label', {}, 'Judul singkat'), titleIn),
+    h('div', { class: 'field' }, h('label', {}, 'Detail'), bodyIn),
+    h('div', { class: 'field' }, h('label', {}, 'Kontak (opsional)'), contactIn),
+    h('label', { class: 'row small muted', style: { gap: '8px', marginTop: '4px' } }, techChk, `Sertakan info teknis (halaman: ${page}${puzzleId ? ', puzzle: ' + puzzleId : ''}, peramban)`),
+    h('div', { class: 'fb-form-note' },
+      h('span', { html: icon('info') }),
+      h('span', {}, 'Masukan tersimpan di inbox pemilik semesta dan tampil di papan komunitas. Kamu juga bisa membuka issue di GitHub agar bisa dilacak publik.'),
+    ),
+  );
+  const modal = openModal({
+    title: 'Kirim Masukan ke Pemilik',
+    body: form,
+    wide: true,
+    actions: [
+      { label: 'Batal', kind: 'btn-ghost', onClick: (close) => close() },
+      {
+        label: 'Kirim ke Inbox',
+        kind: 'btn-primary',
+        onClick: async (close) => {
+          const title = titleIn.value.trim();
+          const text = bodyIn.value.trim();
+          if (title.length < 3) { toast('Judul terlalu pendek', 'Minimal 3 karakter.', 'error'); titleIn.focus(); return; }
+          if (text.length < 5) { toast('Detail terlalu pendek', 'Minimal 5 karakter.', 'error'); bodyIn.focus(); return; }
+          const payload = {
+            kind, title, body: text,
+            contact: contactIn.value.trim(),
+            page: techChk.checked ? page : '',
+            puzzle_id: techChk.checked ? puzzleId : null,
+            source: 'app',
+          };
+          try {
+            const res = await api.post('/feedback', payload);
+            sound.reward();
+            close();
+            app.refreshMe?.().catch(() => {});
+            opts.onDone?.(res);
+            const gh = res.github_url || githubUrl(kind, title, text, payload.contact, page);
+            const delivered = res.delivered || {};
+            const info = h('div', { class: 'fb-sent' },
+              h('div', { class: 'fb-sent-ico', html: icon('check') }),
+              h('h3', {}, 'Masukan terkirim!'),
+              h('p', {}, `Terima kasih — "${title}" sudah masuk ke inbox pemilik semesta${delivered.webhook ? ' dan diteruskan ke webhook notifikasi' : ''}.`),
+              h('p', { class: 'small muted' }, 'Kamu bisa memantau statusnya di papan komunitas. Untuk jejak publik, buka juga sebagai issue GitHub.'),
+            );
+            openModal({
+              title: 'Terkirim ke Inbox',
+              body: info,
+              actions: [
+                { label: 'Buka di GitHub', kind: 'btn-ghost', onClick: () => openExternal(gh) },
+                { label: 'Lihat Papan', kind: '', onClick: (c) => { c(); app.go('#/feedback'); } },
+                { label: 'Selesai', kind: 'btn-primary', onClick: (c) => c() },
+              ],
+            });
+          } catch (e) {
+            toast('Gagal mengirim', e?.message || String(e), 'error');
+            sound.error();
+          }
+        },
+      },
+    ],
+  });
+  ghBtn.addEventListener('click', () => {
+    const title = titleIn.value.trim() || 'Masukan RUBHYSANT';
+    const text = bodyIn.value.trim() || '(tulis detail di sini)';
+    openExternal(githubUrl(kind, title, text, contactIn.value.trim(), page));
+  });
+  modal.bodyEl.querySelector('.fb-form')?.appendChild(h('div', { class: 'row', style: { marginTop: '10px' } }, ghBtn));
+  setTimeout(() => titleIn.focus(), 30);
+}
+
+// ── Owner manage modal ──────────────────────────────────────────────────
+
+function openManageModal(item, onSaved) {
+  const statusSel = h('select', {}, ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === item.status }, getLang() === 'en' ? m.en : m.label)));
+  const prioSel = h('select', {}, ...Object.entries(FEEDBACK_PRIORITY).map(([k, m]) => h('option', { value: k, selected: k === item.priority }, getLang() === 'en' ? m.en : m.label)));
+  const noteIn = h('textarea', { rows: '4', maxlength: '1000', placeholder: 'Catatan untuk pengirim (akan muncul di papan & notifikasi)…' });
+  noteIn.value = item.owner_note || '';
+  const body = h('div', { class: 'fb-manage' },
+    h('div', { class: 'fb-manage-head' },
+      h('span', { class: 'chip', style: { '--pc': kindMeta(item.kind).color } }, kindLabel(item.kind)),
+      h('span', { class: `chip ${statusMeta(item.status).chip}` }, statusLabel(item.status)),
+      h('span', { class: 'small muted' }, `${item.user_name} · ${timeAgo(item.created_at)}`),
+    ),
+    h('h3', { style: { margin: '8px 0' } }, item.title),
+    h('p', { class: 'fb-body', style: { marginBottom: '12px' } }, item.body),
+    h('div', { class: 'kv' }, h('span', {}, 'Kontak'), h('span', {}, item.contact || '—')),
+    h('div', { class: 'kv' }, h('span', {}, 'Halaman'), h('span', { class: 'mono small' }, item.page || '—')),
+    h('div', { class: 'kv' }, h('span', {}, 'Sumber'), h('span', {}, item.source || 'app')),
+    h('div', { class: 'form-grid', style: { marginTop: '12px' } },
+      h('div', { class: 'field' }, h('label', {}, 'Status'), statusSel),
+      h('div', { class: 'field' }, h('label', {}, 'Prioritas'), prioSel),
+    ),
+    h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Catatan pemilik'), noteIn),
+  );
+  openModal({
+    title: 'Kelola Masukan',
+    body,
+    wide: true,
+    actions: [
+      { label: 'Buka Issue GitHub', kind: 'btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) },
+      { label: 'Batal', kind: 'btn-ghost', onClick: (c) => c() },
+      {
+        label: 'Simpan & Beri Tahu Pengirim', kind: 'btn-primary',
+        onClick: async (close) => {
+          try {
+            await api.patch(`/feedback/${item.id}`, { status: statusSel.value, priority: prioSel.value, owner_note: noteIn.value.trim(), seen_by_owner: true });
+            toast('Masukan diperbarui', 'Status & catatan tersimpan; pengirim mendapat notifikasi.', 'success');
+            sound.click();
+            close();
+            onSaved?.();
+          } catch (e) { toast('Gagal menyimpan', e?.message || String(e), 'error'); }
+        },
+      },
+    ],
+  });
+}
+
+function toMarkdown(items) {
+  return items.map((f) => `### [${kindLabel(f.kind)}] ${f.title}\n- Status: ${statusLabel(f.status)} · Prioritas: ${prioMeta(f.priority).label} · Votes: ${f.votes}\n- Dari: ${f.user_name}${f.contact ? ' (' + f.contact + ')' : ''} · ${new Date(f.created_at * 1000).toISOString()}\n- Halaman: ${f.page || '-'}\n\n${f.body}\n${f.owner_note ? '\n> Catatan pemilik: ' + f.owner_note + '\n' : ''}`).join('\n');
+}
+
+// ── Feedback page ───────────────────────────────────────────────────────
+
+export async function renderFeedback(view, param, query) {
+  let tab = query.tab || 'board';
+  if (tab === 'inbox' && !app.me?.is_owner) tab = 'board';
+  let kindFilter = query.kind || 'all';
+  let statusFilter = query.status || 'all';
+  let sort = query.sort || 'new';
+  let data = null;
+  let disposed = false;
+
+  const tabsEl = h('div', { class: 'tabs' });
+  const contentEl = h('div', { style: { marginTop: '14px' } });
+  const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
+    h('div', { class: 'row wrap', style: { justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' } },
+      h('div', { style: { flex: '1 1 320px' } },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'MASUKAN KOMUNITAS'),
+        h('h1', { style: { marginBottom: '6px' } }, 'Papan Masukan & Inbox Pemilik'),
+        h('p', { class: 'muted', style: { margin: 0, fontSize: '13.5px', maxWidth: '720px' } },
+          'Punya ide fitur, menemukan bug, atau ingin mengusulkan sesuatu? Kirim langsung ke inbox pemilik semesta dari sini — atau buka issue di GitHub agar bisa dilacak publik.'),
+      ),
+      h('div', { class: 'row wrap', style: { gap: '8px' } },
+        h('button', { class: 'btn btn-primary', onClick: () => openFeedbackModal({ onDone: () => load() }) }, h('span', { html: icon('send') }), 'Kirim Masukan'),
+        h('button', { class: 'btn btn-ghost', onClick: () => openExternal(`${REPO}/issues/new/choose`) }, h('span', { html: icon('globe') }), 'GitHub Issues'),
+      ),
+    ),
+    h('div', { class: 'fb-flow' },
+      h('span', {}, '1 · Tulis di aplikasi'), h('i', {}, '→'), h('span', {}, '2 · Masuk inbox pemilik'), h('i', {}, '→'), h('span', {}, '3 · Ditriase & dikerjakan'), h('i', {}, '→'), h('span', {}, '4 · Status diumumkan'),
+    ),
+  );
+
+  function renderTabs() {
+    clear(tabsEl);
+    const defs = [['board', 'Papan Komunitas', 'chat'], ['mine', 'Masukan Saya', 'user']];
+    if (app.me?.is_owner) defs.push(['inbox', 'Inbox Pemilik', 'crown']);
+    for (const [id, label, ico] of defs) {
+      const unread = id === 'inbox' ? app.me?.feedback_inbox?.unread || 0 : 0;
+      tabsEl.appendChild(h('button', {
+        class: `tab ${tab === id ? 'active' : ''}`,
+        onClick: () => { tab = id; sound.click(); renderTabs(); load(); },
+      }, h('span', { html: icon(ico) }), label, unread > 0 ? h('span', { class: 'fb-badge' }, String(unread)) : null));
+    }
+  }
+
+  async function load() {
+    if (disposed) return;
+    clear(contentEl);
+    contentEl.appendChild(h('div', { class: 'loading' }, h('div', { class: 'spinner' }), 'Memuat masukan…'));
+    try {
+      const qs = new URLSearchParams();
+      if (tab === 'inbox') qs.set('box', 'inbox');
+      else {
+        if (tab === 'mine') qs.set('mine', '1');
+        if (kindFilter !== 'all') qs.set('kind', kindFilter);
+        if (statusFilter !== 'all') qs.set('status', statusFilter);
+        qs.set('sort', sort);
+      }
+      data = await api.get(`/feedback?${qs.toString()}`);
+      if (disposed) return;
+      render();
+    } catch (e) {
+      clear(contentEl);
+      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Gagal memuat masukan'), e?.message || String(e)));
+    }
+  }
+
+  function vote(item) {
+    api.post(`/feedback/${item.id}/vote`).then((res) => {
+      const f = res.feedback;
+      item.votes = f.votes; item.voted = f.voted;
+      sound.click();
+      render();
+    }).catch((e) => toast('Gagal memilih', e?.message || String(e), 'error'));
+  }
+
+  function card(item, ownerView) {
+    const km = kindMeta(item.kind);
+    const sm = statusMeta(item.status);
+    const pm = prioMeta(item.priority);
+    const voteBtn = h('button', {
+      class: `fb-vote ${item.voted ? 'on' : ''}`, title: 'Dukung masukan ini',
+      onClick: (e) => { e.stopPropagation(); vote(item); },
+    }, h('span', { class: 'fb-vote-arrow' }, '▲'), h('b', {}, fmtNum(item.votes)), h('small', {}, 'dukung'));
+    const actions = [];
+    if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-soft', onClick: () => openManageModal(item, () => load()) }, h('span', { html: icon('edit') }), 'Kelola'));
+    actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) }, h('span', { html: icon('globe') }), 'GitHub'));
+    if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown([item])); toast(ok ? 'Disalin' : 'Gagal', ok ? 'Markdown masukan disalin.' : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Markdown'));
+    return h('article', { class: `card fb-card ${item.status === 'fixed' ? 'is-fixed' : ''}`, style: { '--kc': km.color } },
+      h('div', { class: 'fb-card-main' },
+        h('div', { class: 'fb-card-top' },
+          h('span', { class: 'fb-kind-chip' }, h('span', { html: icon(km.icon) }), kindLabel(item.kind)),
+          h('span', { class: `chip ${sm.chip}` }, statusLabel(item.status)),
+          item.priority !== 'normal' ? h('span', { class: `chip ${pm.chip}` }, `Prioritas ${pm.label}`) : null,
+          item.source === 'repo' ? h('span', { class: 'chip' }, 'GitHub') : null,
+        ),
+        h('h3', { class: 'fb-title' }, item.title),
+        h('p', { class: 'fb-body' }, item.body),
+        item.owner_note ? h('div', { class: 'fb-owner-note' }, h('b', {}, 'Tanggapan pemilik: '), item.owner_note) : null,
+        h('div', { class: 'fb-meta' },
+          h('span', {}, h('b', {}, item.user_name)),
+          h('span', {}, timeAgo(item.created_at)),
+          item.page ? h('span', { class: 'mono' }, `#${item.page}`) : null,
+          ownerView && item.contact ? h('span', { class: 'fb-contact' }, `kontak: ${item.contact}`) : null,
+          ownerView && item.user_id ? h('span', { class: 'mono small muted' }, item.user_id) : null,
+        ),
+      ),
+      h('div', { class: 'fb-card-side' },
+        voteBtn,
+        h('div', { class: 'fb-card-actions' }, ...actions),
+      ),
+    );
+  }
+
+  function render() {
+    clear(contentEl);
+    const items = data?.items || [];
+    const counts = data?.counts || {};
+    if (tab === 'inbox') {
+      const stats = [
+        [counts.new || 0, 'Baru', 'cyan'], [counts.unread || 0, 'Belum dibaca', 'amber'],
+        [counts.open || 0, 'Terbuka', 'violet'], [counts.total || 0, 'Total', ''],
+      ];
+      contentEl.appendChild(h('div', { class: 'fb-stats' }, ...stats.map(([v, l, c]) => h('div', { class: `fb-stat ${c}` }, h('b', {}, fmtNum(v)), h('small', {}, l)))));
+      contentEl.appendChild(h('div', { class: 'row wrap', style: { justifyContent: 'space-between', marginBottom: '10px' } },
+        h('span', { class: 'small muted' }, 'Semua masukan dari aplikasi & repo masuk ke sini. Pengirim otomatis mendapat notifikasi saat status berubah.'),
+        h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown(items)); toast(ok ? 'Disalin' : 'Gagal', ok ? `${items.length} masukan disalin sebagai Markdown.` : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Salin Semua Markdown'),
+      ));
+      if (!items.length) {
+        contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Inbox masih kosong'), 'Bagikan tautan aplikasi ini ke komunitas — masukan pertama akan muncul di sini.'));
+      } else {
+        const list = h('div', { class: 'fb-list' });
+        for (const item of items) list.appendChild(card(item, true));
+        contentEl.appendChild(list);
+      }
+      return;
+    }
+    const kindRow = h('div', { class: 'fb-filter-row' });
+    const mk = (k, label) => h('button', { class: `chip-btn ${kindFilter === k ? 'active' : ''}`, onClick: () => { kindFilter = k; sound.click(); load(); } }, label);
+    kindRow.append(mk('all', 'Semua'), ...Object.entries(FEEDBACK_KINDS).map(([k, m]) => mk(k, kindLabel(k))));
+    const statusSel = h('select', { onChange: () => { statusFilter = statusSel.value; load(); } },
+      h('option', { value: 'all' }, 'Semua status'),
+      ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === statusFilter }, getLang() === 'en' ? m.en : m.label)));
+    const sortSel = h('select', { onChange: () => { sort = sortSel.value; load(); } },
+      h('option', { value: 'new', selected: sort === 'new' }, 'Terbaru'),
+      h('option', { value: 'votes', selected: sort === 'votes' }, 'Terpopuler'));
+    contentEl.appendChild(h('div', { class: 'fb-filters' }, kindRow, h('div', { class: 'row wrap', style: { gap: '8px' } }, statusSel, sortSel)));
+    if (!items.length) {
+      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, tab === 'mine' ? 'Kamu belum mengirim masukan' : 'Belum ada masukan'), h('button', { class: 'btn btn-primary btn-sm', style: { marginTop: '10px' }, onClick: () => openFeedbackModal({ onDone: () => load() }) }, 'Kirim Masukan Pertama')));
+      return;
+    }
+    const list = h('div', { class: 'fb-list' });
+    for (const item of items) list.appendChild(card(item, false));
+    contentEl.appendChild(list);
+  }
+
+  const off = app.on('feedback', () => { if (!disposed) load(); });
+  renderTabs();
+  clear(view);
+  view.appendChild(hero);
+  view.appendChild(tabsEl);
+  view.appendChild(contentEl);
+  await load();
+  return () => { disposed = true; off(); };
+}
+

@@ -11,6 +11,7 @@ pub mod notation;
 pub mod puzzle;
 pub mod rng;
 pub mod scramble;
+#[cfg(feature = "solver")]
 pub mod solver;
 
 pub use catalog::*;
@@ -19,4 +20,5 @@ pub use notation::*;
 pub use puzzle::*;
 pub use rng::*;
 pub use scramble::*;
+#[cfg(feature = "solver")]
 pub use solver::*;

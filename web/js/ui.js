@@ -109,6 +109,9 @@ const ICONS = {
   clock2: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.8M18 14.5a5.5 5.5 0 0 1 3.5 5.5"/>',
   door: '<path d="M13 4h6v16h-6M13 4 4 6v14l9-2V4ZM10 12v.5"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 13.5h.01M9.5 13.5h5"/>',
+  inbox: '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6l2-8Z"/>',
+  megaphone: '<path d="m3 11 18-6v14L3 13v-2ZM7 13v5a2 2 0 0 0 4 0v-4"/>',
 };
 export function icon(name, cls = '') {
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.sparkles}</svg>`;
@@ -266,7 +269,7 @@ export function startCosmos(canvas) {
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 3.2, 0, TAU); ctx.fill();
       }
     }
-    if (!reduce && Math.random() < 0.004 && shoot.length < 2) {
+    if (!reduce && !document.documentElement.classList.contains('reduced-motion') && Math.random() < 0.004 && shoot.length < 2) {
       shoot.push({ x: Math.random() * w * 0.8 + w * 0.1, y: Math.random() * h * 0.4, vx: 380 + Math.random() * 240, vy: 150 + Math.random() * 110, life: 1 });
     }
     for (let i = shoot.length - 1; i >= 0; i--) {

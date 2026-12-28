@@ -19,12 +19,18 @@ use axum::{
 use include_dir::{include_dir, Dir};
 use model::*;
 use rubhysant_core::{
-    achievements, catalog, seed_from, trials, MosaicTopology, Puzzle, PuzzleDef, PuzzleKind,
+    achievements_ref, catalog, catalog_ref, seed_from, trials_ref, MosaicTopology, Puzzle, PuzzleDef, PuzzleKind,
 };
 use serde_json::{json, Value};
 use std::{
+    collections::HashMap,
+    io::Write,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    process::{Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, OnceLock,
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::broadcast;
@@ -155,6 +161,7 @@ pub fn public_user(u: &User) -> Value {
         "bio": u.bio,
         "is_guest": u.is_guest,
         "simulated": u.simulated,
+        "is_owner": u.is_owner,
         "xp": u.xp,
         "level": level,
         "rank": rank_for(level),
@@ -193,8 +200,8 @@ pub fn add_notification(u: &mut User, kind: &str, title: impl Into<String>, body
 
 /// Evaluate every achievement condition for `u` and return newly unlocked ones.
 pub fn evaluate_achievements(st: &UniverseState, u: &mut User, at: i64) -> Vec<rubhysant_core::AchievementDef> {
-    let defs = catalog();
-    let trs = trials();
+    let defs = catalog_ref();
+    let trs = trials_ref();
     let mut unlocked: Vec<rubhysant_core::AchievementDef> = Vec::new();
     let has = |u: &User, id: &str| u.achievements.iter().any(|a| a == id);
     let dim_of = |id: &str| defs.iter().find(|d| d.id == id).map(|d| d.dim).unwrap_or(0);
@@ -258,7 +265,7 @@ pub fn evaluate_achievements(st: &UniverseState, u: &mut User, at: i64) -> Vec<r
         if has(u, id) {
             continue;
         }
-        if let Some(def) = achievements().into_iter().find(|a| a.id == id) {
+        if let Some(def) = achievements_ref().iter().find(|a| a.id == id).cloned() {
             u.achievements.push(def.id.clone());
             u.xp += def.xp as u64;
             u.season_xp += def.xp as u64;
@@ -279,6 +286,144 @@ pub struct Inner {
     pub data_dir: Option<PathBuf>,
     pub hub: broadcast::Sender<Value>,
     pub web_dir: Option<PathBuf>,
+    pub dirty: AtomicBool,
+    pub solutions: Mutex<HashMap<String, Vec<String>>>,
+    pub catalog_json: OnceLock<String>,
+}
+
+fn write_state_file(dir: &Option<PathBuf>, st: &UniverseState) {
+    let Some(dir) = dir else { return };
+    let _ = std::fs::create_dir_all(dir);
+    if let Ok(json) = serde_json::to_string(st) {
+        let tmp = dir.join("universe.json.tmp");
+        let path = dir.join("universe.json");
+        if std::fs::write(&tmp, json).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        if self.data_dir.is_some() {
+            let guard = self.data.lock().unwrap_or_else(|e| e.into_inner());
+            write_state_file(&self.data_dir, &guard);
+        }
+    }
+}
+
+/// The owner is the first registered (non-guest, non-simulated) explorer, or
+/// the username named by the RUBHYSANT_OWNER environment variable.
+pub fn ensure_owner(st: &mut UniverseState) {
+    if let Ok(name) = std::env::var("RUBHYSANT_OWNER") {
+        let name = name.trim().to_lowercase();
+        if !name.is_empty() {
+            if let Some(uid) = st.usernames.get(&name).cloned() {
+                st.owner_id = Some(uid.clone());
+                for u in st.users.values_mut() {
+                    u.is_owner = u.id == uid;
+                }
+                return;
+            }
+        }
+    }
+    let valid = st.owner_id.as_ref().and_then(|id| st.users.get(id)).map(|u| !u.simulated && !u.is_guest).unwrap_or(false);
+    if !valid {
+        let candidate = st
+            .users
+            .values()
+            .filter(|u| !u.simulated && !u.is_guest)
+            .min_by_key(|u| (u.created_at, u.id.clone()))
+            .map(|u| u.id.clone());
+        st.owner_id = candidate;
+    }
+    let owner = st.owner_id.clone();
+    for u in st.users.values_mut() {
+        u.is_owner = Some(&u.id) == owner.as_ref();
+    }
+}
+
+pub fn feedback_webhook_configured() -> bool {
+    std::env::var("RUBHYSANT_FEEDBACK_WEBHOOK").map(|v| !v.trim().is_empty()).unwrap_or(false)
+}
+
+fn http_post_plain(url: &str, body: &str) -> bool {
+    use std::io::{Read, Write as _};
+    let Some(rest) = url.strip_prefix("http://") else { return false };
+    let (host_port, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let addr = if host_port.contains(':') { host_port.to_string() } else { format!("{}:80", host_port) };
+    let Ok(sock) = addr.parse::<std::net::SocketAddr>() else { return false };
+    let Ok(mut stream) = std::net::TcpStream::connect_timeout(&sock, std::time::Duration::from_secs(5)) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+    let req = format!(
+        "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        path,
+        host_port,
+        body.len(),
+        body
+    );
+    if stream.write_all(req.as_bytes()).is_err() {
+        return false;
+    }
+    let mut buf = [0u8; 64];
+    let _ = stream.read(&mut buf);
+    true
+}
+
+/// Push a feedback payload to the configured webhook (Discord, Slack, ntfy or
+/// any generic JSON endpoint). Runs on a detached thread so the HTTP request
+/// never slows down the submitter.
+pub fn deliver_feedback_webhook(feedback: &Value) {
+    let Ok(url) = std::env::var("RUBHYSANT_FEEDBACK_WEBHOOK") else { return };
+    let url = url.trim().to_string();
+    if url.is_empty() {
+        return;
+    }
+    let title = feedback.get("title").and_then(|v| v.as_str()).unwrap_or("Feedback");
+    let kind = feedback.get("kind").and_then(|v| v.as_str()).unwrap_or("feature");
+    let body = feedback.get("body").and_then(|v| v.as_str()).unwrap_or("");
+    let author = feedback.get("user_name").and_then(|v| v.as_str()).unwrap_or("Anonim");
+    let contact = feedback.get("contact").and_then(|v| v.as_str()).unwrap_or("");
+    let page = feedback.get("page").and_then(|v| v.as_str()).unwrap_or("");
+    let text = format!(
+        "RUBHYSANT feedback [{kind}] {title}\nDari: {author}{}\nHalaman: {page}\n\n{body}",
+        if contact.is_empty() { String::new() } else { format!(" ({contact})") }
+    );
+    let payload = if url.contains("discord.com") || url.contains("discordapp.com") {
+        json!({ "content": text.chars().take(1900).collect::<String>(), "feedback": feedback })
+    } else if url.contains("hooks.slack.com") {
+        json!({ "text": text, "feedback": feedback })
+    } else if url.contains("ntfy.sh") || url.contains("/ntfy") {
+        json!({ "title": format!("RUBHYSANT · {kind}"), "message": text, "feedback": feedback })
+    } else {
+        json!({ "text": text, "content": text, "message": text, "feedback": feedback })
+    };
+    let body = payload.to_string();
+    std::thread::spawn(move || {
+        if url.starts_with("http://") {
+            let _ = http_post_plain(&url, &body);
+            return;
+        }
+        let mut child = match Command::new("curl")
+            .args(["-sS", "-m", "10", "-X", "POST", "-H", "Content-Type: application/json", "--data-binary", "@-", &url])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            Ok(c) => c,
+            Err(_) => return,
+        };
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(body.as_bytes());
+        }
+        let _ = child.wait();
+    });
 }
 
 impl AppState {
@@ -288,17 +433,37 @@ impl AppState {
             let path = dir.join("universe.json");
             std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str::<UniverseState>(&s).ok())
         });
-        let st = match loaded {
+        let mut st = match loaded {
             Some(s) if !s.users.is_empty() => s,
             _ if seed_if_empty => seed::seed_state(at),
             _ => UniverseState { created_at: at, ..Default::default() },
         };
+        ensure_owner(&mut st);
         let (hub, _) = broadcast::channel(512);
         let web_dir = std::env::var("RUBHYSANT_WEB_DIR").ok().map(PathBuf::from).filter(|p| p.exists());
         let state = Self {
-            inner: Arc::new(Inner { data: Mutex::new(st), data_dir, hub, web_dir }),
+            inner: Arc::new(Inner {
+                data: Mutex::new(st),
+                data_dir,
+                hub,
+                web_dir,
+                dirty: AtomicBool::new(false),
+                solutions: Mutex::new(HashMap::new()),
+                catalog_json: OnceLock::new(),
+            }),
         };
         state.save_current();
+        if state.inner.data_dir.is_some() {
+            let weak = Arc::downgrade(&state.inner);
+            let _ = std::thread::Builder::new().name("rubhysant-persist".into()).spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_millis(600));
+                let Some(inner) = weak.upgrade() else { break };
+                if inner.dirty.swap(false, Ordering::SeqCst) {
+                    let guard = inner.data.lock().unwrap_or_else(|e| e.into_inner());
+                    write_state_file(&inner.data_dir, &guard);
+                }
+            });
+        }
         state
     }
 
@@ -310,31 +475,20 @@ impl AppState {
     pub fn write<R>(&self, f: impl FnOnce(&mut UniverseState) -> R) -> R {
         let mut guard = self.inner.data.lock().unwrap_or_else(|e| e.into_inner());
         let out = f(&mut guard);
-        if let Some(dir) = &self.inner.data_dir {
-            let _ = std::fs::create_dir_all(dir);
-            if let Ok(json) = serde_json::to_string(&*guard) {
-                let tmp = dir.join("universe.json.tmp");
-                let path = dir.join("universe.json");
-                if std::fs::write(&tmp, json).is_ok() {
-                    let _ = std::fs::rename(&tmp, &path);
-                }
-            }
+        if self.inner.data_dir.is_some() {
+            self.inner.dirty.store(true, Ordering::SeqCst);
         }
         out
     }
 
     pub fn save_current(&self) {
         let guard = self.inner.data.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(dir) = &self.inner.data_dir {
-            let _ = std::fs::create_dir_all(dir);
-            if let Ok(json) = serde_json::to_string(&*guard) {
-                let tmp = dir.join("universe.json.tmp");
-                let path = dir.join("universe.json");
-                if std::fs::write(&tmp, json).is_ok() {
-                    let _ = std::fs::rename(&tmp, &path);
-                }
-            }
-        }
+        write_state_file(&self.inner.data_dir, &guard);
+        self.inner.dirty.store(false, Ordering::SeqCst);
+    }
+
+    pub fn flush(&self) {
+        self.save_current();
     }
 
     pub fn broadcast(&self, v: Value) {
@@ -465,7 +619,35 @@ fn content_type(path: &str) -> &'static str {
     }
 }
 
-pub async fn serve_web(State(state): State<AppState>, uri: Uri) -> Response {
+fn etag_for(bytes: &[u8]) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("\"{:016x}\"", h)
+}
+
+fn serve_bytes(bytes: Vec<u8>, ct: &str, cache: &str, headers: &axum::http::HeaderMap) -> Response {
+    let etag = etag_for(&bytes);
+    if headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()).map(|v| v == etag).unwrap_or(false) {
+        return Response::builder()
+            .status(StatusCode::NOT_MODIFIED)
+            .header(header::ETAG, etag)
+            .header(header::CACHE_CONTROL, cache)
+            .body(Body::empty())
+            .unwrap_or_else(|_| StatusCode::NOT_MODIFIED.into_response());
+    }
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, ct)
+        .header(header::CACHE_CONTROL, cache)
+        .header(header::ETAG, etag)
+        .body(Body::from(bytes))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+pub async fn serve_web(State(state): State<AppState>, uri: Uri, headers: axum::http::HeaderMap) -> Response {
     let raw = uri.path().trim_start_matches('/');
     let path = if raw.is_empty() { "index.html" } else { raw };
     let has_ext = path.rsplit('/').next().map(|s| s.contains('.')).unwrap_or(false);
@@ -476,12 +658,8 @@ pub async fn serve_web(State(state): State<AppState>, uri: Uri) -> Response {
         }
         if let Ok(bytes) = std::fs::read(&candidate) {
             let ct = content_type(candidate.to_string_lossy().as_ref());
-            return Response::builder()
-                .status(StatusCode::OK)
-                .header(header::CONTENT_TYPE, ct)
-                .header(header::CACHE_CONTROL, "no-cache")
-                .body(Body::from(bytes))
-                .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+            let cache = if path.starts_with("assets/") { "public, max-age=86400" } else { "no-cache" };
+            return serve_bytes(bytes, ct, cache, &headers);
         }
     }
     let file = WEB.get_file(path).or_else(|| if !has_ext { WEB.get_file("index.html") } else { None });
@@ -489,12 +667,7 @@ pub async fn serve_web(State(state): State<AppState>, uri: Uri) -> Response {
         Some(f) => {
             let ct = content_type(path);
             let cache = if path.starts_with("assets/") { "public, max-age=86400" } else { "no-cache" };
-            Response::builder()
-                .status(StatusCode::OK)
-                .header(header::CONTENT_TYPE, ct)
-                .header(header::CACHE_CONTROL, cache)
-                .body(Body::from(f.contents().to_vec()))
-                .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+            serve_bytes(f.contents().to_vec(), ct, cache, &headers)
         }
         None => (StatusCode::NOT_FOUND, "RUBHYSANT: aset tidak ditemukan").into_response(),
     }
@@ -629,5 +802,52 @@ mod tests {
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["room"]["status"], "racing");
+
+        // Feedback → owner inbox flow
+        let (s, v) = call(&app, "POST", "/api/feedback", Some(&token), Some(json!({"kind": "feature", "title": "Mode latihan buta", "body": "Tambahkan mode latihan tanpa melihat.", "contact": "tester@example.com", "page": "play/cube-3"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let fid = v["feedback"]["id"].as_str().unwrap().to_string();
+        assert_eq!(v["feedback"]["status"], "new");
+        assert_eq!(v["delivered"]["stored"], true);
+        assert_eq!(v["delivered"]["owner_notified"], true);
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["is_owner"], true);
+        assert_eq!(v["feedback_inbox"]["new"], 1);
+        let (s, v) = call(&app, "GET", "/api/feedback?box=inbox", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["items"][0]["id"], fid.as_str());
+        assert_eq!(v["items"][0]["contact"], "tester@example.com");
+        // Second explorer can vote but cannot open the owner inbox
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "tester_2", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token2 = v["token"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "GET", "/api/feedback?box=inbox", Some(&token2), None).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        let (s, v) = call(&app, "POST", &format!("/api/feedback/{}/vote", fid), Some(&token2), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["feedback"]["votes"], 1);
+        // Owner triages and the submitter gets a notification
+        let (s, v) = call(&app, "PATCH", &format!("/api/feedback/{}", fid), Some(&token), Some(json!({"status": "planned", "priority": "high", "owner_note": "Masuk roadmap."}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["feedback"]["status"], "planned");
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(v["user"]["notifications"].as_array().unwrap().iter().any(|n| n["kind"] == "feedback"));
+        // Room quick match + chat + finish + rematch
+        let (s, v) = call(&app, "POST", "/api/rooms/quick", Some(&token2), Some(json!({"puzzle_id": "cube-2"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let qid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/chat", qid), Some(&token2), Some(json!({"body": "Halo room!"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["message"]["body"], "Halo room!");
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", qid), Some(&token2), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", qid), Some(&token2), Some(json!({"moves": 12, "time_ms": 5000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", qid), Some(&token2), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["status"], "waiting");
+        assert_eq!(v["room"]["round"], 1);
     }
 }

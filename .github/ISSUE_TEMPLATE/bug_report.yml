@@ -1,0 +1,66 @@
+name: 🐞 Bug report
+description: Something broke, lagged, or behaved unexpectedly in RUBHYSANT.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make RUBHYSANT better! You can also send this from inside the app: **Masukan → Laporkan bug** — it goes straight to the owner's inbox.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected instead.
+      placeholder: "On Tesseract 3⁴, dragging the R face..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open #/play/hyper-34
+        2. Press R(YZ)
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Play Lab / engine
+        - Renderer / visuals
+        - Multiplayer / rooms
+        - Feedback / community
+        - Server / API
+        - Desktop shell
+        - CLI / build
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: puzzle
+    attributes:
+      label: Puzzle / world (if relevant)
+      placeholder: "cube-3, hyper-34, mosaic-klein-3..."
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Browser or desktop app, OS, and how you run RUBHYSANT (server/desktop/CLI version).
+      placeholder: "Chrome 131 on Windows 11, rubhysant serve 0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors / screenshots / logs
+      description: Paste any errors from the browser console or terminal. Drag screenshots here.
+      render: shell
+  - type: input
+    id: contact
+    attributes:
+      label: Contact (optional)
+      description: How can the owner reach you for follow-up?

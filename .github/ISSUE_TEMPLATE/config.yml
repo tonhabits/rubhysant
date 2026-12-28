@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 💬 In-app feedback board (Masukan)
+    url: http://127.0.0.1:8787/#/feedback
+    about: Send feedback, vote on ideas, and track status inside RUBHYSANT.
+  - name: 📖 Feedback & development loop
+    url: https://github.com/tonhabits/rubhysant/blob/main/docs/FEEDBACK.md
+    about: How consumer feedback becomes development work and ships back.

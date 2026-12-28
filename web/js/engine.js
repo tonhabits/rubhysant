@@ -1,6 +1,10 @@
 // RUBHYSANT — browser-side mirror of the Rust N-dimensional twisty engine.
 // Keeps simulation instant (no round-trip per move); the server remains the
 // authority and replays every submitted sequence before accepting a run.
+// When the Rust WASM core is loaded, heavy operations (move application,
+// group telemetry, state hashing, scrambles) run natively in WebAssembly.
+
+import { wasm } from './wasm.js';
 
 export const AXIS_LETTERS = ['X', 'Y', 'Z', 'W', 'V', 'U', 'T', 'S', 'P', 'Q'];
 export const axisLetter = (a) => AXIS_LETTERS[a] ?? '?';
@@ -83,6 +87,86 @@ export class PuzzleEngine {
     } else {
       throw new Error('Keluarga puzzle tidak dikenal: ' + kind.family);
     }
+    this._permCache = new Map();
+    this._tokenCache = new Map();
+    this._initWasm();
+  }
+
+  _initWasm() {
+    const w = wasm();
+    if (!w) return;
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(this.kind));
+      const ptr = w.alloc(bytes.length);
+      new Uint8Array(w.memory.buffer, ptr, bytes.length).set(bytes);
+      const h = w.puzzle_new(ptr, bytes.length);
+      w.dealloc(ptr, bytes.length);
+      if (!h) return;
+      this._wasm = w;
+      this._wh = h;
+      this._wstate = w.alloc(this.stickerCount * 4);
+      this._wout = w.alloc(64);
+      this._wbufCap = 4096;
+      this._wbuf = w.alloc(this._wbufCap);
+      this._enc = new TextEncoder();
+      this._tokBytes = new Map();
+    } catch (e) {
+      console.warn('[rubhysant] WASM engine init failed:', e?.message || e);
+      this._wasm = null;
+    }
+  }
+
+  dispose() {
+    const w = this._wasm;
+    if (!w) return;
+    try {
+      if (this._wstate) w.dealloc(this._wstate, this.stickerCount * 4);
+      if (this._wout) w.dealloc(this._wout, 64);
+      if (this._wbuf) w.dealloc(this._wbuf, this._wbufCap);
+      if (this._wh) w.puzzle_free(this._wh);
+    } catch { /* ignore */ }
+    this._wasm = null;
+    this._wh = 0;
+  }
+
+  _wasmApply(state, token) {
+    const w = this._wasm;
+    if (!w) return null;
+    const n = this.stickerCount;
+    new Uint32Array(w.memory.buffer, this._wstate, n).set(state);
+    let tb = this._tokBytes.get(token);
+    if (!tb) {
+      tb = this._enc.encode(token);
+      if (this._tokBytes.size > 2048) this._tokBytes.clear();
+      this._tokBytes.set(token, tb);
+    }
+    if (tb.length > this._wbufCap) {
+      w.dealloc(this._wbuf, this._wbufCap);
+      this._wbufCap = Math.max(tb.length, this._wbufCap * 2);
+      this._wbuf = w.alloc(this._wbufCap);
+    }
+    new Uint8Array(w.memory.buffer, this._wbuf, tb.length).set(tb);
+    const r = w.puzzle_apply_token(this._wh, this._wstate, this._wbuf, tb.length);
+    if (r < 0) return null;
+    const out = new Uint32Array(n);
+    out.set(new Uint32Array(w.memory.buffer, this._wstate, n));
+    return out;
+  }
+
+  defaultPlaneForFace(a) {
+    const others = [];
+    for (let j = 0; j < this.dim; j++) if (j !== a) others.push(j);
+    if (this.dim === 3) return [others[0], others[1]];
+    if (this.dim === 4) {
+      if (a === 0) return [1, 2];
+      if (a === 1) return [0, 2];
+      return [0, 1];
+    }
+    for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) {
+      const b = others[i], c = others[j];
+      if (this.dims[b] === this.dims[c]) return [b, c];
+    }
+    return [others[0], others[1]];
   }
 
   solvedState() {
@@ -104,6 +188,9 @@ export class PuzzleEngine {
   }
 
   permutation(mv) {
+    const cacheKey = this.canonicalToken(mv);
+    const cached = this._permCache.get(cacheKey);
+    if (cached) return cached;
     const n = this.stickerCount;
     const perm = new Uint32Array(n);
     for (let i = 0; i < n; i++) perm[i] = i;
@@ -129,6 +216,7 @@ export class PuzzleEngine {
         const dst = idx(cells[(k + (mv.dir === 1 ? 1 : 3)) % 4]);
         perm[src] = dst;
       }
+      this._permCache.set(cacheKey, perm);
       return perm;
     }
     const [b, c] = mv.plane;
@@ -168,6 +256,7 @@ export class PuzzleEngine {
       const ns = sign > 0 ? 1 : 0;
       perm[i] = this.indexOf(na, ns, q);
     }
+    this._permCache.set(cacheKey, perm);
     return perm;
   }
 
@@ -178,6 +267,10 @@ export class PuzzleEngine {
   }
 
   applyMove(state, mv) {
+    if (this._wasm) {
+      const out = this._wasmApply(state, this.canonicalToken(mv));
+      if (out) return out;
+    }
     return this.applyPerm(state, this.permutation(mv));
   }
 
@@ -357,6 +450,15 @@ export class PuzzleEngine {
   parseToken(token) {
     const t = String(token).trim();
     if (!t) throw new Error('Token kosong');
+    const hit = this._tokenCache.get(t);
+    if (hit) return hit;
+    const moves = this._parseTokenUncached(t);
+    if (this._tokenCache.size > 2048) this._tokenCache.clear();
+    this._tokenCache.set(t, moves);
+    return moves;
+  }
+
+  _parseTokenUncached(t) {
     if (t.startsWith('B(') || t.includes('@')) return this.parseCanonical(t);
     if (this.dim === 3 && this.family !== 'mosaic') {
       const chars = [...t];
@@ -382,17 +484,44 @@ export class PuzzleEngine {
 
   applyToken(state, token) {
     const moves = this.parseToken(token);
+    if (this._wasm) {
+      const out = this._wasmApply(state, token);
+      if (out) return { state: out, moves };
+    }
     let s = state;
     for (const mv of moves) s = this.applyMove(s, mv);
     return { state: s, moves };
   }
 
   isSolved(state) {
+    if (this._wasm) {
+      const w = this._wasm;
+      const n = this.stickerCount;
+      new Uint32Array(w.memory.buffer, this._wstate, n).set(state);
+      const r = w.puzzle_is_solved(this._wh, this._wstate);
+      if (r >= 0) return r === 1;
+    }
     for (let i = 0; i < state.length; i++) if (state[i] !== i) return false;
     return true;
   }
 
   metrics(state) {
+    if (this._wasm) {
+      const w = this._wasm;
+      const n = this.stickerCount;
+      new Uint32Array(w.memory.buffer, this._wstate, n).set(state);
+      if (w.puzzle_metrics(this._wh, this._wstate, this._wout) === 0) {
+        const out = new BigUint64Array(w.memory.buffer, this._wout, 6);
+        return {
+          stickers: Number(out[0]),
+          in_place: Number(out[1]),
+          cycles: Number(out[2]),
+          order: Number(out[3]),
+          parity: Number(BigInt.asIntN(64, out[4])),
+          max_cycle: Number(out[5]),
+        };
+      }
+    }
     const n = state.length;
     const seen = new Uint8Array(n);
     const lengths = [];
@@ -424,6 +553,13 @@ export class PuzzleEngine {
   }
 
   stateHash(state) {
+    if (this._wasm) {
+      const w = this._wasm;
+      const n = this.stickerCount;
+      new Uint32Array(w.memory.buffer, this._wstate, n).set(state);
+      const h = w.puzzle_hash(this._wh, this._wstate);
+      return BigInt.asUintN(64, h).toString(16).padStart(16, '0');
+    }
     let h = 0xcbf29ce484222325n;
     const mask = 0xffffffffffffffffn;
     for (let i = 0; i < state.length; i++) {
@@ -439,5 +575,24 @@ export class PuzzleEngine {
   faceIdOfSticker(homeIndex) {
     if (this.family === 'mosaic') return homeIndex;
     return this.axis[homeIndex] * 2 + this.side[homeIndex];
+  }
+
+  scramble(seed, len = 20) {
+    if (this._wasm) {
+      const w = this._wasm;
+      let r = w.puzzle_scramble(this._wh, BigInt(seed), len, this._wbuf, this._wbufCap);
+      if (r < 0) {
+        const need = -r;
+        w.dealloc(this._wbuf, this._wbufCap);
+        this._wbufCap = Math.max(need + 64, this._wbufCap * 2);
+        this._wbuf = w.alloc(this._wbufCap);
+        r = w.puzzle_scramble(this._wh, BigInt(seed), len, this._wbuf, this._wbufCap);
+      }
+      if (r >= 0) {
+        const bytes = new Uint8Array(w.memory.buffer, this._wbuf, r);
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+    }
+    return null;
   }
 }

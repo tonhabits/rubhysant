@@ -2,8 +2,10 @@
 
 use crate::puzzle::{MosaicTopology, Puzzle, PuzzleKind};
 use crate::rng::seed_from;
+#[cfg(feature = "solver")]
 use crate::solver::solver_available;
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PuzzleDef {
@@ -72,6 +74,15 @@ pub struct AchievementDef {
 }
 
 pub fn acts() -> Vec<Act> {
+    acts_ref().clone()
+}
+
+pub fn acts_ref() -> &'static Vec<Act> {
+    static CACHE: OnceLock<Vec<Act>> = OnceLock::new();
+    CACHE.get_or_init(build_acts)
+}
+
+fn build_acts() -> Vec<Act> {
     vec![
         Act {
             number: 1,
@@ -184,7 +195,10 @@ fn mk(
     let p = Puzzle::new(kind.clone()).expect("catalog puzzle must be valid");
     let dim = p.dim as u8;
     let render_mode = render_mode_for(&kind);
+    #[cfg(feature = "solver")]
     let solver = solver_available(&p);
+    #[cfg(not(feature = "solver"))]
+    let solver = false;
     PuzzleDef {
         id: id.into(),
         name: name.into(),
@@ -216,6 +230,15 @@ fn hyper(dims: &[u16]) -> PuzzleKind {
 }
 
 pub fn catalog() -> Vec<PuzzleDef> {
+    catalog_ref().clone()
+}
+
+pub fn catalog_ref() -> &'static Vec<PuzzleDef> {
+    static CACHE: OnceLock<Vec<PuzzleDef>> = OnceLock::new();
+    CACHE.get_or_init(build_catalog)
+}
+
+fn build_catalog() -> Vec<PuzzleDef> {
     let cyan = "#5ef2ff";
     let green = "#6dffb0";
     let amber = "#ffc857";
@@ -367,7 +390,16 @@ pub fn catalog() -> Vec<PuzzleDef> {
 }
 
 pub fn trials() -> Vec<Trial> {
-    let defs = catalog();
+    trials_ref().clone()
+}
+
+pub fn trials_ref() -> &'static Vec<Trial> {
+    static CACHE: OnceLock<Vec<Trial>> = OnceLock::new();
+    CACHE.get_or_init(build_trials)
+}
+
+fn build_trials() -> Vec<Trial> {
+    let defs = catalog_ref();
     let mut out = Vec::new();
     for act in 1..=5u8 {
         let mut act_defs: Vec<&PuzzleDef> = defs.iter().filter(|d| d.act == act).collect();
@@ -419,6 +451,15 @@ pub fn trials() -> Vec<Trial> {
 }
 
 pub fn achievements() -> Vec<AchievementDef> {
+    achievements_ref().clone()
+}
+
+pub fn achievements_ref() -> &'static Vec<AchievementDef> {
+    static CACHE: OnceLock<Vec<AchievementDef>> = OnceLock::new();
+    CACHE.get_or_init(build_achievements)
+}
+
+fn build_achievements() -> Vec<AchievementDef> {
     let a = |id: &str, name: &str, name_en: &str, desc: &str, desc_en: &str, icon: &str, xp: u32| AchievementDef {
         id: id.into(),
         name: name.into(),
@@ -451,15 +492,15 @@ pub fn achievements() -> Vec<AchievementDef> {
 }
 
 pub fn find_puzzle(id: &str) -> Option<PuzzleDef> {
-    catalog().into_iter().find(|p| p.id == id)
+    catalog_ref().iter().find(|p| p.id == id).cloned()
 }
 
 pub fn find_trial(id: &str) -> Option<Trial> {
-    trials().into_iter().find(|t| t.id == id)
+    trials_ref().iter().find(|t| t.id == id).cloned()
 }
 
 pub fn trial_for_puzzle(puzzle_id: &str) -> Option<Trial> {
-    trials().into_iter().find(|t| t.puzzle_id == puzzle_id)
+    trials_ref().iter().find(|t| t.puzzle_id == puzzle_id).cloned()
 }
 
 #[cfg(test)]

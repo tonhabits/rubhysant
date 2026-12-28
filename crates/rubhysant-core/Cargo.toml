@@ -5,7 +5,11 @@ edition.workspace = true
 license.workspace = true
 description = "N-dimensional twisty puzzle engine for the RUBHYSANT universe"
 
+[features]
+default = ["solver"]
+solver = ["dep:wasm-rubiks-solver"]
+
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
-wasm-rubiks-solver = { workspace = true }
+wasm-rubiks-solver = { workspace = true, optional = true }

@@ -2,23 +2,26 @@
 
 use crate::model::*;
 use crate::{
-    add_notification, auth, auth_opt, daily_puzzle, enrich_puzzle, evaluate_achievements, iso, level_for, now,
-    online_counts, palette_for, public_user, rank_for, refresh_room, today_utc, ApiError, AppState,
+    add_notification, auth, auth_opt, daily_puzzle, deliver_feedback_webhook, enrich_puzzle, evaluate_achievements,
+    feedback_webhook_configured, iso, level_for, now, online_counts, palette_for, public_user, rank_for, refresh_room,
+    today_utc, ApiError, AppState,
 };
 use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Algorithm, Argon2, Params, Version,
 };
 use axum::{
+    body::Body,
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
-    routing::{delete, get, post},
+    response::{IntoResponse, Response},
+    routing::{delete, get, patch, post},
     Json, Router,
 };
 use rubhysant_core::{
-    achievements, acts, basic_moves, catalog, find_puzzle, find_trial, is_solved, label_for_move, metrics, parse_token,
-    scramble_defs, scramble_tokens, seed_from, solve_tokens, trial_for_puzzle, trials, MoveDef, Puzzle, PuzzleDef,
-    Rng, Trial,
+    achievements, achievements_ref, acts, basic_moves, catalog, catalog_ref, find_puzzle, find_trial, is_solved,
+    label_for_move, metrics, parse_token, scramble_defs, scramble_tokens, seed_from, solve_tokens, state_hash,
+    trial_for_puzzle, trials_ref, MoveDef, Puzzle, PuzzleDef, Rng, Trial,
 };
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -63,6 +66,14 @@ pub fn router() -> Router<AppState> {
         .route("/rooms/{id}/start", post(room_start))
         .route("/rooms/{id}/progress", post(room_progress))
         .route("/rooms/{id}/finish", post(room_finish))
+        .route("/rooms/quick", post(room_quick))
+        .route("/rooms/join-code", post(room_join_code))
+        .route("/rooms/{id}/rematch", post(room_rematch))
+        .route("/rooms/{id}/chat", post(room_chat))
+        .route("/feedback", get(feedback_list).post(feedback_create))
+        .route("/feedback/inbox", get(feedback_inbox))
+        .route("/feedback/{id}", patch(feedback_patch))
+        .route("/feedback/{id}/vote", post(feedback_vote))
 }
 
 // ── helpers ─────────────────────────────────────────────────────────────
@@ -153,7 +164,7 @@ fn season_view(st: &UniverseState, u: Option<&User>) -> Value {
 }
 
 fn leaderboard_rows(st: &UniverseState, runs: Vec<&Run>, limit: usize) -> Vec<Value> {
-    let defs = catalog();
+    let defs = catalog_ref();
     let mut best: HashMap<String, &Run> = HashMap::new();
     for r in runs {
         if r.assisted {
@@ -251,7 +262,7 @@ fn event_leaderboard(st: &UniverseState, ev: &Event) -> Vec<Value> {
 fn event_view(st: &UniverseState, ev: &Event, u: Option<&User>) -> Value {
     let at = now();
     let status = if at < ev.starts_at { "upcoming" } else if at >= ev.ends_at { "ended" } else { "active" };
-    let defs = catalog();
+    let defs = catalog_ref();
     let challenges: Vec<Value> = ev
         .challenges
         .iter()
@@ -384,16 +395,27 @@ pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json
     Json(v)
 }
 
-pub async fn catalog_handler() -> Json<Value> {
-    let defs = catalog();
+fn build_catalog_json() -> String {
+    let defs = catalog_ref();
     let puzzles: Vec<Value> = defs.iter().map(enrich_puzzle).collect();
-    let ts: Vec<Value> = trials().iter().map(|t| trial_view(t, &defs)).collect();
-    Json(json!({
+    let ts: Vec<Value> = trials_ref().iter().map(|t| trial_view(t, defs)).collect();
+    serde_json::to_string(&json!({
         "puzzles": puzzles,
         "acts": acts(),
         "trials": ts,
-        "achievements": achievements(),
+        "achievements": achievements_ref(),
     }))
+    .unwrap_or_else(|_| "{}".into())
+}
+
+pub async fn catalog_handler(State(state): State<AppState>) -> Response {
+    let json = state.inner.catalog_json.get_or_init(build_catalog_json);
+    Response::builder()
+        .status(StatusCode::OK)
+        .header("content-type", "application/json")
+        .header("cache-control", "no-cache")
+        .body(Body::from(json.clone()))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 pub async fn puzzle_detail(State(state): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
@@ -452,12 +474,21 @@ pub async fn register(State(state): State<AppState>, Json(body): Json<Value>) ->
         let id = st.next_id("u");
         let salt_seed = seed_from(&["salt", &id, &username, &at.to_string()]);
         let hash = hash_password(&password, salt_seed)?;
+        let env_owner = std::env::var("RUBHYSANT_OWNER").map(|n| n.trim().to_lowercase() == username).unwrap_or(false);
+        let is_owner = st.owner_id.is_none() || env_owner;
+        if is_owner {
+            st.owner_id = Some(id.clone());
+            for other in st.users.values_mut() {
+                other.is_owner = false;
+            }
+        }
         let mut u = User {
             id: id.clone(),
             username: username.clone(),
             display_name,
             is_guest: false,
             simulated: false,
+            is_owner,
             password_hash: hash,
             salt: salt_seed.to_string(),
             bio: "Penjelajah baru di semesta RUBHYSANT.".into(),
@@ -545,8 +576,19 @@ pub async fn me_get(State(state): State<AppState>, headers: HeaderMap) -> Result
             .filter(|i| fresh.inventory.contains(&i.id))
             .map(|i| json!({"id": i.id, "kind": i.kind, "name": i.name, "payload": i.payload}))
             .collect();
+        let inbox = if fresh.is_owner {
+            let total = st.feedback.len();
+            let unread = st.feedback.iter().filter(|f| !f.seen_by_owner).count();
+            let fresh_new = st.feedback.iter().filter(|f| f.status == "new").count();
+            let open = st.feedback.iter().filter(|f| !matches!(f.status.as_str(), "fixed" | "closed" | "declined")).count();
+            Some(json!({"total": total, "unread": unread, "new": fresh_new, "open": open}))
+        } else {
+            None
+        };
         json!({
             "user": public_user(&fresh),
+            "is_owner": fresh.is_owner,
+            "feedback_inbox": inbox,
             "season": season_view(st, Some(&fresh)),
             "owned_items": owned,
             "achievement_defs": achievements(),
@@ -744,7 +786,20 @@ pub async fn session_solve(State(state): State<AppState>, headers: HeaderMap, Pa
     let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
     let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
     let state_arr = replay_state(&puzzle, &sess.scramble, &moves)?;
-    let sol = solve_tokens(&puzzle, &state_arr).map_err(ApiError::unprocessable)?;
+    let cache_key = format!("{}:{}", sess.puzzle_id, state_hash(&state_arr));
+    let cached = state.inner.solutions.lock().unwrap_or_else(|e| e.into_inner()).get(&cache_key).cloned();
+    let sol = match cached {
+        Some(tokens) => tokens,
+        None => {
+            let tokens = solve_tokens(&puzzle, &state_arr).map_err(ApiError::unprocessable)?;
+            let mut guard = state.inner.solutions.lock().unwrap_or_else(|e| e.into_inner());
+            if guard.len() > 512 {
+                guard.clear();
+            }
+            guard.insert(cache_key, tokens.clone());
+            tokens
+        }
+    };
     let defs: Vec<Value> = sol
         .iter()
         .map(|tok| {
@@ -1719,17 +1774,41 @@ pub async fn notifications_read(State(state): State<AppState>, headers: HeaderMa
 
 // ── live rooms ──────────────────────────────────────────────────────────
 
+pub fn rooms_payload(st: &UniverseState) -> Value {
+    let mut rooms: Vec<&Room> = st.rooms.values().collect();
+    rooms.sort_by_key(|r| std::cmp::Reverse(r.created_at));
+    let rows: Vec<Value> = rooms.into_iter().map(|r| room_view(st, r)).collect();
+    json!({"rooms": rows})
+}
+
+pub fn broadcast_rooms(state: &AppState) {
+    let payload = state.read(|st| rooms_payload(st));
+    state.broadcast(json!({"type": "rooms", "rooms": payload["rooms"]}));
+}
+
 fn room_view(_st: &UniverseState, r: &Room) -> Value {
-    let defs = catalog();
+    let defs = catalog_ref();
     let mut v = serde_json::to_value(r).unwrap_or(Value::Null);
     if let Some(d) = defs.iter().find(|d| d.id == r.puzzle_id) {
         v["puzzle_name"] = json!(d.name);
+        v["puzzle_name_en"] = json!(d.name_en);
         v["accent"] = json!(d.accent);
         v["size_label"] = json!(d.size_label);
         v["difficulty"] = json!(d.difficulty);
     }
     v["member_count"] = json!(r.members.len());
-    v["scramble"] = json!(scramble_tokens(&Puzzle::new(find_puzzle(&r.puzzle_id).map(|d| d.kind).unwrap_or(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] })).unwrap_or_else(|_| Puzzle::new(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }).unwrap()), 20, r.seed));
+    let scramble = if !r.scramble.is_empty() {
+        r.scramble.clone()
+    } else {
+        let kind = find_puzzle(&r.puzzle_id)
+            .map(|d| d.kind)
+            .unwrap_or(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] });
+        let puzzle = Puzzle::new(kind).unwrap_or_else(|_| Puzzle::new(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }).expect("3x3"));
+        scramble_tokens(&puzzle, 20, r.seed)
+    };
+    v["scramble"] = json!(scramble);
+    let chat: Vec<&ChatMessage> = r.chat.iter().rev().take(30).collect::<Vec<_>>().into_iter().rev().collect();
+    v["chat"] = json!(chat);
     v
 }
 
@@ -1742,10 +1821,7 @@ pub async fn rooms_list(State(state): State<AppState>) -> Json<Value> {
                 refresh_room(r, at);
             }
         }
-        let mut rooms: Vec<&Room> = st.rooms.values().collect();
-        rooms.sort_by_key(|r| std::cmp::Reverse(r.created_at));
-        let rows: Vec<Value> = rooms.into_iter().map(|r| room_view(st, r)).collect();
-        json!({"rooms": rows})
+        rooms_payload(st)
     });
     Json(v)
 }
@@ -1771,6 +1847,9 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
                 members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0 });
             }
         }
+        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+        let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+        let scramble = scramble_tokens(&puzzle, 20, seed);
         let room = Room {
             id: id.clone(),
             code,
@@ -1784,32 +1863,66 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
             created_at: at,
             started_at: 0,
             simulated,
+            chat: vec![],
+            scramble,
+            round: 0,
         };
         st.rooms.insert(id.clone(), room.clone());
         let rv = room_view(st, &room);
         Ok(json!({"room": rv}))
     })?;
-    state.broadcast(json!({"type": "rooms"}));
+    broadcast_rooms(&state);
+    state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
     Ok(Json(out))
+}
+
+fn join_room_inner(st: &mut UniverseState, id: &str, u: &User, at: i64) -> Result<Value, ApiError> {
+    let room = st.rooms.get_mut(id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+    if room.status == "finished" {
+        return Err(ApiError::conflict("Room ini sudah selesai. Buat room baru atau minta rematch."));
+    }
+    refresh_room(room, at);
+    if !room.members.iter().any(|m| m.user_id == u.id) {
+        if room.members.len() >= 8 {
+            return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
+        }
+        room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 });
+    }
+    let rc = room.clone();
+    Ok(room_view(st, &rc))
 }
 
 pub async fn room_join(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
-        if room.status == "finished" {
-            return Err(ApiError::conflict("Room ini sudah selesai. Buat room baru untuk balapan lagi."));
-        }
-        refresh_room(room, at);
-        if !room.members.iter().any(|m| m.user_id == u.id) {
-            room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 });
-        }
-        let rc = room.clone();
-        let rv = room_view(st, &rc);
+        let rv = join_room_inner(st, &id, &u, at)?;
         Ok(json!({"room": rv}))
     })?;
-    state.broadcast(json!({"type": "rooms"}));
+    broadcast_rooms(&state);
+    state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
+    Ok(Json(out))
+}
+
+pub async fn room_join_code(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let code = s_val(&body, "code").unwrap_or_default().to_uppercase();
+    if code.is_empty() {
+        return Err(ApiError::bad("Kode room diperlukan."));
+    }
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let id = st
+            .rooms
+            .iter()
+            .find(|(_, r)| r.code.eq_ignore_ascii_case(&code))
+            .map(|(id, _)| id.clone())
+            .ok_or_else(|| ApiError::not_found("Room dengan kode itu tidak ditemukan."))?;
+        let rv = join_room_inner(st, &id, &u, at)?;
+        Ok(json!({"room": rv}))
+    })?;
+    broadcast_rooms(&state);
+    state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
     Ok(Json(out))
 }
 
@@ -1827,12 +1940,18 @@ pub async fn room_leave(State(state): State<AppState>, headers: HeaderMap, Path(
                 room.host_name = first.name;
             }
         }
-        if remove {
+        let rv = if remove {
             st.rooms.remove(&id);
-        }
-        Ok(json!({"ok": true}))
+            None
+        } else {
+            st.rooms.get(&id).cloned().map(|r| room_view(st, &r))
+        };
+        Ok(json!({"ok": true, "room": rv}))
     })?;
-    state.broadcast(json!({"type": "rooms"}));
+    broadcast_rooms(&state);
+    if out.get("room").map(|v| !v.is_null()).unwrap_or(false) {
+        state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
+    }
     Ok(Json(out))
 }
 
@@ -1848,7 +1967,8 @@ pub async fn room_ready(State(state): State<AppState>, headers: HeaderMap, Path(
         let rv = room_view(st, &rc);
         Ok(json!({"room": rv}))
     })?;
-    state.broadcast(json!({"type": "rooms"}));
+    broadcast_rooms(&state);
+    state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
     Ok(Json(out))
 }
 
@@ -1865,6 +1985,14 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
         }
         room.status = "racing".into();
         room.started_at = at;
+        if room.scramble.is_empty() {
+            let kind = find_puzzle(&room.puzzle_id)
+                .map(|d| d.kind)
+                .unwrap_or(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] });
+            if let Ok(puzzle) = Puzzle::new(kind) {
+                room.scramble = scramble_tokens(&puzzle, 20, room.seed);
+            }
+        }
         let base = 16_000 + (room.seed % 22_000);
         for (i, m) in room.members.iter_mut().enumerate() {
             m.progress = 0;
@@ -1879,7 +2007,8 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
         let rv = room_view(st, &rc);
         Ok(json!({"room": rv}))
     })?;
-    state.broadcast(json!({"type": "rooms"}));
+    broadcast_rooms(&state);
+    state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
     Ok(Json(out))
 }
 
@@ -1890,18 +2019,22 @@ pub async fn room_progress(State(state): State<AppState>, headers: HeaderMap, Pa
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        let mut changed = false;
         if let Some(m) = room.members.iter_mut().find(|m| m.user_id == u.id) {
-            if !m.finished {
+            if !m.finished && (m.progress != progress || m.moves != moves) {
                 m.progress = progress;
                 m.moves = moves;
+                changed = true;
             }
         }
         refresh_room(room, at);
         let rc = room.clone();
         let rv = room_view(st, &rc);
-        Ok(json!({"room": rv}))
+        Ok(json!({"room": rv, "changed": changed}))
     })?;
-    state.broadcast(json!({"type": "rooms"}));
+    if out["changed"].as_bool().unwrap_or(false) {
+        state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
+    }
     Ok(Json(out))
 }
 
@@ -1923,6 +2056,449 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         let rv = room_view(st, &rc);
         Ok(json!({"room": rv}))
     })?;
-    state.broadcast(json!({"type": "rooms"}));
+    broadcast_rooms(&state);
+    state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
+    Ok(Json(out))
+}
+
+pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let puzzle_id = s_val(&body, "puzzle_id");
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let mut chosen: Option<String> = None;
+        let mut best = 0usize;
+        for (id, r) in st.rooms.iter() {
+            if r.status != "waiting" || r.members.len() >= 8 || r.simulated {
+                continue;
+            }
+            if !r.members.iter().any(|m| !m.simulated) {
+                continue;
+            }
+            if let Some(pid) = &puzzle_id {
+                if &r.puzzle_id != pid {
+                    continue;
+                }
+            }
+            if r.members.iter().any(|m| m.user_id == u.id) {
+                chosen = Some(id.clone());
+                break;
+            }
+            if r.members.len() > best {
+                best = r.members.len();
+                chosen = Some(id.clone());
+            }
+        }
+        let (room_id, created) = match chosen {
+            Some(id) => (id, false),
+            None => {
+                let pid = puzzle_id.clone().unwrap_or_else(|| "cube-3".into());
+                let def = find_puzzle(&pid).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+                let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+                let id = st.next_id("room");
+                let code = format!("{:04X}", seed_from(&["room-code", &id, &at.to_string()]) & 0xffff);
+                let seed = seed_from(&["room", &id, &at.to_string()]);
+                let scramble = scramble_tokens(&puzzle, 20, seed);
+                let room = Room {
+                    id: id.clone(),
+                    code,
+                    name: format!("Quick Match · {}", def.name),
+                    host_id: u.id.clone(),
+                    host_name: u.display_name.clone(),
+                    puzzle_id: pid,
+                    seed,
+                    status: "waiting".into(),
+                    members: vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 }],
+                    created_at: at,
+                    started_at: 0,
+                    simulated: false,
+                    chat: vec![],
+                    scramble,
+                    round: 0,
+                };
+                st.rooms.insert(id.clone(), room);
+                (id, true)
+            }
+        };
+        let rc = {
+            let room = st.rooms.get_mut(&room_id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+            if !created && !room.members.iter().any(|m| m.user_id == u.id) {
+                if room.members.len() >= 8 {
+                    return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
+                }
+                room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 });
+            }
+            refresh_room(room, at);
+            room.clone()
+        };
+        let rv = room_view(st, &rc);
+        Ok(json!({"room": rv, "created": created}))
+    })?;
+    broadcast_rooms(&state);
+    state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
+    Ok(Json(out))
+}
+
+pub async fn room_rematch(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        if room.host_id != u.id {
+            return Err(ApiError::forbidden("Hanya host yang dapat memulai rematch."));
+        }
+        if room.status == "racing" {
+            return Err(ApiError::conflict("Balapan masih berlangsung."));
+        }
+        let host = room.host_id.clone();
+        room.round += 1;
+        room.seed = seed_from(&["room-rematch", &room.id, &at.to_string(), &room.round.to_string()]);
+        let kind = find_puzzle(&room.puzzle_id)
+            .map(|d| d.kind)
+            .unwrap_or(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] });
+        let puzzle = Puzzle::new(kind).map_err(ApiError::bad)?;
+        room.scramble = scramble_tokens(&puzzle, 20, room.seed);
+        room.status = "waiting".into();
+        room.started_at = 0;
+        for m in room.members.iter_mut() {
+            m.progress = 0;
+            m.finished = false;
+            m.time_ms = 0;
+            m.moves = 0;
+            m.target_ms = 0;
+            m.ready = m.user_id == host;
+        }
+        let rc = room.clone();
+        Ok(json!({"room": room_view(st, &rc)}))
+    })?;
+    broadcast_rooms(&state);
+    state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
+    Ok(Json(out))
+}
+
+pub async fn room_chat(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let text: String = body.get("body").and_then(|v| v.as_str()).unwrap_or("").trim().chars().take(300).collect();
+    if text.is_empty() {
+        return Err(ApiError::bad("Pesan tidak boleh kosong."));
+    }
+    let at = now();
+    let msg = state.write(|st| -> Result<ChatMessage, ApiError> {
+        let mid = st.next_id("rchat");
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        let m = ChatMessage {
+            id: mid,
+            user_id: u.id.clone(),
+            name: u.display_name.clone(),
+            title: u.title.clone(),
+            body: text.clone(),
+            at,
+            simulated: false,
+        };
+        room.chat.push(m.clone());
+        if room.chat.len() > 60 {
+            let excess = room.chat.len() - 60;
+            room.chat.drain(0..excess);
+        }
+        Ok(m)
+    })?;
+    state.broadcast(json!({"type": "room_chat", "room_id": id, "message": msg}));
+    Ok(Json(json!({"message": msg})))
+}
+
+// ── community feedback → owner inbox ────────────────────────────────────
+
+const FEEDBACK_KINDS: [&str; 4] = ["feature", "bug", "idea", "other"];
+const FEEDBACK_STATUSES: [&str; 7] = ["new", "triaged", "planned", "in_progress", "fixed", "closed", "declined"];
+const FEEDBACK_PRIORITIES: [&str; 4] = ["low", "normal", "high", "critical"];
+
+fn url_encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b' ' => out.push_str("%20"),
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+fn github_issue_url(kind: &str, title: &str, body: &str) -> String {
+    let template = if kind == "bug" { "bug_report.yml" } else { "feature_request.yml" };
+    format!(
+        "https://github.com/tonhabits/rubhysant/issues/new?template={}&title={}&body={}",
+        template,
+        url_encode(title),
+        url_encode(body)
+    )
+}
+
+fn feedback_view(f: &Feedback, viewer: Option<&User>, is_owner: bool) -> Value {
+    let voted = viewer.map(|u| f.votes.iter().any(|v| v == &u.id)).unwrap_or(false);
+    let mine = viewer.map(|u| f.user_id.as_deref() == Some(u.id.as_str())).unwrap_or(false);
+    let author = if f.user_name.is_empty() { "Anonim".to_string() } else { f.user_name.clone() };
+    let issue_body = format!(
+        "{}\n\n— {}\nHalaman: {}\nKontak: {}",
+        f.body, author, f.page, f.contact
+    );
+    let mut v = json!({
+        "id": f.id,
+        "kind": f.kind,
+        "title": f.title,
+        "body": f.body,
+        "user_name": author,
+        "page": f.page,
+        "puzzle_id": f.puzzle_id,
+        "source": f.source,
+        "status": f.status,
+        "priority": f.priority,
+        "votes": f.votes.len(),
+        "voted": voted,
+        "mine": mine,
+        "owner_note": f.owner_note,
+        "seen_by_owner": f.seen_by_owner,
+        "created_at": f.created_at,
+        "updated_at": f.updated_at,
+        "resolved_at": f.resolved_at,
+        "github_url": github_issue_url(&f.kind, &f.title, &issue_body),
+    });
+    if is_owner || mine {
+        v["contact"] = json!(f.contact);
+        v["user_id"] = json!(f.user_id);
+    }
+    v
+}
+
+fn feedback_counts(st: &UniverseState) -> Value {
+    let total = st.feedback.len();
+    let unread = st.feedback.iter().filter(|f| !f.seen_by_owner).count();
+    let fresh = st.feedback.iter().filter(|f| f.status == "new").count();
+    let open = st.feedback.iter().filter(|f| !matches!(f.status.as_str(), "fixed" | "closed" | "declined")).count();
+    let mut by_status = serde_json::Map::new();
+    for s in FEEDBACK_STATUSES {
+        by_status.insert(s.to_string(), json!(st.feedback.iter().filter(|f| f.status == s).count()));
+    }
+    let mut by_kind = serde_json::Map::new();
+    for k in FEEDBACK_KINDS {
+        by_kind.insert(k.to_string(), json!(st.feedback.iter().filter(|f| f.kind == k).count()));
+    }
+    json!({"total": total, "unread": unread, "new": fresh, "open": open, "by_status": by_status, "by_kind": by_kind})
+}
+
+pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let viewer = auth_opt(&state, &headers);
+    let kind_raw = s_val(&body, "kind").unwrap_or_else(|| "feature".into()).to_lowercase();
+    let kind = if FEEDBACK_KINDS.contains(&kind_raw.as_str()) { kind_raw } else { "feature".into() };
+    let title: String = s_val(&body, "title").unwrap_or_default().chars().take(120).collect();
+    let text: String = body.get("body").and_then(|v| v.as_str()).unwrap_or("").trim().chars().take(4000).collect();
+    if title.chars().count() < 3 {
+        return Err(ApiError::bad("Judul masukan minimal 3 karakter."));
+    }
+    if text.chars().count() < 5 {
+        return Err(ApiError::bad("Deskripsi masukan minimal 5 karakter."));
+    }
+    let contact: String = s_val(&body, "contact").unwrap_or_default().chars().take(120).collect();
+    let page: String = s_val(&body, "page").unwrap_or_default().chars().take(160).collect();
+    let puzzle_id = s_val(&body, "puzzle_id");
+    let source = s_val(&body, "source").unwrap_or_else(|| "app".into());
+    let priority_raw = s_val(&body, "priority").unwrap_or_else(|| "normal".into());
+    let priority = if FEEDBACK_PRIORITIES.contains(&priority_raw.as_str()) { priority_raw } else { "normal".into() };
+    let at = now();
+    let (fb, owner_notified) = state.write(|st| -> (Feedback, bool) {
+        let id = st.next_id("fb");
+        let fb = Feedback {
+            id,
+            kind: kind.clone(),
+            title: title.clone(),
+            body: text.clone(),
+            contact: contact.clone(),
+            user_id: viewer.as_ref().map(|u| u.id.clone()),
+            user_name: viewer.as_ref().map(|u| u.display_name.clone()).unwrap_or_else(|| "Anonim".into()),
+            page: page.clone(),
+            puzzle_id: puzzle_id.clone(),
+            source: source.clone(),
+            status: "new".into(),
+            priority,
+            votes: vec![],
+            owner_note: String::new(),
+            seen_by_owner: false,
+            created_at: at,
+            updated_at: at,
+            resolved_at: None,
+        };
+        st.feedback.push(fb.clone());
+        if st.feedback.len() > 2000 {
+            let excess = st.feedback.len() - 2000;
+            st.feedback.drain(0..excess);
+        }
+        let owner_ids: Vec<String> = st.users.values().filter(|u| u.is_owner).map(|u| u.id.clone()).collect();
+        let preview: String = text.chars().take(140).collect();
+        for oid in &owner_ids {
+            if let Some(owner) = st.users.get_mut(oid) {
+                add_notification(owner, "feedback", format!("Masukan baru: {}", title), format!("[{}] {} — {}", kind, fb.user_name, preview), at);
+            }
+        }
+        (fb, !owner_ids.is_empty())
+    });
+    let public_view = feedback_view(&fb, viewer.as_ref(), false);
+    state.broadcast(json!({"type": "feedback", "feedback": public_view, "owner": true}));
+    deliver_feedback_webhook(&json!({
+        "id": &fb.id,
+        "kind": &fb.kind,
+        "title": &fb.title,
+        "body": &fb.body,
+        "contact": &fb.contact,
+        "user_name": &fb.user_name,
+        "page": &fb.page,
+        "puzzle_id": &fb.puzzle_id,
+        "source": &fb.source,
+        "created_at": fb.created_at,
+        "github_url": &public_view["github_url"],
+    }));
+    let view = feedback_view(&fb, viewer.as_ref(), viewer.as_ref().map(|u| u.is_owner).unwrap_or(false));
+    Ok(Json(json!({
+        "feedback": view,
+        "delivered": {"stored": true, "webhook": feedback_webhook_configured(), "owner_notified": owner_notified},
+        "github_url": public_view["github_url"],
+    })))
+}
+
+pub async fn feedback_list(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Result<Json<Value>, ApiError> {
+    let viewer = auth_opt(&state, &headers);
+    let is_owner = viewer.as_ref().map(|u| u.is_owner).unwrap_or(false);
+    let box_inbox = q.get("box").map(|b| b == "inbox").unwrap_or(false);
+    if box_inbox && !is_owner {
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat membuka kotak masuk."));
+    }
+    let kind = q.get("kind").cloned().filter(|k| !k.is_empty() && k != "all");
+    let status = q.get("status").cloned().filter(|s| !s.is_empty() && s != "all");
+    let mine = q.get("mine").map(|m| m == "1" || m == "true").unwrap_or(false);
+    let sort = q.get("sort").cloned().unwrap_or_else(|| "new".into());
+    let v = state.read(|st| {
+        let mut items: Vec<&Feedback> = st.feedback.iter().collect();
+        if !box_inbox {
+            if let Some(k) = &kind {
+                items.retain(|f| &f.kind == k);
+            }
+            if let Some(s) = &status {
+                items.retain(|f| &f.status == s);
+            }
+            if mine {
+                let uid = viewer.as_ref().map(|u| u.id.clone());
+                items.retain(|f| f.user_id == uid);
+            }
+        }
+        if sort == "votes" {
+            items.sort_by(|a, b| b.votes.len().cmp(&a.votes.len()).then(b.created_at.cmp(&a.created_at)));
+        } else {
+            items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        }
+        let rows: Vec<Value> = items.iter().map(|f| feedback_view(f, viewer.as_ref(), is_owner)).collect();
+        json!({
+            "items": rows,
+            "counts": feedback_counts(st),
+            "is_owner": is_owner,
+            "owner_name": st.owner_id.as_ref().and_then(|id| st.users.get(id)).map(|u| u.display_name.clone()),
+            "kinds": FEEDBACK_KINDS,
+            "statuses": FEEDBACK_STATUSES,
+            "priorities": FEEDBACK_PRIORITIES,
+        })
+    });
+    Ok(Json(v))
+}
+
+pub async fn feedback_inbox(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let viewer = auth(&state, &headers)?;
+    if !viewer.is_owner {
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat membuka kotak masuk."));
+    }
+    let v = state.read(|st| {
+        let mut items: Vec<&Feedback> = st.feedback.iter().collect();
+        items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        let rows: Vec<Value> = items.iter().map(|f| feedback_view(f, Some(&viewer), true)).collect();
+        json!({"items": rows, "counts": feedback_counts(st)})
+    });
+    Ok(Json(v))
+}
+
+pub async fn feedback_vote(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
+        if let Some(pos) = f.votes.iter().position(|v| v == &u.id) {
+            f.votes.remove(pos);
+        } else {
+            f.votes.push(u.id.clone());
+        }
+        f.updated_at = now();
+        let view = feedback_view(f, Some(&u), u.is_owner);
+        Ok(json!({"feedback": view}))
+    })?;
+    state.broadcast(json!({"type": "feedback", "feedback": out["feedback"].clone(), "owner": false}));
+    Ok(Json(out))
+}
+
+pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    if !u.is_owner {
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengubah status masukan."));
+    }
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let (view, submitter, title, status_label, note) = {
+            let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
+            let old_status = f.status.clone();
+            if let Some(s) = s_val(&body, "status") {
+                if !FEEDBACK_STATUSES.contains(&s.as_str()) {
+                    return Err(ApiError::bad("Status masukan tidak dikenal."));
+                }
+                f.status = s;
+            }
+            if let Some(p) = s_val(&body, "priority") {
+                if !FEEDBACK_PRIORITIES.contains(&p.as_str()) {
+                    return Err(ApiError::bad("Prioritas masukan tidak dikenal."));
+                }
+                f.priority = p;
+            }
+            if let Some(n) = body.get("owner_note").and_then(|v| v.as_str()) {
+                f.owner_note = n.chars().take(1000).collect();
+            }
+            if let Some(seen) = body.get("seen_by_owner").and_then(|v| v.as_bool()) {
+                f.seen_by_owner = seen;
+            } else {
+                f.seen_by_owner = true;
+            }
+            if f.status != old_status {
+                f.resolved_at = if matches!(f.status.as_str(), "fixed" | "closed" | "declined") { Some(at) } else { None };
+            }
+            f.updated_at = at;
+            let status_label = match f.status.as_str() {
+                "new" => "Baru",
+                "triaged" => "Ditriase",
+                "planned" => "Direncanakan",
+                "in_progress" => "Sedang dikerjakan",
+                "fixed" => "Diperbaiki",
+                "closed" => "Ditutup",
+                "declined" => "Ditolak",
+                _ => "Baru",
+            }
+            .to_string();
+            let view = feedback_view(f, Some(&u), true);
+            (view, f.user_id.clone(), f.title.clone(), status_label, f.owner_note.clone())
+        };
+        if let Some(uid) = submitter {
+            if let Some(user) = st.users.get_mut(&uid) {
+                let body_text = if note.is_empty() {
+                    format!("Status masukan kamu sekarang: {}.", status_label)
+                } else {
+                    format!("Status: {}. Catatan pemilik: {}", status_label, note)
+                };
+                add_notification(user, "feedback", format!("Masukan kamu: {}", title), body_text, at);
+            }
+        }
+        Ok(json!({"feedback": view}))
+    })?;
+    state.broadcast(json!({"type": "feedback", "feedback": out["feedback"].clone(), "owner": false}));
     Ok(Json(out))
 }

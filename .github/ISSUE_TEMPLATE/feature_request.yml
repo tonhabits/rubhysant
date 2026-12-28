@@ -1,0 +1,60 @@
+name: ✨ Feature request
+description: Propose a new world, move, comfort setting, multiplayer feature, or community tool.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can also post this on the in-app **Masukan** board so other explorers can vote on it and follow its status.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or wish does this solve?
+      description: Tell us what feels missing, slow, confusing, or uncomfortable today.
+      placeholder: "When solving 5D puzzles I want..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the feature as concretely as you can. Mockups, notation, or shortcut ideas are welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Play Lab / engine
+        - Renderer / visuals / comfort
+        - Multiplayer / rooms
+        - Feedback / community
+        - Server / API
+        - Desktop shell
+        - CLI / build
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: How important is this to you?
+      options:
+        - Nice to have
+        - Important
+        - Blocking my enjoyment
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or other designs you thought about?
+  - type: input
+    id: contact
+    attributes:
+      label: Contact (optional)
+      description: How can the owner reach you for follow-up?
