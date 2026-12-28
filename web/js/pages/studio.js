@@ -1,0 +1,359 @@
+// Studio — expedition forge, skin atelier, event architect, blueprints and replay theatre.
+
+import { api } from '../api.js';
+import { app, DEFAULT_PALETTE, ownedItems } from '../store.js';
+import { t, L, getLang } from '../i18n.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, clear, esc, confirmDialog } from '../ui.js';
+import { sound } from '../audio.js';
+import { NdimRenderer } from '../renderer.js';
+
+const TABS = [
+  ['forge', 'Forge Ekspedisi', 'compass'],
+  ['skin', 'Atelier Skin', 'palette'],
+  ['event', 'Arsitek Event', 'bolt'],
+  ['blueprints', 'Blueprint Saya', 'layers'],
+  ['replay', 'Teater Replay', 'play'],
+];
+
+export async function renderStudio(view, param, query) {
+  let tab = TABS.some((x) => x[0] === query.tab) ? query.tab : 'forge';
+  let disposed = false;
+  let blueprints = [];
+  let expeditions = [];
+  let replayRuns = [];
+
+  const tabsEl = h('div', { class: 'tabs' });
+  const formCol = h('div', { class: 'col' });
+  const previewCanvas = h('canvas', { 'aria-label': 'Pratinjau' });
+  const previewBox = h('div', { class: 'studio-preview' }, previewCanvas);
+  const previewFoot = h('div', { class: 'row wrap', style: { marginTop: '10px' } });
+  const previewCard = h('div', { class: 'card pad' }, h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, t('studio.preview')), previewBox, previewFoot);
+  const sideCol = h('div', { class: 'col' }, previewCard);
+
+  const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
+    h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'STUDIO'),
+    h('h1', { style: { marginBottom: '6px' } }, t('studio.title')),
+    h('p', { class: 'muted', style: { margin: '0 0 14px', fontSize: '13.5px' } }, t('studio.lead')),
+    tabsEl,
+  );
+
+  const grid = h('div', { class: 'studio-grid' }, formCol, sideCol);
+  clear(view);
+  view.appendChild(hero);
+  view.appendChild(grid);
+
+  // ── Preview renderer ──────────────────────────────────────────────────
+  let renderer = null;
+  try {
+    renderer = new NdimRenderer(previewCanvas, { autoRotate: true });
+    if (renderer.ok) {
+      const def = app.catalog?.puzzles?.find((p) => p.id === 'hyper-34') || app.catalog?.puzzles?.[0];
+      if (def) renderer.setPuzzle(def, DEFAULT_PALETTE, app.activeSkinColors || null);
+    }
+  } catch { /* WebGL unavailable */ }
+
+  function previewPuzzle(puzzleId, skinColors = null) {
+    if (!renderer?.ok) return;
+    const def = app.catalog?.puzzles?.find((p) => p.id === puzzleId);
+    if (!def) return;
+    renderer.setPuzzle(def, DEFAULT_PALETTE, skinColors);
+    clear(previewFoot);
+    previewFoot.append(
+      h('span', { class: 'chip cyan' }, `${def.dim}D · ${def.size_label}`),
+      h('span', { class: 'chip' }, L(def, 'name')),
+      h('span', { class: 'chip' }, `${fmtNum(def.sticker_count)} stiker`),
+    );
+  }
+
+  function renderTabs() {
+    clear(tabsEl);
+    for (const [id, label, ico] of TABS) {
+      tabsEl.appendChild(h('button', { class: `tab ${tab === id ? 'active' : ''}`, onClick: () => { tab = id; sound.click(); renderTabs(); renderTab(); } }, `${icon(ico)} ${label}`));
+    }
+  }
+
+  function puzzleSelect(selected = 'hyper-34') {
+    return h('select', {}, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === selected }, `${p.dim}D · ${L(p, 'name')} (${p.size_label})`)));
+  }
+
+  // ── Forge ─────────────────────────────────────────────────────────────
+  function renderForge() {
+    const titleIn = h('input', { type: 'text', placeholder: 'mis. Ziarah Tesseract Fajar', maxlength: '60' });
+    const descIn = h('textarea', { placeholder: 'Ceritakan misi ekspedisi ini…', maxlength: '400' });
+    const puzSel = puzzleSelect('hyper-34');
+    const lenIn = h('input', { type: 'number', min: '1', max: '200', value: '24' });
+    const parMoves = h('input', { type: 'number', min: '1', max: '1000', value: '40' });
+    const parTime = h('input', { type: 'number', min: '1000', max: '3600000', step: '1000', value: '180000' });
+    const seedIn = h('input', { type: 'text', placeholder: 'opsional — angka seed' });
+    const skinSel = h('select', {}, h('option', { value: '' }, 'Tanpa skin khusus'), ...ownedItems('skin').map((s) => h('option', { value: s.id }, s.name)));
+    puzSel.addEventListener('change', () => previewPuzzle(puzSel.value));
+    previewPuzzle(puzSel.value);
+
+    formCol.replaceChildren(
+      h('div', { class: 'card pad' },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'FORGE'),
+        h('h3', {}, t('studio.forge')),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Rakit ekspedisi dengan seed, panjang kocokan, dan par yang kamu tentukan. Semua penjelajah bisa memainkannya.'),
+        h('div', { class: 'field' }, h('label', {}, 'Judul ekspedisi'), titleIn),
+        h('div', { class: 'field' }, h('label', {}, 'Deskripsi'), descIn),
+        h('div', { class: 'field' }, h('label', {}, 'Puzzle'), puzSel),
+        h('div', { class: 'form-grid' },
+          h('div', { class: 'field' }, h('label', {}, 'Panjang kocokan'), lenIn),
+          h('div', { class: 'field' }, h('label', {}, 'Par langkah'), parMoves),
+          h('div', { class: 'field' }, h('label', {}, 'Par waktu (ms)'), parTime),
+          h('div', { class: 'field' }, h('label', {}, 'Seed (opsional)'), seedIn),
+        ),
+        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Skin hadiah'), skinSel),
+        h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
+          try {
+            const res = await api.post('/expeditions', {
+              title: titleIn.value.trim(), description: descIn.value.trim() || undefined, puzzle_id: puzSel.value,
+              scramble_len: Number(lenIn.value) || 20, par_moves: Number(parMoves.value) || 30,
+              par_time_ms: Number(parTime.value) || 120000, seed: seedIn.value.trim() ? Number(seedIn.value) : undefined,
+              skin: skinSel.value || undefined,
+            });
+            app.toastRewards({ rewards: { xp: 0, credits: 0 }, achievements: res.achievements || [] });
+            toast('Ekspedisi diterbitkan', res.expedition.title, 'success');
+            sound.reward();
+            titleIn.value = ''; descIn.value = '';
+            await loadExpeditions();
+          } catch (e) { toast(t('toast.error'), e.message, 'error'); }
+        } }, `${icon('compass')}<span>Terbitkan Ekspedisi</span>`),
+      ),
+      h('div', { class: 'card pad' },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'EKSPEDISI TERBARU'),
+        h('div', { id: 'studio-exp-list' }),
+      ),
+    );
+    renderExpeditionList();
+  }
+
+  function renderExpeditionList() {
+    const box = document.getElementById('studio-exp-list');
+    if (!box) return;
+    clear(box);
+    if (!expeditions.length) { box.appendChild(h('div', { class: 'small muted' }, 'Belum ada ekspedisi.')); return; }
+    for (const ex of expeditions.slice(0, 8)) {
+      box.appendChild(h('div', { class: 'blueprint-row' },
+        h('div', { class: 'bp-main' }, h('b', {}, ex.title), h('small', {}, `${ex.author_name} · ${ex.puzzle_name || ex.puzzle_id} · ${ex.par_moves} ${t('common.moves')} · ${fmtNum(ex.plays)} dimainkan`)),
+        h('button', { class: 'btn btn-sm btn-soft', onClick: () => app.go(`#/play/${ex.puzzle_id}?mode=expedition&expedition=${ex.id}`) }, icon('play')),
+      ));
+    }
+  }
+  async function loadExpeditions() {
+    try { const res = await api.get('/expeditions'); expeditions = res.expeditions || []; if (!disposed) renderExpeditionList(); } catch { /* ignore */ }
+  }
+
+  // ── Skin atelier ──────────────────────────────────────────────────────
+  function renderSkin() {
+    const defaults = ['#5ef2ff', '#8b7bff', '#ff4fd8', '#ffc857', '#6dffb0', '#ff8a3d'];
+    const colorInputs = defaults.map((c) => h('input', { type: 'color', value: c, onInput: () => previewPuzzle(puzSel.value, colorInputs.map((i) => i.value)) }));
+    const puzSel = puzzleSelect('hyper-34');
+    puzSel.addEventListener('change', () => previewPuzzle(puzSel.value, colorInputs.map((i) => i.value)));
+    previewPuzzle(puzSel.value, defaults);
+    const nameIn = h('input', { type: 'text', placeholder: 'mis. Nebula Fajar', maxlength: '40' });
+    const descIn = h('textarea', { placeholder: 'Deskripsi skin…', maxlength: '300' });
+    const priceIn = h('input', { type: 'number', min: '0', max: '10000', value: '60' });
+    const tagsIn = h('input', { type: 'text', placeholder: 'nebula, 4d' });
+
+    formCol.replaceChildren(
+      h('div', { class: 'card pad' },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'ATELIER'),
+        h('h3', {}, t('studio.skin')),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Rancang palet warna untuk semua puzzle. Pratinjau langsung di kanan; terbitkan ke Bazaar agar bisa dipakai penjelajah lain.'),
+        h('div', { class: 'field' }, h('label', {}, 'Warna skin (6)'), h('div', { class: 'swatch-row' }, ...colorInputs)),
+        h('div', { class: 'field' }, h('label', {}, 'Puzzle pratinjau'), puzSel),
+        h('div', { class: 'form-grid' },
+          h('div', { class: 'field' }, h('label', {}, 'Nama skin'), nameIn),
+          h('div', { class: 'field' }, h('label', {}, 'Harga'), priceIn),
+        ),
+        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Deskripsi'), descIn),
+        h('div', { class: 'field' }, h('label', {}, 'Tag'), tagsIn),
+        h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
+          try {
+            const res = await api.post('/market/publish', {
+              kind: 'skin', name: nameIn.value.trim(), description: descIn.value.trim() || undefined,
+              price: Number(priceIn.value) || 0, tags: tagsIn.value.split(',').map((x) => x.trim()).filter(Boolean),
+              payload: { colors: colorInputs.map((i) => i.value) },
+            });
+            if (res.user) { app.me.user = res.user; app.user = res.user; }
+            app.updateChrome();
+            app.toastRewards({ rewards: { xp: 0, credits: 0 }, achievements: res.achievements || [] });
+            toast('Skin diterbitkan', res.item.name, 'success');
+            sound.reward();
+            await app.refreshMe().catch(() => {});
+            nameIn.value = ''; descIn.value = '';
+          } catch (e) { toast(t('toast.error'), e.message, 'error'); }
+        } }, `${icon('palette')}<span>Terbitkan Skin</span>`),
+      ),
+      h('div', { class: 'card pad' },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'TIPS'),
+        h('div', { class: 'col', style: { gap: '8px' } },
+          h('div', { class: 'small muted' }, '• Warna pertama mewarnai wajah R / X+.'),
+          h('div', { class: 'small muted' }, '• Gunakan kontras tinggi agar stiker 4D–6D tetap terbaca.'),
+          h('div', { class: 'small muted' }, '• Skin yang kamu terbitkan otomatis masuk koleksimu.'),
+          h('button', { class: 'btn btn-sm btn-ghost', onClick: () => app.go('#/bazaar') }, 'Buka Bazaar →'),
+        ),
+      ),
+    );
+  }
+
+  // ── Event architect ───────────────────────────────────────────────────
+  function renderEvent() {
+    const titleIn = h('input', { type: 'text', placeholder: 'mis. Sprint Tesseract Komunitas', maxlength: '60' });
+    const descIn = h('textarea', { placeholder: 'Deskripsi event…', maxlength: '400' });
+    const puzSel = puzzleSelect('cube-3');
+    const hoursIn = h('input', { type: 'number', min: '1', max: '168', value: '72' });
+    const chIn = h('input', { type: 'text', placeholder: 'Judul tantangan (opsional)', maxlength: '60' });
+    puzSel.addEventListener('change', () => previewPuzzle(puzSel.value));
+    previewPuzzle(puzSel.value);
+    formCol.replaceChildren(
+      h('div', { class: 'card pad' },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'ARSITEK'),
+        h('h3', {}, t('studio.event')),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Buka event komunitas dengan tantangan puzzle pilihanmu. Event langsung tampil di Arena dan bisa diikuti semua penjelajah.'),
+        h('div', { class: 'field' }, h('label', {}, 'Judul event'), titleIn),
+        h('div', { class: 'field' }, h('label', {}, 'Deskripsi'), descIn),
+        h('div', { class: 'form-grid' },
+          h('div', { class: 'field' }, h('label', {}, 'Puzzle'), puzSel),
+          h('div', { class: 'field' }, h('label', {}, 'Durasi (jam)'), hoursIn),
+        ),
+        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Judul tantangan'), chIn),
+        h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
+          try {
+            const res = await api.post('/events', {
+              title: titleIn.value.trim(), description: descIn.value.trim() || undefined, puzzle_id: puzSel.value,
+              duration_hours: Number(hoursIn.value) || 72, challenge_title: chIn.value.trim() || undefined,
+            });
+            toast('Event diterbitkan', L(res.event, 'title'), 'success');
+            sound.reward();
+            titleIn.value = ''; descIn.value = '';
+            app.go('#/arena?tab=events');
+          } catch (e) { toast(t('toast.error'), e.message, 'error'); }
+        } }, `${icon('bolt')}<span>Terbitkan Event</span>`),
+      ),
+      h('div', { class: 'card pad' },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'CATATAN'),
+        h('div', { class: 'col', style: { gap: '8px' } },
+          h('div', { class: 'small muted' }, '• Event komunitas berhadiah XP dan Kredit Prisma.'),
+          h('div', { class: 'small muted' }, '• Tantangan dapat diulang untuk memperbaiki waktu.'),
+          h('div', { class: 'small muted' }, '• Bonus penuh diberikan saat semua tantangan tuntas.'),
+          h('button', { class: 'btn btn-sm btn-ghost', onClick: () => app.go('#/arena?tab=events') }, 'Lihat Event →'),
+        ),
+      ),
+    );
+  }
+
+  // ── Blueprints ────────────────────────────────────────────────────────
+  function renderBlueprints() {
+    const nameIn = h('input', { type: 'text', placeholder: 'Nama blueprint', maxlength: '50' });
+    const puzSel = puzzleSelect('hyper-34');
+    const lenIn = h('input', { type: 'number', min: '1', max: '200', value: '24' });
+    const parMoves = h('input', { type: 'number', min: '1', max: '1000', value: '40' });
+    const parTime = h('input', { type: 'number', min: '1000', max: '3600000', step: '1000', value: '180000' });
+    const notesIn = h('input', { type: 'text', placeholder: 'Catatan…', maxlength: '500' });
+    puzSel.addEventListener('change', () => previewPuzzle(puzSel.value));
+    previewPuzzle(puzSel.value);
+    const listBox = h('div', {});
+    formCol.replaceChildren(
+      h('div', { class: 'card pad' },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'BLUEPRINT'),
+        h('h3', {}, 'Blueprint Saya'),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Simpan resep ekspedisi untuk dirimu sendiri: seed, panjang kocokan, par, dan catatan.'),
+        h('div', { class: 'field' }, h('label', {}, 'Nama blueprint'), nameIn),
+        h('div', { class: 'field' }, h('label', {}, 'Puzzle'), puzSel),
+        h('div', { class: 'form-grid' },
+          h('div', { class: 'field' }, h('label', {}, 'Panjang kocokan'), lenIn),
+          h('div', { class: 'field' }, h('label', {}, 'Par langkah'), parMoves),
+          h('div', { class: 'field' }, h('label', {}, 'Par waktu (ms)'), parTime),
+          h('div', { class: 'field' }, h('label', {}, 'Catatan'), notesIn),
+        ),
+        h('button', { class: 'btn btn-primary', style: { marginTop: '10px' }, onClick: async () => {
+          try {
+            const res = await api.post('/studio/blueprints', {
+              name: nameIn.value.trim(), puzzle_id: puzSel.value, scramble_len: Number(lenIn.value) || 20,
+              par_moves: Number(parMoves.value) || 30, par_time_ms: Number(parTime.value) || 120000, notes: notesIn.value.trim(),
+            });
+            blueprints.unshift(res.blueprint);
+            toast('Blueprint tersimpan', res.blueprint.name, 'success');
+            sound.click();
+            nameIn.value = ''; notesIn.value = '';
+            renderBlueprintList(listBox);
+          } catch (e) { toast(t('toast.error'), e.message, 'error'); }
+        } }, `${icon('plus')}<span>Simpan Blueprint</span>`),
+      ),
+      h('div', { class: 'card pad' }, h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'TERSIMPAN'), listBox),
+    );
+    renderBlueprintList(listBox);
+  }
+  function renderBlueprintList(box) {
+    clear(box);
+    if (!blueprints.length) { box.appendChild(h('div', { class: 'small muted' }, 'Belum ada blueprint.')); return; }
+    for (const bp of blueprints) {
+      const p = app.catalog?.puzzles?.find((x) => x.id === bp.puzzle_id);
+      box.appendChild(h('div', { class: 'blueprint-row' },
+        h('div', { class: 'bp-main' },
+          h('b', {}, bp.name),
+          h('small', {}, `${p ? `${p.dim}D · ${L(p, 'name')}` : bp.puzzle_id} · kocok ${bp.scramble_len} · par ${bp.par_moves} / ${fmtTime(bp.par_time_ms)}${bp.notes ? ` · ${bp.notes}` : ''}`),
+        ),
+        h('button', { class: 'btn btn-sm btn-soft', title: 'Mainkan blueprint', onClick: () => app.go(`#/play/${bp.puzzle_id}?mode=free`) }, icon('play')),
+        h('button', { class: 'btn btn-sm btn-ghost', title: 'Hapus', onClick: async () => {
+          const ok = await confirmDialog('Hapus blueprint?', `Blueprint "${esc(bp.name)}" akan dihapus permanen.`, 'Hapus', true);
+          if (!ok) return;
+          try {
+            await api.del(`/studio/blueprints/${bp.id}`);
+            blueprints = blueprints.filter((x) => x.id !== bp.id);
+            renderBlueprintList(box);
+            toast('Blueprint dihapus', bp.name, 'info');
+          } catch (e) { toast(t('toast.error'), e.message, 'error'); }
+        } }, icon('trash')),
+      ));
+    }
+  }
+  async function loadBlueprints() {
+    try { const res = await api.get('/studio/blueprints'); blueprints = res.blueprints || []; } catch { blueprints = []; }
+  }
+
+  // ── Replay theatre ────────────────────────────────────────────────────
+  async function renderReplay() {
+    previewPuzzle('cube-3');
+    formCol.replaceChildren(h('div', { class: 'card pad' }, h('div', { class: 'loading' }, h('div', { class: 'spinner' }), 'Memuat run…')));
+    try {
+      const res = await api.get('/leaderboards?scope=alltime&limit=24');
+      replayRuns = res.rows || [];
+    } catch { replayRuns = []; }
+    if (disposed) return;
+    const list = h('div', {});
+    if (!replayRuns.length) list.appendChild(h('div', { class: 'small muted' }, 'Belum ada run untuk diputar ulang.'));
+    for (const r of replayRuns) {
+      list.appendChild(h('div', { class: 'blueprint-row' },
+        h('div', { class: 'bp-main' },
+          h('b', {}, `${r.name} — ${r.puzzle_name}`),
+          h('small', {}, `${fmtTime(r.time_ms)} · ${r.moves} ${t('common.moves')} · ${r.mode} · ${timeAgo(r.created_at)}`),
+        ),
+        h('button', { class: 'btn btn-sm btn-soft', onClick: () => app.go(`#/play/${r.puzzle_id}?replay=${r.run_id}`) }, `${icon('play')}<span>Putar</span>`),
+      ));
+    }
+    formCol.replaceChildren(
+      h('div', { class: 'card pad' },
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'TEATER'),
+        h('h3', {}, t('studio.replay')),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Putar ulang run terbaik semesta langkah demi langkah, lengkap dengan kocokan dan solusinya.'),
+        list,
+      ),
+    );
+  }
+
+  async function renderTab() {
+    if (tab === 'forge') { renderForge(); await loadExpeditions(); }
+    else if (tab === 'skin') renderSkin();
+    else if (tab === 'event') renderEvent();
+    else if (tab === 'blueprints') { await loadBlueprints(); if (!disposed) renderBlueprints(); }
+    else if (tab === 'replay') await renderReplay();
+  }
+
+  renderTabs();
+  await renderTab();
+
+  return () => { disposed = true; try { renderer?.destroy(); } catch { /* noop */ } };
+}

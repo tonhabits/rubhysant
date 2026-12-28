@@ -1,1 +1,421 @@
-fn main() { println!("rubhysant"); }
+//! RUBHYSANT single-binary CLI.
+//!
+//! `rubhysant serve` runs the self-hosted universe server (HTTP + WebSocket +
+//! embedded web client). `rubhysant desktop` starts the same server in-process
+//! and opens the native desktop shell. The remaining commands expose the
+//! N-dimensional engine directly: catalog, scramble, solve, bench and
+//! export-fixtures.
+
+use clap::{Parser, Subcommand};
+use rubhysant_core::{
+    basic_moves, catalog, find_puzzle, is_solved, metrics, parse_token, scramble_defs, scramble_tokens, solve_tokens,
+    solver_available, state_hash, Puzzle, PuzzleKind,
+};
+use std::{
+    io::Write,
+    net::{TcpListener, TcpStream},
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+#[derive(Parser)]
+#[command(
+    name = "rubhysant",
+    version,
+    about = "RUBHYSANT — N-dimensional twisty universe: server, desktop shell and engine CLI",
+    long_about = None
+)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Run the self-hosted universe server (HTTP + WebSocket + embedded web client)
+    Serve {
+        /// Address to bind, e.g. 127.0.0.1:8787
+        #[arg(long, default_value = "127.0.0.1:8787")]
+        addr: String,
+        /// Directory for universe.json persistence
+        #[arg(long, default_value = "data")]
+        data_dir: PathBuf,
+        /// Start with an empty universe instead of seeding Archivists and content
+        #[arg(long)]
+        no_seed: bool,
+        /// Serve the web client from a directory on disk instead of the embedded copy
+        #[arg(long)]
+        web_dir: Option<PathBuf>,
+    },
+    /// Launch the desktop shell with an embedded universe server
+    Desktop {
+        #[arg(long, default_value = "127.0.0.1:8787")]
+        addr: String,
+        #[arg(long, default_value = "data")]
+        data_dir: PathBuf,
+        #[arg(long)]
+        no_seed: bool,
+    },
+    /// List the puzzle catalog
+    Catalog {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Print a deterministic scramble for a puzzle
+    Scramble {
+        /// Puzzle id, e.g. cube-3, hyper-34, torus-3, mosaic-klein-3
+        puzzle: String,
+        #[arg(long, default_value_t = 20)]
+        len: usize,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
+    /// Scramble and solve a puzzle with the built-in solver
+    Solve {
+        puzzle: String,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+        #[arg(long)]
+        len: Option<usize>,
+        /// Apply these moves (space separated) to the solved state instead of a scramble
+        #[arg(long)]
+        moves: Option<String>,
+    },
+    /// Benchmark the engine
+    Bench {
+        #[arg(long, default_value_t = 200)]
+        iters: usize,
+    },
+    /// Export deterministic fixtures for cross-checking the JS engine
+    ExportFixtures {
+        #[arg(long, default_value = "fixtures.json")]
+        out: PathBuf,
+    },
+}
+
+fn main() {
+    let cli = Cli::parse();
+    let code = match cli.cmd {
+        Cmd::Serve { addr, data_dir, no_seed, web_dir } => cmd_serve(addr, data_dir, no_seed, web_dir),
+        Cmd::Desktop { addr, data_dir, no_seed } => cmd_desktop(addr, data_dir, no_seed),
+        Cmd::Catalog { json } => cmd_catalog(json),
+        Cmd::Scramble { puzzle, len, seed } => cmd_scramble(&puzzle, len, seed),
+        Cmd::Solve { puzzle, seed, len, moves } => cmd_solve(&puzzle, seed, len, moves),
+        Cmd::Bench { iters } => cmd_bench(iters),
+        Cmd::ExportFixtures { out } => cmd_export_fixtures(&out),
+    };
+    if code != 0 {
+        std::process::exit(code);
+    }
+}
+
+fn build_puzzle(id: &str) -> Result<Puzzle, String> {
+    let def = find_puzzle(id).ok_or_else(|| format!("puzzle '{}' tidak ditemukan — jalankan `rubhysant catalog`", id))?;
+    Puzzle::new(def.kind.clone())
+}
+
+fn cmd_serve(addr: String, data_dir: PathBuf, no_seed: bool, web_dir: Option<PathBuf>) -> i32 {
+    if let Some(dir) = web_dir {
+        std::env::set_var("RUBHYSANT_WEB_DIR", dir);
+    }
+    let rt = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+        Ok(rt) => rt,
+        Err(e) => {
+            eprintln!("gagal membuat runtime tokio: {e}");
+            return 1;
+        }
+    };
+    rt.block_on(async move {
+        println!("RUBHYSANT — menyiapkan semesta (data: {})…", data_dir.display());
+        let state = rubhysant_server::AppState::new(Some(data_dir), !no_seed);
+        println!("Semesta siap. Membuka gerbang di http://{}", addr);
+        if let Err(e) = rubhysant_server::serve(state, &addr).await {
+            eprintln!("server berhenti: {e}");
+            return 1;
+        }
+        0
+    })
+}
+
+fn free_addr(preferred: &str) -> String {
+    if TcpListener::bind(preferred).is_ok() {
+        return preferred.to_string();
+    }
+    match TcpListener::bind("127.0.0.1:0") {
+        Ok(l) => l.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| preferred.to_string()),
+        Err(_) => preferred.to_string(),
+    }
+}
+
+fn cmd_desktop(addr: String, data_dir: PathBuf, no_seed: bool) -> i32 {
+    let addr = free_addr(&addr);
+    let url = format!("http://{}", addr);
+    let server_addr = addr.clone();
+    let server = std::thread::spawn(move || {
+        let rt = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+            Ok(rt) => rt,
+            Err(e) => {
+                eprintln!("gagal membuat runtime tokio: {e}");
+                return;
+            }
+        };
+        rt.block_on(async move {
+            let state = rubhysant_server::AppState::new(Some(data_dir), !no_seed);
+            if let Err(e) = rubhysant_server::serve(state, &server_addr).await {
+                eprintln!("server desktop berhenti: {e}");
+            }
+        });
+    });
+
+    // Wait for the embedded server to accept connections (seeding can take a moment).
+    let mut ready = false;
+    for _ in 0..600 {
+        if TcpStream::connect_timeout(&addr.parse().unwrap_or_else(|_| "127.0.0.1:8787".parse().unwrap()), Duration::from_millis(250)).is_ok() {
+            ready = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if !ready {
+        eprintln!("server tertanam tidak merespons di {}", url);
+        return 1;
+    }
+    println!("RUBHYSANT desktop → {}", url);
+    let result = rubhysant_desktop::run(&url, "RUBHYSANT — Semesta Rubik yang Hidup");
+    let _ = server;
+    match result {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
+fn cmd_catalog(json: bool) -> i32 {
+    let defs = catalog();
+    if json {
+        match serde_json::to_string_pretty(&defs) {
+            Ok(s) => println!("{}", s),
+            Err(e) => {
+                eprintln!("gagal serialisasi katalog: {e}");
+                return 1;
+            }
+        }
+        return 0;
+    }
+    println!("{:<22} {:>3} {:<10} {:>8} {:>6} {:>5}  {}", "ID", "DIM", "UKURAN", "STIKER", "SOLVER", "AKTA", "NAMA");
+    println!("{}", "-".repeat(88));
+    for d in &defs {
+        let p = Puzzle::new(d.kind.clone()).expect("catalog puzzle");
+        println!(
+            "{:<22} {:>3} {:<10} {:>8} {:>6} {:>5}  {}",
+            d.id,
+            d.dim,
+            d.size_label,
+            p.sticker_count,
+            if d.solver { "ya" } else { "-" },
+            d.act,
+            d.name
+        );
+    }
+    println!("\n{} dunia simulasi · {} dimensi tertinggi · {} ujian Ladder", defs.len(), defs.iter().map(|d| d.dim).max().unwrap_or(0), rubhysant_core::trials().len());
+    0
+}
+
+fn cmd_scramble(puzzle: &str, len: usize, seed: u64) -> i32 {
+    let p = match build_puzzle(puzzle) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let defs = scramble_defs(&p, len, seed);
+    println!("{} · {} stiker · seed {} · {} gerakan", puzzle, p.sticker_count, seed, defs.len());
+    for (i, d) in defs.iter().enumerate() {
+        println!("{:>3}. {:<18} {}", i + 1, d.token, d.label);
+    }
+    println!("\n{}", defs.iter().map(|d| d.token.clone()).collect::<Vec<_>>().join(" "));
+    0
+}
+
+fn cmd_solve(puzzle: &str, seed: u64, len: Option<usize>, moves: Option<String>) -> i32 {
+    let p = match build_puzzle(puzzle) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let def = find_puzzle(puzzle).expect("checked");
+    let mut state = p.solved_state();
+    let scramble: Vec<String>;
+    if let Some(mv) = moves {
+        scramble = mv.split_whitespace().map(|s| s.to_string()).collect();
+    } else {
+        scramble = scramble_tokens(&p, len.unwrap_or(def.scramble_len as usize), seed);
+    }
+    for tok in &scramble {
+        match parse_token(&p, tok) {
+            Ok(mvs) => {
+                for mv in mvs {
+                    if let Err(e) = p.apply_move(&mut state, &mv) {
+                        eprintln!("gerakan tidak valid '{}': {}", tok, e);
+                        return 1;
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("token tidak valid '{}': {}", tok, e);
+                return 1;
+            }
+        }
+    }
+    println!("Puzzle   : {} ({}D · {} stiker)", def.name, def.dim, p.sticker_count);
+    println!("Kocokan  : {}", scramble.join(" "));
+    println!("Solver   : {}", if solver_available(&p) { "tersedia" } else { "tidak tersedia" });
+    let t0 = Instant::now();
+    match solve_tokens(&p, &state) {
+        Ok(sol) => {
+            let elapsed = t0.elapsed();
+            println!("Solusi   : {} gerakan ({} ms)", sol.len(), elapsed.as_millis());
+            println!("{}", sol.join(" "));
+            for tok in &sol {
+                if let Ok(mvs) = parse_token(&p, tok) {
+                    for mv in mvs {
+                        let _ = p.apply_move(&mut state, &mv);
+                    }
+                }
+            }
+            let solved = is_solved(&state);
+            println!("Verifikasi: {}", if solved { "TERPECAHKAN ✓" } else { "GAGAL ✗" });
+            if solved { 0 } else { 1 }
+        }
+        Err(e) => {
+            println!("Solver tidak dapat menyelesaikan: {}", e);
+            let m = metrics(&state);
+            println!("Telemetri: {} stiker, {} di tempat, {} siklus, orde {}, paritas {}", m.stickers, m.in_place, m.cycles, m.order, m.parity);
+            1
+        }
+    }
+}
+
+fn cmd_bench(iters: usize) -> i32 {
+    let cases = ["mosaic-3", "cube-2", "cube-3", "hyper-34", "hyper-25", "torus-3", "hyper-28"];
+    println!("RUBHYSANT engine benchmark ({} iterasi)", iters);
+    println!("{:<14} {:>10} {:>12} {:>12} {:>12}", "PUZZLE", "STIKER", "KOCOK (ms)", "GERAK (ms)", "METRIK (ms)");
+    println!("{}", "-".repeat(64));
+    for id in cases {
+        let Ok(p) = build_puzzle(id) else { continue };
+        let def = find_puzzle(id).unwrap();
+        let len = def.scramble_len as usize;
+        let t0 = Instant::now();
+        let mut last = Vec::new();
+        for i in 0..iters {
+            last = scramble_tokens(&p, len, 1000 + i as u64);
+        }
+        let scramble_ms = t0.elapsed().as_secs_f64() * 1000.0 / iters as f64;
+        let mut state = p.solved_state();
+        let t1 = Instant::now();
+        for _ in 0..iters {
+            for tok in &last {
+                if let Ok(mvs) = parse_token(&p, tok) {
+                    for mv in mvs {
+                        let _ = p.apply_move(&mut state, &mv);
+                    }
+                }
+            }
+        }
+        let apply_ms = t1.elapsed().as_secs_f64() * 1000.0 / iters as f64;
+        let t2 = Instant::now();
+        let mut sink = 0usize;
+        for _ in 0..iters {
+            sink ^= metrics(&state).in_place;
+        }
+        let metrics_ms = t2.elapsed().as_secs_f64() * 1000.0 / iters as f64;
+        println!("{:<14} {:>10} {:>12.3} {:>12.3} {:>12.3}", id, p.sticker_count, scramble_ms, apply_ms, metrics_ms);
+        std::hint::black_box(sink);
+    }
+    0
+}
+
+fn cmd_export_fixtures(out: &PathBuf) -> i32 {
+    let defs = catalog();
+    let mut fixtures = Vec::new();
+    for (idx, def) in defs.iter().enumerate() {
+        let p = match Puzzle::new(def.kind.clone()) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("{}: {}", def.id, e);
+                return 1;
+            }
+        };
+        let seed = 7000 + idx as u64;
+        let len = (def.scramble_len as usize).min(24).max(8);
+        let scramble = scramble_tokens(&p, len, seed);
+        let mut state = p.solved_state();
+        for tok in &scramble {
+            if let Ok(mvs) = parse_token(&p, tok) {
+                for mv in mvs {
+                    let _ = p.apply_move(&mut state, &mv);
+                }
+            }
+        }
+        let m = metrics(&state);
+        let hash = format!("{:016x}", state_hash(&state));
+        let solution = if solver_available(&p) { solve_tokens(&p, &state).unwrap_or_default() } else { Vec::new() };
+        let mut check = state.clone();
+        for tok in &solution {
+            if let Ok(mvs) = parse_token(&p, tok) {
+                for mv in mvs {
+                    let _ = p.apply_move(&mut check, &mv);
+                }
+            }
+        }
+        let solved_after = is_solved(&check);
+        fixtures.push(serde_json::json!({
+            "puzzle_id": def.id,
+            "kind": def.kind,
+            "seed": seed,
+            "scramble": scramble,
+            "state_hash": hash,
+            "metrics": {
+                "stickers": m.stickers,
+                "in_place": m.in_place,
+                "cycles": m.cycles,
+                "order": m.order,
+                "parity": m.parity,
+                "max_cycle": m.max_cycle,
+            },
+            "solution": solution,
+            "solved_after_solution": solved_after,
+            "generator_count": basic_moves(&p).len(),
+        }));
+    }
+    let doc = serde_json::json!({
+        "engine": "rubhysant-core",
+        "version": env!("CARGO_PKG_VERSION"),
+        "count": fixtures.len(),
+        "fixtures": fixtures,
+    });
+    match std::fs::write(out, serde_json::to_string_pretty(&doc).unwrap_or_default()) {
+        Ok(()) => {
+            let _ = writeln!(std::io::stdout(), "{} fixture ditulis ke {}", fixtures.len(), out.display());
+            0
+        }
+        Err(e) => {
+            eprintln!("gagal menulis {}: {}", out.display(), e);
+            1
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn kind_label(k: &PuzzleKind) -> &'static str {
+    match k {
+        PuzzleKind::Mosaic { .. } => "mosaic",
+        PuzzleKind::Hypercube { .. } => "hypercube",
+        PuzzleKind::Torus { .. } => "torus",
+    }
+}

@@ -1,0 +1,1928 @@
+//! HTTP API handlers for the RUBHYSANT universe.
+
+use crate::model::*;
+use crate::{
+    add_notification, auth, auth_opt, daily_puzzle, enrich_puzzle, evaluate_achievements, iso, level_for, now,
+    online_counts, palette_for, public_user, rank_for, refresh_room, today_utc, ApiError, AppState,
+};
+use argon2::{
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Algorithm, Argon2, Params, Version,
+};
+use axum::{
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+    routing::{delete, get, post},
+    Json, Router,
+};
+use rubhysant_core::{
+    achievements, acts, basic_moves, catalog, find_puzzle, find_trial, is_solved, label_for_move, metrics, parse_token,
+    scramble_defs, scramble_tokens, seed_from, solve_tokens, trial_for_puzzle, trials, MoveDef, Puzzle, PuzzleDef,
+    Rng, Trial,
+};
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/health", get(health))
+        .route("/universe", get(universe))
+        .route("/catalog", get(catalog_handler))
+        .route("/puzzles/{id}", get(puzzle_detail))
+        .route("/auth/register", post(register))
+        .route("/auth/login", post(login))
+        .route("/auth/guest", post(guest))
+        .route("/me", get(me_get).patch(me_patch))
+        .route("/sessions", post(session_create))
+        .route("/sessions/{id}/complete", post(session_complete))
+        .route("/sessions/{id}/solve", post(session_solve))
+        .route("/leaderboards", get(leaderboards))
+        .route("/runs/{id}/replay", get(run_replay))
+        .route("/daily", get(daily))
+        .route("/events", get(events_list).post(event_create))
+        .route("/events/{id}/join", post(event_join))
+        .route("/season/claim", post(season_claim))
+        .route("/market", get(market_list))
+        .route("/market/publish", post(market_publish))
+        .route("/market/{id}/acquire", post(market_acquire))
+        .route("/market/{id}/rate", post(market_rate))
+        .route("/market/{id}/equip", post(market_equip))
+        .route("/community/posts", get(posts_list).post(post_create))
+        .route("/community/posts/{id}/like", post(post_like))
+        .route("/community/posts/{id}/comments", post(post_comment))
+        .route("/crews", get(crews_list).post(crew_create))
+        .route("/crews/{id}/join", post(crew_join))
+        .route("/expeditions", get(expeditions_list).post(expedition_create))
+        .route("/studio/blueprints", get(blueprints_list).post(blueprint_create))
+        .route("/studio/blueprints/{id}", delete(blueprint_delete))
+        .route("/notifications/read", post(notifications_read))
+        .route("/rooms", get(rooms_list).post(room_create))
+        .route("/rooms/{id}/join", post(room_join))
+        .route("/rooms/{id}/leave", post(room_leave))
+        .route("/rooms/{id}/ready", post(room_ready))
+        .route("/rooms/{id}/start", post(room_start))
+        .route("/rooms/{id}/progress", post(room_progress))
+        .route("/rooms/{id}/finish", post(room_finish))
+}
+
+// ── helpers ─────────────────────────────────────────────────────────────
+
+fn argon() -> Argon2<'static> {
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, Params::new(4096, 2, 1, None).expect("argon2 params"))
+}
+
+fn hash_password(pw: &str, salt_seed: u64) -> Result<String, ApiError> {
+    let mut bytes = [0u8; 16];
+    let mut rng = Rng::new(salt_seed);
+    for chunk in bytes.chunks_mut(8) {
+        let v = rng.next_u64().to_le_bytes();
+        chunk.copy_from_slice(&v[..chunk.len()]);
+    }
+    let salt = SaltString::encode_b64(&bytes).map_err(|e| ApiError::bad(format!("gagal membuat salt: {}", e)))?;
+    argon()
+        .hash_password(pw.as_bytes(), &salt)
+        .map(|h| h.to_string())
+        .map_err(|e| ApiError::bad(format!("gagal mengamankan kata sandi: {}", e)))
+}
+
+fn verify_password(pw: &str, hash: &str) -> bool {
+    PasswordHash::new(hash)
+        .ok()
+        .map(|h| argon().verify_password(pw.as_bytes(), &h).is_ok())
+        .unwrap_or(false)
+}
+
+fn s_val(v: &Value, key: &str) -> Option<String> {
+    v.get(key).and_then(|x| x.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+fn u_val(v: &Value, key: &str) -> Option<u64> {
+    v.get(key).and_then(|x| x.as_u64())
+}
+
+fn str_list(v: &Value, key: &str) -> Vec<String> {
+    v.get(key)
+        .and_then(|x| x.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default()
+}
+
+fn new_token(st: &mut UniverseState, uid: &str) -> String {
+    let a = st.next_id("tok");
+    let b = seed_from(&["token", &a, uid, &now().to_string()]);
+    format!("{}{:016x}", a, b)
+}
+
+fn trial_view(t: &Trial, defs: &[PuzzleDef]) -> Value {
+    let mut v = serde_json::to_value(t).unwrap_or(Value::Null);
+    if let Some(d) = defs.iter().find(|d| d.id == t.puzzle_id) {
+        v["puzzle_name"] = json!(d.name);
+        v["puzzle_name_en"] = json!(d.name_en);
+        v["accent"] = json!(d.accent);
+        v["difficulty"] = json!(d.difficulty);
+        v["dim"] = json!(d.dim);
+        v["family"] = json!(d.family);
+        v["size_label"] = json!(d.size_label);
+        v["virtual_only"] = json!(d.virtual_only);
+        v["solver"] = json!(d.solver);
+    }
+    v
+}
+
+fn season_view(st: &UniverseState, u: Option<&User>) -> Value {
+    let s = &st.season;
+    let at = now();
+    let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
+    v["days_left"] = json!(((s.ends_at - at).max(0) + 86_399) / 86_400);
+    v["active"] = json!(s.starts_at <= at && at < s.ends_at);
+    if let Some(u) = u {
+        let tiers: Vec<Value> = s
+            .tiers
+            .iter()
+            .map(|t| {
+                let mut tv = serde_json::to_value(t).unwrap_or(Value::Null);
+                tv["claimed"] = json!(u.season_claimed.contains(&t.tier));
+                tv["unlocked"] = json!(u.season_xp >= t.xp_required);
+                tv
+            })
+            .collect();
+        v["tiers"] = json!(tiers);
+        v["xp"] = json!(u.season_xp);
+    }
+    v
+}
+
+fn leaderboard_rows(st: &UniverseState, runs: Vec<&Run>, limit: usize) -> Vec<Value> {
+    let defs = catalog();
+    let mut best: HashMap<String, &Run> = HashMap::new();
+    for r in runs {
+        if r.assisted {
+            continue;
+        }
+        match best.get(&r.user_id) {
+            Some(cur) if (cur.time_ms, cur.moves) <= (r.time_ms, r.moves) => {}
+            _ => {
+                best.insert(r.user_id.clone(), r);
+            }
+        }
+    }
+    let mut list: Vec<&Run> = best.into_values().collect();
+    list.sort_by_key(|r| (r.time_ms, r.moves, r.created_at));
+    list.truncate(limit);
+    list.into_iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let u = st.users.get(&r.user_id);
+            let pname = defs.iter().find(|d| d.id == r.puzzle_id).map(|d| d.name.clone()).unwrap_or_else(|| r.puzzle_id.clone());
+            json!({
+                "rank": i + 1,
+                "run_id": r.id,
+                "user_id": r.user_id,
+                "name": u.map(|u| u.display_name.clone()).unwrap_or_else(|| r.user_name.clone()),
+                "title": u.map(|u| u.title.clone()).unwrap_or_default(),
+                "simulated": u.map(|u| u.simulated).unwrap_or(r.simulated),
+                "time_ms": r.time_ms,
+                "moves": r.moves,
+                "puzzle_id": r.puzzle_id,
+                "puzzle_name": pname,
+                "mode": r.mode,
+                "stars": r.stars,
+                "created_at": r.created_at,
+                "created_iso": iso(r.created_at),
+            })
+        })
+        .collect()
+}
+
+fn event_leaderboard(st: &UniverseState, ev: &Event) -> Vec<Value> {
+    let mut per_user: HashMap<String, (HashSet<String>, u64)> = HashMap::new();
+    for r in &st.runs {
+        if r.mode == "event" && r.ref_id.as_deref() == Some(ev.id.as_str()) && !r.assisted {
+            if let Some(cid) = &r.challenge_id {
+                let e = per_user.entry(r.user_id.clone()).or_default();
+                if e.0.insert(cid.clone()) {
+                    e.1 += r.time_ms;
+                } else {
+                    // keep best time per challenge: approximate by tracking min via a second pass below
+                }
+            }
+        }
+    }
+    // Recompute exact total time using best run per challenge.
+    let mut best_per: HashMap<(String, String), u64> = HashMap::new();
+    for r in &st.runs {
+        if r.mode == "event" && r.ref_id.as_deref() == Some(ev.id.as_str()) && !r.assisted {
+            if let Some(cid) = &r.challenge_id {
+                let key = (r.user_id.clone(), cid.clone());
+                let e = best_per.entry(key).or_insert(u64::MAX);
+                if r.time_ms < *e {
+                    *e = r.time_ms;
+                }
+            }
+        }
+    }
+    let mut totals: HashMap<String, (usize, u64)> = HashMap::new();
+    for ((uid, _cid), t) in &best_per {
+        let e = totals.entry(uid.clone()).or_insert((0, 0));
+        e.0 += 1;
+        e.1 += *t;
+    }
+    let _ = per_user;
+    let mut list: Vec<(String, usize, u64)> = totals.into_iter().map(|(u, (c, t))| (u, c, t)).collect();
+    list.sort_by(|a, b| b.1.cmp(&a.1).then(a.2.cmp(&b.2)));
+    list.truncate(10);
+    list.into_iter()
+        .enumerate()
+        .map(|(i, (uid, completed, total))| {
+            let u = st.users.get(&uid);
+            json!({
+                "rank": i + 1,
+                "user_id": uid,
+                "name": u.map(|u| u.display_name.clone()).unwrap_or_default(),
+                "title": u.map(|u| u.title.clone()).unwrap_or_default(),
+                "simulated": u.map(|u| u.simulated).unwrap_or(false),
+                "completed": completed,
+                "total_time_ms": total,
+            })
+        })
+        .collect()
+}
+
+fn event_view(st: &UniverseState, ev: &Event, u: Option<&User>) -> Value {
+    let at = now();
+    let status = if at < ev.starts_at { "upcoming" } else if at >= ev.ends_at { "ended" } else { "active" };
+    let defs = catalog();
+    let challenges: Vec<Value> = ev
+        .challenges
+        .iter()
+        .map(|c| {
+            let mut cv = serde_json::to_value(c).unwrap_or(Value::Null);
+            if let Some(d) = defs.iter().find(|d| d.id == c.puzzle_id) {
+                cv["puzzle_name"] = json!(d.name);
+                cv["puzzle_name_en"] = json!(d.name_en);
+                cv["accent"] = json!(d.accent);
+                cv["difficulty"] = json!(d.difficulty);
+                cv["dim"] = json!(d.dim);
+                cv["size_label"] = json!(d.size_label);
+            }
+            cv["completed"] = json!(u.map(|u| u.event_progress.get(&ev.id).map(|p| p.completed.contains(&c.id)).unwrap_or(false)).unwrap_or(false));
+            cv
+        })
+        .collect();
+    let my = u.and_then(|u| u.event_progress.get(&ev.id));
+    json!({
+        "id": ev.id,
+        "title": ev.title,
+        "title_en": ev.title_en,
+        "description": ev.description,
+        "description_en": ev.description_en,
+        "kind": ev.kind,
+        "starts_at": ev.starts_at,
+        "ends_at": ev.ends_at,
+        "accent": ev.accent,
+        "challenges": challenges,
+        "reward_credits": ev.reward_credits,
+        "reward_xp": ev.reward_xp,
+        "official": ev.official,
+        "created_by": ev.created_by,
+        "participants": ev.participants.len(),
+        "joined": u.map(|u| ev.participants.contains(&u.id) || u.event_progress.contains_key(&ev.id)).unwrap_or(false),
+        "my_completed": my.map(|p| p.completed.clone()).unwrap_or_default(),
+        "my_total_time_ms": my.map(|p| p.total_time_ms).unwrap_or(0),
+        "bonus_claimed": my.map(|p| p.bonus_claimed).unwrap_or(false),
+        "status": status,
+        "leaderboard": event_leaderboard(st, ev),
+    })
+}
+
+// ── public endpoints ────────────────────────────────────────────────────
+
+pub async fn health() -> Json<Value> {
+    Json(json!({"ok": true, "name": "RUBHYSANT", "version": env!("CARGO_PKG_VERSION"), "time": now(), "iso": iso(now())}))
+}
+
+pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
+    let me = auth_opt(&state, &headers);
+    let at = now();
+    let date = today_utc(at);
+    let daily_def = daily_puzzle(&date);
+    let defs = catalog();
+    let featured_pool = ["hyper-34", "hyper-24", "torus-3", "mosaic-klein-3", "hyper-25", "cube-3"];
+    let featured_id = featured_pool[(seed_from(&["featured", &date]) % featured_pool.len() as u64) as usize];
+    let featured_def = defs.iter().find(|d| d.id == featured_id).cloned().unwrap_or_else(|| defs[0].clone());
+    let v = state.read(|st| {
+        let (real, archivists) = online_counts(st, at);
+        let explorers = st.users.values().filter(|u| !u.simulated).count();
+        let solves = st.runs.len();
+        let mut recent: Vec<&Run> = st.runs.iter().collect();
+        recent.sort_by_key(|r| std::cmp::Reverse(r.created_at));
+        let activity: Vec<Value> = recent
+            .iter()
+            .take(10)
+            .map(|r| {
+                let pname = defs.iter().find(|d| d.id == r.puzzle_id).map(|d| d.name.clone()).unwrap_or_else(|| r.puzzle_id.clone());
+                json!({
+                    "text": format!("{} menaklukkan {} dalam {:.1} detik", r.user_name, pname, r.time_ms as f64 / 1000.0),
+                    "at": r.created_at,
+                    "kind": r.mode,
+                    "puzzle_id": r.puzzle_id,
+                })
+            })
+            .collect();
+        let mut online_list: Vec<Value> = st
+            .online
+            .iter()
+            .filter(|(uid, &ts)| at - ts <= 180 && st.users.get(*uid).map(|u| !u.simulated).unwrap_or(false))
+            .filter_map(|(uid, _)| st.users.get(uid))
+            .map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title, "simulated": false}))
+            .collect();
+        for b in st.users.values().filter(|u| u.simulated).take(4) {
+            online_list.push(json!({"id": b.id, "name": b.display_name, "title": b.title, "simulated": true}));
+        }
+        let active_events: Vec<Value> = st
+            .events
+            .iter()
+            .filter(|e| e.starts_at <= at && at < e.ends_at)
+            .map(|e| json!({"id": e.id, "title": e.title, "accent": e.accent, "ends_at": e.ends_at, "challenges": e.challenges.len()}))
+            .collect();
+        json!({
+            "stats": {
+                "explorers": explorers,
+                "online": real + archivists,
+                "online_real": real,
+                "online_archivists": archivists,
+                "solves": solves,
+                "puzzles": defs.len(),
+                "dimensions": 10,
+                "assets": st.market.len(),
+                "expeditions": st.expeditions.len(),
+                "crews": st.crews.len(),
+                "events": st.events.len(),
+                "posts": st.posts.len(),
+            },
+            "season": season_view(st, me.as_ref()),
+            "featured": enrich_puzzle(&featured_def),
+            "daily": {
+                "date": date,
+                "puzzle_id": daily_def.id,
+                "puzzle_name": daily_def.name,
+                "puzzle_name_en": daily_def.name_en,
+                "difficulty": daily_def.difficulty,
+                "dim": daily_def.dim,
+                "size_label": daily_def.size_label,
+                "accent": daily_def.accent,
+                "par_moves": daily_def.par_moves,
+                "par_time_ms": daily_def.par_time_ms,
+                "my_best": me.as_ref().and_then(|u| u.daily.get(&date)).cloned(),
+            },
+            "activity": activity,
+            "online_list": online_list,
+            "events": active_events,
+            "server_time": at,
+        })
+    });
+    Json(v)
+}
+
+pub async fn catalog_handler() -> Json<Value> {
+    let defs = catalog();
+    let puzzles: Vec<Value> = defs.iter().map(enrich_puzzle).collect();
+    let ts: Vec<Value> = trials().iter().map(|t| trial_view(t, &defs)).collect();
+    Json(json!({
+        "puzzles": puzzles,
+        "acts": acts(),
+        "trials": ts,
+        "achievements": achievements(),
+    }))
+}
+
+pub async fn puzzle_detail(State(state): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let def = find_puzzle(&id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+    let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+    let gens: Vec<MoveDef> = basic_moves(&puzzle);
+    let trial = trial_for_puzzle(&id).map(|t| trial_view(&t, &catalog()));
+    let _ = state;
+    Ok(Json(json!({
+        "puzzle": enrich_puzzle(&def),
+        "info": {
+            "sticker_count": puzzle.sticker_count,
+            "dim": puzzle.dim,
+            "dims": puzzle.dims,
+            "topology": match puzzle.topology { rubhysant_core::MosaicTopology::Plane => "plane", rubhysant_core::MosaicTopology::Torus => "torus", rubhysant_core::MosaicTopology::Klein => "klein" },
+            "cubies": match &def.kind {
+                rubhysant_core::PuzzleKind::Hypercube { dims } => dims.iter().map(|&d| d as usize).product::<usize>(),
+                rubhysant_core::PuzzleKind::Torus { dim, size } => (*size as usize).pow(*dim as u32),
+                rubhysant_core::PuzzleKind::Mosaic { size, .. } => *size as usize * *size as usize,
+            },
+        },
+        "generators": gens,
+        "palette": palette_for(&def),
+        "trial": trial,
+    })))
+}
+
+// ── auth ────────────────────────────────────────────────────────────────
+
+fn starter_inventory() -> Vec<String> {
+    vec!["skin-aurora".into(), "sky-deep-field".into(), "sound-prism-chimes".into()]
+}
+
+fn starter_equipped() -> Equipped {
+    Equipped { skin: Some("skin-aurora".into()), skyline: Some("sky-deep-field".into()), soundscape: Some("sound-prism-chimes".into()) }
+}
+
+pub async fn register(State(state): State<AppState>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let username = s_val(&body, "username").unwrap_or_default().to_lowercase();
+    let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let display_name = s_val(&body, "display_name").unwrap_or_else(|| username.clone());
+    if !(3..=20).contains(&username.len()) || !username.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(ApiError::bad("Username harus 3–20 karakter: huruf, angka, atau garis bawah."));
+    }
+    if password.len() < 4 {
+        return Err(ApiError::bad("Kata sandi minimal 4 karakter."));
+    }
+    if display_name.chars().count() > 24 {
+        return Err(ApiError::bad("Nama tampilan maksimal 24 karakter."));
+    }
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        if st.usernames.contains_key(&username) {
+            return Err(ApiError::conflict("Username sudah dipakai penjelajah lain."));
+        }
+        let id = st.next_id("u");
+        let salt_seed = seed_from(&["salt", &id, &username, &at.to_string()]);
+        let hash = hash_password(&password, salt_seed)?;
+        let mut u = User {
+            id: id.clone(),
+            username: username.clone(),
+            display_name,
+            is_guest: false,
+            simulated: false,
+            password_hash: hash,
+            salt: salt_seed.to_string(),
+            bio: "Penjelajah baru di semesta RUBHYSANT.".into(),
+            title: "Pengembara Baru".into(),
+            xp: 0,
+            season_xp: 0,
+            credits: 150,
+            created_at: at,
+            last_seen: at,
+            inventory: starter_inventory(),
+            equipped: starter_equipped(),
+            ..Default::default()
+        };
+        add_notification(&mut u, "welcome", "Selamat datang di RUBHYSANT", "Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Mulailah dari Observatorium atau Ladder.", at);
+        let token = new_token(st, &id);
+        st.usernames.insert(username.clone(), id.clone());
+        st.tokens.insert(token.clone(), id.clone());
+        st.users.insert(id.clone(), u.clone());
+        Ok(json!({"token": token, "user": public_user(&u)}))
+    })?;
+    state.broadcast(json!({"type": "presence"}));
+    Ok(Json(out))
+}
+
+pub async fn login(State(state): State<AppState>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let username = s_val(&body, "username").unwrap_or_default().to_lowercase();
+    let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let uid = st.usernames.get(&username).cloned().ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah."))?;
+        let u = st.users.get(&uid).cloned().ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah."))?;
+        if u.simulated || u.password_hash.is_empty() || !verify_password(&password, &u.password_hash) {
+            return Err(ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah."));
+        }
+        let token = new_token(st, &uid);
+        st.tokens.insert(token.clone(), uid.clone());
+        if let Some(uu) = st.users.get_mut(&uid) {
+            uu.last_seen = at;
+        }
+        Ok(json!({"token": token, "user": public_user(&u)}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn guest(State(state): State<AppState>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let id = st.next_id("u");
+        let suffix = format!("{:04x}", seed_from(&["guest", &id, &at.to_string()]) & 0xffff);
+        let username = format!("tamu_{}", suffix);
+        let display_name = s_val(&body, "display_name").unwrap_or_else(|| format!("Tamu-{}", suffix.to_uppercase()));
+        let display_name: String = display_name.chars().take(24).collect();
+        let mut u = User {
+            id: id.clone(),
+            username: username.clone(),
+            display_name,
+            is_guest: true,
+            simulated: false,
+            title: "Tamu Semesta".into(),
+            bio: "Menjelajah tanpa meninggalkan jejak.".into(),
+            credits: 150,
+            created_at: at,
+            last_seen: at,
+            inventory: starter_inventory(),
+            equipped: starter_equipped(),
+            ..Default::default()
+        };
+        add_notification(&mut u, "welcome", "Selamat datang, Tamu", "Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Daftar akun untuk menyimpan progres selamanya.", at);
+        let token = new_token(st, &id);
+        st.usernames.insert(username, id.clone());
+        st.tokens.insert(token.clone(), id.clone());
+        st.users.insert(id.clone(), u.clone());
+        Ok(json!({"token": token, "user": public_user(&u)}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn me_get(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let v = state.read(|st| {
+        let fresh = st.users.get(&u.id).cloned().unwrap_or(u.clone());
+        let owned: Vec<Value> = st
+            .market
+            .iter()
+            .filter(|i| fresh.inventory.contains(&i.id))
+            .map(|i| json!({"id": i.id, "kind": i.kind, "name": i.name, "payload": i.payload}))
+            .collect();
+        json!({
+            "user": public_user(&fresh),
+            "season": season_view(st, Some(&fresh)),
+            "owned_items": owned,
+            "achievement_defs": achievements(),
+            "server_time": now(),
+        })
+    });
+    Ok(Json(v))
+}
+
+pub async fn me_patch(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let uu = st.users.get_mut(&u.id).ok_or_else(ApiError::unauthorized)?;
+        if let Some(n) = s_val(&body, "display_name") {
+            if n.chars().count() > 24 {
+                return Err(ApiError::bad("Nama tampilan maksimal 24 karakter."));
+            }
+            uu.display_name = n;
+        }
+        if let Some(b) = body.get("bio").and_then(|v| v.as_str()) {
+            uu.bio = b.chars().take(240).collect();
+        }
+        if let Some(t) = s_val(&body, "title") {
+            uu.title = t.chars().take(40).collect();
+        }
+        Ok(json!({"user": public_user(uu)}))
+    })?;
+    Ok(Json(out))
+}
+
+// ── sessions ────────────────────────────────────────────────────────────
+
+pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let mode = s_val(&body, "mode").unwrap_or_else(|| "free".into());
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let defs = catalog();
+        let mut puzzle_id = s_val(&body, "puzzle_id").unwrap_or_default();
+        let seed: u64;
+        let scramble_len: usize;
+        let mut ref_id: Option<String> = None;
+        let mut challenge_id: Option<String> = None;
+        let mut trial_id: Option<String> = None;
+        let mut trial_obj: Option<Trial> = None;
+        let mut event_obj: Option<Event> = None;
+        let mut expedition_obj: Option<Expedition> = None;
+        let mut room_obj: Option<Room> = None;
+        match mode.as_str() {
+            "trial" => {
+                let tid = s_val(&body, "trial_id").or_else(|| trial_for_puzzle(&puzzle_id).map(|t| t.id)).ok_or_else(|| ApiError::bad("trial_id diperlukan"))?;
+                let t = find_trial(&tid).ok_or_else(|| ApiError::not_found("Ujian tidak ditemukan"))?;
+                let user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+                for req in &t.requires {
+                    if !user.progress.contains_key(req) {
+                        return Err(ApiError::forbidden("Ujian ini masih terkunci. Selesaikan ujian prasyaratnya lebih dulu.").with_extra(json!({"requires": t.requires})));
+                    }
+                }
+                puzzle_id = t.puzzle_id.clone();
+                seed = t.seed;
+                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                scramble_len = d.scramble_len as usize;
+                ref_id = Some(t.id.clone());
+                trial_id = Some(t.id.clone());
+                trial_obj = Some(t);
+            }
+            "daily" => {
+                let date = today_utc(at);
+                let d = daily_puzzle(&date);
+                puzzle_id = d.id.clone();
+                seed = seed_from(&["daily", &date]);
+                scramble_len = d.scramble_len as usize;
+                ref_id = Some(date);
+            }
+            "event" => {
+                let eid = s_val(&body, "event_id").ok_or_else(|| ApiError::bad("event_id diperlukan"))?;
+                let cid = s_val(&body, "challenge_id").ok_or_else(|| ApiError::bad("challenge_id diperlukan"))?;
+                let ev = st.events.iter().find(|e| e.id == eid).cloned().ok_or_else(|| ApiError::not_found("Event tidak ditemukan"))?;
+                if at < ev.starts_at || at >= ev.ends_at {
+                    return Err(ApiError::forbidden("Event ini sedang tidak aktif."));
+                }
+                let ch = ev.challenges.iter().find(|c| c.id == cid).cloned().ok_or_else(|| ApiError::not_found("Tantangan tidak ditemukan"))?;
+                puzzle_id = ch.puzzle_id.clone();
+                seed = ch.seed;
+                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                scramble_len = d.scramble_len as usize;
+                ref_id = Some(ev.id.clone());
+                challenge_id = Some(ch.id.clone());
+                event_obj = Some(ev);
+            }
+            "expedition" => {
+                let xid = s_val(&body, "expedition_id").ok_or_else(|| ApiError::bad("expedition_id diperlukan"))?;
+                let ex = st.expeditions.iter_mut().find(|e| e.id == xid).ok_or_else(|| ApiError::not_found("Ekspedisi tidak ditemukan"))?;
+                ex.plays += 1;
+                puzzle_id = ex.puzzle_id.clone();
+                seed = ex.seed;
+                scramble_len = ex.scramble_len as usize;
+                ref_id = Some(ex.id.clone());
+                expedition_obj = Some(ex.clone());
+            }
+            "room" => {
+                let rid = s_val(&body, "room_id").ok_or_else(|| ApiError::bad("room_id diperlukan"))?;
+                let room = st.rooms.get(&rid).cloned().ok_or_else(|| ApiError::not_found("Room tidak ditemukan"))?;
+                puzzle_id = room.puzzle_id.clone();
+                seed = room.seed;
+                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                scramble_len = d.scramble_len as usize;
+                ref_id = Some(room.id.clone());
+                room_obj = Some(room);
+            }
+            _ => {
+                let d = defs.iter().find(|d| d.id == puzzle_id).cloned().ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                seed = u_val(&body, "seed").unwrap_or_else(|| seed_from(&["free", &u.id, &d.id, &at.to_string(), &st.counter.to_string()]));
+                scramble_len = u_val(&body, "scramble_len").map(|x| x as usize).unwrap_or(d.scramble_len as usize).clamp(1, 200);
+            }
+        }
+        let def = defs.iter().find(|d| d.id == puzzle_id).cloned().ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+        let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+        let scramble = scramble_tokens(&puzzle, scramble_len, seed);
+        let scramble_defs = scramble_defs(&puzzle, scramble_len, seed);
+        let sid = st.next_id("ses");
+        let sess = Session {
+            id: sid.clone(),
+            user_id: u.id.clone(),
+            puzzle_id: puzzle_id.clone(),
+            mode: mode.clone(),
+            ref_id: ref_id.clone(),
+            challenge_id: challenge_id.clone(),
+            seed,
+            scramble: scramble.clone(),
+            started_at: at,
+            created_at: at,
+            completed: false,
+            trial_id: trial_id.clone(),
+        };
+        st.sessions.insert(sid.clone(), sess);
+        // prune old completed sessions
+        let cutoff = at - 86_400;
+        st.sessions.retain(|_, s| !(s.completed && s.created_at < cutoff));
+        let gens = basic_moves(&puzzle);
+        let mut resp = json!({
+            "session": {
+                "id": sid,
+                "puzzle_id": puzzle_id,
+                "mode": mode,
+                "seed": seed,
+                "ref_id": ref_id,
+                "challenge_id": challenge_id,
+                "trial_id": trial_id,
+                "started_at": at,
+                "scramble": scramble_defs,
+            },
+            "puzzle": enrich_puzzle(&def),
+            "generators": gens,
+            "palette": palette_for(&def),
+        });
+        if let Some(t) = trial_obj {
+            resp["trial"] = trial_view(&t, &defs);
+        }
+        if let Some(ev) = event_obj {
+            resp["event"] = event_view(st, &ev, Some(&u));
+        }
+        if let Some(ex) = expedition_obj {
+            resp["expedition"] = serde_json::to_value(ex).unwrap_or(Value::Null);
+        }
+        if let Some(room) = room_obj {
+            resp["room"] = serde_json::to_value(room).unwrap_or(Value::Null);
+        }
+        Ok(resp)
+    })?;
+    Ok(Json(out))
+}
+
+fn replay_state(puzzle: &Puzzle, scramble: &[String], moves: &[String]) -> Result<Vec<u32>, ApiError> {
+    let mut state = puzzle.solved_state();
+    for tok in scramble.iter().chain(moves.iter()) {
+        let mvs = parse_token(puzzle, tok).map_err(|e| ApiError::bad(format!("Gerakan tidak valid '{}': {}", tok, e)))?;
+        for mv in mvs {
+            puzzle.apply_move(&mut state, &mv).map_err(ApiError::bad)?;
+        }
+    }
+    Ok(state)
+}
+
+pub async fn session_solve(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let moves = str_list(&body, "moves");
+    let sess = state.read(|st| {
+        let s = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+        if s.user_id != u.id {
+            return Err(ApiError::forbidden("Sesi ini milik penjelajah lain."));
+        }
+        Ok(s)
+    })?;
+    let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+    let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+    let state_arr = replay_state(&puzzle, &sess.scramble, &moves)?;
+    let sol = solve_tokens(&puzzle, &state_arr).map_err(ApiError::unprocessable)?;
+    let defs: Vec<Value> = sol
+        .iter()
+        .map(|tok| {
+            let mvs = parse_token(&puzzle, tok).cloned_moves();
+            let label = mvs.first().map(|m| label_for_move(&puzzle, m)).unwrap_or_else(|| tok.clone());
+            json!({"token": tok, "label": label, "moves": mvs})
+        })
+        .collect();
+    Ok(Json(json!({"solution": defs, "solver": true, "count": defs.len()})))
+}
+
+trait ClonedMoves {
+    fn cloned_moves(&self) -> Vec<rubhysant_core::Move>;
+}
+impl ClonedMoves for Result<Vec<rubhysant_core::Move>, String> {
+    fn cloned_moves(&self) -> Vec<rubhysant_core::Move> {
+        self.clone().unwrap_or_default()
+    }
+}
+
+pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let moves = str_list(&body, "moves");
+    let elapsed_ms = u_val(&body, "elapsed_ms").unwrap_or(0).clamp(1, 86_400_000);
+    let assisted = body.get("assisted").and_then(|v| v.as_bool()).unwrap_or(false);
+    let at = now();
+    let sess = state.read(|st| {
+        let s = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+        if s.user_id != u.id {
+            return Err(ApiError::forbidden("Sesi ini milik penjelajah lain."));
+        }
+        if s.completed {
+            return Err(ApiError::conflict("Sesi ini sudah diselesaikan."));
+        }
+        Ok(s)
+    })?;
+    let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+    let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+    let state_arr = replay_state(&puzzle, &sess.scramble, &moves)?;
+    if !is_solved(&state_arr) {
+        let m = metrics(&state_arr);
+        return Err(ApiError::unprocessable("Puzzle belum terpecahkan.").with_extra(json!({"solved": false, "in_place": m.in_place, "stickers": m.stickers})));
+    }
+    let move_count = moves.len() as u32;
+    let diff = def.difficulty as u64;
+    let mut room_broadcast: Option<Room> = None;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let sess = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+        if sess.completed {
+            return Err(ApiError::conflict("Sesi ini sudah diselesaikan."));
+        }
+        let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        let level_before = level_for(user.xp);
+        let mut xp: u64;
+        let mut credits: u64 = 0;
+        let mut stars: u8 = 0;
+        let mut notes: Vec<(String, String, String)> = Vec::new();
+        let mut trial_progress_out: Option<Value> = None;
+        let mut event_progress_out: Option<Value> = None;
+        match sess.mode.as_str() {
+            "trial" => {
+                let tid = sess.trial_id.clone().or_else(|| sess.ref_id.clone()).unwrap_or_default();
+                let t = find_trial(&tid).ok_or_else(|| ApiError::not_found("Ujian tidak ditemukan"))?;
+                let first = !user.progress.contains_key(&t.id);
+                stars = if move_count <= t.par_moves && elapsed_ms <= t.par_time_ms as u64 {
+                    3
+                } else if move_count <= t.par_moves * 3 / 2 || elapsed_ms <= t.par_time_ms as u64 * 3 / 2 {
+                    2
+                } else {
+                    1
+                };
+                if first {
+                    xp = t.reward_xp as u64;
+                    credits = t.reward_credits as u64;
+                    notes.push(("trial".into(), format!("Ujian selesai: {}", t.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                } else {
+                    xp = (t.reward_xp as u64) / 10;
+                    credits = 0;
+                }
+                let e = user.progress.entry(t.id.clone()).or_insert(TrialProgress { stars: 0, best_time_ms: u64::MAX, best_moves: u32::MAX, cleared_at: at });
+                if first {
+                    e.cleared_at = at;
+                }
+                if stars > e.stars {
+                    e.stars = stars;
+                }
+                if elapsed_ms < e.best_time_ms {
+                    e.best_time_ms = elapsed_ms;
+                }
+                if move_count < e.best_moves {
+                    e.best_moves = move_count;
+                }
+                trial_progress_out = Some(json!({"trial_id": t.id, "stars": e.stars, "best_time_ms": e.best_time_ms, "best_moves": e.best_moves, "first_clear": first}));
+            }
+            "daily" => {
+                let date = sess.ref_id.clone().unwrap_or_else(|| today_utc(at));
+                xp = 25 + diff * 4;
+                credits = 15 + diff * 3;
+                let e = user.daily.entry(date.clone()).or_insert(DailyAttempt { best_time_ms: u64::MAX, best_moves: u32::MAX });
+                if elapsed_ms < e.best_time_ms {
+                    e.best_time_ms = elapsed_ms;
+                }
+                if move_count < e.best_moves {
+                    e.best_moves = move_count;
+                }
+                notes.push(("daily".into(), "Tantangan Harian selesai".into(), format!("Waktu {} — {} langkah.", fmt_time(elapsed_ms), move_count)));
+            }
+            "event" => {
+                let eid = sess.ref_id.clone().unwrap_or_default();
+                let cid = sess.challenge_id.clone().unwrap_or_default();
+                let ev = st.events.iter().find(|e| e.id == eid).cloned().ok_or_else(|| ApiError::not_found("Event tidak ditemukan"))?;
+                let ch = ev.challenges.iter().find(|c| c.id == cid).cloned().ok_or_else(|| ApiError::not_found("Tantangan tidak ditemukan"))?;
+                let ep = user.event_progress.entry(ev.id.clone()).or_insert(EventProgress { joined_at: at, ..Default::default() });
+                let first = !ep.completed.contains(&ch.id);
+                if first {
+                    ep.completed.push(ch.id.clone());
+                    ep.total_time_ms += elapsed_ms;
+                    xp = ch.reward_xp;
+                    credits = ch.reward_credits;
+                    notes.push(("event".into(), format!("Tantangan event selesai: {}", ch.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                } else {
+                    xp = ch.reward_xp / 10;
+                }
+                if ev.challenges.iter().all(|c| ep.completed.contains(&c.id)) && !ep.bonus_claimed {
+                    ep.bonus_claimed = true;
+                    xp += ev.reward_xp;
+                    credits += ev.reward_credits;
+                    notes.push(("event".into(), format!("Event tuntas: {}", ev.title), format!("Bonus {} XP dan {} Kredit Prisma telah ditambahkan.", ev.reward_xp, ev.reward_credits)));
+                }
+                event_progress_out = Some(json!({"event_id": ev.id, "completed": ep.completed, "total_time_ms": ep.total_time_ms, "bonus_claimed": ep.bonus_claimed}));
+            }
+            "expedition" => {
+                let xid = sess.ref_id.clone().unwrap_or_default();
+                xp = 15 + diff * 3;
+                credits = 8 + diff * 2;
+                if let Some(ex) = st.expeditions.iter_mut().find(|e| e.id == xid) {
+                    ex.completions += 1;
+                }
+            }
+            "room" => {
+                xp = 20 + diff * 4;
+                credits = 10 + diff * 3;
+                if let Some(room) = st.rooms.get_mut(&sess.ref_id.clone().unwrap_or_default()) {
+                    if let Some(m) = room.members.iter_mut().find(|m| m.user_id == user.id) {
+                        m.finished = true;
+                        m.time_ms = elapsed_ms;
+                        m.moves = move_count;
+                        m.progress = 100;
+                    }
+                    refresh_room(room, at);
+                    room_broadcast = Some(room.clone());
+                }
+            }
+            _ => {
+                xp = 10 + diff * 5;
+                credits = 5 + diff * 2;
+            }
+        }
+        if assisted {
+            xp /= 4;
+            credits /= 4;
+        }
+        user.xp += xp;
+        user.season_xp += xp;
+        user.credits += credits;
+        user.stats.solves += 1;
+        user.stats.total_moves += move_count as u64;
+        user.stats.total_time_ms += elapsed_ms;
+        let best = user.stats.best.entry(sess.puzzle_id.clone()).or_insert(u64::MAX);
+        if elapsed_ms < *best {
+            *best = elapsed_ms;
+        }
+        let level_after = level_for(user.xp);
+        let mut level_up = false;
+        if level_after > level_before {
+            level_up = true;
+            let bonus = level_after as u64 * 25;
+            user.credits += bonus;
+            notes.push(("level".into(), format!("Naik ke Level {}!", level_after), format!("Gelar: {}. Bonus {} Kredit Prisma.", rank_for(level_after), bonus)));
+        }
+        for (kind, title, body) in &notes {
+            add_notification(&mut user, kind, title, body, at);
+        }
+        let run_id = st.next_id("run");
+        let run = Run {
+            id: run_id.clone(),
+            user_id: user.id.clone(),
+            user_name: user.display_name.clone(),
+            puzzle_id: sess.puzzle_id.clone(),
+            mode: sess.mode.clone(),
+            ref_id: sess.ref_id.clone(),
+            challenge_id: sess.challenge_id.clone(),
+            time_ms: elapsed_ms,
+            moves: move_count,
+            assisted,
+            simulated: false,
+            scramble: sess.scramble.clone(),
+            solution: moves.clone(),
+            created_at: at,
+            stars,
+        };
+        st.runs.push(run.clone());
+        if st.runs.len() > 6000 {
+            let excess = st.runs.len() - 6000;
+            st.runs.drain(0..excess);
+        }
+        let new_ach = evaluate_achievements(st, &mut user, at);
+        st.users.insert(user.id.clone(), user.clone());
+        if let Some(s) = st.sessions.get_mut(&id) {
+            s.completed = true;
+        }
+        Ok(json!({
+            "accepted": true,
+            "run": run,
+            "rewards": {"xp": xp, "credits": credits, "level_up": level_up, "level": level_after, "rank": rank_for(level_after)},
+            "achievements": new_ach,
+            "trial_progress": trial_progress_out,
+            "event_progress": event_progress_out,
+            "user": public_user(&user),
+            "season": season_view(st, Some(&user)),
+        }))
+    })?;
+    if let Some(room) = room_broadcast {
+        state.broadcast(json!({"type": "room", "room": room}));
+    }
+    state.broadcast(json!({"type": "activity", "text": format!("{} menyelesaikan {} dalam {:.1} detik", u.display_name, def.name, elapsed_ms as f64 / 1000.0), "at": at}));
+    Ok(Json(out))
+}
+
+fn fmt_time(ms: u64) -> String {
+    let s = ms as f64 / 1000.0;
+    if s >= 60.0 {
+        format!("{}m {:04.1}s", (s / 60.0) as u64, s % 60.0)
+    } else {
+        format!("{:.2}s", s)
+    }
+}
+
+// ── leaderboards, replays, daily ────────────────────────────────────────
+
+pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap<String, String>>) -> Json<Value> {
+    let scope = q.get("scope").cloned().unwrap_or_else(|| "alltime".into());
+    let puzzle_id = q.get("puzzle_id").cloned();
+    let ref_id = q.get("ref_id").cloned();
+    let limit = q.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(50).clamp(1, 100);
+    let at = now();
+    let v = state.read(|st| {
+        if scope == "xp" {
+            let mut users: Vec<&User> = st.users.values().filter(|u| !u.is_guest).collect();
+            users.sort_by_key(|u| std::cmp::Reverse(u.xp));
+            users.truncate(limit);
+            let rows: Vec<Value> = users
+                .iter()
+                .enumerate()
+                .map(|(i, u)| {
+                    json!({
+                        "rank": i + 1,
+                        "user_id": u.id,
+                        "name": u.display_name,
+                        "title": u.title,
+                        "simulated": u.simulated,
+                        "xp": u.xp,
+                        "level": level_for(u.xp),
+                        "rank_title": rank_for(level_for(u.xp)),
+                        "solves": u.stats.solves,
+                    })
+                })
+                .collect();
+            return json!({"scope": scope, "rows": rows});
+        }
+        let runs: Vec<&Run> = st
+            .runs
+            .iter()
+            .filter(|r| {
+                if r.assisted {
+                    return false;
+                }
+                match scope.as_str() {
+                    "daily" => {
+                        let date = ref_id.clone().unwrap_or_else(|| today_utc(at));
+                        r.mode == "daily" && r.ref_id.as_deref() == Some(date.as_str())
+                    }
+                    "weekly" => {
+                        r.created_at >= at - 7 * 86_400
+                            && puzzle_id.as_ref().map(|p| &r.puzzle_id == p).unwrap_or(true)
+                    }
+                    "trial" => r.mode == "trial" && ref_id.as_ref().map(|x| r.ref_id.as_deref() == Some(x.as_str())).unwrap_or(true),
+                    "event" => r.mode == "event" && ref_id.as_ref().map(|x| r.ref_id.as_deref() == Some(x.as_str())).unwrap_or(true),
+                    "expedition" => r.mode == "expedition" && ref_id.as_ref().map(|x| r.ref_id.as_deref() == Some(x.as_str())).unwrap_or(true),
+                    _ => puzzle_id.as_ref().map(|p| &r.puzzle_id == p).unwrap_or(true),
+                }
+            })
+            .collect();
+        let rows = leaderboard_rows(st, runs, limit);
+        json!({"scope": scope, "puzzle_id": puzzle_id, "ref_id": ref_id, "rows": rows})
+    });
+    Json(v)
+}
+
+pub async fn run_replay(State(state): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let v = state.read(|st| -> Result<Value, ApiError> {
+        let r = st.runs.iter().find(|r| r.id == id).cloned().ok_or_else(|| ApiError::not_found("Run tidak ditemukan"))?;
+        let def = find_puzzle(&r.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+        let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+        let scramble: Vec<Value> = r
+            .scramble
+            .iter()
+            .map(|t| {
+                let mvs = parse_token(&puzzle, t).cloned_moves();
+                let label = mvs.first().map(|m| label_for_move(&puzzle, m)).unwrap_or_else(|| t.clone());
+                json!({"token": t, "label": label, "moves": mvs})
+            })
+            .collect();
+        let solution: Vec<Value> = r
+            .solution
+            .iter()
+            .map(|t| {
+                let mvs = parse_token(&puzzle, t).cloned_moves();
+                let label = mvs.first().map(|m| label_for_move(&puzzle, m)).unwrap_or_else(|| t.clone());
+                json!({"token": t, "label": label, "moves": mvs})
+            })
+            .collect();
+        Ok(json!({
+            "run": r,
+            "puzzle": enrich_puzzle(&def),
+            "scramble": scramble,
+            "solution": solution,
+            "palette": palette_for(&def),
+        }))
+    })?;
+    Ok(Json(v))
+}
+
+pub async fn daily(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
+    let me = auth_opt(&state, &headers);
+    let at = now();
+    let date = today_utc(at);
+    let def = daily_puzzle(&date);
+    let puzzle = Puzzle::new(def.kind.clone()).expect("daily puzzle");
+    let seed = seed_from(&["daily", &date]);
+    let scramble = scramble_defs(&puzzle, def.scramble_len as usize, seed);
+    let v = state.read(|st| {
+        let runs: Vec<&Run> = st.runs.iter().filter(|r| r.mode == "daily" && r.ref_id.as_deref() == Some(date.as_str())).collect();
+        let rows = leaderboard_rows(st, runs, 50);
+        json!({
+            "date": date,
+            "puzzle_id": def.id,
+            "puzzle": enrich_puzzle(&def),
+            "seed": seed,
+            "scramble": scramble,
+            "par_moves": def.par_moves,
+            "par_time_ms": def.par_time_ms,
+            "leaderboard": rows,
+            "my_best": me.as_ref().and_then(|u| u.daily.get(&date)).cloned(),
+            "ends_at": (at / 86_400 + 1) * 86_400,
+        })
+    });
+    Json(v)
+}
+
+// ── events & season ─────────────────────────────────────────────────────
+
+pub async fn events_list(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
+    let me = auth_opt(&state, &headers);
+    let v = state.read(|st| {
+        let mut evs: Vec<&Event> = st.events.iter().collect();
+        evs.sort_by_key(|e| {
+            let at = now();
+            let rank = if at < e.starts_at { 1 } else if at >= e.ends_at { 2 } else { 0 };
+            (rank, e.ends_at)
+        });
+        let events: Vec<Value> = evs.into_iter().map(|e| event_view(st, e, me.as_ref())).collect();
+        json!({"events": events, "season": season_view(st, me.as_ref()), "server_time": now()})
+    });
+    Json(v)
+}
+
+pub async fn event_join(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let ev = st.events.iter_mut().find(|e| e.id == id).ok_or_else(|| ApiError::not_found("Event tidak ditemukan"))?;
+        if at >= ev.ends_at {
+            return Err(ApiError::forbidden("Event ini sudah berakhir."));
+        }
+        if !ev.participants.contains(&u.id) {
+            ev.participants.push(u.id.clone());
+        }
+        let ev_clone = ev.clone();
+        if let Some(user) = st.users.get_mut(&u.id) {
+            let ep = user.event_progress.entry(id.clone()).or_insert(EventProgress { joined_at: at, ..Default::default() });
+            if ep.joined_at == 0 {
+                ep.joined_at = at;
+            }
+        }
+        Ok(json!({"event": event_view(st, &ev_clone, Some(&u))}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn event_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul event diperlukan."))?;
+    let description = s_val(&body, "description").unwrap_or_else(|| "Event komunitas RUBHYSANT.".into());
+    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan."))?;
+    if !(3..=60).contains(&title.chars().count()) {
+        return Err(ApiError::bad("Judul event harus 3–60 karakter."));
+    }
+    if description.chars().count() > 400 {
+        return Err(ApiError::bad("Deskripsi event maksimal 400 karakter."));
+    }
+    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+    let hours = u_val(&body, "duration_hours").unwrap_or(72).clamp(1, 168);
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let eid = st.next_id("evt");
+        let cid = st.next_id("ch");
+        let seed = seed_from(&["community-event", &eid, &puzzle_id, &at.to_string()]);
+        let ev = Event {
+            id: eid.clone(),
+            title: title.clone(),
+            title_en: title.clone(),
+            description: description.clone(),
+            description_en: description.clone(),
+            kind: "community".into(),
+            starts_at: at,
+            ends_at: at + hours as i64 * 3_600,
+            accent: def.accent.clone(),
+            challenges: vec![EventChallenge {
+                id: cid,
+                title: s_val(&body, "challenge_title").unwrap_or_else(|| format!("Tantangan {}", def.name)),
+                title_en: format!("{} Challenge", def.name_en),
+                puzzle_id: puzzle_id.clone(),
+                seed,
+                par_moves: def.par_moves,
+                par_time_ms: def.par_time_ms as u64,
+                reward_credits: 40 + def.difficulty as u64 * 6,
+                reward_xp: 60 + def.difficulty as u64 * 8,
+            }],
+            reward_credits: 80 + def.difficulty as u64 * 8,
+            reward_xp: 120 + def.difficulty as u64 * 10,
+            official: false,
+            created_by: Some(u.id.clone()),
+            participants: vec![u.id.clone()],
+        };
+        st.events.push(ev.clone());
+        if let Some(user) = st.users.get_mut(&u.id) {
+            add_notification(user, "event", "Event komunitas diterbitkan", &format!("'{}' kini aktif di Arena selama {} jam.", title, hours), at);
+        }
+        Ok(json!({"event": event_view(st, &ev, Some(&u))}))
+    })?;
+    state.broadcast(json!({"type": "activity", "text": format!("{} membuka event komunitas '{}'", u.display_name, title), "at": at}));
+    Ok(Json(out))
+}
+
+pub async fn season_claim(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let tier_no = u_val(&body, "tier").ok_or_else(|| ApiError::bad("Nomor tier diperlukan."))? as u32;
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let tier = st.season.tiers.iter().find(|t| t.tier == tier_no).cloned().ok_or_else(|| ApiError::not_found("Tier tidak ditemukan"))?;
+        let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        if user.season_claimed.contains(&tier_no) {
+            return Err(ApiError::conflict("Hadiah tier ini sudah diklaim."));
+        }
+        if user.season_xp < tier.xp_required {
+            return Err(ApiError::forbidden("XP musim belum cukup untuk mengklaim tier ini."));
+        }
+        user.season_claimed.push(tier_no);
+        user.credits += tier.credits;
+        match tier.reward_kind.as_str() {
+            "skin" => {
+                if !user.inventory.contains(&tier.reward_value) {
+                    user.inventory.push(tier.reward_value.clone());
+                }
+            }
+            "title" => {
+                user.title = tier.reward_value.clone();
+            }
+            _ => {}
+        }
+        add_notification(&mut user, "season", format!("Hadiah Musim Tier {} diklaim", tier_no), &tier.reward_label, at);
+        st.users.insert(user.id.clone(), user.clone());
+        Ok(json!({"user": public_user(&user), "tier": tier, "season": season_view(st, Some(&user))}))
+    })?;
+    Ok(Json(out))
+}
+
+// ── marketplace ─────────────────────────────────────────────────────────
+
+pub async fn market_list(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Json<Value> {
+    let me = auth_opt(&state, &headers);
+    let category = q.get("category").cloned().unwrap_or_default();
+    let search = q.get("q").cloned().unwrap_or_default().to_lowercase();
+    let sort = q.get("sort").cloned().unwrap_or_else(|| "popular".into());
+    let v = state.read(|st| {
+        let mut items: Vec<&MarketItem> = st
+            .market
+            .iter()
+            .filter(|i| category.is_empty() || category == "all" || i.kind == category)
+            .filter(|i| {
+                search.is_empty()
+                    || i.name.to_lowercase().contains(&search)
+                    || i.description.to_lowercase().contains(&search)
+                    || i.tags.iter().any(|t| t.to_lowercase().contains(&search))
+            })
+            .collect();
+        match sort.as_str() {
+            "new" => items.sort_by_key(|i| std::cmp::Reverse(i.created_at)),
+            "price" => items.sort_by_key(|i| i.price),
+            "rating" => items.sort_by(|a, b| {
+                let ra = if a.rating_count > 0 { a.rating_sum as f64 / a.rating_count as f64 } else { 0.0 };
+                let rb = if b.rating_count > 0 { b.rating_sum as f64 / b.rating_count as f64 } else { 0.0 };
+                rb.partial_cmp(&ra).unwrap_or(std::cmp::Ordering::Equal)
+            }),
+            _ => items.sort_by_key(|i| std::cmp::Reverse(i.downloads)),
+        }
+        let rows: Vec<Value> = items
+            .into_iter()
+            .map(|i| {
+                let mut v = serde_json::to_value(i).unwrap_or(Value::Null);
+                v["rating"] = json!(if i.rating_count > 0 { (i.rating_sum as f64 / i.rating_count as f64 * 10.0).round() / 10.0 } else { 0.0 });
+                v["owned"] = json!(me.as_ref().map(|u| u.inventory.contains(&i.id)).unwrap_or(false));
+                v["my_rating"] = json!(me.as_ref().and_then(|u| i.ratings.get(&u.id)).copied());
+                v["equipped"] = json!(me.as_ref().map(|u| {
+                    u.equipped.skin.as_deref() == Some(i.id.as_str())
+                        || u.equipped.skyline.as_deref() == Some(i.id.as_str())
+                        || u.equipped.soundscape.as_deref() == Some(i.id.as_str())
+                }).unwrap_or(false));
+                v
+            })
+            .collect();
+        json!({"items": rows, "categories": ["all", "skin", "skyline", "soundscape", "pack", "template"]})
+    });
+    Json(v)
+}
+
+pub async fn market_acquire(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let item = st.market.iter().find(|i| i.id == id).cloned().ok_or_else(|| ApiError::not_found("Item tidak ditemukan"))?;
+        let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        if user.inventory.contains(&item.id) {
+            return Ok(json!({"user": public_user(&user), "item": item, "already_owned": true}));
+        }
+        if item.price > user.credits {
+            return Err(ApiError::payment("Kredit Prisma tidak cukup.").with_extra(json!({"price": item.price, "credits": user.credits})));
+        }
+        user.credits -= item.price;
+        user.inventory.push(item.id.clone());
+        if let Some(it) = st.market.iter_mut().find(|i| i.id == item.id) {
+            it.downloads += 1;
+        }
+        add_notification(&mut user, "market", format!("Item diperoleh: {}", item.name), &format!("{} Kredit Prisma digunakan.", item.price), at);
+        let new_ach = evaluate_achievements(st, &mut user, at);
+        st.users.insert(user.id.clone(), user.clone());
+        Ok(json!({"user": public_user(&user), "item": item, "achievements": new_ach}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn market_rate(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let stars = u_val(&body, "stars").unwrap_or(0).clamp(1, 5) as u8;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let item = st.market.iter_mut().find(|i| i.id == id).ok_or_else(|| ApiError::not_found("Item tidak ditemukan"))?;
+        if let Some(prev) = item.ratings.get(&u.id).copied() {
+            item.rating_sum = item.rating_sum.saturating_sub(prev as u64);
+        } else {
+            item.rating_count += 1;
+        }
+        item.rating_sum += stars as u64;
+        item.ratings.insert(u.id.clone(), stars);
+        let mut v = serde_json::to_value(&*item).unwrap_or(Value::Null);
+        v["rating"] = json!((item.rating_sum as f64 / item.rating_count.max(1) as f64 * 10.0).round() / 10.0);
+        Ok(json!({"item": v}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn market_publish(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let kind = s_val(&body, "kind").unwrap_or_default();
+    if !["skin", "skyline", "soundscape", "pack", "template"].contains(&kind.as_str()) {
+        return Err(ApiError::bad("Jenis item tidak valid."));
+    }
+    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama item diperlukan."))?;
+    if !(3..=40).contains(&name.chars().count()) {
+        return Err(ApiError::bad("Nama item harus 3–40 karakter."));
+    }
+    let description = s_val(&body, "description").unwrap_or_else(|| "Karya penjelajah RUBHYSANT.".into());
+    if description.chars().count() > 300 {
+        return Err(ApiError::bad("Deskripsi maksimal 300 karakter."));
+    }
+    let price = u_val(&body, "price").unwrap_or(0).min(10_000);
+    let payload = body.get("payload").cloned().unwrap_or_else(|| json!({}));
+    if !payload.is_object() {
+        return Err(ApiError::bad("Payload harus berupa objek JSON."));
+    }
+    if kind == "skin" {
+        let colors = payload.get("colors").and_then(|c| c.as_array()).map(|a| a.len()).unwrap_or(0);
+        if colors < 4 {
+            return Err(ApiError::bad("Skin memerlukan minimal 4 warna di payload.colors."));
+        }
+    }
+    let tags = str_list(&body, "tags");
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let id = st.next_id("item");
+        let item = MarketItem {
+            id: id.clone(),
+            kind: kind.clone(),
+            name: name.clone(),
+            description,
+            creator_id: u.id.clone(),
+            creator_name: u.display_name.clone(),
+            price,
+            rating_sum: 0,
+            rating_count: 0,
+            ratings: HashMap::new(),
+            downloads: 0,
+            payload,
+            tags,
+            created_at: at,
+            official: false,
+        };
+        st.market.push(item.clone());
+        let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        if !user.inventory.contains(&id) {
+            user.inventory.push(id.clone());
+        }
+        add_notification(&mut user, "market", format!("Karya diterbitkan: {}", name), "Karyamu kini tampil di Bazaar.", at);
+        let new_ach = evaluate_achievements(st, &mut user, at);
+        st.users.insert(user.id.clone(), user.clone());
+        Ok(json!({"item": item, "user": public_user(&user), "achievements": new_ach}))
+    })?;
+    state.broadcast(json!({"type": "activity", "text": format!("{} menerbitkan '{}' di Bazaar", u.display_name, name), "at": at}));
+    Ok(Json(out))
+}
+
+pub async fn market_equip(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let item = st.market.iter().find(|i| i.id == id).cloned().ok_or_else(|| ApiError::not_found("Item tidak ditemukan"))?;
+        let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        if !user.inventory.contains(&item.id) && !item.official {
+            return Err(ApiError::forbidden("Kamu belum memiliki item ini."));
+        }
+        match item.kind.as_str() {
+            "skin" => user.equipped.skin = Some(item.id.clone()),
+            "skyline" => user.equipped.skyline = Some(item.id.clone()),
+            "soundscape" => user.equipped.soundscape = Some(item.id.clone()),
+            _ => return Err(ApiError::bad("Item jenis ini tidak dapat dipasang.")),
+        }
+        st.users.insert(user.id.clone(), user.clone());
+        Ok(json!({"user": public_user(&user), "item": item}))
+    })?;
+    Ok(Json(out))
+}
+
+// ── community ───────────────────────────────────────────────────────────
+
+const CHANNELS: [&str; 6] = ["pengumuman", "strategi", "karya", "tanya", "lore", "temuan"];
+
+fn post_view(p: &Post, me: Option<&User>) -> Value {
+    let mut v = serde_json::to_value(p).unwrap_or(Value::Null);
+    v["like_count"] = json!(p.likes.len());
+    v["comment_count"] = json!(p.comments.len());
+    v["liked"] = json!(me.map(|u| p.likes.contains(&u.id)).unwrap_or(false));
+    v
+}
+
+pub async fn posts_list(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Json<Value> {
+    let me = auth_opt(&state, &headers);
+    let channel = q.get("channel").cloned().unwrap_or_default();
+    let v = state.read(|st| {
+        let mut posts: Vec<&Post> = st.posts.iter().filter(|p| channel.is_empty() || channel == "all" || p.channel == channel).collect();
+        posts.sort_by_key(|p| std::cmp::Reverse(p.created_at));
+        let rows: Vec<Value> = posts.into_iter().map(|p| post_view(p, me.as_ref())).collect();
+        json!({"posts": rows, "channels": CHANNELS})
+    });
+    Json(v)
+}
+
+pub async fn post_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let channel = s_val(&body, "channel").unwrap_or_else(|| "tanya".into());
+    if !CHANNELS.contains(&channel.as_str()) {
+        return Err(ApiError::bad("Kanal tidak dikenal."));
+    }
+    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul transmisi diperlukan."))?;
+    let text = s_val(&body, "body").ok_or_else(|| ApiError::bad("Isi transmisi diperlukan."))?;
+    if !(3..=80).contains(&title.chars().count()) {
+        return Err(ApiError::bad("Judul harus 3–80 karakter."));
+    }
+    if text.chars().count() > 4000 {
+        return Err(ApiError::bad("Isi transmisi maksimal 4000 karakter."));
+    }
+    let tags = str_list(&body, "tags").into_iter().take(6).collect::<Vec<_>>();
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let id = st.next_id("post");
+        let post = Post {
+            id: id.clone(),
+            channel,
+            author_id: u.id.clone(),
+            author_name: u.display_name.clone(),
+            author_title: u.title.clone(),
+            title,
+            body: text,
+            tags,
+            likes: vec![],
+            created_at: at,
+            comments: vec![],
+        };
+        st.posts.push(post.clone());
+        let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        let new_ach = evaluate_achievements(st, &mut user, at);
+        st.users.insert(user.id.clone(), user.clone());
+        Ok(json!({"post": post_view(&post, Some(&user)), "achievements": new_ach}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn post_like(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let post = st.posts.iter_mut().find(|p| p.id == id).ok_or_else(|| ApiError::not_found("Transmisi tidak ditemukan"))?;
+        if let Some(pos) = post.likes.iter().position(|x| x == &u.id) {
+            post.likes.remove(pos);
+        } else {
+            post.likes.push(u.id.clone());
+        }
+        Ok(json!({"post": post_view(post, Some(&u))}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn post_comment(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let text = s_val(&body, "body").ok_or_else(|| ApiError::bad("Komentar tidak boleh kosong."))?;
+    if text.chars().count() > 1000 {
+        return Err(ApiError::bad("Komentar maksimal 1000 karakter."));
+    }
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let post = st.posts.iter_mut().find(|p| p.id == id).ok_or_else(|| ApiError::not_found("Transmisi tidak ditemukan"))?;
+        let cid = format!("c_{}_{}", at, post.comments.len());
+        post.comments.push(Comment { id: cid, author_id: u.id.clone(), author_name: u.display_name.clone(), body: text, created_at: at });
+        Ok(json!({"post": post_view(post, Some(&u))}))
+    })?;
+    Ok(Json(out))
+}
+
+// ── crews ───────────────────────────────────────────────────────────────
+
+fn crew_view(st: &UniverseState, c: &Crew, me: Option<&User>) -> Value {
+    let members: Vec<Value> = c
+        .members
+        .iter()
+        .filter_map(|id| st.users.get(id))
+        .map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title, "xp": u.xp, "level": level_for(u.xp), "simulated": u.simulated}))
+        .collect();
+    let xp: u64 = c.members.iter().filter_map(|id| st.users.get(id)).map(|u| u.xp).sum();
+    json!({
+        "id": c.id,
+        "name": c.name,
+        "motto": c.motto,
+        "leader_id": c.leader_id,
+        "leader_name": c.leader_name,
+        "members": members,
+        "member_count": c.members.len(),
+        "xp": xp,
+        "joined": me.map(|u| c.members.contains(&u.id)).unwrap_or(false),
+        "created_at": c.created_at,
+    })
+}
+
+pub async fn crews_list(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
+    let me = auth_opt(&state, &headers);
+    let v = state.read(|st| {
+        let mut crews: Vec<&Crew> = st.crews.iter().collect();
+        crews.sort_by_key(|c| std::cmp::Reverse(c.members.iter().filter_map(|id| st.users.get(id)).map(|u| u.xp).sum::<u64>()));
+        let rows: Vec<Value> = crews.into_iter().map(|c| crew_view(st, c, me.as_ref())).collect();
+        json!({"crews": rows})
+    });
+    Json(v)
+}
+
+pub async fn crew_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama kru diperlukan."))?;
+    let motto = s_val(&body, "motto").unwrap_or_else(|| "Bersatu menuju dimensi berikutnya.".into());
+    if !(3..=32).contains(&name.chars().count()) {
+        return Err(ApiError::bad("Nama kru harus 3–32 karakter."));
+    }
+    if motto.chars().count() > 80 {
+        return Err(ApiError::bad("Motto maksimal 80 karakter."));
+    }
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        if st.crews.iter().any(|c| c.name.eq_ignore_ascii_case(&name)) {
+            return Err(ApiError::conflict("Nama kru sudah dipakai."));
+        }
+        for c in st.crews.iter_mut() {
+            c.members.retain(|m| m != &u.id);
+        }
+        let id = st.next_id("crew");
+        let crew = Crew { id, name, motto, leader_id: u.id.clone(), leader_name: u.display_name.clone(), members: vec![u.id.clone()], created_at: at };
+        st.crews.push(crew.clone());
+        Ok(json!({"crew": crew_view(st, &crew, Some(&u))}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn crew_join(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        if !st.crews.iter().any(|c| c.id == id) {
+            return Err(ApiError::not_found("Kru tidak ditemukan."));
+        }
+        for c in st.crews.iter_mut() {
+            c.members.retain(|m| m != &u.id);
+        }
+        let crew_clone = {
+            let crew = st.crews.iter_mut().find(|c| c.id == id).unwrap();
+            crew.members.push(u.id.clone());
+            crew.clone()
+        };
+        let cv = crew_view(st, &crew_clone, Some(&u));
+        Ok(json!({"crew": cv}))
+    })?;
+    Ok(Json(out))
+}
+
+// ── expeditions & studio ────────────────────────────────────────────────
+
+fn expedition_view(st: &UniverseState, e: &Expedition, me: Option<&User>) -> Value {
+    let defs = catalog();
+    let mut v = serde_json::to_value(e).unwrap_or(Value::Null);
+    if let Some(d) = defs.iter().find(|d| d.id == e.puzzle_id) {
+        v["puzzle_name"] = json!(d.name);
+        v["puzzle_name_en"] = json!(d.name_en);
+        v["accent"] = json!(d.accent);
+        v["difficulty"] = json!(d.difficulty);
+        v["dim"] = json!(d.dim);
+        v["size_label"] = json!(d.size_label);
+    }
+    v["author_title"] = json!(st.users.get(&e.author_id).map(|u| u.title.clone()).unwrap_or_default());
+    v["mine"] = json!(me.map(|u| u.id == e.author_id).unwrap_or(false));
+    v
+}
+
+pub async fn expeditions_list(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
+    let me = auth_opt(&state, &headers);
+    let v = state.read(|st| {
+        let mut exps: Vec<&Expedition> = st.expeditions.iter().collect();
+        exps.sort_by_key(|e| std::cmp::Reverse(e.created_at));
+        let rows: Vec<Value> = exps.into_iter().map(|e| expedition_view(st, e, me.as_ref())).collect();
+        json!({"expeditions": rows})
+    });
+    Json(v)
+}
+
+pub async fn expedition_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul ekspedisi diperlukan."))?;
+    let description = s_val(&body, "description").unwrap_or_else(|| "Ekspedisi buatan penjelajah.".into());
+    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan."))?;
+    if !(3..=60).contains(&title.chars().count()) {
+        return Err(ApiError::bad("Judul ekspedisi harus 3–60 karakter."));
+    }
+    if description.chars().count() > 400 {
+        return Err(ApiError::bad("Deskripsi maksimal 400 karakter."));
+    }
+    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let id = st.next_id("exp");
+        let seed = u_val(&body, "seed").unwrap_or_else(|| seed_from(&["expedition", &id, &at.to_string()]));
+        let exp = Expedition {
+            id,
+            title,
+            description,
+            author_id: u.id.clone(),
+            author_name: u.display_name.clone(),
+            puzzle_id,
+            seed,
+            scramble_len: u_val(&body, "scramble_len").unwrap_or(def.scramble_len as u64).clamp(1, 200) as u32,
+            par_moves: u_val(&body, "par_moves").unwrap_or(def.par_moves as u64).clamp(1, 1000) as u32,
+            par_time_ms: u_val(&body, "par_time_ms").unwrap_or(def.par_time_ms as u64).clamp(1_000, 3_600_000),
+            skin: s_val(&body, "skin"),
+            created_at: at,
+            plays: 0,
+            completions: 0,
+        };
+        st.expeditions.push(exp.clone());
+        let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        add_notification(&mut user, "studio", format!("Ekspedisi diterbitkan: {}", exp.title), "Ekspedisimu kini dapat dimainkan komunitas.", at);
+        let new_ach = evaluate_achievements(st, &mut user, at);
+        st.users.insert(user.id.clone(), user.clone());
+        Ok(json!({"expedition": expedition_view(st, &exp, Some(&user)), "achievements": new_ach}))
+    })?;
+    state.broadcast(json!({"type": "activity", "text": format!("{} menerbitkan ekspedisi baru", u.display_name), "at": at}));
+    Ok(Json(out))
+}
+
+pub async fn blueprints_list(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let v = state.read(|st| {
+        let mut list: Vec<&Blueprint> = st.blueprints.iter().filter(|b| b.owner_id == u.id).collect();
+        list.sort_by_key(|b| std::cmp::Reverse(b.created_at));
+        json!({"blueprints": list})
+    });
+    Ok(Json(v))
+}
+
+pub async fn blueprint_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama blueprint diperlukan."))?;
+    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan."))?;
+    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+    if !(2..=50).contains(&name.chars().count()) {
+        return Err(ApiError::bad("Nama blueprint harus 2–50 karakter."));
+    }
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let id = st.next_id("bp");
+        let bp = Blueprint {
+            id,
+            owner_id: u.id.clone(),
+            name,
+            puzzle_id,
+            seed: u_val(&body, "seed").unwrap_or_else(|| seed_from(&["bp", &u.id, &at.to_string()])),
+            scramble_len: u_val(&body, "scramble_len").unwrap_or(def.scramble_len as u64).clamp(1, 200) as u32,
+            par_moves: u_val(&body, "par_moves").unwrap_or(def.par_moves as u64).clamp(1, 1000) as u32,
+            par_time_ms: u_val(&body, "par_time_ms").unwrap_or(def.par_time_ms as u64).clamp(1_000, 3_600_000),
+            notes: body.get("notes").and_then(|v| v.as_str()).unwrap_or("").chars().take(500).collect(),
+            created_at: at,
+        };
+        st.blueprints.push(bp.clone());
+        Ok(json!({"blueprint": bp}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn blueprint_delete(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let before = st.blueprints.len();
+        st.blueprints.retain(|b| !(b.id == id && b.owner_id == u.id));
+        if st.blueprints.len() == before {
+            return Err(ApiError::not_found("Blueprint tidak ditemukan."));
+        }
+        Ok(json!({"ok": true}))
+    })?;
+    Ok(Json(out))
+}
+
+pub async fn notifications_read(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let uu = st.users.get_mut(&u.id).ok_or_else(ApiError::unauthorized)?;
+        for n in uu.notifications.iter_mut() {
+            n.read = true;
+        }
+        Ok(json!({"user": public_user(uu)}))
+    })?;
+    Ok(Json(out))
+}
+
+// ── live rooms ──────────────────────────────────────────────────────────
+
+fn room_view(_st: &UniverseState, r: &Room) -> Value {
+    let defs = catalog();
+    let mut v = serde_json::to_value(r).unwrap_or(Value::Null);
+    if let Some(d) = defs.iter().find(|d| d.id == r.puzzle_id) {
+        v["puzzle_name"] = json!(d.name);
+        v["accent"] = json!(d.accent);
+        v["size_label"] = json!(d.size_label);
+        v["difficulty"] = json!(d.difficulty);
+    }
+    v["member_count"] = json!(r.members.len());
+    v["scramble"] = json!(scramble_tokens(&Puzzle::new(find_puzzle(&r.puzzle_id).map(|d| d.kind).unwrap_or(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] })).unwrap_or_else(|_| Puzzle::new(rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }).unwrap()), 20, r.seed));
+    v
+}
+
+pub async fn rooms_list(State(state): State<AppState>) -> Json<Value> {
+    let at = now();
+    let v = state.write(|st| {
+        let ids: Vec<String> = st.rooms.keys().cloned().collect();
+        for id in ids {
+            if let Some(r) = st.rooms.get_mut(&id) {
+                refresh_room(r, at);
+            }
+        }
+        let mut rooms: Vec<&Room> = st.rooms.values().collect();
+        rooms.sort_by_key(|r| std::cmp::Reverse(r.created_at));
+        let rows: Vec<Value> = rooms.into_iter().map(|r| room_view(st, r)).collect();
+        json!({"rooms": rows})
+    });
+    Json(v)
+}
+
+pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let puzzle_id = s_val(&body, "puzzle_id").unwrap_or_else(|| "cube-3".into());
+    find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+    let name = s_val(&body, "name").unwrap_or_else(|| format!("Room {}", u.display_name));
+    if name.chars().count() > 40 {
+        return Err(ApiError::bad("Nama room maksimal 40 karakter."));
+    }
+    let simulated = body.get("simulated").and_then(|v| v.as_bool()).unwrap_or(true);
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let id = st.next_id("room");
+        let code = format!("{:04X}", seed_from(&["room-code", &id, &at.to_string()]) & 0xffff);
+        let seed = seed_from(&["room", &id, &at.to_string()]);
+        let mut members = vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 }];
+        if simulated {
+            let bots: Vec<User> = st.users.values().filter(|b| b.simulated).take(2).cloned().collect();
+            for b in bots {
+                members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0 });
+            }
+        }
+        let room = Room {
+            id: id.clone(),
+            code,
+            name,
+            host_id: u.id.clone(),
+            host_name: u.display_name.clone(),
+            puzzle_id,
+            seed,
+            status: "waiting".into(),
+            members,
+            created_at: at,
+            started_at: 0,
+            simulated,
+        };
+        st.rooms.insert(id.clone(), room.clone());
+        let rv = room_view(st, &room);
+        Ok(json!({"room": rv}))
+    })?;
+    state.broadcast(json!({"type": "rooms"}));
+    Ok(Json(out))
+}
+
+pub async fn room_join(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        if room.status == "finished" {
+            return Err(ApiError::conflict("Room ini sudah selesai. Buat room baru untuk balapan lagi."));
+        }
+        refresh_room(room, at);
+        if !room.members.iter().any(|m| m.user_id == u.id) {
+            room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 });
+        }
+        let rc = room.clone();
+        let rv = room_view(st, &rc);
+        Ok(json!({"room": rv}))
+    })?;
+    state.broadcast(json!({"type": "rooms"}));
+    Ok(Json(out))
+}
+
+pub async fn room_leave(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let mut remove = false;
+        if let Some(room) = st.rooms.get_mut(&id) {
+            room.members.retain(|m| m.user_id != u.id);
+            if room.members.is_empty() {
+                remove = true;
+            } else if room.host_id == u.id {
+                let first = room.members[0].clone();
+                room.host_id = first.user_id;
+                room.host_name = first.name;
+            }
+        }
+        if remove {
+            st.rooms.remove(&id);
+        }
+        Ok(json!({"ok": true}))
+    })?;
+    state.broadcast(json!({"type": "rooms"}));
+    Ok(Json(out))
+}
+
+pub async fn room_ready(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let ready = body.get("ready").and_then(|v| v.as_bool()).unwrap_or(true);
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        if let Some(m) = room.members.iter_mut().find(|m| m.user_id == u.id) {
+            m.ready = ready;
+        }
+        let rc = room.clone();
+        let rv = room_view(st, &rc);
+        Ok(json!({"room": rv}))
+    })?;
+    state.broadcast(json!({"type": "rooms"}));
+    Ok(Json(out))
+}
+
+pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        if room.host_id != u.id {
+            return Err(ApiError::forbidden("Hanya host yang dapat memulai balapan."));
+        }
+        if room.status != "waiting" {
+            return Err(ApiError::conflict("Balapan sudah dimulai atau selesai."));
+        }
+        room.status = "racing".into();
+        room.started_at = at;
+        let base = 16_000 + (room.seed % 22_000);
+        for (i, m) in room.members.iter_mut().enumerate() {
+            m.progress = 0;
+            m.finished = false;
+            m.time_ms = 0;
+            m.moves = 0;
+            if m.simulated {
+                m.target_ms = base + i as u64 * 5_000 + (room.seed.wrapping_mul(i as u64 + 7) % 9_000);
+            }
+        }
+        let rc = room.clone();
+        let rv = room_view(st, &rc);
+        Ok(json!({"room": rv}))
+    })?;
+    state.broadcast(json!({"type": "rooms"}));
+    Ok(Json(out))
+}
+
+pub async fn room_progress(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let progress = u_val(&body, "progress").unwrap_or(0).min(100) as u32;
+    let moves = u_val(&body, "moves").unwrap_or(0) as u32;
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        if let Some(m) = room.members.iter_mut().find(|m| m.user_id == u.id) {
+            if !m.finished {
+                m.progress = progress;
+                m.moves = moves;
+            }
+        }
+        refresh_room(room, at);
+        let rc = room.clone();
+        let rv = room_view(st, &rc);
+        Ok(json!({"room": rv}))
+    })?;
+    state.broadcast(json!({"type": "rooms"}));
+    Ok(Json(out))
+}
+
+pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let moves = u_val(&body, "moves").unwrap_or(0) as u32;
+    let time_ms = u_val(&body, "time_ms").unwrap_or(0).max(1);
+    let at = now();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        if let Some(m) = room.members.iter_mut().find(|m| m.user_id == u.id) {
+            m.finished = true;
+            m.progress = 100;
+            m.time_ms = time_ms;
+            m.moves = moves;
+        }
+        refresh_room(room, at);
+        let rc = room.clone();
+        let rv = room_view(st, &rc);
+        Ok(json!({"room": rv}))
+    })?;
+    state.broadcast(json!({"type": "rooms"}));
+    Ok(Json(out))
+}

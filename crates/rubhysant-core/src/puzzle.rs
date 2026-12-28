@@ -253,6 +253,7 @@ impl Puzzle {
 
     pub fn is_uniform_cube(&self) -> bool {
         matches!(self.kind, PuzzleKind::Hypercube { .. })
+            && self.dims.len() == 3
             && self.dims.iter().all(|&d| d == self.dims[0])
     }
 

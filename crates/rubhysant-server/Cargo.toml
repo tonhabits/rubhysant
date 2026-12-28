@@ -3,6 +3,18 @@ name = "rubhysant-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Universe server for RUBHYSANT: HTTP + WebSocket API, persistence and embedded web client"
 
 [dependencies]
 rubhysant-core = { path = "../rubhysant-core" }
+axum = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+futures-util = { workspace = true }
+include_dir = { workspace = true }
+argon2 = { workspace = true }
+time = { workspace = true }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

@@ -1,0 +1,411 @@
+//! Persistent data model of the RUBHYSANT universe server.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Equipped {
+    #[serde(default)]
+    pub skin: Option<String>,
+    #[serde(default)]
+    pub skyline: Option<String>,
+    #[serde(default)]
+    pub soundscape: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct UserStats {
+    #[serde(default)]
+    pub solves: u32,
+    #[serde(default)]
+    pub total_moves: u64,
+    #[serde(default)]
+    pub total_time_ms: u64,
+    #[serde(default)]
+    pub best: HashMap<String, u64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct TrialProgress {
+    pub stars: u8,
+    pub best_time_ms: u64,
+    pub best_moves: u32,
+    pub cleared_at: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct EventProgress {
+    #[serde(default)]
+    pub completed: Vec<String>,
+    #[serde(default)]
+    pub total_time_ms: u64,
+    #[serde(default)]
+    pub joined_at: i64,
+    #[serde(default)]
+    pub bonus_claimed: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct DailyAttempt {
+    pub best_time_ms: u64,
+    pub best_moves: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Notification {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub body: String,
+    pub created_at: i64,
+    #[serde(default)]
+    pub read: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct User {
+    pub id: String,
+    pub username: String,
+    pub display_name: String,
+    #[serde(default)]
+    pub is_guest: bool,
+    #[serde(default)]
+    pub simulated: bool,
+    #[serde(default)]
+    pub password_hash: String,
+    #[serde(default)]
+    pub salt: String,
+    #[serde(default)]
+    pub bio: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub xp: u64,
+    #[serde(default)]
+    pub season_xp: u64,
+    #[serde(default)]
+    pub credits: u64,
+    #[serde(default)]
+    pub created_at: i64,
+    #[serde(default)]
+    pub last_seen: i64,
+    #[serde(default)]
+    pub inventory: Vec<String>,
+    #[serde(default)]
+    pub equipped: Equipped,
+    #[serde(default)]
+    pub progress: HashMap<String, TrialProgress>,
+    #[serde(default)]
+    pub achievements: Vec<String>,
+    #[serde(default)]
+    pub stats: UserStats,
+    #[serde(default)]
+    pub season_claimed: Vec<u32>,
+    #[serde(default)]
+    pub event_progress: HashMap<String, EventProgress>,
+    #[serde(default)]
+    pub daily: HashMap<String, DailyAttempt>,
+    #[serde(default)]
+    pub notifications: Vec<Notification>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Run {
+    pub id: String,
+    pub user_id: String,
+    pub user_name: String,
+    pub puzzle_id: String,
+    pub mode: String,
+    #[serde(default)]
+    pub ref_id: Option<String>,
+    #[serde(default)]
+    pub challenge_id: Option<String>,
+    pub time_ms: u64,
+    pub moves: u32,
+    #[serde(default)]
+    pub assisted: bool,
+    #[serde(default)]
+    pub simulated: bool,
+    #[serde(default)]
+    pub scramble: Vec<String>,
+    #[serde(default)]
+    pub solution: Vec<String>,
+    pub created_at: i64,
+    #[serde(default)]
+    pub stars: u8,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct MarketItem {
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub description: String,
+    pub creator_id: String,
+    pub creator_name: String,
+    pub price: u64,
+    #[serde(default)]
+    pub rating_sum: u64,
+    #[serde(default)]
+    pub rating_count: u64,
+    #[serde(default)]
+    pub ratings: HashMap<String, u8>,
+    #[serde(default)]
+    pub downloads: u64,
+    pub payload: serde_json::Value,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    pub created_at: i64,
+    #[serde(default)]
+    pub official: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Comment {
+    pub id: String,
+    pub author_id: String,
+    pub author_name: String,
+    pub body: String,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Post {
+    pub id: String,
+    pub channel: String,
+    pub author_id: String,
+    pub author_name: String,
+    pub author_title: String,
+    pub title: String,
+    pub body: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub likes: Vec<String>,
+    pub created_at: i64,
+    #[serde(default)]
+    pub comments: Vec<Comment>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Crew {
+    pub id: String,
+    pub name: String,
+    pub motto: String,
+    pub leader_id: String,
+    pub leader_name: String,
+    #[serde(default)]
+    pub members: Vec<String>,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct EventChallenge {
+    pub id: String,
+    pub title: String,
+    pub title_en: String,
+    pub puzzle_id: String,
+    pub seed: u64,
+    pub par_moves: u32,
+    pub par_time_ms: u64,
+    pub reward_credits: u64,
+    pub reward_xp: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Event {
+    pub id: String,
+    pub title: String,
+    pub title_en: String,
+    pub description: String,
+    pub description_en: String,
+    pub kind: String,
+    pub starts_at: i64,
+    pub ends_at: i64,
+    pub accent: String,
+    #[serde(default)]
+    pub challenges: Vec<EventChallenge>,
+    #[serde(default)]
+    pub reward_credits: u64,
+    #[serde(default)]
+    pub reward_xp: u64,
+    #[serde(default)]
+    pub official: bool,
+    #[serde(default)]
+    pub created_by: Option<String>,
+    #[serde(default)]
+    pub participants: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct SeasonTier {
+    pub tier: u32,
+    pub xp_required: u64,
+    pub reward_kind: String,
+    pub reward_value: String,
+    pub reward_label: String,
+    pub credits: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Season {
+    pub id: String,
+    pub number: u32,
+    pub title: String,
+    pub title_en: String,
+    pub lore: String,
+    pub lore_en: String,
+    pub starts_at: i64,
+    pub ends_at: i64,
+    #[serde(default)]
+    pub tiers: Vec<SeasonTier>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Expedition {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub author_id: String,
+    pub author_name: String,
+    pub puzzle_id: String,
+    pub seed: u64,
+    pub scramble_len: u32,
+    pub par_moves: u32,
+    pub par_time_ms: u64,
+    #[serde(default)]
+    pub skin: Option<String>,
+    pub created_at: i64,
+    #[serde(default)]
+    pub plays: u64,
+    #[serde(default)]
+    pub completions: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Blueprint {
+    pub id: String,
+    pub owner_id: String,
+    pub name: String,
+    pub puzzle_id: String,
+    pub seed: u64,
+    pub scramble_len: u32,
+    pub par_moves: u32,
+    pub par_time_ms: u64,
+    #[serde(default)]
+    pub notes: String,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Session {
+    pub id: String,
+    pub user_id: String,
+    pub puzzle_id: String,
+    pub mode: String,
+    #[serde(default)]
+    pub ref_id: Option<String>,
+    #[serde(default)]
+    pub challenge_id: Option<String>,
+    pub seed: u64,
+    pub scramble: Vec<String>,
+    pub started_at: i64,
+    pub created_at: i64,
+    #[serde(default)]
+    pub completed: bool,
+    #[serde(default)]
+    pub trial_id: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct RoomMember {
+    pub user_id: String,
+    pub name: String,
+    #[serde(default)]
+    pub ready: bool,
+    #[serde(default)]
+    pub progress: u32,
+    #[serde(default)]
+    pub finished: bool,
+    #[serde(default)]
+    pub time_ms: u64,
+    #[serde(default)]
+    pub moves: u32,
+    #[serde(default)]
+    pub simulated: bool,
+    #[serde(default)]
+    pub target_ms: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Room {
+    pub id: String,
+    pub code: String,
+    pub name: String,
+    pub host_id: String,
+    pub host_name: String,
+    pub puzzle_id: String,
+    pub seed: u64,
+    pub status: String,
+    #[serde(default)]
+    pub members: Vec<RoomMember>,
+    pub created_at: i64,
+    #[serde(default)]
+    pub started_at: i64,
+    #[serde(default)]
+    pub simulated: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ChatMessage {
+    pub id: String,
+    pub user_id: String,
+    pub name: String,
+    pub title: String,
+    pub body: String,
+    pub at: i64,
+    #[serde(default)]
+    pub simulated: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct UniverseState {
+    pub users: HashMap<String, User>,
+    pub usernames: HashMap<String, String>,
+    pub tokens: HashMap<String, String>,
+    #[serde(default)]
+    pub runs: Vec<Run>,
+    #[serde(default)]
+    pub sessions: HashMap<String, Session>,
+    #[serde(default)]
+    pub market: Vec<MarketItem>,
+    #[serde(default)]
+    pub posts: Vec<Post>,
+    #[serde(default)]
+    pub crews: Vec<Crew>,
+    #[serde(default)]
+    pub events: Vec<Event>,
+    #[serde(default)]
+    pub season: Season,
+    #[serde(default)]
+    pub expeditions: Vec<Expedition>,
+    #[serde(default)]
+    pub blueprints: Vec<Blueprint>,
+    #[serde(default)]
+    pub rooms: HashMap<String, Room>,
+    #[serde(default)]
+    pub chat: Vec<ChatMessage>,
+    #[serde(default)]
+    pub online: HashMap<String, i64>,
+    #[serde(default)]
+    pub counter: u64,
+    #[serde(default)]
+    pub created_at: i64,
+}
+
+impl UniverseState {
+    pub fn next_id(&mut self, prefix: &str) -> String {
+        self.counter += 1;
+        format!("{}_{:06x}", prefix, self.counter)
+    }
+}

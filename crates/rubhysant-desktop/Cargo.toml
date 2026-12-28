@@ -3,5 +3,8 @@ name = "rubhysant-desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Cross-platform desktop shell for RUBHYSANT (tao + wry WebView)"
 
 [dependencies]
+tao = { workspace = true }
+wry = { workspace = true }

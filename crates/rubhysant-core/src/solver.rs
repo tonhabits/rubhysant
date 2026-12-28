@@ -7,7 +7,7 @@
 //! why higher-dimensional solving is a research frontier.
 
 use crate::notation::{canonical_token, parse_token};
-use crate::puzzle::{apply_perm, is_solved, Move, MosaicTopology, Puzzle, PuzzleKind};
+use crate::puzzle::{is_solved, Move, MosaicTopology, Puzzle, PuzzleKind};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 use wasm_rubiks_solver::{CubeState, DominoSolver};

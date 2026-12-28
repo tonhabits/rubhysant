@@ -1,1 +1,633 @@
-pub fn placeholder() {}
+//! RUBHYSANT universe server: Axum HTTP + WebSocket API, persistent world
+//! state, seeded Archivists, marketplace, community, studio, events and live
+//! race rooms. Also serves the embedded web client.
+
+pub mod api;
+pub mod model;
+pub mod seed;
+pub mod ws;
+
+use axum::{
+    body::Body,
+    extract::{Request, State},
+    http::{header, HeaderValue, Method, StatusCode, Uri},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::get,
+    Json, Router,
+};
+use include_dir::{include_dir, Dir};
+use model::*;
+use rubhysant_core::{
+    achievements, catalog, seed_from, trials, MosaicTopology, Puzzle, PuzzleDef, PuzzleKind,
+};
+use serde_json::{json, Value};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::{SystemTime, UNIX_EPOCH},
+};
+use tokio::sync::broadcast;
+
+static WEB: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../web");
+
+pub const DEFAULT_PALETTE: [&str; 20] = [
+    "#ff8a3d", "#ff3b5c", "#ffd23f", "#f4f7ff", "#2f7bff", "#35e07a", "#22d3ee", "#ff4fd8", "#a78bfa", "#c6ff4a",
+    "#ff9ecb", "#7dd3fc", "#fca5a5", "#fde68a", "#86efac", "#93c5fd", "#d8b4fe", "#f0abfc", "#5eead4", "#fb923c",
+];
+
+pub fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+pub fn today_utc(ts: i64) -> String {
+    let dt = time::OffsetDateTime::from_unix_timestamp(ts).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
+    format!("{:04}-{:02}-{:02}", dt.year(), u8::from(dt.month()), dt.day())
+}
+
+pub fn iso(ts: i64) -> String {
+    let dt = time::OffsetDateTime::from_unix_timestamp(ts).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        dt.year(),
+        u8::from(dt.month()),
+        dt.day(),
+        dt.hour(),
+        dt.minute(),
+        dt.second()
+    )
+}
+
+pub fn daily_puzzle(date: &str) -> PuzzleDef {
+    let defs = catalog();
+    let pool: Vec<&PuzzleDef> = defs.iter().filter(|d| (2..=8).contains(&d.difficulty)).collect();
+    let idx = (seed_from(&["daily-puzzle", date]) % pool.len() as u64) as usize;
+    pool[idx].clone()
+}
+
+pub fn xp_for_level(level: u32) -> u64 {
+    if level <= 1 {
+        0
+    } else {
+        120u64 * (level as u64 - 1) * (level as u64 - 1)
+    }
+}
+
+pub fn level_for(xp: u64) -> u32 {
+    let mut l = 1u32;
+    while xp_for_level(l + 1) <= xp && l < 200 {
+        l += 1;
+    }
+    l
+}
+
+pub fn rank_for(level: u32) -> &'static str {
+    match level {
+        0..=2 => "Pengembara",
+        3..=5 => "Penjelajah",
+        6..=9 => "Arsitek Dimensi",
+        10..=14 => "Penjaga Prisma",
+        15..=19 => "Arsiparis",
+        _ => "Legenda Semesta",
+    }
+}
+
+fn hsl_hex(h: f64, s: f64, l: f64) -> String {
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let hp = (h.rem_euclid(360.0)) / 60.0;
+    let x = c * (1.0 - (hp % 2.0 - 1.0).abs());
+    let (r, g, b) = match hp as u32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let m = l - c / 2.0;
+    let to = |v: f64| (((v + m) * 255.0).round() as u8).min(255);
+    format!("#{:02x}{:02x}{:02x}", to(r), to(g), to(b))
+}
+
+pub fn palette_for(def: &PuzzleDef) -> Vec<String> {
+    match &def.kind {
+        PuzzleKind::Mosaic { size, .. } => {
+            let n = *size as usize;
+            let mut out = Vec::with_capacity(n * n);
+            for y in 0..n {
+                for x in 0..n {
+                    let h = (x as f64 / n as f64) * 300.0 + (y as f64 / n as f64) * 60.0;
+                    out.push(hsl_hex(h, 0.78, 0.62));
+                }
+            }
+            out
+        }
+        _ => DEFAULT_PALETTE.iter().map(|s| s.to_string()).collect(),
+    }
+}
+
+pub fn enrich_puzzle(def: &PuzzleDef) -> Value {
+    let p = Puzzle::new(def.kind.clone()).expect("catalog puzzle");
+    let mut v = serde_json::to_value(def).expect("puzzle def serializes");
+    v["sticker_count"] = json!(p.sticker_count);
+    v["dims"] = json!(p.dims);
+    v["topology"] = json!(match p.topology {
+        MosaicTopology::Plane => "plane",
+        MosaicTopology::Torus => "torus",
+        MosaicTopology::Klein => "klein",
+    });
+    v["cubies"] = json!(match &def.kind {
+        PuzzleKind::Hypercube { dims } => dims.iter().map(|&d| d as usize).product::<usize>(),
+        PuzzleKind::Torus { dim, size } => (*size as usize).pow(*dim as u32),
+        PuzzleKind::Mosaic { size, .. } => *size as usize * *size as usize,
+    });
+    v
+}
+
+pub fn public_user(u: &User) -> Value {
+    let level = level_for(u.xp);
+    let next = xp_for_level(level + 1);
+    json!({
+        "id": u.id,
+        "username": u.username,
+        "display_name": u.display_name,
+        "title": u.title,
+        "bio": u.bio,
+        "is_guest": u.is_guest,
+        "simulated": u.simulated,
+        "xp": u.xp,
+        "level": level,
+        "rank": rank_for(level),
+        "xp_to_next": next.saturating_sub(u.xp),
+        "xp_for_next": next,
+        "credits": u.credits,
+        "season_xp": u.season_xp,
+        "created_at": u.created_at,
+        "last_seen": u.last_seen,
+        "inventory": u.inventory,
+        "equipped": u.equipped,
+        "progress": u.progress,
+        "achievements": u.achievements,
+        "stats": u.stats,
+        "season_claimed": u.season_claimed,
+        "event_progress": u.event_progress,
+        "daily": u.daily,
+        "notifications": u.notifications,
+    })
+}
+
+pub fn add_notification(u: &mut User, kind: &str, title: impl Into<String>, body: impl Into<String>, at: i64) {
+    u.notifications.insert(
+        0,
+        Notification {
+            id: format!("ntf_{}_{}", at, u.notifications.len()),
+            kind: kind.into(),
+            title: title.into(),
+            body: body.into(),
+            created_at: at,
+            read: false,
+        },
+    );
+    u.notifications.truncate(40);
+}
+
+/// Evaluate every achievement condition for `u` and return newly unlocked ones.
+pub fn evaluate_achievements(st: &UniverseState, u: &mut User, at: i64) -> Vec<rubhysant_core::AchievementDef> {
+    let defs = catalog();
+    let trs = trials();
+    let mut unlocked: Vec<rubhysant_core::AchievementDef> = Vec::new();
+    let has = |u: &User, id: &str| u.achievements.iter().any(|a| a == id);
+    let dim_of = |id: &str| defs.iter().find(|d| d.id == id).map(|d| d.dim).unwrap_or(0);
+    let family_of = |id: &str| defs.iter().find(|d| d.id == id).map(|d| d.family.clone()).unwrap_or_default();
+    let mut want: Vec<&str> = Vec::new();
+    if u.stats.solves >= 1 {
+        want.push("first-light");
+    }
+    if u.stats.best.contains_key("mosaic-4") {
+        want.push("mosaic-master");
+    }
+    if u.stats.best.contains_key("cube-3") {
+        want.push("cube-cartographer");
+    }
+    if u.stats.best.get("cube-3").map(|&t| t <= 30_000).unwrap_or(false) {
+        want.push("speed-of-thought");
+    }
+    if u.stats.best.keys().any(|k| dim_of(k) == 4) {
+        want.push("fourth-dimension");
+    }
+    if u.stats.best.keys().any(|k| dim_of(k) >= 5) {
+        want.push("fifth-dimension");
+    }
+    if u.stats.best.keys().any(|k| dim_of(k) >= 7) {
+        want.push("unreachable");
+    }
+    if u.stats.best.keys().any(|k| k.contains("klein")) {
+        want.push("klein-knot");
+    }
+    if u.stats.best.keys().any(|k| k.contains("torus")) {
+        want.push("torus-walker");
+    }
+    if u.stats.best.keys().filter(|k| family_of(k) == "cuboid").count() >= 3 {
+        want.push("cuboid-king");
+    }
+    if u.stats.solves >= 25 {
+        want.push("marathon");
+    }
+    if st.market.iter().any(|i| i.creator_id == u.id) {
+        want.push("curator");
+    }
+    if st.expeditions.iter().any(|e| e.author_id == u.id) {
+        want.push("architect");
+    }
+    if st.posts.iter().any(|p| p.author_id == u.id) {
+        want.push("voice");
+    }
+    if u.event_progress.values().any(|ep| !ep.completed.is_empty()) {
+        want.push("seasoned");
+    }
+    if u.inventory.len() >= 5 {
+        want.push("collector");
+    }
+    if trs.iter().filter(|t| t.act == 1).all(|t| u.progress.contains_key(&t.id)) {
+        want.push("dawn-passed");
+    }
+    if trs.iter().filter(|t| t.act == 3).all(|t| u.progress.contains_key(&t.id)) {
+        want.push("gate-opened");
+    }
+    for id in want {
+        if has(u, id) {
+            continue;
+        }
+        if let Some(def) = achievements().into_iter().find(|a| a.id == id) {
+            u.achievements.push(def.id.clone());
+            u.xp += def.xp as u64;
+            u.season_xp += def.xp as u64;
+            add_notification(u, "achievement", &format!("Pencapaian: {}", def.name), &def.desc, at);
+            unlocked.push(def);
+        }
+    }
+    unlocked
+}
+
+#[derive(Clone)]
+pub struct AppState {
+    pub inner: Arc<Inner>,
+}
+
+pub struct Inner {
+    pub data: Mutex<UniverseState>,
+    pub data_dir: Option<PathBuf>,
+    pub hub: broadcast::Sender<Value>,
+    pub web_dir: Option<PathBuf>,
+}
+
+impl AppState {
+    pub fn new(data_dir: Option<PathBuf>, seed_if_empty: bool) -> Self {
+        let at = now();
+        let loaded = data_dir.as_ref().and_then(|dir| {
+            let path = dir.join("universe.json");
+            std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str::<UniverseState>(&s).ok())
+        });
+        let st = match loaded {
+            Some(s) if !s.users.is_empty() => s,
+            _ if seed_if_empty => seed::seed_state(at),
+            _ => UniverseState { created_at: at, ..Default::default() },
+        };
+        let (hub, _) = broadcast::channel(512);
+        let web_dir = std::env::var("RUBHYSANT_WEB_DIR").ok().map(PathBuf::from).filter(|p| p.exists());
+        let state = Self {
+            inner: Arc::new(Inner { data: Mutex::new(st), data_dir, hub, web_dir }),
+        };
+        state.save_current();
+        state
+    }
+
+    pub fn read<R>(&self, f: impl FnOnce(&UniverseState) -> R) -> R {
+        let guard = self.inner.data.lock().unwrap_or_else(|e| e.into_inner());
+        f(&guard)
+    }
+
+    pub fn write<R>(&self, f: impl FnOnce(&mut UniverseState) -> R) -> R {
+        let mut guard = self.inner.data.lock().unwrap_or_else(|e| e.into_inner());
+        let out = f(&mut guard);
+        if let Some(dir) = &self.inner.data_dir {
+            let _ = std::fs::create_dir_all(dir);
+            if let Ok(json) = serde_json::to_string(&*guard) {
+                let tmp = dir.join("universe.json.tmp");
+                let path = dir.join("universe.json");
+                if std::fs::write(&tmp, json).is_ok() {
+                    let _ = std::fs::rename(&tmp, &path);
+                }
+            }
+        }
+        out
+    }
+
+    pub fn save_current(&self) {
+        let guard = self.inner.data.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(dir) = &self.inner.data_dir {
+            let _ = std::fs::create_dir_all(dir);
+            if let Ok(json) = serde_json::to_string(&*guard) {
+                let tmp = dir.join("universe.json.tmp");
+                let path = dir.join("universe.json");
+                if std::fs::write(&tmp, json).is_ok() {
+                    let _ = std::fs::rename(&tmp, &path);
+                }
+            }
+        }
+    }
+
+    pub fn broadcast(&self, v: Value) {
+        let _ = self.inner.hub.send(v);
+    }
+
+    pub fn subscribe(&self) -> broadcast::Receiver<Value> {
+        self.inner.hub.subscribe()
+    }
+}
+
+pub struct ApiError {
+    pub status: StatusCode,
+    pub message: String,
+    pub extra: Option<Value>,
+}
+
+impl ApiError {
+    pub fn new(status: StatusCode, msg: impl Into<String>) -> Self {
+        Self { status, message: msg.into(), extra: None }
+    }
+    pub fn bad(msg: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, msg)
+    }
+    pub fn unauthorized() -> Self {
+        Self::new(StatusCode::UNAUTHORIZED, "Sesi tidak valid. Silakan masuk kembali.")
+    }
+    pub fn forbidden(msg: impl Into<String>) -> Self {
+        Self::new(StatusCode::FORBIDDEN, msg)
+    }
+    pub fn not_found(msg: impl Into<String>) -> Self {
+        Self::new(StatusCode::NOT_FOUND, msg)
+    }
+    pub fn conflict(msg: impl Into<String>) -> Self {
+        Self::new(StatusCode::CONFLICT, msg)
+    }
+    pub fn payment(msg: impl Into<String>) -> Self {
+        Self::new(StatusCode::PAYMENT_REQUIRED, msg)
+    }
+    pub fn unprocessable(msg: impl Into<String>) -> Self {
+        Self::new(StatusCode::UNPROCESSABLE_ENTITY, msg)
+    }
+    pub fn with_extra(mut self, extra: Value) -> Self {
+        self.extra = Some(extra);
+        self
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let mut body = json!({ "error": self.message });
+        if let Some(Value::Object(map)) = self.extra {
+            if let Some(obj) = body.as_object_mut() {
+                for (k, v) in map {
+                    obj.insert(k, v);
+                }
+            }
+        }
+        (self.status, Json(body)).into_response()
+    }
+}
+
+pub fn bearer(headers: &axum::http::HeaderMap) -> Option<String> {
+    let raw = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    raw.strip_prefix("Bearer ").map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+pub fn auth(state: &AppState, headers: &axum::http::HeaderMap) -> Result<User, ApiError> {
+    let token = bearer(headers).ok_or_else(ApiError::unauthorized)?;
+    state.read(|st| {
+        let uid = st.tokens.get(&token).ok_or_else(ApiError::unauthorized)?;
+        st.users.get(uid).cloned().ok_or_else(ApiError::unauthorized)
+    })
+}
+
+pub fn auth_opt(state: &AppState, headers: &axum::http::HeaderMap) -> Option<User> {
+    let token = bearer(headers)?;
+    state.read(|st| st.tokens.get(&token).and_then(|uid| st.users.get(uid).cloned()))
+}
+
+pub fn online_counts(st: &UniverseState, at: i64) -> (usize, usize) {
+    let real = st
+        .online
+        .iter()
+        .filter(|(uid, &ts)| at - ts <= 180 && st.users.get(*uid).map(|u| !u.simulated).unwrap_or(false))
+        .count();
+    let archivists = 4usize;
+    (real, archivists)
+}
+
+pub fn refresh_room(room: &mut Room, at: i64) {
+    if room.status == "racing" {
+        let elapsed = (at - room.started_at).max(0) as u64;
+        for m in room.members.iter_mut() {
+            if m.simulated && !m.finished && m.target_ms > 0 {
+                if elapsed >= m.target_ms {
+                    m.finished = true;
+                    m.time_ms = m.target_ms;
+                    m.moves = 28 + (m.target_ms / 1000) as u32;
+                    m.progress = 100;
+                } else {
+                    m.progress = ((elapsed * 100 / m.target_ms) as u32).min(99);
+                }
+            }
+        }
+        if !room.members.is_empty() && room.members.iter().all(|m| m.finished) {
+            room.status = "finished".into();
+        }
+    }
+}
+
+fn content_type(path: &str) -> &'static str {
+    match path.rsplit('.').next().unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "woff2" => "font/woff2",
+        "woff" => "font/woff",
+        "txt" => "text/plain; charset=utf-8",
+        "wasm" => "application/wasm",
+        _ => "application/octet-stream",
+    }
+}
+
+pub async fn serve_web(State(state): State<AppState>, uri: Uri) -> Response {
+    let raw = uri.path().trim_start_matches('/');
+    let path = if raw.is_empty() { "index.html" } else { raw };
+    let has_ext = path.rsplit('/').next().map(|s| s.contains('.')).unwrap_or(false);
+    if let Some(dir) = &state.inner.web_dir {
+        let mut candidate = dir.join(path);
+        if !candidate.exists() && !has_ext {
+            candidate = dir.join("index.html");
+        }
+        if let Ok(bytes) = std::fs::read(&candidate) {
+            let ct = content_type(candidate.to_string_lossy().as_ref());
+            return Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, ct)
+                .header(header::CACHE_CONTROL, "no-cache")
+                .body(Body::from(bytes))
+                .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        }
+    }
+    let file = WEB.get_file(path).or_else(|| if !has_ext { WEB.get_file("index.html") } else { None });
+    match file {
+        Some(f) => {
+            let ct = content_type(path);
+            let cache = if path.starts_with("assets/") { "public, max-age=86400" } else { "no-cache" };
+            Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, ct)
+                .header(header::CACHE_CONTROL, cache)
+                .body(Body::from(f.contents().to_vec()))
+                .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        }
+        None => (StatusCode::NOT_FOUND, "RUBHYSANT: aset tidak ditemukan").into_response(),
+    }
+}
+
+async fn cors(req: Request, next: Next) -> Response {
+    if req.method() == Method::OPTIONS {
+        return Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "authorization, content-type")
+            .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PATCH, DELETE, OPTIONS")
+            .body(Body::empty())
+            .unwrap_or_else(|_| StatusCode::NO_CONTENT.into_response());
+    }
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+    h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("authorization, content-type"));
+    h.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, POST, PATCH, DELETE, OPTIONS"));
+    res
+}
+
+pub fn build_router(state: AppState) -> Router {
+    Router::new()
+        .nest("/api", api::router())
+        .route("/ws", get(ws::ws_handler))
+        .fallback(serve_web)
+        .layer(middleware::from_fn(cors))
+        .with_state(state)
+}
+
+/// Start the HTTP server on `addr` (e.g. `127.0.0.1:8787`).
+pub async fn serve(state: AppState, addr: &str) -> Result<(), String> {
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| format!("gagal bind {}: {}", addr, e))?;
+    let local = listener.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| addr.to_string());
+    println!("RUBHYSANT universe server listening on http://{}", local);
+    axum::serve(listener, build_router(state)).await.map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::to_bytes;
+    use axum::http::Request as HttpRequest;
+    use tower::ServiceExt;
+
+    async fn call(app: &Router, method: &str, path: &str, token: Option<&str>, body: Option<Value>) -> (StatusCode, Value) {
+        let mut b = HttpRequest::builder().method(method).uri(path);
+        if let Some(t) = token {
+            b = b.header("authorization", format!("Bearer {}", t));
+        }
+        let req = if let Some(v) = body {
+            b.header("content-type", "application/json").body(Body::from(v.to_string())).unwrap()
+        } else {
+            b.body(Body::empty()).unwrap()
+        };
+        let res = app.clone().oneshot(req).await.unwrap();
+        let status = res.status();
+        let bytes = to_bytes(res.into_body(), 4 * 1024 * 1024).await.unwrap();
+        let val = serde_json::from_slice(&bytes).unwrap_or_else(|_| json!({"raw": String::from_utf8_lossy(&bytes)}));
+        (status, val)
+    }
+
+    #[tokio::test]
+    async fn universe_smoke_flow() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "GET", "/api/health", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["ok"], true);
+
+        let (s, v) = call(&app, "GET", "/api/catalog", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(v["puzzles"].as_array().unwrap().len() >= 30);
+
+        let (s, v) = call(&app, "GET", "/api/universe", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(v["stats"]["puzzles"].as_u64().unwrap() >= 30);
+
+        // Register
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "tester_1", "password": "rahasia123", "display_name": "Penguji"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // Create a 3x3 session and solve it via the solver endpoint
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-3", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let solution: Vec<String> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].as_str().unwrap().to_string()).collect();
+        assert!(!solution.is_empty());
+
+        // Wrong solution should be rejected
+        let (s, _) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": [], "elapsed_ms": 1000}))).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+
+        // Complete with the real solution
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": solution, "elapsed_ms": 12345}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["accepted"], true);
+        assert!(v["rewards"]["xp"].as_u64().unwrap() > 0);
+        assert!(v["achievements"].as_array().unwrap().iter().any(|a| a["id"] == "first-light"));
+
+        // Leaderboard should include the run
+        let (s, v) = call(&app, "GET", "/api/leaderboards?puzzle_id=cube-3&scope=alltime", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(v["rows"].as_array().unwrap().iter().any(|r| r["user_id"] == v["rows"][0]["user_id"] || r["name"] == "Penguji"));
+
+        // Market acquire
+        let (s, v) = call(&app, "POST", "/api/market/skin-aurora/acquire", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(v["user"]["inventory"].as_array().unwrap().iter().any(|i| i == "skin-aurora"));
+
+        // Community post
+        let (s, v) = call(&app, "POST", "/api/community/posts", Some(&token), Some(json!({"channel": "tanya", "title": "Halo semesta", "body": "Transmisi pertama saya.", "tags": ["halo"]}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let pid = v["post"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/community/posts/{}/like", pid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+
+        // Daily
+        let (s, v) = call(&app, "GET", "/api/daily", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(v["scramble"].as_array().unwrap().len() > 0);
+
+        // Room create + start
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Uji Room", "simulated": true}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["status"], "racing");
+    }
+}

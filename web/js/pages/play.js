@@ -1,0 +1,700 @@
+// Play Lab — the N-dimensional twisty puzzle workbench.
+// Mirrors the Rust engine in the browser for instant feedback while the
+// universe server stays the authority: every completed run is replayed and
+// verified server-side before it is accepted.
+
+import { api } from '../api.js';
+import { app, puzzleById, trialForPuzzle, ownedItems } from '../store.js';
+import { t, L, getLang } from '../i18n.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, starsHtml } from '../ui.js';
+import { sound } from '../audio.js';
+import { NdimRenderer } from '../renderer.js';
+import { axisLetter } from '../engine.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const MODE_LABEL = {
+  free: 'play.free', trial: 'play.trial', daily: 'play.daily', event: 'play.event',
+  expedition: 'play.expedition', room: 'play.room', replay: 'play.replay',
+};
+
+export async function renderPlay(view, param, query) {
+  const replayId = query.replay || null;
+  const mode = replayId ? 'replay' : (query.mode || 'free');
+  let puzzleId = param || localStorage.getItem('rubhysant_last_puzzle') || 'cube-3';
+
+  let data;
+  let session = null;
+  let scramble = [];
+  let solution = [];
+  let run = null;
+  let body = null;
+
+  try {
+    if (replayId) {
+      data = await api.get(`/runs/${encodeURIComponent(replayId)}/replay`);
+      run = data.run;
+      scramble = data.scramble || [];
+      solution = data.solution || [];
+      puzzleId = data.puzzle.id;
+    } else {
+      body = { puzzle_id: puzzleId, mode };
+      if (mode === 'trial') body.trial_id = query.trial || trialForPuzzle(puzzleId)?.id;
+      if (mode === 'event') { body.event_id = query.event; body.challenge_id = query.challenge; }
+      if (mode === 'expedition') body.expedition_id = query.expedition;
+      if (mode === 'room') body.room_id = query.room;
+      data = await api.post('/sessions', body);
+      session = data.session;
+      scramble = session.scramble || [];
+      puzzleId = data.puzzle.id;
+    }
+  } catch (e) {
+    renderError(view, e, mode);
+    return () => {};
+  }
+
+  const puzzle = data.puzzle;
+  const palette = data.palette || [];
+  const generators = data.generators || [];
+  const trial = data.trial || null;
+  const event = data.event || null;
+  const expedition = data.expedition || null;
+  const room = data.room || null;
+  localStorage.setItem('rubhysant_last_puzzle', puzzle.id);
+
+  // ── DOM skeleton ──────────────────────────────────────────────────────
+  const pickList = h('div', { class: 'puzzle-pick' });
+  const infoBox = h('div', { class: 'play-info' });
+  const leftPanel = h('aside', { class: 'play-panel card' },
+    h('h4', {}, t('play.puzzles')),
+    pickList,
+    h('div', { class: 'divider' }),
+    infoBox,
+  );
+
+  const canvas = h('canvas', { 'aria-label': puzzle.name });
+  const modeChip = h('span', { class: 'chip cyan' }, t(MODE_LABEL[mode] || 'play.free'));
+  const puzzleChip = h('span', { class: 'chip' }, `${puzzle.dim}D · ${puzzle.size_label}`);
+  const timerEl = h('b', {}, '0.00s');
+  const movesEl = h('b', {}, '0');
+  const fpsEl = h('b', {}, '60');
+  const solvedBox = h('div', { class: 'hud-box' }, h('b', {}, '—'), h('small', {}, 'status'));
+  const statusBox = solvedBox;
+  const hudTop = h('div', { class: 'play-hud-top' },
+    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, trial ? h('span', { class: 'chip amber' }, `★ ${trial.par_moves} / ${fmtTime(trial.par_time_ms)}`) : null),
+    h('div', { class: 'hud-cluster' },
+      h('div', { class: 'hud-box' }, timerEl, h('small', {}, t('play.timer'))),
+      h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
+      h('div', { class: 'hud-box' }, fpsEl, h('small', {}, 'FPS')),
+      statusBox,
+    ),
+  );
+
+  const consoleInput = h('input', { type: 'text', placeholder: t('play.console'), autocomplete: 'off', spellcheck: 'false' });
+  const consoleBox = h('div', { class: 'move-console' }, h('span', {}, '›'), consoleInput);
+  const actionsBox = h('div', { class: 'play-actions' });
+  const hudBottom = h('div', { class: 'play-hud-bottom' }, consoleBox, actionsBox);
+  const burst = h('div', { class: 'solved-burst hidden' },
+    h('div', { class: 'sb-card' }, h('h3', {}, t('play.solved')), h('p', {}, '')));
+  const stage = h('section', { class: 'play-stage' }, canvas, hudTop, hudBottom, burst);
+
+  const moveGroupsEl = h('div', { class: 'move-groups' });
+  const moveGridEl = h('div', { class: 'move-grid' });
+  const lensListEl = h('div', { class: 'lens-list' });
+  const telemetryEl = h('div', { class: 'telemetry' });
+  const historyEl = h('div', { class: 'history' });
+  const skinRowEl = h('div', { class: 'skin-row' });
+  const autoBtn = h('button', { class: 'btn btn-sm btn-ghost', onClick: () => toggleAuto() }, t('play.auto'));
+
+  const rightPanel = h('aside', { class: 'play-panel card' },
+    h('h4', {}, t('play.moves')),
+    moveGroupsEl,
+    moveGridEl,
+    h('div', { class: 'divider' }),
+    h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h4', {}, t('play.lens')), autoBtn),
+    lensListEl,
+    h('div', { class: 'divider' }),
+    h('h4', {}, t('play.telemetry')),
+    telemetryEl,
+    h('div', { class: 'divider' }),
+    h('h4', {}, t('play.history')),
+    historyEl,
+    h('div', { class: 'divider' }),
+    h('h4', {}, t('play.skin')),
+    skinRowEl,
+  );
+
+  const layout = h('div', { class: 'play-layout fade-up' }, leftPanel, stage, rightPanel);
+  clear(view);
+  view.appendChild(layout);
+
+  // ── Renderer ──────────────────────────────────────────────────────────
+  const lensInputs = new Map();
+  let renderer;
+  try {
+    renderer = new NdimRenderer(canvas, {
+      autoRotate: app.prefs.autoRotate !== false,
+      onLens: (lens) => syncLens(lens),
+      onFrame: (f) => { fpsEl.textContent = String(f.fps); },
+    });
+  } catch (e) {
+    stage.appendChild(h('div', { class: 'empty', style: { position: 'absolute', inset: '20px', zIndex: '5' } },
+      h('b', {}, 'WebGL2 tidak tersedia'), 'Peramban ini tidak dapat menjalankan renderer dimensi. Coba peramban modern dengan WebGL2.'));
+    return () => {};
+  }
+  if (!renderer.ok) {
+    stage.appendChild(h('div', { class: 'empty', style: { position: 'absolute', inset: '20px', zIndex: '5' } },
+      h('b', {}, 'WebGL2 tidak tersedia'), 'Peramban ini tidak dapat menjalankan renderer dimensi. Coba peramban modern dengan WebGL2.'));
+    return () => {};
+  }
+  renderer.setPuzzle(puzzle, palette, app.activeSkinColors || null);
+  const engine = renderer.engine;
+
+  // ── State ─────────────────────────────────────────────────────────────
+  let state = engine.solvedState();
+  let history = [];
+  let startedAt = null;
+  let timerId = null;
+  let finished = false;
+  let assisted = false;
+  let sessionDone = false;
+  let roomTimer = null;
+  let disposed = false;
+
+  function movesOf(item) {
+    if (item && Array.isArray(item.moves) && item.moves.length) return item.moves;
+    return engine.parseToken(item.token);
+  }
+  function applyScramble(s) {
+    for (const sc of scramble) for (const mv of movesOf(sc)) s = engine.applyMove(s, mv);
+    return s;
+  }
+  function rebuildState() {
+    let s = applyScramble(engine.solvedState());
+    for (const item of history) for (const mv of engine.parseToken(item.token)) s = engine.applyMove(s, mv);
+    return s;
+  }
+  function elapsed() { return startedAt ? Math.max(0, Math.round(performance.now() - startedAt)) : 0; }
+  function startTimer() {
+    if (startedAt) return;
+    startedAt = performance.now();
+    timerId = setInterval(() => { if (!disposed) timerEl.textContent = fmtTime(elapsed()); }, 80);
+  }
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+  // ── Telemetry / history / status ──────────────────────────────────────
+  function updateTelemetry() {
+    const m = engine.metrics(state);
+    clear(telemetryEl);
+    const items = [
+      [fmtNum(m.stickers), 'Stiker'],
+      [fmtNum(m.in_place), 'Di tempat'],
+      [fmtNum(m.cycles), 'Siklus'],
+      [fmtNum(m.order), 'Orde'],
+      [m.parity > 0 ? 'genap' : 'ganjil', 'Paritas'],
+      [fmtNum(m.max_cycle), 'Siklus maks'],
+    ];
+    for (const [v, k] of items) telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, v), h('small', {}, k)));
+  }
+  function updateHistory() {
+    clear(historyEl);
+    const tail = history.slice(-40);
+    tail.forEach((it, i) => historyEl.appendChild(h('span', { class: i === tail.length - 1 ? 'last' : '' }, it.label || it.token)));
+    if (!tail.length) historyEl.appendChild(h('span', { class: 'muted' }, '—'));
+    historyEl.scrollTop = historyEl.scrollHeight;
+  }
+  function updateStatus() {
+    const solved = engine.isSolved(state);
+    statusBox.classList.toggle('solved', solved);
+    statusBox.firstChild.textContent = solved ? '✓' : '…';
+    statusBox.lastChild.textContent = solved ? t('play.solved') : 'status';
+  }
+  function refreshAll() {
+    updateTelemetry();
+    updateHistory();
+    updateStatus();
+    movesEl.textContent = String(history.length);
+  }
+
+  // ── Lens sliders ──────────────────────────────────────────────────────
+  function buildLens() {
+    clear(lensListEl);
+    lensInputs.clear();
+    const planes = renderer.lensPlanes();
+    if (!planes.length) {
+      lensListEl.appendChild(h('div', { class: 'small muted' }, 'Puzzle ini hidup di ruang 2D/3D — tidak ada lensa rotasi.'));
+      return;
+    }
+    for (const [i, j] of planes) {
+      const key = `${i},${j}`;
+      const out = h('output', {}, '0°');
+      const input = h('input', {
+        type: 'range', min: '-3.14', max: '3.14', step: '0.01', value: String(renderer.lens[key] || 0),
+        onInput: () => {
+          renderer.lens[key] = parseFloat(input.value);
+          out.textContent = `${Math.round((parseFloat(input.value) * 180) / Math.PI)}°`;
+        },
+      });
+      lensInputs.set(key, { input, out });
+      lensListEl.appendChild(h('div', { class: 'lens-row' }, h('label', {}, `${axisLetter(i)}${axisLetter(j)}`), input, out));
+    }
+    syncLens(renderer.lens);
+  }
+  function syncLens(lens) {
+    for (const [key, { input, out }] of lensInputs) {
+      const v = lens[key] || 0;
+      if (document.activeElement !== input) input.value = String(v);
+      out.textContent = `${Math.round((v * 180) / Math.PI)}°`;
+    }
+  }
+  function toggleAuto() {
+    renderer.autoRotate = !renderer.autoRotate;
+    app.prefs.autoRotate = renderer.autoRotate;
+    autoBtn.classList.toggle('btn-soft', renderer.autoRotate);
+    autoBtn.classList.toggle('btn-ghost', !renderer.autoRotate);
+  }
+  autoBtn.classList.toggle('btn-soft', renderer.autoRotate);
+  autoBtn.classList.toggle('btn-ghost', !renderer.autoRotate);
+
+  // ── Move palette ──────────────────────────────────────────────────────
+  const groupKey = (g) => {
+    if (puzzle.dim >= 4 && g.group.includes('(')) return g.group.slice(0, g.group.indexOf('('));
+    return g.group;
+  };
+  const groups = [];
+  const byGroup = new Map();
+  for (const g of generators) {
+    const k = groupKey(g);
+    if (!byGroup.has(k)) { byGroup.set(k, []); groups.push(k); }
+    byGroup.get(k).push(g);
+  }
+  let activeGroup = groups[0] || null;
+  function renderMoveGrid() {
+    clear(moveGridEl);
+    if (!activeGroup) { moveGridEl.appendChild(h('div', { class: 'small muted' }, 'Tidak ada generator.')); return; }
+    for (const g of byGroup.get(activeGroup) || []) {
+      moveGridEl.appendChild(h('button', {
+        class: 'move-btn', title: g.token,
+        onClick: () => { doToken(g.token, { label: g.label }); },
+      }, g.label));
+    }
+  }
+  function renderMoveGroups() {
+    clear(moveGroupsEl);
+    for (const k of groups) {
+      moveGroupsEl.appendChild(h('button', {
+        class: `move-group-btn ${k === activeGroup ? 'active' : ''}`,
+        onClick: () => { activeGroup = k; renderMoveGroups(); renderMoveGrid(); sound.click(); },
+      }, k));
+    }
+    renderMoveGrid();
+  }
+  renderMoveGroups();
+
+  // ── Skin row ──────────────────────────────────────────────────────────
+  function renderSkins() {
+    clear(skinRowEl);
+    const def = h('button', {
+      class: `skin-dot ${!app.activeSkinColors ? 'active' : ''}`, title: 'Palet bawaan',
+      style: { background: `linear-gradient(135deg, ${palette[0] || '#5ef2ff'}, ${palette[1] || '#ff4fd8'}, ${palette[2] || '#ffc857'})` },
+      onClick: () => { app.activeSkinColors = null; renderer.setSkin(null); renderSkins(); sound.click(); },
+    });
+    skinRowEl.appendChild(def);
+    for (const item of ownedItems('skin')) {
+      const colors = item.payload?.colors;
+      if (!Array.isArray(colors) || colors.length < 2) continue;
+      const active = app.activeSkinColors && app.activeSkinColors[0] === colors[0] && app.activeSkinColors.length === colors.length;
+      skinRowEl.appendChild(h('button', {
+        class: `skin-dot ${active ? 'active' : ''}`, title: item.name,
+        style: { background: `linear-gradient(135deg, ${colors[0]}, ${colors[1] || colors[0]}, ${colors[2] || colors[1] || colors[0]})` },
+        onClick: () => { app.activeSkinColors = colors; renderer.setSkin(colors); renderSkins(); sound.click(); },
+      }));
+    }
+  }
+  renderSkins();
+
+  // ── Puzzle picker ─────────────────────────────────────────────────────
+  function renderPicker() {
+    clear(pickList);
+    const puzzles = app.catalog?.puzzles || [];
+    const progress = app.user?.progress || {};
+    for (const p of puzzles) {
+      const trialP = trialForPuzzle(p.id);
+      const cleared = trialP && progress[trialP.id];
+      const active = p.id === puzzle.id;
+      pickList.appendChild(h('div', {
+        class: `puzzle-pick-item ${active ? 'active' : ''}`, style: { '--pc': p.accent },
+        onClick: () => { if (!active) app.go(`#/play/${p.id}`); },
+      },
+        h('span', { class: 'pp-dim' }, `${p.dim}D`),
+        h('span', {}, h('div', { class: 'pp-name' }, L(p, 'name')), h('div', { class: 'pp-sub' }, `${p.size_label} · ${p.family}`)),
+        h('span', { class: 'pp-stars' }, cleared ? '★'.repeat(cleared.stars) : ''),
+      ));
+    }
+  }
+  renderPicker();
+
+  // ── Info box ──────────────────────────────────────────────────────────
+  function renderInfo() {
+    clear(infoBox);
+    if (mode === 'replay' && run) {
+      infoBox.appendChild(h('h3', {}, 'Replay Run'));
+      infoBox.appendChild(h('p', {}, `${run.user_name} · ${fmtTime(run.time_ms)} · ${run.moves} ${t('common.moves')}`));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Mode'), h('span', {}, run.mode)));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Puzzle'), h('span', {}, L(puzzle, 'name'))));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Tanggal'), h('span', {}, new Date(run.created_at * 1000).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'id-ID'))));
+      return;
+    }
+    infoBox.appendChild(h('h3', {}, L(puzzle, 'name')));
+    infoBox.appendChild(h('p', {}, L(puzzle, 'blurb')));
+    if (trial) {
+      infoBox.appendChild(h('div', { class: 'divider' }));
+      infoBox.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'chip amber' }, `★ ${trial.par_moves} ${t('common.moves')}`), h('span', { class: 'chip' }, fmtTime(trial.par_time_ms))));
+      infoBox.appendChild(h('p', { style: { marginTop: '8px' } }, L(trial, 'brief')));
+      infoBox.appendChild(h('div', { class: 'small muted' }, `Hadiah: ${trial.reward_xp} XP · ${trial.reward_credits} ${t('common.credits')}`));
+    }
+    if (event) {
+      infoBox.appendChild(h('div', { class: 'divider' }));
+      infoBox.appendChild(h('h3', {}, L(event, 'title')));
+      const ch = (event.challenges || []).find((c) => c.id === session?.challenge_id);
+      if (ch) infoBox.appendChild(h('p', {}, `${L(ch, 'title')} — ${ch.par_moves} ${t('common.moves')} / ${fmtTime(ch.par_time_ms)}`));
+    }
+    if (expedition) {
+      infoBox.appendChild(h('div', { class: 'divider' }));
+      infoBox.appendChild(h('h3', {}, expedition.title));
+      infoBox.appendChild(h('p', {}, expedition.description));
+      infoBox.appendChild(h('div', { class: 'small muted' }, `oleh ${expedition.author_name} · par ${expedition.par_moves} ${t('common.moves')} / ${fmtTime(expedition.par_time_ms)}`));
+    }
+    if (room) {
+      infoBox.appendChild(h('div', { class: 'divider' }));
+      infoBox.appendChild(h('h3', {}, room.name));
+      infoBox.appendChild(h('p', {}, `Kode ${room.code} · host ${room.host_name}`));
+    }
+    if (mode === 'free') {
+      infoBox.appendChild(h('div', { class: 'divider' }));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Par'), h('span', {}, `${puzzle.par_moves} ${t('common.moves')} · ${fmtTime(puzzle.par_time_ms)}`)));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Solver'), h('span', {}, puzzle.solver ? 'tersedia' : 'meditasi')));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Stiker'), h('span', {}, fmtNum(puzzle.sticker_count))));
+    }
+  }
+  renderInfo();
+
+  // ── Actions ───────────────────────────────────────────────────────────
+  function doToken(token, opts = {}) {
+    if (finished || disposed) return false;
+    let moves;
+    try { moves = engine.parseToken(token); } catch (e) {
+      toast(t('toast.error'), e.message || String(e), 'error');
+      sound.error();
+      return false;
+    }
+    let prev = state;
+    let cur = state;
+    for (const mv of moves) cur = engine.applyMove(cur, mv);
+    const ms = opts.ms ?? (moves.length > 1 ? 210 : 150);
+    renderer.animateMove(moves[0], prev, cur, ms);
+    state = cur;
+    history.push({ token, label: opts.label || token });
+    if (!startedAt) startTimer();
+    sound.move(history.length);
+    refreshAll();
+    if (mode === 'room') scheduleRoomProgress();
+    if (engine.isSolved(state)) onSolved();
+    return true;
+  }
+
+  function scheduleRoomProgress() {
+    if (!room || roomTimer) return;
+    roomTimer = setTimeout(async () => {
+      roomTimer = null;
+      if (disposed || finished) return;
+      const m = engine.metrics(state);
+      const pct = Math.round((m.in_place / Math.max(1, m.stickers)) * 100);
+      try { await api.post(`/rooms/${room.id}/progress`, { progress: pct, moves: history.length }); } catch { /* ignore */ }
+    }, 700);
+  }
+
+  function undo() {
+    if (finished || mode === 'replay' || !history.length) return;
+    history.pop();
+    state = rebuildState();
+    renderer.setState(state);
+    sound.click();
+    refreshAll();
+  }
+
+  function resetLocal() {
+    history = [];
+    state = applyScramble(engine.solvedState());
+    renderer.setState(state);
+    startedAt = null;
+    stopTimer();
+    timerEl.textContent = fmtTime(0);
+    finished = false;
+    assisted = false;
+    burst.classList.add('hidden');
+    refreshAll();
+  }
+
+  async function newSession() {
+    if (mode === 'replay') return;
+    try {
+      const res = await api.post('/sessions', body);
+      session = res.session;
+      scramble = session.scramble || [];
+      sessionDone = false;
+      resetLocal();
+      toast(t('play.scramble'), `${scramble.length} ${t('common.moves')}`, 'info', 2200);
+    } catch (e) {
+      toast(t('toast.error'), e.message, 'error');
+    }
+  }
+
+  function reset() {
+    if (mode === 'replay') { setReplayIndex(0); return; }
+    if (sessionDone) newSession(); else resetLocal();
+  }
+
+  async function useSolver() {
+    if (finished || mode === 'replay' || !session) return;
+    const btn = solverBtn;
+    btn.disabled = true;
+    toast(t('play.solving'), '', 'info', 2200);
+    try {
+      const res = await api.post(`/sessions/${session.id}/solve`, { moves: history.map((x) => x.token) });
+      const sol = res.solution || [];
+      if (!sol.length) { toast('Solver', 'Puzzle sudah terpecahkan.', 'info'); return; }
+      assisted = true;
+      for (const item of sol) {
+        if (finished || disposed) break;
+        await sleep(105);
+        doToken(item.token, { ms: 85, label: item.label });
+      }
+    } catch (e) {
+      toast(t('toast.error'), e.message || t('play.noSolver'), 'error');
+      sound.error();
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function share() {
+    const url = `${location.origin}/#/play/${puzzle.id}`;
+    const text = `RUBHYSANT — ${L(puzzle, 'name')} (${puzzle.dim}D · ${puzzle.size_label}) ${url}`;
+    const ok = await copyText(text);
+    toast(ok ? t('toast.copied') : 'Bagikan', text, ok ? 'success' : 'info');
+  }
+
+  function onSolved() {
+    if (finished) return;
+    finished = true;
+    stopTimer();
+    const timeMs = elapsed();
+    timerEl.textContent = fmtTime(timeMs);
+    sound.solved();
+    if (mode === 'replay') return;
+    burst.classList.remove('hidden');
+    burst.querySelector('p').textContent = `${fmtTime(timeMs)} · ${history.length} ${t('common.moves')}`;
+    submitRun(timeMs);
+  }
+
+  async function submitRun(timeMs) {
+    try {
+      const res = await api.post(`/sessions/${session.id}/complete`, {
+        moves: history.map((x) => x.token),
+        elapsed_ms: Math.max(1, timeMs),
+        assisted,
+      });
+      sessionDone = true;
+      app.toastRewards(res);
+      if (res.user) { app.me.user = res.user; app.user = res.user; }
+      if (res.season) app.me.season = res.season;
+      app.updateChrome();
+      app.refreshMe().catch(() => {});
+      showResult(res, timeMs);
+    } catch (e) {
+      toast(t('toast.error'), e.message || 'Run ditolak server.', 'error');
+      sound.error();
+    }
+  }
+
+  function showResult(res, timeMs) {
+    const rw = res.rewards || {};
+    const tp = res.trial_progress;
+    const parts = [];
+    parts.push(`<div class="row wrap" style="gap:8px;margin-bottom:12px">
+      <span class="chip cyan">${fmtTime(timeMs)}</span>
+      <span class="chip">${history.length} ${t('common.moves')}</span>
+      ${assisted ? `<span class="chip amber">${t('play.assisted')}</span>` : ''}
+      ${tp ? `<span class="stars" style="font-size:16px">${starsHtml(tp.stars)}</span>` : ''}
+    </div>`);
+    parts.push(`<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">
+      <div class="stat-card"><b>+${rw.xp || 0}</b><small>XP</small></div>
+      <div class="stat-card"><b>+${rw.credits || 0}</b><small>${t('common.credits')}</small></div>
+      <div class="stat-card"><b>Lv ${rw.level || app.user?.level || 1}</b><small>${esc(rw.rank || app.user?.rank || '')}</small></div>
+    </div>`);
+    if (rw.level_up) parts.push(`<p style="color:var(--green);margin:0 0 10px">⬆ Naik level! Gelar baru: <b>${esc(rw.rank || '')}</b></p>`);
+    for (const a of res.achievements || []) {
+      parts.push(`<div class="notif-item unread" style="margin-bottom:6px"><b>🏆 ${esc(L(a, 'name'))}</b><small>${esc(L(a, 'desc'))} (+${a.xp} XP)</small></div>`);
+    }
+    const actions = [];
+    if (mode === 'trial' && trial) {
+      const next = (app.catalog?.trials || []).find((x) => x.requires?.includes(trial.id));
+      if (next) actions.push({ label: 'Ujian Berikutnya →', kind: 'btn-primary', onClick: (close) => { close(); app.go(`#/play/${next.puzzle_id}?mode=trial&trial=${next.id}`); } });
+    }
+    actions.push({ label: 'Main Lagi', kind: mode === 'trial' ? '' : 'btn-primary', onClick: (close) => { close(); newSession(); } });
+    actions.push({ label: 'Bagikan', kind: 'btn-ghost', onClick: () => { share(); } });
+    actions.push({ label: t('common.close'), kind: 'btn-ghost', onClick: (close) => close() });
+    openModal({ title: t('play.solved'), body: parts.join(''), actions });
+  }
+
+  // ── Replay controls ───────────────────────────────────────────────────
+  let replayIdx = 0;
+  let replayPlaying = false;
+  let replayTimer = null;
+  let replaySpeed = 520;
+  let progressEl = null;
+  let stepLabel = null;
+  let playBtn = null;
+
+  function setReplayIndex(idx) {
+    replayIdx = Math.max(0, Math.min(solution.length, idx));
+    let s = applyScramble(engine.solvedState());
+    for (let i = 0; i < replayIdx; i++) for (const mv of movesOf(solution[i])) s = engine.applyMove(s, mv);
+    state = s;
+    renderer.setState(s);
+    updateTelemetry();
+    updateStatus();
+    if (progressEl) progressEl.value = String(replayIdx);
+    if (stepLabel) stepLabel.textContent = `${replayIdx}/${solution.length}`;
+  }
+  function stopReplay() {
+    replayPlaying = false;
+    if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
+    if (playBtn) { playBtn.innerHTML = `${icon('play')}<span>Play</span>`; }
+  }
+  function stepReplay() {
+    if (replayIdx >= solution.length) { stopReplay(); return; }
+    const item = solution[replayIdx];
+    const mvs = movesOf(item);
+    let prev = state;
+    let cur = state;
+    for (const mv of mvs) cur = engine.applyMove(cur, mv);
+    renderer.animateMove(mvs[0], prev, cur, Math.min(360, replaySpeed));
+    state = cur;
+    replayIdx++;
+    updateTelemetry();
+    updateStatus();
+    if (progressEl) progressEl.value = String(replayIdx);
+    if (stepLabel) stepLabel.textContent = `${replayIdx}/${solution.length}`;
+    if (replayIdx >= solution.length) { stopReplay(); sound.solved(); }
+  }
+  function toggleReplay() {
+    if (replayPlaying) { stopReplay(); return; }
+    if (replayIdx >= solution.length) setReplayIndex(0);
+    replayPlaying = true;
+    if (playBtn) playBtn.innerHTML = `${icon('pause')}<span>Pause</span>`;
+    replayTimer = setInterval(stepReplay, replaySpeed);
+  }
+
+  // ── Bottom HUD actions ────────────────────────────────────────────────
+  let solverBtn;
+  if (mode === 'replay') {
+    clear(hudBottom);
+    progressEl = h('input', { type: 'range', min: '0', max: String(solution.length), step: '1', value: '0', onInput: () => { stopReplay(); setReplayIndex(parseInt(progressEl.value, 10) || 0); } });
+    stepLabel = h('span', { class: 'mono small muted' }, `0/${solution.length}`);
+    playBtn = h('button', { class: 'btn btn-primary btn-sm', onClick: toggleReplay, html: `${icon('play')}<span>Play</span>` });
+    const backBtn = h('button', { class: 'btn btn-sm', onClick: () => { stopReplay(); setReplayIndex(replayIdx - 1); } }, '◀');
+    const fwdBtn = h('button', { class: 'btn btn-sm', onClick: () => { stopReplay(); stepReplay(); } }, '▶');
+    const speedSel = h('select', { style: { width: '84px' }, onChange: () => { replaySpeed = parseInt(speedSel.value, 10); if (replayPlaying) { stopReplay(); toggleReplay(); } } },
+      h('option', { value: '900' }, '0.5×'), h('option', { value: '520', selected: true }, '1×'), h('option', { value: '220' }, '2×'));
+    hudBottom.appendChild(h('div', { class: 'move-console', style: { gap: '10px' } }, playBtn, backBtn, fwdBtn, progressEl, stepLabel, speedSel));
+    setReplayIndex(0);
+  } else {
+    const scrambleBtn = h('button', { class: 'btn btn-sm', onClick: () => { sound.click(); newSession(); } }, `${icon('shuffle')}<span>${t('play.scramble')}</span>`);
+    const undoBtn = h('button', { class: 'btn btn-sm', onClick: undo }, `${icon('undo')}<span>${t('play.undo')}</span>`);
+    const resetBtn = h('button', { class: 'btn btn-sm', onClick: reset }, `${icon('reset')}<span>${t('play.reset')}</span>`);
+    solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, `${icon('solve')}<span>${t('play.solve')}</span>`);
+    const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, `${icon('share')}<span>${t('play.share')}</span>`);
+    if (mode === 'free') actionsBox.appendChild(scrambleBtn);
+    actionsBox.appendChild(undoBtn);
+    actionsBox.appendChild(resetBtn);
+    if (puzzle.solver) actionsBox.appendChild(solverBtn);
+    actionsBox.appendChild(shareBtn);
+  }
+
+  consoleInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const raw = consoleInput.value.trim();
+    if (!raw) return;
+    consoleInput.value = '';
+    const tokens = raw.split(/\s+/);
+    for (const tok of tokens) {
+      if (!doToken(tok)) break;
+    }
+  });
+
+  // ── Room live updates ─────────────────────────────────────────────────
+  let offRooms = null;
+  if (mode === 'room' && room) {
+    offRooms = app.on('rooms', (rooms) => {
+      const cur = (rooms || []).find((r) => r.id === room.id);
+      if (!cur) return;
+      const box = infoBox.querySelector('.room-live');
+      if (box) {
+        clear(box);
+        for (const m of cur.members || []) {
+          box.appendChild(h('div', { class: `room-member ${m.finished ? 'finished' : ''}` },
+            h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '')),
+            h('div', { class: 'progress' }, h('i', { style: { width: `${m.progress || 0}%` } })),
+            h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : `${m.progress || 0}%`)));
+        }
+      }
+    });
+    const live = h('div', { class: 'room-live', style: { marginTop: '10px' } });
+    for (const m of room.members || []) {
+      live.appendChild(h('div', { class: `room-member ${m.finished ? 'finished' : ''}` },
+        h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '')),
+        h('div', { class: 'progress' }, h('i', { style: { width: `${m.progress || 0}%` } })),
+        h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : `${m.progress || 0}%`)));
+    }
+    infoBox.appendChild(live);
+  }
+
+  // ── Initial state ─────────────────────────────────────────────────────
+  state = applyScramble(engine.solvedState());
+  renderer.setState(state);
+  buildLens();
+  refreshAll();
+  timerEl.textContent = fmtTime(0);
+  if (mode === 'replay') {
+    timerEl.textContent = fmtTime(run?.time_ms || 0);
+    movesEl.textContent = String(run?.moves || 0);
+  }
+
+  return () => {
+    disposed = true;
+    stopTimer();
+    stopReplay();
+    if (roomTimer) clearTimeout(roomTimer);
+    if (offRooms) offRooms();
+    try { renderer.destroy(); } catch { /* noop */ }
+  };
+}
+
+function renderError(view, e, mode) {
+  clear(view);
+  const msg = e?.message || String(e);
+  const card = h('div', { class: 'card pad fade-up', style: { maxWidth: '560px', margin: '40px auto', textAlign: 'center' } },
+    h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, 'RUANG MAIN'),
+    h('h2', { style: { margin: '0 0 10px' } }, 'Tidak bisa membuka sesi ini'),
+    h('p', { class: 'muted', style: { margin: '0 0 18px' } }, msg),
+    h('div', { class: 'row', style: { justifyContent: 'center', flexWrap: 'wrap' } },
+      h('button', { class: 'btn btn-primary', onClick: () => app.go('#/play') }, 'Pilih Dunia Lain'),
+      h('button', { class: 'btn', onClick: () => app.go('#/ladder') }, 'Buka Ladder'),
+      h('button', { class: 'btn btn-ghost', onClick: () => app.go('#/observatory') }, 'Observatorium'),
+    ),
+  );
+  view.appendChild(card);
+}
