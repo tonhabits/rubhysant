@@ -794,3 +794,4 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 }
 html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 .ladder-node:focus-visible, .puzzle-pick-item:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.codex-nav .btn.active { border-color: var(--line-strong); color: var(--text); }

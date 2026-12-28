@@ -186,7 +186,7 @@ export async function renderCodex(view, param, query) {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   for (const [id, label, ico] of SECTIONS) {
-    nav.appendChild(h('button', { class: 'btn btn-ghost', style: { justifyContent: 'flex-start', textAlign: 'left' }, onClick: () => scrollTo(id) }, `${icon(ico)}<span>${label}</span>`));
+    nav.appendChild(h('button', { class: 'btn btn-ghost', dataset: { sec: id }, style: { justifyContent: 'flex-start', textAlign: 'left' }, onClick: () => scrollTo(id) }, `${icon(ico)}<span>${label}</span>`));
   }
   nav.appendChild(h('div', { class: 'divider' }));
   nav.appendChild(h('button', { class: 'btn btn-soft btn-sm', onClick: () => app.go('#/play') }, `${icon('play')}<span>Ke Ruang Main</span>`));
@@ -203,5 +203,22 @@ export async function renderCodex(view, param, query) {
     const hit = SECTIONS.find(([id, label]) => id.includes(q) || label.toLowerCase().includes(q));
     if (hit) setTimeout(() => scrollTo(hit[0]), 60);
   }
-  return () => {};
+
+  // Highlight the section currently in view in the side nav.
+  const navBtns = [...nav.querySelectorAll('button[data-sec]')];
+  const setActive = (id) => {
+    for (const b of navBtns) {
+      const on = b.dataset.sec === id;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    }
+  };
+  let io = null;
+  if (typeof IntersectionObserver !== 'undefined') {
+    io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) setActive(e.target.id.replace('codex-', ''));
+    }, { rootMargin: '-90px 0px -60% 0px', threshold: 0 });
+    for (const el of body.querySelectorAll('h2[id^="codex-"]')) io.observe(el);
+  }
+  return () => { io?.disconnect(); };
 }
