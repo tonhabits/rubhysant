@@ -253,7 +253,7 @@ export async function renderArena(view, param, query) {
       const list = [...(cur.members || [])].sort((a, b) => (b.finished ? 1 : 0) - (a.finished ? 1 : 0) || (a.finished && b.finished ? a.time_ms - b.time_ms : (b.progress || 0) - (a.progress || 0)));
       for (const m of list) {
         membersEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') },
-          h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '')),
+          h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '') + (m.ready && cur.status === 'waiting' ? ' ✓' : '')),
           h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
           h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
       }
