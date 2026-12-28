@@ -312,18 +312,20 @@ export async function renderArena(view, param, query) {
       } catch (e) { toast(t('toast.error'), e.message, 'error'); }
     } }, t('arena.joinCode'));
     codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); joinCodeBtn.click(); } });
+    const createRoom = async () => {
+      try {
+        const res = await api.post('/rooms', { puzzle_id: puzzleSel.value, name: nameIn.value.trim() || undefined, simulated: simChk.checked });
+        toast('Room dibuat', res.room.name + ' · kode ' + res.room.code, 'success');
+        sound.click();
+        await loadRooms();
+      } catch (e) { toast(t('toast.error'), e.message, 'error'); }
+    };
+    nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); createRoom(); } });
     const createBar = h('div', { class: 'card pad', style: { marginBottom: '12px' } },
       h('div', { class: 'row wrap' },
         puzzleSel, nameIn,
         h('label', { class: 'row small muted', style: { gap: '6px' } }, simChk, 'Arsiparis'),
-        h('button', { class: 'btn btn-primary btn-sm', onClick: async () => {
-          try {
-            const res = await api.post('/rooms', { puzzle_id: puzzleSel.value, name: nameIn.value.trim() || undefined, simulated: simChk.checked });
-            toast('Room dibuat', res.room.name + ' · kode ' + res.room.code, 'success');
-            sound.click();
-            await loadRooms();
-          } catch (e) { toast(t('toast.error'), e.message, 'error'); }
-        } }, icon('plus') + '<span>' + t('arena.createRoom') + '</span>'),
+        h('button', { class: 'btn btn-primary btn-sm', onClick: createRoom }, icon('plus') + '<span>' + t('arena.createRoom') + '</span>'),
         quickBtn,
       ),
       h('div', { class: 'row wrap', style: { marginTop: '8px' } }, codeIn, joinCodeBtn,
