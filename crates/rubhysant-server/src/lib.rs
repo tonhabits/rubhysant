@@ -994,8 +994,21 @@ mod tests {
         assert_eq!(hist.len(), 3);
         assert_eq!(hist[2]["priority"], "critical");
         assert_eq!(hist[2]["by"], "Penguji");
+        // Bulk owner note: applied once, recorded in history, notifies submitter, idempotent.
+        let (s, v) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [fid3], "owner_note": "  Dipantau di rilis berikutnya.  "}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["matched"], 1);
+        assert_eq!(v["updated"], 1);
+        assert_eq!(v["items"][0]["owner_note"], "Dipantau di rilis berikutnya.");
+        let hist = v["items"][0]["history"].as_array().unwrap();
+        assert_eq!(hist.len(), 4);
+        assert_eq!(hist[3]["note"], "Dipantau di rilis berikutnya.");
+        let (s, v) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [fid3], "owner_note": "Dipantau di rilis berikutnya."}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["updated"], 0);
         let (s, v) = call(&app, "GET", "/api/me", Some(&token2), None).await;
         assert_eq!(s, StatusCode::OK);
+        assert!(v["user"]["notifications"].as_array().unwrap().iter().any(|n| n["body"].as_str().unwrap_or("").contains("Dipantau di rilis berikutnya.")));
         let notes_before = v["user"]["notifications"].as_array().unwrap().len();
         let (s, v) = call(&app, "PATCH", &format!("/api/feedback/{}", fid2), Some(&token), Some(json!({"status": "in_progress", "priority": "high", "owner_note": ""}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);

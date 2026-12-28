@@ -39,7 +39,7 @@ The owner sees an extra **Kotak Masuk** tab and a badge in the topbar. For every
 
 - Set **status**: `new` → `triaged` → `planned` → `in_progress` → `fixed` / `closed` / `declined`.
 - Set **priority**: `low`, `normal`, `high`, `critical`.
-- **Bulk triage**: tick several inbox items and apply a status and/or priority to all of them at once; submitters of changed items are notified.
+- **Bulk triage**: tick several inbox items and apply a status, priority and/or a shared owner note to all of them at once; submitters of changed items are notified.
 - Write an **owner note** (visible to the submitter and on the board).
 - Mark items **seen** (clears the unread count).
 - Open the **GitHub issue** link to move the item into the repository's issue tracker.
@@ -126,7 +126,7 @@ See [API.md](API.md#feedback) for full request/response shapes.
 | `POST` | `/api/feedback` | optional | Create feedback; notifies owner + webhook. |
 | `GET` | `/api/feedback/inbox` | owner | Full inbox with counts. |
 | `POST` | `/api/feedback/seen` | owner | Mark every unseen item as seen; returns changed count and counts. |
-| `POST` | `/api/feedback/bulk` | owner | Bulk update `status` and/or `priority` for multiple ids; returns matched/updated counts, items and counts. |
+| `POST` | `/api/feedback/bulk` | owner | Bulk update `status`, `priority` and/or `owner_note` for multiple ids; returns matched/updated counts, items and counts. |
 | `PATCH` | `/api/feedback/{id}` | owner | Update `status`, `priority`, `owner_note`, `seen_by_owner`. |
 | `POST` | `/api/feedback/{id}/vote` | required | Toggle vote. |
 

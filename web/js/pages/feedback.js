@@ -512,6 +512,11 @@ export async function renderFeedback(view, param, query) {
         const bulkPrioritySel = h('select', { 'aria-label': 'Prioritas untuk masukan terpilih' },
           h('option', { value: '' }, 'Prioritas: tidak diubah'),
           ...Object.entries(FEEDBACK_PRIORITY).map(([k, m]) => h('option', { value: k }, getLang() === 'en' ? m.en : m.label)));
+        const bulkNoteIn = h('input', {
+          type: 'text', class: 'fb-bulk-note', maxlength: '1000',
+          placeholder: 'Catatan pemilik (opsional)…',
+          'aria-label': 'Catatan pemilik untuk masukan terpilih',
+        });
         const bulkCountEl = h('span', { class: 'small muted fb-bulk-count' }, '');
         const bulkApplyBtn = h('button', { class: 'btn btn-sm btn-primary', disabled: selected.size === 0, onClick: applyBulk }, h('span', { html: icon('check') }), 'Terapkan');
         const bulkClearBtn = h('button', { class: 'btn btn-sm btn-ghost', disabled: selected.size === 0, onClick: () => { selected.clear(); render(); } }, 'Batal');
@@ -520,8 +525,10 @@ export async function renderFeedback(view, param, query) {
           const payload = { ids: [...selected] };
           if (bulkStatusSel.value) payload.status = bulkStatusSel.value;
           if (bulkPrioritySel.value) payload.priority = bulkPrioritySel.value;
-          if (!payload.status && !payload.priority) {
-            toast('Pilih perubahan', 'Tentukan status atau prioritas untuk masukan terpilih.', 'error');
+          const bulkNote = bulkNoteIn.value.trim();
+          if (bulkNote) payload.owner_note = bulkNote;
+          if (!payload.status && !payload.priority && !payload.owner_note) {
+            toast('Pilih perubahan', 'Tentukan status, prioritas, atau catatan pemilik untuk masukan terpilih.', 'error');
             return;
           }
           bulkApplyBtn.disabled = true;
@@ -542,6 +549,7 @@ export async function renderFeedback(view, param, query) {
           h('label', { class: 'row fb-bulk-all', style: { gap: '6px' } }, selectAllBox, `Pilih semua (${items.length})`),
           bulkStatusSel,
           bulkPrioritySel,
+          bulkNoteIn,
           bulkApplyBtn,
           bulkClearBtn,
           bulkCountEl,

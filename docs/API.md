@@ -383,7 +383,7 @@ Owner only. Marks every unseen feedback item as seen and returns `{ "changed": N
 
 ### `POST /api/feedback/bulk`
 
-Owner only. Body: `{ "ids": ["fb_..."], "status"?, "priority"? }` (at least one of `status` or `priority`). Applies the change to every matching item, appends one history entry per changed item, marks changed items seen, notifies their submitters and broadcasts a refresh frame. Unknown ids are ignored; unchanged items are not rewritten. Rejects empty `ids` and unknown status/priority values with `400`, and non-owners with `403`. → `{ "matched": 2, "updated": 2, "items": [FeedbackView...], "counts": {...} }`.
+Owner only. Body: `{ "ids": ["fb_..."], "status"?, "priority"?, "owner_note"? }` (at least one of `status`, `priority` or `owner_note`). Applies the change to every matching item, appends one history entry per changed item, marks changed items seen, notifies their submitters and broadcasts a refresh frame. `owner_note` is trimmed and truncated to 1000 chars like `PATCH`. Unknown ids are ignored; unchanged items are not rewritten. Rejects empty `ids` and unknown status/priority values with `400`, and non-owners with `403`. → `{ "matched": 2, "updated": 2, "items": [FeedbackView...], "counts": {...} }`.
 
 ### `PATCH /api/feedback/{id}`
 

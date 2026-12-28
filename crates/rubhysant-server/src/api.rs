@@ -2697,8 +2697,9 @@ pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Js
             return Err(ApiError::bad("Prioritas masukan tidak dikenal."));
         }
     }
-    if status.is_none() && priority.is_none() {
-        return Err(ApiError::bad("Pilih status atau prioritas yang ingin diubah."));
+    let owner_note = body.get("owner_note").and_then(|v| v.as_str()).map(|s| s.trim().to_string());
+    if status.is_none() && priority.is_none() && owner_note.is_none() {
+        return Err(ApiError::bad("Pilih status, prioritas, atau catatan yang ingin diubah."));
     }
     let at = now();
     let out = state.write(|st| -> Value {
@@ -2715,7 +2716,7 @@ pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Js
                 f,
                 status.as_deref(),
                 priority.as_deref(),
-                None,
+                owner_note.as_deref(),
                 None,
                 &u.display_name,
                 at,
