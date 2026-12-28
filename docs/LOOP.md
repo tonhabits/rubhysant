@@ -146,6 +146,6 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Owner inbox bulk owner-note / archive actions.
+- Multiplayer room sharing and lobby polish.
 - More engine benchmarks and regression fixtures for high-dimensional moves.
 - Keep the Particle-1 loop fed with real consumer feedback.

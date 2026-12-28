@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app } from '../store.js';
 import { t, L, getLang } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText } from '../ui.js';
 import { sound } from '../audio.js';
 
 const STATUS_CHIP = { waiting: ['cyan', 'Menunggu'], racing: ['amber', 'Balapan'], finished: ['green', 'Selesai'] };
@@ -341,7 +341,7 @@ export async function renderArena(view, param, query) {
         h('div', { class: 'room-top' },
           h('div', {},
             h('b', {}, r.name),
-            h('div', { class: 'small muted' }, (r.puzzle_name || r.puzzle_id) + ' · ' + (r.size_label || '') + ' · host ' + r.host_name + ' · kode ', h('span', { class: 'mono', style: { color: 'var(--cyan)' } }, r.code)),
+            h('div', { class: 'small muted' }, (r.puzzle_name || r.puzzle_id) + ' · ' + (r.size_label || '') + ' · host ' + r.host_name + ' · kode ', h('button', { class: 'chip-btn', title: 'Salin kode room', 'aria-label': 'Salin kode room ' + r.code, style: { padding: '1px 7px' }, onClick: async () => { const ok = await copyText(r.code); toast(ok ? 'Kode disalin' : 'Gagal menyalin', ok ? 'Kode room: ' + r.code : 'Salin manual: ' + r.code, ok ? 'success' : 'error'); sound.click(); } }, h('span', { class: 'mono', style: { color: 'var(--cyan)' } }, r.code))),
           ),
           h('div', { class: 'row wrap', style: { gap: '6px' } },
             h('span', { class: 'chip' }, realCount + ' nyata'),
