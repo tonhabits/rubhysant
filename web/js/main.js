@@ -416,7 +416,12 @@ async function renderRoute() {
   const query = Object.fromEntries(new URLSearchParams(queryPart || ''));
   try { app.pageCleanup?.(); } catch (e) { console.error(e); }
   app.pageCleanup = null;
-  document.querySelectorAll('#rail-nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === route));
+  document.querySelectorAll('#rail-nav a').forEach((a) => {
+    const active = a.dataset.route === route;
+    a.classList.toggle('active', active);
+    if (active) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
   const meta = ROUTE_META[route];
   const eb = document.getElementById('tb-eyebrow');
   const hd = document.getElementById('tb-heading');
