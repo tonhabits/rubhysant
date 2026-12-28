@@ -20,7 +20,7 @@ export async function renderObservatory(view) {
   const season = universe.season || app.me?.season;
 
   // ── Hero ──────────────────────────────────────────────────────────────
-  const heroCanvas = h('canvas', { 'aria-label': featured.name });
+  const heroCanvas = h('canvas', { role: 'img', 'aria-label': featured.name });
   const heroVisual = h('div', { class: 'hero-visual' },
     heroCanvas,
     h('div', { class: 'hero-visual-tag' }, h('span', { class: 'chip cyan' }, `${featured.dim}D · ${featured.size_label}`)),

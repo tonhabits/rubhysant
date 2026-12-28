@@ -85,7 +85,7 @@ export async function renderPlay(view, param, query) {
     infoBox,
   );
 
-  const canvas = h('canvas', { 'aria-label': puzzle.name });
+  const canvas = h('canvas', { role: 'application', 'aria-label': puzzle.name + ' — gunakan tombol gerakan atau konsol gerakan' });
   const modeChip = h('span', { class: 'chip cyan' }, t(MODE_LABEL[mode] || 'play.free'));
   const puzzleChip = h('span', { class: 'chip' }, puzzle.dim + 'D · ' + puzzle.size_label);
   const timerEl = h('b', {}, '0.00s');

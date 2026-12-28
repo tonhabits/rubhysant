@@ -24,7 +24,7 @@ export async function renderStudio(view, param, query) {
 
   const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Studio' });
   const formCol = h('div', { class: 'col' });
-  const previewCanvas = h('canvas', { 'aria-label': 'Pratinjau' });
+  const previewCanvas = h('canvas', { role: 'img', 'aria-label': 'Pratinjau' });
   const previewBox = h('div', { class: 'studio-preview' }, previewCanvas);
   const previewFoot = h('div', { class: 'row wrap', style: { marginTop: '10px' } });
   const previewCard = h('div', { class: 'card pad' }, h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, t('studio.preview')), previewBox, previewFoot);
