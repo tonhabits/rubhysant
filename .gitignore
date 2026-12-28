@@ -9,3 +9,5 @@ node_modules/
 web/.dev/
 
 fixtures.json
+
+*.git-credentials

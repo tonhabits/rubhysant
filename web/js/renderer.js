@@ -25,6 +25,7 @@ layout(location=3) in float aShade;
 layout(location=4) in float aMode;
 uniform mat4 uMvp;
 uniform float uPointScale;
+uniform float uAlpha;
 out vec3 vColor; out vec2 vUv; out float vShade; out float vMode;
 void main() {
   gl_Position = uMvp * vec4(aPos, 1.0);
@@ -35,6 +36,7 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 in vec3 vColor; in vec2 vUv; in float vShade; in float vMode;
+uniform float uAlpha;
 out vec4 outColor;
 void main() {
   if (vMode < 0.5) {
@@ -49,7 +51,7 @@ void main() {
     col = mix(col, col * 1.3 + 0.06, edge * 0.4);
     float sheen = smoothstep(0.85, 0.0, length(vUv - vec2(0.3, 0.24)));
     col += vec3(0.09) * sheen * vShade;
-    outColor = vec4(col, alpha);
+    outColor = vec4(col, alpha * uAlpha);
   } else if (vMode < 1.5) {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
     float r = length(p);
@@ -149,6 +151,7 @@ export class NdimRenderer {
     this.prog = prog;
     this.uMvp = gl.getUniformLocation(prog, 'uMvp');
     this.uPointScale = gl.getUniformLocation(prog, 'uPointScale');
+    this.uAlpha = gl.getUniformLocation(prog, 'uAlpha');
     const mk = () => {
       const vao = gl.createVertexArray();
       const buf = gl.createBuffer();
@@ -185,6 +188,7 @@ export class NdimRenderer {
       const D = this.engine?.dim ?? 3;
       const extra = this.drag.button === 2 || this.drag.shift;
       if (extra && D >= 4) {
+        this._lensTouched = true;
         const k0 = `${0},${D - 1}`, k1 = `${1},${D - 1}`;
         this.lens[k0] = (this.lens[k0] || 0) + dx * 0.0085;
         this.lens[k1] = (this.lens[k1] || 0) + dy * 0.0085;
@@ -235,22 +239,19 @@ export class NdimRenderer {
     this.anim = null;
     this.lens = {};
     const D = engine.dim;
+    this._lensTouched = false;
     if (D >= 4) {
       const planes = this.lensPlanes();
-      planes.forEach(([i, j], idx) => {
-        const key = `${i},${j}`;
-        if (j === D - 1) this.lens[key] = idx === 0 ? 0.62 : idx === 1 ? -0.38 : idx === 2 ? 0.18 : 0.0;
-        else this.lens[key] = idx % 2 === 0 ? 0.22 : -0.16;
-      });
+      planes.forEach(([i, j]) => { this.lens[`${i},${j}`] = 0; });
     }
     if (engine.family === 'mosaic') {
       this.yaw = engine.topology === 'plane' ? 0 : 0.7;
       this.pitch = engine.topology === 'plane' ? 0 : 0.42;
-      this.camDist = engine.topology === 'plane' ? 4.4 : 5.2;
+      this.camDist = engine.topology === 'plane' ? 7.6 : engine.topology === 'torus' ? 7.0 : 7.2;
     } else if (D === 3) {
-      this.yaw = 0.62; this.pitch = 0.34; this.camDist = 5.4;
+      this.yaw = 0.62; this.pitch = 0.34; this.camDist = 6.5;
     } else {
-      this.yaw = 0.5; this.pitch = 0.28; this.camDist = 6.2 + (D - 4) * 0.25;
+      this.yaw = 0.5; this.pitch = 0.28; this.camDist = 6.8 + (D - 4) * 0.3;
     }
     this._buildGeometry(def);
     this._buildColors();
@@ -427,7 +428,11 @@ export class NdimRenderer {
 
   _projParams() {
     const D = this.engine?.dim ?? 3;
-    return { dist: 3.6 + 0.22 * (D - 4), f: 1.9 - 0.03 * (D - 4) };
+    const dist = 3.1 + 0.25 * (D - 4);
+    const f = 1.9 - 0.03 * (D - 4);
+    const steps = Math.max(0, D - 3);
+    const norm = D >= 4 ? Math.pow(dist / f, steps) * 0.62 : 1;
+    return { dist, f, norm };
   }
 
   _project(v, planes, angles, out) {
@@ -442,13 +447,13 @@ export class NdimRenderer {
       p[i] = xi * c - xj * s;
       p[j] = xi * s + xj * c;
     }
-    const { dist, f } = this._projParams();
+    const { dist, f, norm } = this._projParams();
     for (let k = D - 1; k >= 3; k--) {
       const denom = Math.max(dist - p[k], 0.25);
       const sc = f / denom;
       for (let j = 0; j < k; j++) p[j] *= sc;
     }
-    out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
+    out[0] = p[0] * norm; out[1] = p[1] * norm; out[2] = p[2] * norm;
     return out;
   }
 
@@ -462,10 +467,12 @@ export class NdimRenderer {
     if (this.autoRotate && !this.drag) {
       const D = this.engine.dim;
       if (D >= 4) {
-        const k0 = `${0},${D - 1}`, k1 = `${1},${D - 1}`;
-        this.lens[k0] = (this.lens[k0] || 0) + dt * 0.11;
-        this.lens[k1] = (this.lens[k1] || 0) + dt * 0.07;
-        if (this._frame % 6 === 0) this._emitLens();
+        if (!this._lensTouched) {
+          const k0 = `${0},${D - 1}`, k1 = `${1},${D - 1}`;
+          this.lens[k0] = Math.sin(this.time * 0.24) * 0.62;
+          this.lens[k1] = Math.sin(this.time * 0.18 + 1.1) * 0.36;
+          if (this._frame % 6 === 0) this._emitLens();
+        }
       } else if (this.engine.family === 'mosaic' && this.engine.topology === 'plane') {
         // keep plane steady
       } else {
@@ -491,6 +498,7 @@ export class NdimRenderer {
     gl.useProgram(this.prog);
     gl.uniformMatrix4fv(this.uMvp, false, mvp);
     gl.uniform1f(this.uPointScale, 46 * this.dpr * (this.camDist / 6.2));
+    gl.uniform1f(this.uAlpha, D >= 4 ? 0.66 : 1.0);
 
     const planes = this.lensPlanes();
     const angles = planes.map(([i, j]) => this.lens[`${i},${j}`] || 0);
@@ -578,7 +586,7 @@ export class NdimRenderer {
           }
         }
       }
-      this._drawArray(this.tri, gl.TRIANGLES, buf, o);
+      this._drawArray(this.tri, gl.TRIANGLES, buf, o, D < 4);
       // skeleton lines for D>=4
       if (D >= 4 && this.geo.edgeCount > 0) {
         const lb = this.lineBuf; let lo = 0;
@@ -599,7 +607,9 @@ export class NdimRenderer {
             }
           }
         }
+        gl.disable(gl.DEPTH_TEST);
         this._drawArray(this.line, gl.LINES, lb, lo, false);
+        gl.enable(gl.DEPTH_TEST);
       }
     } else if (mode === 'billboards') {
       const { centers, edges, edgeCount } = this.geo;

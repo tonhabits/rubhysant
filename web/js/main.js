@@ -44,6 +44,9 @@ function startAuthDemo() {
   try { r = new NdimRenderer(canvas, { autoRotate: true }); } catch { return; }
   if (!r.ok) return;
   r.setPuzzle({ kind: { family: 'hypercube', dims: [3, 3, 3, 3] }, render_mode: 'quads' }, DEFAULT_PALETTE);
+  r.camDist = 4.3;
+  r.yaw = 0.62;
+  r.pitch = 0.3;
   const tokens = ['R(YZ)', "U(XW)'", 'F(ZW)', 'A(XY)', "L(YW)'", 'D(XZ)', 'K(YZ)', "B(XW)'", 'R(YW)', "U(ZW)'", 'F(XY)', 'A(ZW)'];
   let i = 0;
   const timer = setInterval(() => {

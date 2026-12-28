@@ -24,6 +24,30 @@ Everything is **100% Rust**: one engine crate powers the server, the CLI, the de
 
 ---
 
+## Screenshots
+
+| Observatory | Play Lab — 3D cube |
+| --- | --- |
+| ![Observatory](docs/screenshots/observatory.jpg) | ![Play Lab cube](docs/screenshots/play-cube-3.jpg) |
+
+| Play Lab — 4D tesseract | Dimensional Ladder |
+| --- | --- |
+| ![Play Lab tesseract](docs/screenshots/play-tesseract.jpg) | ![Ladder](docs/screenshots/ladder.jpg) |
+
+| Bazaar | Studio |
+| --- | --- |
+| ![Bazaar](docs/screenshots/bazaar.jpg) | ![Studio](docs/screenshots/studio.jpg) |
+
+| Commons | Codex |
+| --- | --- |
+| ![Commons](docs/screenshots/commons.jpg) | ![Codex](docs/screenshots/codex.jpg) |
+
+| Arena | Profile |
+| --- | --- |
+| ![Arena](docs/screenshots/arena.jpg) | ![Profile](docs/screenshots/profile.jpg) |
+
+---
+
 ## Quick start
 
 Requirements: Rust 1.75+ (stable), Node 18+ only for the optional engine cross-check script. On Linux the desktop shell needs `webkit2gtk` dev packages; on Windows WebView2 (preinstalled on Windows 10/11); on macOS the system WebKit.

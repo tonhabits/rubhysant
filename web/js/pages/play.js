@@ -85,7 +85,6 @@ export async function renderPlay(view, param, query) {
     h('div', { class: 'hud-cluster' },
       h('div', { class: 'hud-box' }, timerEl, h('small', {}, t('play.timer'))),
       h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
-      h('div', { class: 'hud-box' }, fpsEl, h('small', {}, 'FPS')),
       statusBox,
     ),
   );
@@ -195,6 +194,7 @@ export async function renderPlay(view, param, query) {
       [fmtNum(m.max_cycle), 'Siklus maks'],
     ];
     for (const [v, k] of items) telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, v), h('small', {}, k)));
+    telemetryEl.appendChild(h('div', { class: 'tel-item' }, fpsEl, h('small', {}, 'FPS')));
   }
   function updateHistory() {
     clear(historyEl);
@@ -231,6 +231,7 @@ export async function renderPlay(view, param, query) {
       const input = h('input', {
         type: 'range', min: '-3.14', max: '3.14', step: '0.01', value: String(renderer.lens[key] || 0),
         onInput: () => {
+          renderer._lensTouched = true;
           renderer.lens[key] = parseFloat(input.value);
           out.textContent = `${Math.round((parseFloat(input.value) * 180) / Math.PI)}°`;
         },

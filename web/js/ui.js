@@ -25,7 +25,15 @@ export function h(tag, attrs = {}, ...children) {
 function appendChildren(el, children) {
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
-    el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+    if (c instanceof Node) { el.appendChild(c); continue; }
+    const s = String(c);
+    if (s.includes('<svg')) {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = s;
+      el.appendChild(tpl.content);
+    } else {
+      el.appendChild(document.createTextNode(s));
+    }
   }
 }
 export function fromHtml(str) {
