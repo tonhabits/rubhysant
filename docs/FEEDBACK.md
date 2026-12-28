@@ -120,7 +120,7 @@ See [API.md](API.md#feedback) for full request/response shapes.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/feedback` | optional | Board list; query `kind`, `status`, `mine=1`, `sort=votes`, `box=inbox` (owner). |
+| `GET` | `/api/feedback` | optional | Board list; query `kind`, `status`, `mine=1`, `q`, `sort=votes`, `box=inbox` (owner; filters apply to the inbox too). |
 | `POST` | `/api/feedback` | optional | Create feedback; notifies owner + webhook. |
 | `GET` | `/api/feedback/inbox` | owner | Full inbox with counts. |
 | `PATCH` | `/api/feedback/{id}` | owner | Update `status`, `priority`, `owner_note`, `seen_by_owner`. |

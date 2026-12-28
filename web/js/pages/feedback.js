@@ -233,6 +233,8 @@ export async function renderFeedback(view, param, query) {
   let kindFilter = query.kind || 'all';
   let statusFilter = query.status || 'all';
   let sort = query.sort || 'new';
+  let search = query.q || '';
+  let searchTimer = null;
   let data = null;
   let disposed = false;
 
@@ -276,12 +278,11 @@ export async function renderFeedback(view, param, query) {
     try {
       const qs = new URLSearchParams();
       if (tab === 'inbox') qs.set('box', 'inbox');
-      else {
-        if (tab === 'mine') qs.set('mine', '1');
-        if (kindFilter !== 'all') qs.set('kind', kindFilter);
-        if (statusFilter !== 'all') qs.set('status', statusFilter);
-        qs.set('sort', sort);
-      }
+      else if (tab === 'mine') qs.set('mine', '1');
+      if (kindFilter !== 'all') qs.set('kind', kindFilter);
+      if (statusFilter !== 'all') qs.set('status', statusFilter);
+      if (search.trim()) qs.set('q', search.trim());
+      if (tab !== 'inbox') qs.set('sort', sort);
       data = await api.get(`/feedback?${qs.toString()}`);
       if (disposed) return;
       render();
@@ -342,6 +343,24 @@ export async function renderFeedback(view, param, query) {
     );
   }
 
+  function buildFilters(includeSort) {
+    const kindRow = h('div', { class: 'fb-filter-row' });
+    const mk = (k, label) => h('button', { class: 'chip-btn ' + (kindFilter === k ? 'active' : ''), onClick: () => { kindFilter = k; sound.click(); load(); } }, label);
+    kindRow.append(mk('all', 'Semua'), ...Object.entries(FEEDBACK_KINDS).map(([k, m]) => mk(k, kindLabel(k))));
+    const statusSel = h('select', { onChange: () => { statusFilter = statusSel.value; load(); } },
+      h('option', { value: 'all' }, 'Semua status'),
+      ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === statusFilter }, getLang() === 'en' ? m.en : m.label)));
+    const searchIn = h('input', { type: 'search', class: 'fb-search', placeholder: 'Cari masukan…', value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 250); } });
+    const controls = [statusSel, searchIn];
+    if (includeSort) {
+      const sortSel = h('select', { onChange: () => { sort = sortSel.value; load(); } },
+        h('option', { value: 'new', selected: sort === 'new' }, 'Terbaru'),
+        h('option', { value: 'votes', selected: sort === 'votes' }, 'Terpopuler'));
+      controls.push(sortSel);
+    }
+    return h('div', { class: 'fb-filters' }, kindRow, h('div', { class: 'row wrap', style: { gap: '8px' } }, ...controls));
+  }
+
   function render() {
     clear(contentEl);
     const items = data?.items || [];
@@ -356,6 +375,7 @@ export async function renderFeedback(view, param, query) {
         h('span', { class: 'small muted' }, 'Semua masukan dari aplikasi & repo masuk ke sini. Pengirim otomatis mendapat notifikasi saat status berubah.'),
         h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown(items)); toast(ok ? 'Disalin' : 'Gagal', ok ? `${items.length} masukan disalin sebagai Markdown.` : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Salin Semua Markdown'),
       ));
+      contentEl.appendChild(buildFilters(false));
       if (!items.length) {
         contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Inbox masih kosong'), 'Bagikan tautan aplikasi ini ke komunitas — masukan pertama akan muncul di sini.'));
       } else {
@@ -365,16 +385,7 @@ export async function renderFeedback(view, param, query) {
       }
       return;
     }
-    const kindRow = h('div', { class: 'fb-filter-row' });
-    const mk = (k, label) => h('button', { class: `chip-btn ${kindFilter === k ? 'active' : ''}`, onClick: () => { kindFilter = k; sound.click(); load(); } }, label);
-    kindRow.append(mk('all', 'Semua'), ...Object.entries(FEEDBACK_KINDS).map(([k, m]) => mk(k, kindLabel(k))));
-    const statusSel = h('select', { onChange: () => { statusFilter = statusSel.value; load(); } },
-      h('option', { value: 'all' }, 'Semua status'),
-      ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === statusFilter }, getLang() === 'en' ? m.en : m.label)));
-    const sortSel = h('select', { onChange: () => { sort = sortSel.value; load(); } },
-      h('option', { value: 'new', selected: sort === 'new' }, 'Terbaru'),
-      h('option', { value: 'votes', selected: sort === 'votes' }, 'Terpopuler'));
-    contentEl.appendChild(h('div', { class: 'fb-filters' }, kindRow, h('div', { class: 'row wrap', style: { gap: '8px' } }, statusSel, sortSel)));
+    contentEl.appendChild(buildFilters(true));
     if (!items.length) {
       contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, tab === 'mine' ? 'Kamu belum mengirim masukan' : 'Belum ada masukan'), h('button', { class: 'btn btn-primary btn-sm', style: { marginTop: '10px' }, onClick: () => openFeedbackModal({ onDone: () => load() }) }, 'Kirim Masukan Pertama')));
       return;
@@ -391,6 +402,6 @@ export async function renderFeedback(view, param, query) {
   view.appendChild(tabsEl);
   view.appendChild(contentEl);
   await load();
-  return () => { disposed = true; off(); };
+  return () => { disposed = true; clearTimeout(searchTimer); off(); };
 }
 

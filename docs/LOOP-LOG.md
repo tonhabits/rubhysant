@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer | Find feedback quickly on the board and filter the owner inbox by kind/status | q search + kind/status filters on /api/feedback, search box and inbox filter bar in the UI | cargo test -p rubhysant-server (2 passed); headless Chromium E2E: board search, inbox search, inbox status filter, zero console/page errors |
 | 2026-12-28 | Head of dev | Make the feedback webhook reliable when the endpoint is briefly down | HTTP status check + 3 attempts with backoff in deliver_feedback_webhook (b6cffbf) | cargo test -p rubhysant-server (2 passed); local endpoint returning 500, 500, 200 received 3 requests |
 | 2026-12-28 | Consumer | Show the history of status, priority and owner-note changes on each feedback item | FeedbackEvent history in model/API + timeline in board card and manage modal (3ee4fb2) | cargo test -p rubhysant-server; headless Chromium E2E: 2 history entries, planned note visible, zero console/page errors |
 | 2026-12-28 | Head of dev | Make feedback issue creation safe to run repeatedly | Idempotent --create-issues via existing issue body Feedback id (8709a68) | node --check; fake gh test: existing issue skipped, new issue created |

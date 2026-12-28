@@ -353,7 +353,7 @@ Kinds: `feature`, `bug`, `idea`, `other`. Statuses: `new`, `triaged`, `planned`,
 
 ### `GET /api/feedback`
 
-Auth optional. Query: `kind`, `status`, `mine=1`, `sort=new|votes`, `box=inbox` (owner only; returns all items regardless of filters). Response:
+Auth optional. Query: `kind`, `status`, `mine=1`, `q`, `sort=new|votes`, `box=inbox` (owner only; supports the same kind, status and q filters). Response:
 
 ```json
 { "items": [FeedbackView...], "counts": { "total": 4, "unread": 1, "new": 1, "open": 3, "by_status": {}, "by_kind": {} },

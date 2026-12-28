@@ -664,6 +664,8 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .fb-flow i { color: var(--cyan); font-style: normal; }
 .fb-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .fb-filter-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.fb-search { min-width: 190px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 12px; }
+.fb-search:focus { outline: none; border-color: var(--cyan); }
 .chip-btn { border: 1px solid var(--line); background: rgba(140, 160, 255, 0.05); color: var(--text-2); border-radius: 99px; padding: 5px 11px; font-size: 11.5px; font-weight: 600; transition: 0.15s; }
 .chip-btn:hover { border-color: var(--line-strong); color: var(--text); }
 .chip-btn.active { background: rgba(94, 242, 255, 0.14); border-color: rgba(94, 242, 255, 0.35); color: var(--cyan); }

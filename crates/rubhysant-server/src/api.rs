@@ -2383,20 +2383,27 @@ pub async fn feedback_list(State(state): State<AppState>, headers: HeaderMap, Qu
     let kind = q.get("kind").cloned().filter(|k| !k.is_empty() && k != "all");
     let status = q.get("status").cloned().filter(|s| !s.is_empty() && s != "all");
     let mine = q.get("mine").map(|m| m == "1" || m == "true").unwrap_or(false);
+    let search = q.get("q").map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
     let sort = q.get("sort").cloned().unwrap_or_else(|| "new".into());
     let v = state.read(|st| {
         let mut items: Vec<&Feedback> = st.feedback.iter().collect();
-        if !box_inbox {
-            if let Some(k) = &kind {
-                items.retain(|f| &f.kind == k);
-            }
-            if let Some(s) = &status {
-                items.retain(|f| &f.status == s);
-            }
-            if mine {
-                let uid = viewer.as_ref().map(|u| u.id.clone());
-                items.retain(|f| f.user_id == uid);
-            }
+        if let Some(k) = &kind {
+            items.retain(|f| &f.kind == k);
+        }
+        if let Some(s) = &status {
+            items.retain(|f| &f.status == s);
+        }
+        if mine && !box_inbox {
+            let uid = viewer.as_ref().map(|u| u.id.clone());
+            items.retain(|f| f.user_id == uid);
+        }
+        if let Some(term) = &search {
+            items.retain(|f| {
+                f.title.to_lowercase().contains(term)
+                    || f.body.to_lowercase().contains(term)
+                    || f.user_name.to_lowercase().contains(term)
+                    || f.owner_note.to_lowercase().contains(term)
+            });
         }
         if sort == "votes" {
             items.sort_by(|a, b| b.votes.len().cmp(&a.votes.len()).then(b.created_at.cmp(&a.created_at)));

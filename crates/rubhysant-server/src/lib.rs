@@ -867,6 +867,18 @@ mod tests {
         assert_eq!(history[1]["status"], "planned");
         assert_eq!(history[1]["priority"], "high");
         assert_eq!(history[1]["note"], "Masuk roadmap.");
+        let (s, v) = call(&app, "GET", "/api/feedback?q=buta", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["items"].as_array().unwrap().len(), 1);
+        let (s, v) = call(&app, "GET", "/api/feedback?q=tidak-ada", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["items"].as_array().unwrap().len(), 0);
+        let (s, v) = call(&app, "GET", "/api/feedback?box=inbox&status=planned", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["items"].as_array().unwrap().len(), 1);
+        let (s, v) = call(&app, "GET", "/api/feedback?box=inbox&status=new", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["items"].as_array().unwrap().len(), 0);
         let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
         assert!(v["user"]["notifications"].as_array().unwrap().iter().any(|n| n["kind"] == "feedback"));
