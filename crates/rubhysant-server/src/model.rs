@@ -379,6 +379,22 @@ pub struct FeedbackEvent {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct FeedbackDelivery {
+    #[serde(default)]
+    pub configured: bool,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub attempts: u32,
+    #[serde(default)]
+    pub http_status: Option<u16>,
+    #[serde(default)]
+    pub last_attempt_at: Option<i64>,
+    #[serde(default)]
+    pub delivered_at: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct Feedback {
     pub id: String,
     pub kind: String,
@@ -406,6 +422,8 @@ pub struct Feedback {
     pub owner_note: String,
     #[serde(default)]
     pub seen_by_owner: bool,
+    #[serde(default)]
+    pub delivery: FeedbackDelivery,
     #[serde(default)]
     pub created_at: i64,
     #[serde(default)]

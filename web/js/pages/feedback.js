@@ -40,6 +40,24 @@ const prioMeta = (p) => FEEDBACK_PRIORITY[p] || FEEDBACK_PRIORITY.normal;
 const kindLabel = (k) => (getLang() === 'en' ? kindMeta(k).en : kindMeta(k).label);
 const statusLabel = (s) => (getLang() === 'en' ? statusMeta(s).en : statusMeta(s).label);
 
+function deliveryLabel(d) {
+  if (!d) return '—';
+  if (d.status === 'delivered') return 'terkirim';
+  if (d.status === 'failed') return 'gagal';
+  if (d.status === 'pending') return 'mengirim…';
+  if (d.status === 'skipped') return 'tidak aktif';
+  return '—';
+}
+
+function deliveryDetail(d) {
+  if (!d) return '—';
+  const parts = [deliveryLabel(d)];
+  if (d.attempts) parts.push(`${d.attempts}x percobaan`);
+  if (d.http_status) parts.push(`HTTP ${d.http_status}`);
+  if (d.last_attempt_at) parts.push(timeAgo(d.last_attempt_at));
+  return parts.join(' · ');
+}
+
 function currentRoute() {
   return location.hash.replace(/^#\/?/, '') || 'observatory';
 }
@@ -223,6 +241,7 @@ function openManageModal(item, onSaved) {
     h('div', { class: 'kv' }, h('span', {}, 'Kontak'), h('span', {}, item.contact || '—')),
     h('div', { class: 'kv' }, h('span', {}, 'Halaman'), h('span', { class: 'mono small' }, item.page || '—')),
     h('div', { class: 'kv' }, h('span', {}, 'Sumber'), h('span', {}, item.source || 'app')),
+    item.delivery ? h('div', { class: 'kv' }, h('span', {}, 'Webhook'), h('span', {}, deliveryDetail(item.delivery))) : null,
     h('div', { class: 'form-grid', style: { marginTop: '12px' } },
       h('div', { class: 'field' }, h('label', {}, 'Status'), statusSel),
       h('div', { class: 'field' }, h('label', {}, 'Prioritas'), prioSel),
@@ -366,6 +385,9 @@ export async function renderFeedback(view, param, query) {
           h('span', { class: `chip ${sm.chip}` }, statusLabel(item.status)),
           item.priority !== 'normal' ? h('span', { class: `chip ${pm.chip}` }, `Prioritas ${pm.label}`) : null,
           item.source === 'repo' ? h('span', { class: 'chip' }, 'GitHub') : null,
+          ownerView && item.delivery && item.delivery.status && item.delivery.status !== 'skipped'
+            ? h('span', { class: `chip ${item.delivery.status === 'delivered' ? 'green' : item.delivery.status === 'failed' ? 'red' : 'amber'}`, title: deliveryDetail(item.delivery) }, 'Webhook ' + deliveryLabel(item.delivery))
+            : null,
         ),
         h('h3', { class: 'fb-title' }, item.title),
         h('p', { class: 'fb-body' }, item.body),

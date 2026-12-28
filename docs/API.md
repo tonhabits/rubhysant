@@ -362,7 +362,7 @@ Auth optional. Query: `kind`, `status`, `mine=1`, `q`, `sort=new|votes`, `box=in
   "priorities": ["low","normal","high","critical"] }
 ```
 
-`FeedbackView` includes `id, kind, title, body, user_name, page, puzzle_id, source, status, priority, votes, voted, mine, owner_note, seen_by_owner, created_at, updated_at, resolved_at, history, github_url`; `contact` and `user_id` are included for the owner and the submitter.
+`FeedbackView` includes `id, kind, title, body, user_name, page, puzzle_id, source, status, priority, votes, voted, mine, owner_note, seen_by_owner, created_at, updated_at, resolved_at, history, github_url`; `contact` and `user_id` are included for the owner and the submitter. The owner view additionally includes `delivery: { configured, status, attempts, http_status, last_attempt_at, delivered_at }` for the webhook delivery log.
 
 ### `POST /api/feedback`
 

@@ -70,7 +70,7 @@ Feedback is delivered through several independent channels so nothing gets lost:
    RUBHYSANT_FEEDBACK_WEBHOOK="https://discord.com/api/webhooks/..." rubhysant serve
    RUBHYSANT_FEEDBACK_WEBHOOK="https://ntfy.sh/rubhysant-feedback" rubhysant serve
    ```
-   Delivery checks the HTTP status and retries up to 3 times with short backoff, so a transient outage does not drop the feedback. The payload includes `id, kind, title, body, contact, user_name, page, puzzle_id, source, created_at, github_url`.
+   Delivery checks the HTTP status and retries up to 3 times with short backoff, so a transient outage does not drop the feedback. The payload includes `id, kind, title, body, contact, user_name, page, puzzle_id, source, created_at, github_url`. The outcome (`pending`, `delivered`, `failed` or `skipped`, attempt count and last HTTP status) is persisted on the feedback item and shown to the owner as a badge on inbox cards and in the manage modal.
 5. **GitHub issue templates** — `.github/ISSUE_TEMPLATE/bug_report.yml` and `feature_request.yml` give repo-side reports the same structure; the app's `github_url` prefills title/body/template.
 
 ## The loop in practice

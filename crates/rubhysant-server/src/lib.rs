@@ -343,22 +343,27 @@ pub fn ensure_owner(st: &mut UniverseState) {
     }
 }
 
-pub fn feedback_webhook_configured() -> bool {
-    std::env::var("RUBHYSANT_FEEDBACK_WEBHOOK").map(|v| !v.trim().is_empty()).unwrap_or(false)
+pub fn feedback_webhook_url() -> Option<String> {
+    std::env::var("RUBHYSANT_FEEDBACK_WEBHOOK")
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 
-fn http_post_plain(url: &str, body: &str) -> bool {
+pub fn feedback_webhook_configured() -> bool {
+    feedback_webhook_url().is_some()
+}
+
+fn http_post_plain_status(url: &str, body: &str) -> Option<u16> {
     use std::io::{Read, Write as _};
-    let Some(rest) = url.strip_prefix("http://") else { return false };
+    let rest = url.strip_prefix("http://")?;
     let (host_port, path) = match rest.find('/') {
         Some(i) => (&rest[..i], &rest[i..]),
         None => (rest, "/"),
     };
     let addr = if host_port.contains(':') { host_port.to_string() } else { format!("{}:80", host_port) };
-    let Ok(sock) = addr.parse::<std::net::SocketAddr>() else { return false };
-    let Ok(mut stream) = std::net::TcpStream::connect_timeout(&sock, std::time::Duration::from_secs(5)) else {
-        return false;
-    };
+    let sock = addr.parse::<std::net::SocketAddr>().ok()?;
+    let mut stream = std::net::TcpStream::connect_timeout(&sock, std::time::Duration::from_secs(5)).ok()?;
     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
     let req = format!(
         "POST {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: RUBHYSANT/0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -367,30 +372,35 @@ fn http_post_plain(url: &str, body: &str) -> bool {
         body.len(),
         body
     );
-    if stream.write_all(req.as_bytes()).is_err() {
-        return false;
-    }
+    stream.write_all(req.as_bytes()).ok()?;
     let mut buf = [0u8; 128];
-    let Ok(n) = stream.read(&mut buf) else { return false };
+    let n = stream.read(&mut buf).ok()?;
     let head = String::from_utf8_lossy(&buf[..n]);
-    let status = head
-        .lines()
+    head.lines()
         .next()
         .and_then(|line| line.split_whitespace().nth(1))
         .and_then(|code| code.parse::<u16>().ok())
-        .unwrap_or(0);
-    (200..300).contains(&status)
 }
 
-fn post_webhook_once(url: &str, body: &str) -> bool {
+#[cfg(test)]
+fn http_post_plain(url: &str, body: &str) -> bool {
+    http_post_plain_status(url, body).map(|s| (200..300).contains(&s)).unwrap_or(false)
+}
+
+fn post_webhook_once(url: &str, body: &str) -> (bool, Option<u16>) {
     if url.starts_with("http://") {
-        return http_post_plain(url, body);
+        let status = http_post_plain_status(url, body);
+        return (status.map(|s| (200..300).contains(&s)).unwrap_or(false), status);
     }
     let mut child = match Command::new("curl")
         .args([
-            "-fsS",
+            "-sS",
             "-m",
             "10",
+            "-o",
+            "/dev/null",
+            "-w",
+            "%{http_code}",
             "-X",
             "POST",
             "-H",
@@ -402,34 +412,54 @@ fn post_webhook_once(url: &str, body: &str) -> bool {
             url,
         ])
         .stdin(Stdio::piped())
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
     {
         Ok(c) => c,
-        Err(_) => return false,
+        Err(_) => return (false, None),
     };
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(body.as_bytes());
     }
-    child.wait().map(|status| status.success()).unwrap_or(false)
+    let Ok(out) = child.wait_with_output() else { return (false, None) };
+    let status = String::from_utf8_lossy(&out.stdout).trim().parse::<u16>().ok().filter(|&s| s > 0);
+    let ok = out.status.success() && status.map(|s| (200..300).contains(&s)).unwrap_or(false);
+    (ok, status)
+}
+
+fn run_webhook_attempts(url: &str, body: &str, max_attempts: u32, backoff_ms: u64) -> (bool, u32, Option<u16>) {
+    let mut attempts = 0u32;
+    let mut last_status = None;
+    for attempt in 0..max_attempts {
+        attempts = attempt + 1;
+        let (ok, status) = post_webhook_once(url, body);
+        if status.is_some() {
+            last_status = status;
+        }
+        if ok {
+            return (true, attempts, status);
+        }
+        if attempt + 1 < max_attempts && backoff_ms > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(backoff_ms * (attempt as u64 + 1)));
+        }
+    }
+    (false, attempts, last_status)
 }
 
 /// Push a feedback payload to the configured webhook (Discord, Slack, ntfy or
 /// any generic JSON endpoint). Runs on a detached thread so the HTTP request
-/// never slows down the submitter.
-pub fn deliver_feedback_webhook(feedback: &Value) {
-    let Ok(url) = std::env::var("RUBHYSANT_FEEDBACK_WEBHOOK") else { return };
-    let url = url.trim().to_string();
-    if url.is_empty() {
-        return;
-    }
+/// never slows down the submitter, persists the delivery outcome on the
+/// feedback item and refreshes open inboxes once the attempt finishes.
+pub fn deliver_feedback_webhook(state: &AppState, feedback: &Value, url: Option<String>) {
+    let Some(url) = url else { return };
     let title = feedback.get("title").and_then(|v| v.as_str()).unwrap_or("Feedback");
     let kind = feedback.get("kind").and_then(|v| v.as_str()).unwrap_or("feature");
     let body = feedback.get("body").and_then(|v| v.as_str()).unwrap_or("");
     let author = feedback.get("user_name").and_then(|v| v.as_str()).unwrap_or("Anonim");
     let contact = feedback.get("contact").and_then(|v| v.as_str()).unwrap_or("");
     let page = feedback.get("page").and_then(|v| v.as_str()).unwrap_or("");
+    let id = feedback.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let text = format!(
         "RUBHYSANT feedback [{kind}] {title}\nDari: {author}{}\nHalaman: {page}\n\n{body}",
         if contact.is_empty() { String::new() } else { format!(" ({contact})") }
@@ -444,15 +474,24 @@ pub fn deliver_feedback_webhook(feedback: &Value) {
         json!({ "text": text, "content": text, "message": text, "feedback": feedback })
     };
     let body = payload.to_string();
+    let state = state.clone();
     std::thread::spawn(move || {
-        for attempt in 0..3u32 {
-            if post_webhook_once(&url, &body) {
-                return;
+        let (ok, attempts, http_status) = run_webhook_attempts(&url, &body, 3, 500);
+        let at = now();
+        let delivery = FeedbackDelivery {
+            configured: true,
+            status: if ok { "delivered".into() } else { "failed".into() },
+            attempts,
+            http_status,
+            last_attempt_at: Some(at),
+            delivered_at: if ok { Some(at) } else { None },
+        };
+        state.write(|st| {
+            if let Some(f) = st.feedback.iter_mut().find(|f| f.id == id) {
+                f.delivery = delivery;
             }
-            if attempt < 2 {
-                std::thread::sleep(std::time::Duration::from_millis(500 * (attempt as u64 + 1)));
-            }
-        }
+        });
+        state.broadcast(json!({"type": "feedback", "refresh": true, "owner": false}));
     });
 }
 
@@ -842,6 +881,9 @@ mod tests {
         assert_eq!(v["feedback"]["status"], "new");
         assert_eq!(v["delivered"]["stored"], true);
         assert_eq!(v["delivered"]["owner_notified"], true);
+        assert!(v["feedback"]["delivery"].is_object());
+        assert!(v["feedback"]["delivery"]["configured"].is_boolean());
+        assert!(v["feedback"]["delivery"]["status"].is_string());
         let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
         assert_eq!(v["is_owner"], true);
@@ -868,6 +910,9 @@ mod tests {
         let (s, v) = call(&app, "POST", &format!("/api/feedback/{}/vote", fid), Some(&token2), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["feedback"]["votes"], 1);
+        let (s, v) = call(&app, "GET", "/api/feedback", Some(&token2), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(v["items"][0].get("delivery").is_none());
         // Owner triages and the submitter gets a notification
         let (s, v) = call(&app, "PATCH", &format!("/api/feedback/{}", fid), Some(&token), Some(json!({"status": "planned", "priority": "high", "owner_note": "Masuk roadmap."}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
@@ -946,7 +991,7 @@ mod tests {
         assert_eq!(v["items"][0]["status"], "in_progress");
         let mut leaked = false;
         while let Ok(ev) = rx.try_recv() {
-            if ev["feedback"].get("contact").is_some() || ev["feedback"].get("user_id").is_some() {
+            if ev["feedback"].get("contact").is_some() || ev["feedback"].get("user_id").is_some() || ev["feedback"].get("delivery").is_some() {
                 leaked = true;
             }
         }
@@ -985,6 +1030,93 @@ mod tests {
         assert!(!http_post_plain(&url, "{}"));
         assert!(http_post_plain(&url, "{}"));
         handle.join().unwrap();
+    }
+
+    #[test]
+    fn webhook_attempts_retry_and_report_status() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            for status in ["500 Internal Server Error", "500 Internal Server Error", "204 No Content"] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 2048];
+                let _ = stream.read(&mut buf);
+                let resp = format!("HTTP/1.1 {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", status);
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+        let url = format!("http://{}/hook", addr);
+        let (ok, attempts, status) = run_webhook_attempts(&url, "{}", 3, 1);
+        assert!(ok);
+        assert_eq!(attempts, 3);
+        assert_eq!(status, Some(204));
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn webhook_delivery_is_persisted_on_feedback() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            for status in ["500 Internal Server Error", "500 Internal Server Error", "204 No Content"] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 2048];
+                let _ = stream.read(&mut buf);
+                let resp = format!("HTTP/1.1 {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", status);
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+        let dir = std::env::temp_dir().join(format!(
+            "rubhysant-delivery-{}-{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let state = AppState::new(Some(dir.clone()), true);
+        let id = state.write(|st| {
+            let id = st.next_id("fb");
+            st.feedback.push(Feedback {
+                id: id.clone(),
+                kind: "bug".into(),
+                title: "Webhook test".into(),
+                body: "Uji pengiriman webhook.".into(),
+                status: "new".into(),
+                priority: "normal".into(),
+                delivery: FeedbackDelivery { configured: true, status: "pending".into(), ..Default::default() },
+                ..Default::default()
+            });
+            id
+        });
+        let url = format!("http://{}/hook", addr);
+        deliver_feedback_webhook(
+            &state,
+            &json!({"id": id, "kind": "bug", "title": "Webhook test", "body": "Uji pengiriman webhook."}),
+            Some(url),
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let delivery = loop {
+            let current = state.read(|st| st.feedback.iter().find(|f| f.id == id).map(|f| f.delivery.clone()));
+            if let Some(d) = current {
+                if d.status != "pending" {
+                    break d;
+                }
+            }
+            assert!(std::time::Instant::now() < deadline, "webhook delivery did not finish in time");
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        };
+        assert_eq!(delivery.status, "delivered");
+        assert_eq!(delivery.attempts, 3);
+        assert_eq!(delivery.http_status, Some(204));
+        assert!(delivery.delivered_at.is_some());
+        assert!(delivery.last_attempt_at.is_some());
+        state.flush();
+        let saved = std::fs::read_to_string(dir.join("universe.json")).unwrap();
+        assert!(saved.contains("\"delivered\""));
+        assert!(saved.contains("\"http_status\":204"));
+        handle.join().unwrap();
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
 }

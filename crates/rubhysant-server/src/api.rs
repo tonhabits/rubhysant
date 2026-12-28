@@ -3,7 +3,7 @@
 use crate::model::*;
 use crate::{
     add_notification, auth, auth_opt, daily_puzzle, deliver_feedback_webhook, enrich_puzzle, evaluate_achievements,
-    feedback_webhook_configured, iso, level_for, now, online_counts, palette_for, public_user, rank_for, refresh_room,
+    feedback_webhook_url, iso, level_for, now, online_counts, palette_for, public_user, rank_for, refresh_room,
     today_utc, ApiError, AppState,
 };
 use argon2::{
@@ -2270,6 +2270,9 @@ fn feedback_view(f: &Feedback, viewer: Option<&User>, is_owner: bool) -> Value {
         v["contact"] = json!(f.contact);
         v["user_id"] = json!(f.user_id);
     }
+    if is_owner {
+        v["delivery"] = json!(f.delivery);
+    }
     v
 }
 
@@ -2309,6 +2312,13 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
     let priority = if FEEDBACK_PRIORITIES.contains(&priority_raw.as_str()) { priority_raw } else { "normal".into() };
     let at = now();
     let user_name = viewer.as_ref().map(|u| u.display_name.clone()).unwrap_or_else(|| "Anonim".into());
+    let webhook_url = feedback_webhook_url();
+    let webhook_configured = webhook_url.is_some();
+    let delivery = FeedbackDelivery {
+        configured: webhook_configured,
+        status: if webhook_configured { "pending".into() } else { "skipped".into() },
+        ..Default::default()
+    };
     let (fb, owner_notified) = state.write(|st| -> (Feedback, bool) {
         let id = st.next_id("fb");
         let fb = Feedback {
@@ -2327,6 +2337,7 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
             votes: vec![],
             owner_note: String::new(),
             seen_by_owner: false,
+            delivery,
             created_at: at,
             updated_at: at,
             resolved_at: None,
@@ -2354,7 +2365,7 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
     });
     let public_view = feedback_view(&fb, None, false);
     state.broadcast(json!({"type": "feedback", "feedback": public_view, "owner": true}));
-    deliver_feedback_webhook(&json!({
+    let webhook_payload = json!({
         "id": &fb.id,
         "kind": &fb.kind,
         "title": &fb.title,
@@ -2366,11 +2377,12 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
         "source": &fb.source,
         "created_at": fb.created_at,
         "github_url": &public_view["github_url"],
-    }));
+    });
+    deliver_feedback_webhook(&state, &webhook_payload, webhook_url);
     let view = feedback_view(&fb, viewer.as_ref(), viewer.as_ref().map(|u| u.is_owner).unwrap_or(false));
     Ok(Json(json!({
         "feedback": view,
-        "delivered": {"stored": true, "webhook": feedback_webhook_configured(), "owner_notified": owner_notified},
+        "delivered": {"stored": true, "webhook": webhook_configured, "owner_notified": owner_notified},
         "github_url": public_view["github_url"],
     })))
 }
