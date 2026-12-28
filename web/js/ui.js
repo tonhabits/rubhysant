@@ -121,7 +121,7 @@ export function toast(title, body = '', kind = 'info', ms = 4600) {
   const root = document.getElementById('toast-root');
   if (!root) return;
   const ico = { info: 'sparkles', success: 'check', error: 'x', reward: 'gem' }[kind] || 'sparkles';
-  const el = h('div', { class: `toast ${kind}` }, h('div', { class: 't-ico', html: icon(ico) }), h('div', {}, h('b', {}, title), body ? h('small', {}, body) : null));
+  const el = h('div', { class: `toast ${kind}`, role: kind === 'error' ? 'alert' : 'status', 'aria-live': kind === 'error' ? 'assertive' : 'polite' }, h('div', { class: 't-ico', html: icon(ico) }), h('div', {}, h('b', {}, title), body ? h('small', {}, body) : null));
   root.appendChild(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 340); }, ms);
 }
