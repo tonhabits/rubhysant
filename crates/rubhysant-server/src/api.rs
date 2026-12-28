@@ -74,6 +74,7 @@ pub fn router() -> Router<AppState> {
         .route("/feedback/inbox", get(feedback_inbox))
         .route("/feedback/seen", post(feedback_seen_all))
         .route("/feedback/bulk", post(feedback_bulk))
+        .route("/feedback/{id}/webhook-retry", post(feedback_webhook_retry))
         .route("/feedback/{id}", patch(feedback_patch))
         .route("/feedback/{id}/vote", post(feedback_vote))
 }
@@ -2236,14 +2237,37 @@ fn github_issue_url(kind: &str, title: &str, body: &str) -> String {
     )
 }
 
+fn feedback_issue_body(f: &Feedback) -> String {
+    let author = if f.user_name.is_empty() { "Anonim" } else { f.user_name.as_str() };
+    format!(
+        "{}\n\n— {}\nHalaman: {}\nKontak: {}",
+        f.body, author, f.page, f.contact
+    )
+}
+
+fn feedback_webhook_payload(f: &Feedback) -> Value {
+    let issue_body = feedback_issue_body(f);
+    let github_url = github_issue_url(&f.kind, &f.title, &issue_body);
+    json!({
+        "id": &f.id,
+        "kind": &f.kind,
+        "title": &f.title,
+        "body": &f.body,
+        "contact": &f.contact,
+        "user_name": &f.user_name,
+        "page": &f.page,
+        "puzzle_id": &f.puzzle_id,
+        "source": &f.source,
+        "created_at": f.created_at,
+        "github_url": github_url,
+    })
+}
+
 fn feedback_view(f: &Feedback, viewer: Option<&User>, is_owner: bool) -> Value {
     let voted = viewer.map(|u| f.votes.iter().any(|v| v == &u.id)).unwrap_or(false);
     let mine = viewer.map(|u| f.user_id.as_deref() == Some(u.id.as_str())).unwrap_or(false);
     let author = if f.user_name.is_empty() { "Anonim".to_string() } else { f.user_name.clone() };
-    let issue_body = format!(
-        "{}\n\n— {}\nHalaman: {}\nKontak: {}",
-        f.body, author, f.page, f.contact
-    );
+    let issue_body = feedback_issue_body(f);
     let mut v = json!({
         "id": f.id,
         "kind": f.kind,
@@ -2365,19 +2389,7 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
     });
     let public_view = feedback_view(&fb, None, false);
     state.broadcast(json!({"type": "feedback", "feedback": public_view, "owner": true}));
-    let webhook_payload = json!({
-        "id": &fb.id,
-        "kind": &fb.kind,
-        "title": &fb.title,
-        "body": &fb.body,
-        "contact": &fb.contact,
-        "user_name": &fb.user_name,
-        "page": &fb.page,
-        "puzzle_id": &fb.puzzle_id,
-        "source": &fb.source,
-        "created_at": fb.created_at,
-        "github_url": &public_view["github_url"],
-    });
+    let webhook_payload = feedback_webhook_payload(&fb);
     deliver_feedback_webhook(&state, &webhook_payload, webhook_url);
     let view = feedback_view(&fb, viewer.as_ref(), viewer.as_ref().map(|u| u.is_owner).unwrap_or(false));
     Ok(Json(json!({
@@ -2626,6 +2638,32 @@ pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, P
     })?;
     state.broadcast(json!({"type": "feedback", "feedback": public_view, "owner": false}));
     Ok(Json(json!({"feedback": view})))
+}
+
+
+pub async fn feedback_webhook_retry(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    if !u.is_owner {
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengirim ulang webhook."));
+    }
+    retry_feedback_webhook(&state, &u, &id, feedback_webhook_url())
+}
+
+pub(crate) fn retry_feedback_webhook(state: &AppState, viewer: &User, id: &str, url: Option<String>) -> Result<Json<Value>, ApiError> {
+    let url = url.ok_or_else(|| ApiError::bad("Webhook belum dikonfigurasi (RUBHYSANT_FEEDBACK_WEBHOOK kosong)."))?;
+    let (fb, view) = state.write(|st| -> Result<(Feedback, Value), ApiError> {
+        let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
+        if f.delivery.status == "pending" {
+            return Err(ApiError::bad("Webhook untuk masukan ini sedang dikirim."));
+        }
+        f.delivery = FeedbackDelivery { configured: true, status: "pending".into(), ..Default::default() };
+        let fb = f.clone();
+        let view = feedback_view(f, Some(viewer), true);
+        Ok((fb, view))
+    })?;
+    state.broadcast(json!({"type": "feedback", "refresh": true, "owner": false}));
+    deliver_feedback_webhook(state, &feedback_webhook_payload(&fb), Some(url));
+    Ok(Json(json!({"feedback": view, "queued": true})))
 }
 
 pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {

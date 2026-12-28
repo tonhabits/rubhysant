@@ -907,6 +907,8 @@ mod tests {
         assert_eq!(s, StatusCode::FORBIDDEN);
         let (s, _) = call(&app, "POST", "/api/feedback/seen", Some(&token2), None).await;
         assert_eq!(s, StatusCode::FORBIDDEN);
+        let (s, _) = call(&app, "POST", &format!("/api/feedback/{}/webhook-retry", fid), Some(&token2), None).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
         let (s, v) = call(&app, "POST", &format!("/api/feedback/{}/vote", fid), Some(&token2), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["feedback"]["votes"], 1);
@@ -1052,6 +1054,71 @@ mod tests {
         assert_eq!(attempts, 3);
         assert_eq!(status, Some(204));
         handle.join().unwrap();
+    }
+
+    #[test]
+    fn webhook_retry_redelivers_and_persists() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            for status in ["500 Internal Server Error", "204 No Content"] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 2048];
+                let _ = stream.read(&mut buf);
+                let resp = format!("HTTP/1.1 {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", status);
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+        let state = AppState::new(None, true);
+        let owner = User { id: "u_owner".into(), display_name: "Pemilik".into(), is_owner: true, ..Default::default() };
+        let id = state.write(|st| {
+            let id = st.next_id("fb");
+            st.feedback.push(Feedback {
+                id: id.clone(),
+                kind: "bug".into(),
+                title: "Webhook retry".into(),
+                body: "Coba kirim ulang webhook.".into(),
+                status: "new".into(),
+                priority: "normal".into(),
+                delivery: FeedbackDelivery {
+                    configured: true,
+                    status: "failed".into(),
+                    attempts: 3,
+                    http_status: Some(500),
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            id
+        });
+        let url = format!("http://{}/hook", addr);
+        let res = match api::retry_feedback_webhook(&state, &owner, &id, Some(url)) {
+            Ok(v) => v,
+            Err(e) => panic!("retry failed: {} ({})", e.message, e.status),
+        };
+        assert_eq!(res.0["queued"], true);
+        assert_eq!(res.0["feedback"]["delivery"]["status"], "pending");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let delivery = loop {
+            let current = state.read(|st| st.feedback.iter().find(|f| f.id == id).map(|f| f.delivery.clone()));
+            if let Some(d) = current {
+                if d.status != "pending" {
+                    break d;
+                }
+            }
+            assert!(std::time::Instant::now() < deadline, "webhook retry did not finish in time");
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        };
+        assert_eq!(delivery.status, "delivered");
+        assert_eq!(delivery.attempts, 2);
+        assert_eq!(delivery.http_status, Some(204));
+        assert!(delivery.delivered_at.is_some());
+        handle.join().unwrap();
+        let missing = api::retry_feedback_webhook(&state, &owner, "fb_missing", Some("http://127.0.0.1:1/hook".into()));
+        assert_eq!(missing.unwrap_err().status, StatusCode::NOT_FOUND);
+        let unconfigured = api::retry_feedback_webhook(&state, &owner, &id, None);
+        assert_eq!(unconfigured.unwrap_err().status, StatusCode::BAD_REQUEST);
     }
 
     #[test]

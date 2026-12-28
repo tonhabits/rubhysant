@@ -58,6 +58,19 @@ function deliveryDetail(d) {
   return parts.join(' · ');
 }
 
+async function retryWebhook(item, onDone) {
+  try {
+    await api.post(`/feedback/${item.id}/webhook-retry`);
+    toast('Webhook dikirim ulang', 'Status pengiriman akan diperbarui setelah selesai.', 'success');
+    sound.click();
+    onDone?.();
+    return true;
+  } catch (e) {
+    toast('Gagal mengirim ulang webhook', e?.message || String(e), 'error');
+    return false;
+  }
+}
+
 function currentRoute() {
   return location.hash.replace(/^#\/?/, '') || 'observatory';
 }
@@ -249,26 +262,35 @@ function openManageModal(item, onSaved) {
     h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Catatan pemilik'), noteIn),
     Array.isArray(item.history) && item.history.length ? h('div', { class: 'fb-manage-history' }, h('label', {}, 'Riwayat perubahan'), historyList(item.history)) : null,
   );
+  const actions = [
+    { label: 'Buka Issue GitHub', kind: 'btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) },
+  ];
+  if (item.delivery?.configured && item.delivery.status !== 'pending') {
+    actions.push({
+      label: 'Kirim Ulang Webhook', kind: 'btn-ghost',
+      onClick: async (close) => {
+        if (await retryWebhook(item, onSaved)) close();
+      },
+    });
+  }
+  actions.push({ label: 'Batal', kind: 'btn-ghost', onClick: (c) => c() });
+  actions.push({
+    label: 'Simpan & Beri Tahu Pengirim', kind: 'btn-primary',
+    onClick: async (close) => {
+      try {
+        await api.patch(`/feedback/${item.id}`, { status: statusSel.value, priority: prioSel.value, owner_note: noteIn.value.trim(), seen_by_owner: true });
+        toast('Masukan diperbarui', 'Status & catatan tersimpan; pengirim mendapat notifikasi.', 'success');
+        sound.click();
+        close();
+        onSaved?.();
+      } catch (e) { toast('Gagal menyimpan', e?.message || String(e), 'error'); }
+    },
+  });
   openModal({
     title: 'Kelola Masukan',
     body,
     wide: true,
-    actions: [
-      { label: 'Buka Issue GitHub', kind: 'btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) },
-      { label: 'Batal', kind: 'btn-ghost', onClick: (c) => c() },
-      {
-        label: 'Simpan & Beri Tahu Pengirim', kind: 'btn-primary',
-        onClick: async (close) => {
-          try {
-            await api.patch(`/feedback/${item.id}`, { status: statusSel.value, priority: prioSel.value, owner_note: noteIn.value.trim(), seen_by_owner: true });
-            toast('Masukan diperbarui', 'Status & catatan tersimpan; pengirim mendapat notifikasi.', 'success');
-            sound.click();
-            close();
-            onSaved?.();
-          } catch (e) { toast('Gagal menyimpan', e?.message || String(e), 'error'); }
-        },
-      },
-    ],
+    actions,
   });
 }
 
@@ -364,6 +386,7 @@ export async function renderFeedback(view, param, query) {
     }, h('span', { class: 'fb-vote-arrow' }, '▲'), h('b', {}, fmtNum(item.votes)), h('small', {}, 'dukung'));
     const actions = [];
     if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-soft', onClick: () => openManageModal(item, () => load()) }, h('span', { html: icon('edit') }), 'Kelola'));
+    if (ownerView && item.delivery?.configured && item.delivery.status === 'failed') actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: () => retryWebhook(item, () => load()) }, h('span', { html: icon('send') }), 'Kirim Ulang Webhook'));
     actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) }, h('span', { html: icon('globe') }), 'GitHub'));
     if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown([item])); toast(ok ? 'Disalin' : 'Gagal', ok ? 'Markdown masukan disalin.' : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Markdown'));
     let selectBox = null;
