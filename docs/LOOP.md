@@ -71,10 +71,34 @@ The web client and WASM core are embedded in the binary, so restarting the
 server is enough to ship a new build. The repo is SHA-256 object format; CI
 initializes the checkout with git init --object-format=sha256.
 
+### Outside-Capy loop daemon
+
+The loop also runs without Capy automation, using the local OpenCode CLI and
+the free DeepSeek model. The runner is scripts/loop-outside-capy.sh:
+
+    scripts/loop-outside-capy.sh --once    # one full cycle in the foreground
+    scripts/loop-outside-capy.sh           # forever, every 900 seconds
+
+Each cycle pulls main when clean, runs the idempotent feedback digest, then
+invokes OpenCode with scripts/loop-prompt.md. The agent reads the owner inbox
+from data/universe.json, implements one verified improvement, commits and
+pushes to main, and appends a row to docs/LOOP-LOG.md. Logs go to
+data/loop.log and data/loop-digest.log.
+
+Install it as a systemd user service (linger is already enabled on instabox):
+
+    scripts/install-loop-service.sh
+    systemctl --user status rubhysant-loop.service
+    tail -f data/loop.log
+
+The service restarts automatically, survives shell exit, and starts again
+after a machine boot. The model is pinned to
+opencode/deepseek-v4.1-flash-free with --variant max; override it with
+RUBHYSANT_LOOP_MODEL, RUBHYSANT_LOOP_INTERVAL or RUBHYSANT_LOOP_TIMEOUT.
+
 ## Current next candidates
 
-- Owner inbox search and status/kind filters (the board has them, the inbox
-  currently shows everything).
 - Feedback delivery log: persist the last webhook attempt/status per item.
-- Consumer-facing duplicate suggestion while typing a new feedback title.
-- Automation enablement once the owner sends a fresh message authorizing it.
+- Owner inbox bulk status/priority actions.
+- More engine benchmarks and regression fixtures for high-dimensional moves.
+- Keep the outside-Capy loop fed with real consumer feedback.
