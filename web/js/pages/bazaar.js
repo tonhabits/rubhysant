@@ -166,7 +166,7 @@ export async function renderBazaar(view, param, query) {
   function rate(item) {
     const stars = h('div', { class: 'row', style: { gap: '6px', fontSize: '26px', cursor: 'pointer' } });
     for (let i = 1; i <= 5; i++) {
-      const b = h('button', { class: 'btn btn-ghost', style: { fontSize: '24px', padding: '2px 6px', color: i <= (item.my_rating || 0) ? 'var(--amber)' : 'var(--muted)' }, onClick: async () => {
+      const b = h('button', { class: 'btn btn-ghost', 'aria-label': 'Beri ' + i + ' bintang', title: i + ' bintang', style: { fontSize: '24px', padding: '2px 6px', color: i <= (item.my_rating || 0) ? 'var(--amber)' : 'var(--muted)' }, onClick: async () => {
         try {
           await api.post(`/market/${item.id}/rate`, { stars: i });
           toast('Rating tersimpan', `${item.name}: ${'★'.repeat(i)}`, 'success');
