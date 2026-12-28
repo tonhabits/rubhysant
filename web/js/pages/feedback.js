@@ -59,6 +59,21 @@ function openExternal(url) {
   try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* ignore */ }
 }
 
+function feedbackTokens(text) {
+  return String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+}
+
+function similarFeedback(title, items) {
+  const words = new Set(feedbackTokens(title));
+  if (!words.size) return [];
+  return items.map((item) => {
+    const other = new Set(feedbackTokens((item.title || '') + ' ' + (item.body || '')));
+    let overlap = 0;
+    for (const w of words) if (other.has(w)) overlap++;
+    return { item, overlap };
+  }).filter((x) => x.overlap > 0).sort((a, b) => b.overlap - a.overlap || (b.item.votes || 0) - (a.item.votes || 0)).slice(0, 3);
+}
+
 function historyList(history) {
   const events = Array.isArray(history) ? history.slice().reverse() : [];
   if (!events.length) return null;
@@ -86,6 +101,22 @@ export function openFeedbackModal(opts = {}) {
   const puzzleId = currentPuzzleId();
   const kindRow = h('div', { class: 'fb-kind-row' });
   const titleIn = h('input', { type: 'text', placeholder: 'mis. Tambahkan mode latihan buta / perbaiki gerakan lebar 4D', maxlength: '120', value: opts.title || '' });
+  const suggestEl = h('div', { class: 'fb-suggest' });
+  let existing = [];
+  let modal = null;
+  const renderSuggestions = () => {
+    clear(suggestEl);
+    const matches = similarFeedback(titleIn.value, existing);
+    if (!matches.length) return;
+    suggestEl.appendChild(h('div', { class: 'fb-suggest-head' }, 'Mungkin sudah ada di papan:'));
+    for (const { item } of matches) {
+      suggestEl.appendChild(h('button', { type: 'button', class: 'fb-suggest-item', onClick: () => { modal?.close(); app.go('#/feedback'); } },
+        h('span', { class: 'fb-suggest-title' }, item.title),
+        h('span', { class: 'small muted' }, statusLabel(item.status) + ' · ' + (item.votes || 0) + ' dukungan'),
+      ));
+    }
+  };
+  titleIn.addEventListener('input', renderSuggestions);
   const bodyIn = h('textarea', { placeholder: 'Ceritakan fitur yang kamu inginkan, langkah mereproduksi bug, atau ide yang membuat semesta ini lebih hidup…', maxlength: '4000', rows: '6' });
   if (opts.body) bodyIn.value = opts.body;
   const contactIn = h('input', { type: 'text', placeholder: 'Username, email, atau Discord (opsional)', maxlength: '120', value: app.user?.username || '' });
@@ -103,7 +134,7 @@ export function openFeedbackModal(opts = {}) {
   renderKinds();
   const form = h('div', { class: 'fb-form' },
     h('div', { class: 'field' }, h('label', {}, 'Jenis masukan'), kindRow),
-    h('div', { class: 'field' }, h('label', {}, 'Judul singkat'), titleIn),
+    h('div', { class: 'field' }, h('label', {}, 'Judul singkat'), titleIn, suggestEl),
     h('div', { class: 'field' }, h('label', {}, 'Detail'), bodyIn),
     h('div', { class: 'field' }, h('label', {}, 'Kontak (opsional)'), contactIn),
     h('label', { class: 'row small muted', style: { gap: '8px', marginTop: '4px' } }, techChk, `Sertakan info teknis (halaman: ${page}${puzzleId ? ', puzzle: ' + puzzleId : ''}, peramban)`),
@@ -112,7 +143,7 @@ export function openFeedbackModal(opts = {}) {
       h('span', {}, 'Masukan tersimpan di inbox pemilik semesta dan tampil di papan komunitas. Kamu juga bisa membuka issue di GitHub agar bisa dilacak publik.'),
     ),
   );
-  const modal = openModal({
+  modal = openModal({
     title: 'Kirim Masukan ke Pemilik',
     body: form,
     wide: true,
@@ -170,6 +201,7 @@ export function openFeedbackModal(opts = {}) {
     openExternal(githubUrl(kind, title, text, contactIn.value.trim(), page));
   });
   modal.bodyEl.querySelector('.fb-form')?.appendChild(h('div', { class: 'row', style: { marginTop: '10px' } }, ghBtn));
+  api.get('/feedback?sort=votes').then((res) => { existing = res.items || []; renderSuggestions(); }).catch(() => {});
   setTimeout(() => titleIn.focus(), 30);
 }
 

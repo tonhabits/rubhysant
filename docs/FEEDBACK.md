@@ -28,7 +28,8 @@ RUBHYSANT_OWNER=your_username rubhysant serve --addr 127.0.0.1:8787 --data-dir d
 Explorers can:
 
 - **Vote** on any item (one vote per account, click again to remove).
-- Filter by kind/status and sort by newest or most voted.
+- See similar existing feedback while typing a title, so duplicates can be merged into votes instead of splitting the community.
+- Search, filter by kind/status, and sort by newest or most voted.
 - Open **Masukan Saya** to see their own submissions and the owner's status/notes.
 - Copy a ready-made **Markdown** summary or open a **prefilled GitHub issue** (`github_url`) with one click.
 

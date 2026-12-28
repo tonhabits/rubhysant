@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer | Avoid duplicate feedback by seeing similar existing items while typing a title | Token-overlap suggestion list in the feedback modal, click to jump to the board | node --check feedback.js; headless Chromium E2E: suggestion shows existing item and votes, click closes modal, zero console/page errors |
 | 2026-12-28 | Head of dev | Clear the owner inbox unread badge in one action after triage | POST /api/feedback/seen + Tandai Semua Dibaca button in the owner inbox | cargo test -p rubhysant-server (2 passed); API test: changed 1 then 0, non-owner forbidden; node --check feedback.js |
 | 2026-12-28 | Consumer | Find feedback quickly on the board and filter the owner inbox by kind/status | q search + kind/status filters on /api/feedback, search box and inbox filter bar in the UI | cargo test -p rubhysant-server (2 passed); headless Chromium E2E: board search, inbox search, inbox status filter, zero console/page errors |
 | 2026-12-28 | Head of dev | Make the feedback webhook reliable when the endpoint is briefly down | HTTP status check + 3 attempts with backoff in deliver_feedback_webhook (b6cffbf) | cargo test -p rubhysant-server (2 passed); local endpoint returning 500, 500, 200 received 3 requests |
