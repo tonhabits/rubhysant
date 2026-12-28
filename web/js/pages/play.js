@@ -180,6 +180,9 @@ export async function renderPlay(view, param, query) {
   let disposed = false;
   let latestRoom = room;
   let lastRound = room?.round || 0;
+  let sessionSeq = 0;
+  let boundRaceKey = null;
+  let bindingRace = false;
   const ROOM_RANK = { waiting: 0, racing: 1, finished: 2 };
   let lastWaitToastAt = 0;
   function updateRoom(r) {
@@ -192,12 +195,30 @@ export async function renderPlay(view, param, query) {
     }
     latestRoom = r;
   }
+  function roomRaceKey(r) {
+    return r ? `${r.round || 0}:${r.started_at || 0}` : '';
+  }
+  function sessionRaceKey(s) {
+    if (!s || s.room_round == null || s.room_started_at == null) return '';
+    return `${s.room_round}:${s.room_started_at}`;
+  }
+  function raceSessionBound() {
+    if (mode !== 'room') return true;
+    if (!latestRoom || latestRoom.status !== 'racing') return false;
+    const key = roomRaceKey(latestRoom);
+    return !!session && sessionRaceKey(session) === key && boundRaceKey === key;
+  }
   function blockIfRoomWaiting() {
-    if (mode !== 'room' || (latestRoom && latestRoom.status === 'racing')) return false;
+    if (mode !== 'room') return false;
+    if (raceSessionBound()) return false;
     const now = performance.now();
     if (now - lastWaitToastAt > 1500) {
       lastWaitToastAt = now;
-      toast('Balapan belum dimulai', 'Tunggu host memulai balapan.', 'info', 1800);
+      if (latestRoom && latestRoom.status === 'racing') {
+        toast('Menyiapkan balapan…', 'Sesi balapan baru sedang disiapkan.', 'info', 1600);
+      } else {
+        toast('Balapan belum dimulai', 'Tunggu host memulai balapan.', 'info', 1800);
+      }
     }
     return true;
   }
@@ -493,6 +514,7 @@ export async function renderPlay(view, param, query) {
       const res = await api.post('/rooms/' + latestRoom.id + '/start');
       updateRoom(res.room);
       renderRoomLive();
+      ensureRaceBinding();
       sound.click();
     } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
   }
@@ -689,20 +711,34 @@ export async function renderPlay(view, param, query) {
     refreshAll();
   }
 
-  async function newSession() {
+  async function newSession(opts = {}) {
     if (mode === 'replay') return;
+    const seq = ++sessionSeq;
     try {
       const res = await api.post('/sessions', body);
+      if (disposed || seq !== sessionSeq) return;
       session = res.session;
       scramble = session.scramble || [];
       sessionDone = false;
       if (res.room) { updateRoom(res.room); room = res.room; }
+      if (mode === 'room') {
+        const key = roomRaceKey(latestRoom);
+        boundRaceKey = latestRoom?.status === 'racing' && sessionRaceKey(session) === key ? key : null;
+      }
       resetLocal();
       renderRoomLive();
-      toast(t('play.scramble'), scramble.length + ' ' + t('common.moves'), 'info', 2200);
+      if (!opts.silent) toast(t('play.scramble'), scramble.length + ' ' + t('common.moves'), 'info', 2200);
     } catch (e) {
-      toast(t('toast.error'), e.message, 'error');
+      if (seq === sessionSeq) toast(t('toast.error'), e.message, 'error');
     }
+  }
+
+  function ensureRaceBinding() {
+    if (mode !== 'room' || disposed || bindingRace) return;
+    if (!latestRoom || latestRoom.status !== 'racing') return;
+    if (raceSessionBound()) return;
+    bindingRace = true;
+    newSession({ silent: true }).finally(() => { bindingRace = false; });
   }
 
   function reset() {
@@ -1006,13 +1042,12 @@ export async function renderPlay(view, param, query) {
   if (mode === 'room' && room) {
     offRoom = app.on('room', (r) => {
       if (!r || !room || r.id !== room.id) return;
-      const prevStatus = latestRoom?.status;
       updateRoom(r);
       if ((r.round || 0) !== lastRound) {
         lastRound = r.round || 0;
         newSession();
       }
-      if (r.status === 'racing' && prevStatus !== 'racing') resetLocal();
+      ensureRaceBinding();
       renderRoomLive();
     });
     offRoomChat = app.on('room_chat', (ev) => {
@@ -1027,6 +1062,11 @@ export async function renderPlay(view, param, query) {
   renderer.setState(state);
   buildLens();
   refreshAll();
+  if (mode === 'room' && latestRoom && latestRoom.status === 'racing') {
+    const key = roomRaceKey(latestRoom);
+    if (sessionRaceKey(session) === key) boundRaceKey = key;
+  }
+  ensureRaceBinding();
   timerEl.textContent = fmtTime(0);
   if (mode === 'replay') {
     timerEl.textContent = fmtTime(run?.time_ms || 0);

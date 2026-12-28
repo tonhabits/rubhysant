@@ -729,6 +729,8 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 (tokens, views)
             }
         };
+        let room_round = room_obj.as_ref().map(|r| r.round);
+        let room_started_at = room_obj.as_ref().map(|r| r.started_at);
         let sid = st.next_id("ses");
         let sess = Session {
             id: sid.clone(),
@@ -743,6 +745,8 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
             created_at: at,
             completed: false,
             trial_id: trial_id.clone(),
+            room_round,
+            room_started_at,
         };
         st.sessions.insert(sid.clone(), sess);
         // prune old completed sessions
@@ -760,6 +764,8 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 "trial_id": trial_id,
                 "started_at": at,
                 "scramble": scramble_views,
+                "room_round": room_round,
+                "room_started_at": room_started_at,
             },
             "puzzle": enrich_puzzle(&def),
             "generators": gens,
@@ -969,6 +975,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 }
                 if sess.seed != room.seed {
                     return Err(ApiError::conflict("Sesi room ini berasal dari ronde sebelumnya. Mulai ulang balapan."));
+                }
+                if room.started_at == 0 || sess.room_round != Some(room.round) || sess.room_started_at != Some(room.started_at) {
+                    return Err(ApiError::conflict("Sesi room ini dibuat sebelum balapan dimulai. Mulai ulang balapan."));
                 }
                 let m = room.members.iter_mut().find(|m| m.user_id == user.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
                 if m.finished {

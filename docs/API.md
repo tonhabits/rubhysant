@@ -101,7 +101,7 @@ Body:
 | `trial_id` | trial | Defaults to the trial for `puzzle_id`. Prerequisites are enforced (403 with `requires`). |
 | `event_id`, `challenge_id` | event | Event must be active. |
 | `expedition_id` | expedition | Increments `plays`. |
-| `room_id` | room | Uses the room's puzzle, current seed and round scramble. |
+| `room_id` | room | Uses the room's puzzle, current seed and round scramble. The session records the room `round` and `started_at`; it can only be completed during that race (a lobby-created session is rejected with `409` after the race starts). |
 | `seed`, `scramble_len` | free | Optional overrides (scramble length clamped 1–200). |
 
 Response:
@@ -110,6 +110,7 @@ Response:
 {
   "session": { "id": "ses_00001", "puzzle_id": "cube-3", "mode": "free", "seed": 123456789,
                "ref_id": null, "challenge_id": null, "trial_id": null, "started_at": 1766900000,
+               "room_round": null, "room_started_at": null,
                "scramble": [{ "token": "R", "label": "R", "moves": [{ "kind": "slice", "plane": [1,2], "dir": -1, "fixed": [[0,2]] }] }] },
   "puzzle": PuzzleDef,
   "generators": [MoveDef...],
@@ -335,7 +336,7 @@ Body: `{ "progress": 0–100, "moves": 12 }` → `{ "room": RoomView, "changed":
 
 ### `POST /api/rooms/{id}/finish`
 
-Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards; a session created before a rematch is rejected with `409` because it no longer matches the room's current seed.
+Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards; a session created before a rematch is rejected with `409` because it no longer matches the room's current seed, and a session created while the room was still `waiting` is rejected with `409` because it was not bound to the running race's `started_at`.
 
 ### `POST /api/rooms/{id}/rematch`
 

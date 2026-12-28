@@ -317,6 +317,10 @@ pub struct Session {
     pub completed: bool,
     #[serde(default)]
     pub trial_id: Option<String>,
+    #[serde(default)]
+    pub room_round: Option<u32>,
+    #[serde(default)]
+    pub room_started_at: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

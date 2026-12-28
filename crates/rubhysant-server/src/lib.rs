@@ -1262,6 +1262,96 @@ mod tests {
         assert_eq!(room["status"], "finished");
     }
 
+    #[tokio::test]
+    async fn room_lobby_session_cannot_complete_after_race_start() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, host_id) = register("lobby_host").await;
+        let (guest, guest_id) = register("lobby_guest").await;
+
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Lobi", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+
+        // Both players open play pages while the room is still waiting in the lobby.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&host), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["session"]["room_round"], 0);
+        assert_eq!(v["session"]["room_started_at"], 0);
+        let host_lobby_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let guest_lobby_sid = v["session"]["id"].as_str().unwrap().to_string();
+
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let started_at = v["room"]["started_at"].as_i64().unwrap();
+        assert!(started_at > 0);
+
+        // Pre-solving from the lobby gives the solution, but submitting it against the running race is rejected.
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", host_lobby_sid), Some(&host), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let host_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", guest_lobby_sid), Some(&guest), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let guest_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+
+        let (s, host_before) = call(&app, "GET", "/api/me", Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let host_xp = host_before["user"]["xp"].as_u64().unwrap();
+        let (s, guest_before) = call(&app, "GET", "/api/me", Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let guest_xp = guest_before["user"]["xp"].as_u64().unwrap();
+
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", host_lobby_sid), Some(&host), Some(json!({"moves": host_solution, "elapsed_ms": 1}))).await;
+        assert_eq!(s, StatusCode::CONFLICT, "{:?}", v);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", guest_lobby_sid), Some(&guest), Some(json!({"moves": guest_solution, "elapsed_ms": 1}))).await;
+        assert_eq!(s, StatusCode::CONFLICT, "{:?}", v);
+
+        let (s, v) = call(&app, "GET", "/api/me", Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["user"]["xp"].as_u64().unwrap(), host_xp);
+        let (s, v) = call(&app, "GET", "/api/me", Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["user"]["xp"].as_u64().unwrap(), guest_xp);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        assert_eq!(room["status"], "racing");
+        assert!(room["members"].as_array().unwrap().iter().all(|m| m["finished"] == false));
+        assert!(room["members"].as_array().unwrap().iter().any(|m| m["user_id"] == host_id.as_str()));
+        assert!(room["members"].as_array().unwrap().iter().any(|m| m["user_id"] == guest_id.as_str()));
+
+        // A room session created once the race is running is bound to that race and completes normally.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["session"]["room_round"], 0);
+        assert_eq!(v["session"]["room_started_at"], started_at);
+        let guest_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", guest_sid), Some(&guest), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let guest_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", guest_sid), Some(&guest), Some(json!({"moves": guest_solution, "elapsed_ms": 2500}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["accepted"], true);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        assert_eq!(room["status"], "racing");
+        assert_eq!(room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).unwrap()["finished"], true);
+        assert_eq!(room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == host_id.as_str()).unwrap()["finished"], false);
+    }
+
     #[test]
     fn http_post_plain_checks_status() {
         use std::io::{Read, Write};
