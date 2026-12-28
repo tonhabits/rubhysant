@@ -272,7 +272,7 @@ export async function renderArena(view, param, query) {
     const offChat = app.on('room_chat', (ev) => { if (ev.room_id === cur.id) append(ev.message); });
     const body = h('div', {},
       h('div', { class: 'row wrap', style: { marginBottom: '8px' } },
-        h('span', { class: 'chip cyan' }, 'Kode ' + cur.code),
+        h('button', { class: 'chip-btn', title: 'Salin kode room', 'aria-label': 'Salin kode room ' + cur.code, onClick: async () => { const ok = await copyText(cur.code); toast(ok ? 'Kode disalin' : 'Gagal menyalin', ok ? 'Kode room: ' + cur.code : 'Salin manual: ' + cur.code, ok ? 'success' : 'error'); } }, 'Kode ' + cur.code),
         h('span', { class: 'chip' }, cur.puzzle_name || cur.puzzle_id),
         h('span', { class: 'small muted' }, 'host ' + cur.host_name),
       ),

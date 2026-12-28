@@ -596,7 +596,9 @@ export async function renderPlay(view, param, query) {
     if (room) {
       infoBox.appendChild(h('div', { class: 'divider' }));
       infoBox.appendChild(h('h3', {}, room.name));
-      infoBox.appendChild(h('p', {}, 'Kode ' + room.code + ' · host ' + room.host_name));
+      infoBox.appendChild(h('p', {}, 'Kode ',
+        h('button', { class: 'chip-btn', title: 'Salin kode room', 'aria-label': 'Salin kode room ' + room.code, style: { padding: '1px 7px' }, onClick: async () => { const ok = await copyText(room.code); toast(ok ? 'Kode disalin' : 'Gagal menyalin', ok ? 'Kode room: ' + room.code : 'Salin manual: ' + room.code, ok ? 'success' : 'error'); } }, h('span', { class: 'mono', style: { color: 'var(--cyan)' } }, room.code)),
+        ' · host ' + room.host_name));
       roomStatusEl = h('div', { class: 'room-status row wrap' });
       roomLiveEl = h('div', { class: 'room-live' });
       roomChatEl = h('div', { class: 'room-chat' });
