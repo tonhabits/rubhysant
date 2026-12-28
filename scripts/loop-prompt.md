@@ -14,3 +14,10 @@ Read docs/LOOP.md and docs/LOOP-LOG.md first. Inspect git status, git log -5, da
 5. Append one row to docs/LOOP-LOG.md with date, role (Consumer or Head of dev), request, shipped change and commit sha, and proof. Commit that log update with the change or in a follow-up commit and push.
 6. If the change addresses a feedback item, mention its id and title in the commit message. Do not edit data/universe.json directly while the server is running; the owner will triage status in the app.
 7. End with a concise report: what shipped, commit sha, what was verified, and the next candidate. If blocked, report the blocker and still leave a useful repo improvement or a clear note in docs/LOOP-LOG.md.
+
+Instabox notes:
+- Do not cat data/universe.json; use node scripts/feedback-digest.mjs --data data/universe.json or a small node script to list feedback items.
+- Headless Chromium on instabox must include --password-store=basic or HTTP navigation hangs. Keep browser checks short and kill any server or Chromium you start.
+- Prefer API tests and node --check; run browser E2E only when the change is UI-critical.
+- If a verification step hangs or exceeds a few minutes, stop it, note the limitation, and still commit and push the verified change.
+- Never use pkill -f with a pattern that matches your own shell; kill specific PIDs or use pkill -x chromium.

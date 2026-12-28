@@ -92,7 +92,13 @@ Install it as a systemd user service (linger is already enabled on instabox):
     tail -f data/loop.log
 
 The service restarts automatically, survives shell exit, and starts again
-after a machine boot. The model is pinned to
+after a machine boot.
+
+Instabox notes for the loop agent: read feedback with
+node scripts/feedback-digest.mjs --data data/universe.json instead of catting the
+whole universe file; headless Chromium must include --password-store=basic or
+HTTP navigation hangs; prefer API tests and node --check, and keep browser E2E
+short; kill any server or Chromium you start before finishing. The model is pinned to
 opencode/deepseek-v4.1-flash-free with --variant max; override it with
 RUBHYSANT_LOOP_MODEL, RUBHYSANT_LOOP_INTERVAL or RUBHYSANT_LOOP_TIMEOUT.
 
