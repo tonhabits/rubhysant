@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Permanent RUBHYSANT developer + consumer loop, running outside Capy.
 # Usage: scripts/loop-outside-capy.sh [--once]
-set -uo pipefail
+set -o pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 mkdir -p data
