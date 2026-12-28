@@ -848,11 +848,20 @@ mod tests {
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["items"][0]["id"], fid.as_str());
         assert_eq!(v["items"][0]["contact"], "tester@example.com");
+        let (s, v) = call(&app, "POST", "/api/feedback/seen", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["changed"], 1);
+        assert_eq!(v["counts"]["unread"], 0);
+        let (s, v) = call(&app, "POST", "/api/feedback/seen", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["changed"], 0);
         // Second explorer can vote but cannot open the owner inbox
         let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "tester_2", "password": "rahasia123"}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let token2 = v["token"].as_str().unwrap().to_string();
         let (s, _) = call(&app, "GET", "/api/feedback?box=inbox", Some(&token2), None).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        let (s, _) = call(&app, "POST", "/api/feedback/seen", Some(&token2), None).await;
         assert_eq!(s, StatusCode::FORBIDDEN);
         let (s, v) = call(&app, "POST", &format!("/api/feedback/{}/vote", fid), Some(&token2), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);

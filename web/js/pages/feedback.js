@@ -371,9 +371,12 @@ export async function renderFeedback(view, param, query) {
         [counts.open || 0, 'Terbuka', 'violet'], [counts.total || 0, 'Total', ''],
       ];
       contentEl.appendChild(h('div', { class: 'fb-stats' }, ...stats.map(([v, l, c]) => h('div', { class: `fb-stat ${c}` }, h('b', {}, fmtNum(v)), h('small', {}, l)))));
-      contentEl.appendChild(h('div', { class: 'row wrap', style: { justifyContent: 'space-between', marginBottom: '10px' } },
+      contentEl.appendChild(h('div', { class: 'row wrap', style: { justifyContent: 'space-between', marginBottom: '10px', gap: '8px' } },
         h('span', { class: 'small muted' }, 'Semua masukan dari aplikasi & repo masuk ke sini. Pengirim otomatis mendapat notifikasi saat status berubah.'),
-        h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown(items)); toast(ok ? 'Disalin' : 'Gagal', ok ? `${items.length} masukan disalin sebagai Markdown.` : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Salin Semua Markdown'),
+        h('div', { class: 'row wrap', style: { gap: '6px' } },
+          h('button', { class: 'btn btn-sm btn-soft', disabled: !(counts.unread > 0), onClick: async () => { try { await api.post('/feedback/seen'); toast('Inbox diperbarui', 'Semua masukan ditandai sudah dibaca.', 'success'); await app.refreshMe?.().catch(() => {}); load(); } catch (e) { toast('Gagal', e?.message || String(e), 'error'); } } }, h('span', { html: icon('check') }), 'Tandai Semua Dibaca'),
+          h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown(items)); toast(ok ? 'Disalin' : 'Gagal', ok ? (items.length + ' masukan disalin sebagai Markdown.') : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Salin Semua Markdown'),
+        ),
       ));
       contentEl.appendChild(buildFilters(false));
       if (!items.length) {

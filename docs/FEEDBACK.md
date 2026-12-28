@@ -123,6 +123,7 @@ See [API.md](API.md#feedback) for full request/response shapes.
 | `GET` | `/api/feedback` | optional | Board list; query `kind`, `status`, `mine=1`, `q`, `sort=votes`, `box=inbox` (owner; filters apply to the inbox too). |
 | `POST` | `/api/feedback` | optional | Create feedback; notifies owner + webhook. |
 | `GET` | `/api/feedback/inbox` | owner | Full inbox with counts. |
+| `POST` | `/api/feedback/seen` | owner | Mark every unseen item as seen; returns changed count and counts. |
 | `PATCH` | `/api/feedback/{id}` | owner | Update `status`, `priority`, `owner_note`, `seen_by_owner`. |
 | `POST` | `/api/feedback/{id}/vote` | required | Toggle vote. |
 

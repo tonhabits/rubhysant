@@ -377,6 +377,10 @@ Auth optional (anonymous allowed). Body: `{ "kind"?, "title", "body", "contact"?
 
 Owner only. Returns every item sorted oldest-first plus counts: `{ "items": [FeedbackView...], "counts": {...} }`.
 
+### `POST /api/feedback/seen`
+
+Owner only. Marks every unseen feedback item as seen and returns `{ "changed": N, "counts": {...} }`. Broadcasts a refresh frame so open inboxes update.
+
 ### `PATCH /api/feedback/{id}`
 
 Owner only. Body: `{ "status"?, "priority"?, "owner_note"?, "seen_by_owner"? }`. Changing status, priority or owner_note appends an entry to history; changing status sets `resolved_at` for `fixed`/`closed`/`declined`, notifies the submitter and broadcasts the updated item. → `{ "feedback": FeedbackView }`.

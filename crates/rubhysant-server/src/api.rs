@@ -72,6 +72,7 @@ pub fn router() -> Router<AppState> {
         .route("/rooms/{id}/chat", post(room_chat))
         .route("/feedback", get(feedback_list).post(feedback_create))
         .route("/feedback/inbox", get(feedback_inbox))
+        .route("/feedback/seen", post(feedback_seen_all))
         .route("/feedback/{id}", patch(feedback_patch))
         .route("/feedback/{id}/vote", post(feedback_vote))
 }
@@ -2436,6 +2437,27 @@ pub async fn feedback_inbox(State(state): State<AppState>, headers: HeaderMap) -
         json!({"items": rows, "counts": feedback_counts(st)})
     });
     Ok(Json(v))
+}
+
+pub async fn feedback_seen_all(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    if !u.is_owner {
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat menandai kotak masuk."));
+    }
+    let at = now();
+    let out = state.write(|st| -> Value {
+        let mut changed = 0usize;
+        for f in st.feedback.iter_mut() {
+            if !f.seen_by_owner {
+                f.seen_by_owner = true;
+                f.updated_at = at;
+                changed += 1;
+            }
+        }
+        json!({"changed": changed, "counts": feedback_counts(st)})
+    });
+    state.broadcast(json!({"type": "feedback", "refresh": true, "owner": false}));
+    Ok(Json(out))
 }
 
 pub async fn feedback_vote(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
