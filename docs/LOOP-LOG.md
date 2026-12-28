@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer | Create a room by typing its name and pressing Enter | The Arena room name input now creates the room on Enter; the create handler is shared with the button (1637947) | node --check web/js/pages/arena.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-28 | Consumer | Know which Studio tab is open with a screen reader | Studio tab bar now uses role=tablist with role=tab and aria-selected on the active tab (6f034f4) | node --check web/js/pages/studio.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-28 | Consumer | Know which Arena and Masukan tab is open with a screen reader | Arena and Masukan tab bars now use role=tablist with role=tab and aria-selected on the active tab (774697c) | node --check web/js/pages/arena.js; node --check web/js/pages/feedback.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-28 | Consumer | Know which settings tab is open with a screen reader | Settings tabs now sit in a role=tablist and expose aria-selected that follows the active tab (38bf52c) | node --check web/js/settings-ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
