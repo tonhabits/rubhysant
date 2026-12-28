@@ -105,6 +105,5 @@ RUBHYSANT_LOOP_MODEL, RUBHYSANT_LOOP_INTERVAL or RUBHYSANT_LOOP_TIMEOUT.
 ## Current next candidates
 
 - Owner inbox bulk owner-note / archive actions.
-- Webhook delivery history so each manual retry keeps its own attempt status.
 - More engine benchmarks and regression fixtures for high-dimensional moves.
 - Keep the outside-Capy loop fed with real consumer feedback.

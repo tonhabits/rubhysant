@@ -478,21 +478,38 @@ pub fn deliver_feedback_webhook(state: &AppState, feedback: &Value, url: Option<
     std::thread::spawn(move || {
         let (ok, attempts, http_status) = run_webhook_attempts(&url, &body, 3, 500);
         let at = now();
-        let delivery = FeedbackDelivery {
-            configured: true,
-            status: if ok { "delivered".into() } else { "failed".into() },
-            attempts,
-            http_status,
-            last_attempt_at: Some(at),
-            delivered_at: if ok { Some(at) } else { None },
-        };
         state.write(|st| {
             if let Some(f) = st.feedback.iter_mut().find(|f| f.id == id) {
-                f.delivery = delivery;
+                record_feedback_delivery(&mut f.delivery, ok, attempts, http_status, at);
             }
         });
         state.broadcast(json!({"type": "feedback", "refresh": true, "owner": false}));
     });
+}
+
+fn record_feedback_delivery(
+    delivery: &mut FeedbackDelivery,
+    ok: bool,
+    attempts: u32,
+    http_status: Option<u16>,
+    at: i64,
+) {
+    delivery.configured = true;
+    delivery.status = if ok { "delivered".into() } else { "failed".into() };
+    delivery.attempts = attempts;
+    delivery.http_status = http_status;
+    delivery.last_attempt_at = Some(at);
+    delivery.delivered_at = if ok { Some(at) } else { None };
+    delivery.history.push(FeedbackDeliveryAttempt {
+        at,
+        status: delivery.status.clone(),
+        attempts,
+        http_status,
+    });
+    if delivery.history.len() > 10 {
+        let excess = delivery.history.len() - 10;
+        delivery.history.drain(0..excess);
+    }
 }
 
 impl AppState {
@@ -1119,6 +1136,85 @@ mod tests {
         assert_eq!(missing.unwrap_err().status, StatusCode::NOT_FOUND);
         let unconfigured = api::retry_feedback_webhook(&state, &owner, &id, None);
         assert_eq!(unconfigured.unwrap_err().status, StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn webhook_retry_keeps_previous_failed_attempt_in_history() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            for status in [
+                "500 Internal Server Error",
+                "500 Internal Server Error",
+                "500 Internal Server Error",
+                "204 No Content",
+            ] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 2048];
+                let _ = stream.read(&mut buf);
+                let resp = format!("HTTP/1.1 {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", status);
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+        let state = AppState::new(None, true);
+        let owner = User { id: "u_owner".into(), display_name: "Pemilik".into(), is_owner: true, ..Default::default() };
+        let id = state.write(|st| {
+            let id = st.next_id("fb");
+            st.feedback.push(Feedback {
+                id: id.clone(),
+                kind: "bug".into(),
+                title: "Webhook history".into(),
+                body: "Riwayat pengiriman webhook.".into(),
+                status: "new".into(),
+                priority: "normal".into(),
+                delivery: FeedbackDelivery { configured: true, status: "pending".into(), ..Default::default() },
+                ..Default::default()
+            });
+            id
+        });
+        let wait_finished = |deadline: std::time::Instant| -> FeedbackDelivery {
+            loop {
+                let current = state.read(|st| st.feedback.iter().find(|f| f.id == id).map(|f| f.delivery.clone()));
+                if let Some(d) = current {
+                    if d.status != "pending" {
+                        break d;
+                    }
+                }
+                assert!(std::time::Instant::now() < deadline, "webhook delivery did not finish in time");
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+        };
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let url = format!("http://{}/hook", addr);
+        deliver_feedback_webhook(
+            &state,
+            &json!({"id": id, "kind": "bug", "title": "Webhook history", "body": "Riwayat pengiriman webhook."}),
+            Some(url.clone()),
+        );
+        let failed = wait_finished(deadline);
+        assert_eq!(failed.status, "failed");
+        assert_eq!(failed.attempts, 3);
+        assert_eq!(failed.history.len(), 1);
+        assert_eq!(failed.history[0].status, "failed");
+        assert_eq!(failed.history[0].attempts, 3);
+        assert_eq!(failed.history[0].http_status, Some(500));
+        let res = match api::retry_feedback_webhook(&state, &owner, &id, Some(url)) {
+            Ok(v) => v,
+            Err(e) => panic!("retry failed: {} ({})", e.message, e.status),
+        };
+        assert_eq!(res.0["feedback"]["delivery"]["status"], "pending");
+        assert_eq!(res.0["feedback"]["delivery"]["history"][0]["status"], "failed");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let delivered = wait_finished(deadline);
+        assert_eq!(delivered.status, "delivered");
+        assert_eq!(delivered.history.len(), 2);
+        assert_eq!(delivered.history[0].status, "failed");
+        assert_eq!(delivered.history[1].status, "delivered");
+        assert_eq!(delivered.history[1].attempts, 1);
+        assert_eq!(delivered.history[1].http_status, Some(204));
+        assert!(delivered.history[1].at >= delivered.history[0].at);
+        handle.join().unwrap();
     }
 
     #[test]

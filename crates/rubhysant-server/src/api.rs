@@ -2656,7 +2656,8 @@ pub(crate) fn retry_feedback_webhook(state: &AppState, viewer: &User, id: &str, 
         if f.delivery.status == "pending" {
             return Err(ApiError::bad("Webhook untuk masukan ini sedang dikirim."));
         }
-        f.delivery = FeedbackDelivery { configured: true, status: "pending".into(), ..Default::default() };
+        let history = std::mem::take(&mut f.delivery.history);
+        f.delivery = FeedbackDelivery { configured: true, status: "pending".into(), history, ..Default::default() };
         let fb = f.clone();
         let view = feedback_view(f, Some(viewer), true);
         Ok((fb, view))

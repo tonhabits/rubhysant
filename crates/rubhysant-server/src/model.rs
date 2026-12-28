@@ -379,6 +379,18 @@ pub struct FeedbackEvent {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct FeedbackDeliveryAttempt {
+    #[serde(default)]
+    pub at: i64,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub attempts: u32,
+    #[serde(default)]
+    pub http_status: Option<u16>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct FeedbackDelivery {
     #[serde(default)]
     pub configured: bool,
@@ -392,6 +404,8 @@ pub struct FeedbackDelivery {
     pub last_attempt_at: Option<i64>,
     #[serde(default)]
     pub delivered_at: Option<i64>,
+    #[serde(default)]
+    pub history: Vec<FeedbackDeliveryAttempt>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

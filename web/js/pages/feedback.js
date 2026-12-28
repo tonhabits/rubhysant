@@ -58,6 +58,27 @@ function deliveryDetail(d) {
   return parts.join(' · ');
 }
 
+function deliveryHistory(delivery) {
+  const attempts = Array.isArray(delivery?.history) ? delivery.history.slice().reverse() : [];
+  if (!attempts.length) return null;
+  return h('div', { class: 'fb-manage-history' },
+    h('label', {}, `Riwayat pengiriman webhook (${attempts.length})`),
+    h('ol', { class: 'fb-history-list' },
+      ...attempts.map((a) => h('li', { class: 'fb-history-item' },
+        h('span', { class: `fb-history-dot ${a.status === 'failed' ? 'is-failed' : a.status === 'delivered' ? 'is-delivered' : ''}` }),
+        h('div', { class: 'fb-history-body' },
+          h('div', { class: 'fb-history-head' },
+            h('b', {}, a.status === 'delivered' ? 'terkirim' : a.status === 'failed' ? 'gagal' : (a.status || '—')),
+            a.attempts ? h('span', { class: 'small muted' }, `${a.attempts}x percobaan`) : null,
+            a.http_status ? h('span', { class: 'small muted' }, `HTTP ${a.http_status}`) : null,
+            a.at ? h('span', { class: 'small muted' }, timeAgo(a.at)) : null,
+          ),
+        ),
+      )),
+    ),
+  );
+}
+
 async function retryWebhook(item, onDone) {
   try {
     await api.post(`/feedback/${item.id}/webhook-retry`);
@@ -255,6 +276,7 @@ function openManageModal(item, onSaved) {
     h('div', { class: 'kv' }, h('span', {}, 'Halaman'), h('span', { class: 'mono small' }, item.page || '—')),
     h('div', { class: 'kv' }, h('span', {}, 'Sumber'), h('span', {}, item.source || 'app')),
     item.delivery ? h('div', { class: 'kv' }, h('span', {}, 'Webhook'), h('span', {}, deliveryDetail(item.delivery))) : null,
+    item.delivery ? deliveryHistory(item.delivery) : null,
     h('div', { class: 'form-grid', style: { marginTop: '12px' } },
       h('div', { class: 'field' }, h('label', {}, 'Status'), statusSel),
       h('div', { class: 'field' }, h('label', {}, 'Prioritas'), prioSel),
