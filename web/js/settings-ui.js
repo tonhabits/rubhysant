@@ -136,6 +136,7 @@ const SHORTCUT_GROUPS = [
     ['X / Y / Z', 'Putar pandangan kubus 3D (Shift = balik)'],
     ['Panah', 'Geser kamera halus'],
     ['[ / ]', 'Putar lensa dimensi pertama'],
+    ['+ / -', 'Zoom kamera lebih dekat / lebih jauh'],
   ]],
   ['Aksi cepat', [
     ['Ctrl + Z', 'Batalkan langkah terakhir'],
