@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer | Share a room code without typing it out | Room code on each Arena room card is now a copy button that puts the code on the clipboard and confirms with a toast (2d772bc) | node --check web/js/pages/arena.js; cargo build --release -p rubhysant-cli; persistent server restarted with the new bundle |
 | 2026-12-28 | Head of dev | Measure high-dimensional engine throughput beyond 4D and 10D | bench-engine.mjs now benchmarks 5D (hyper-35, 810 stickers) and 6D (hyper-26, 384 stickers) applyToken/metrics/stateHash against JS and WASM (04c373b)
 | 2026-12-28 | Head of dev | Guard engine regressions across every high-dimensional catalog puzzle | Core regression test that scrambles every catalog puzzle (2D-10D), parses each token and undoes every applied move in reverse to confirm it returns to solved (a40a8d6) | cargo test -p rubhysant-core (23 passed, incl. new catalog round-trip test); cargo test -p rubhysant-server (10 passed) |
 | 2026-12-28 | Consumer | Play the Ladder and switch puzzles without a mouse | Ladder trial nodes and Play Lab puzzle picker items are keyboard-focusable buttons with Enter/Space activation, aria labels, aria-current and visible focus rings (8bf0fe4) | node --check web/js/pages/ladder.js; node --check web/js/pages/play.js; cargo test -p rubhysant-core (22 passed) |
