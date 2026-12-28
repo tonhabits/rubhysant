@@ -582,4 +582,27 @@ mod tests {
         assert_eq!(perm[0 * 3 + 2] as usize, 0);
         assert_eq!(perm[0] as usize, 2 * 3 + 2);
     }
+
+    #[test]
+    fn catalog_scrambles_round_trip() {
+        for def in crate::catalog::catalog() {
+            let p = Puzzle::new(def.kind.clone()).unwrap();
+            let scramble = crate::scramble::scramble_tokens(&p, 8, 4242);
+            assert!(!scramble.is_empty(), "{} has no scramble tokens", def.id);
+            let mut s = p.solved_state();
+            let mut applied = Vec::new();
+            for tok in &scramble {
+                let moves = crate::notation::parse_token(&p, tok)
+                    .unwrap_or_else(|e| panic!("{} token {}: {}", def.id, tok, e));
+                for mv in moves {
+                    p.apply_move(&mut s, &mv).unwrap();
+                    applied.push(mv);
+                }
+            }
+            for mv in applied.iter().rev() {
+                p.apply_move(&mut s, &mv.inverse()).unwrap();
+            }
+            assert!(is_solved(&s), "{} scramble did not round-trip to solved", def.id);
+        }
+    }
 }
