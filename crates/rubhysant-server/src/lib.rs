@@ -361,7 +361,7 @@ fn http_post_plain(url: &str, body: &str) -> bool {
     };
     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
     let req = format!(
-        "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        "POST {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: RUBHYSANT/0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         path,
         host_port,
         body.len(),
@@ -370,9 +370,49 @@ fn http_post_plain(url: &str, body: &str) -> bool {
     if stream.write_all(req.as_bytes()).is_err() {
         return false;
     }
-    let mut buf = [0u8; 64];
-    let _ = stream.read(&mut buf);
-    true
+    let mut buf = [0u8; 128];
+    let Ok(n) = stream.read(&mut buf) else { return false };
+    let head = String::from_utf8_lossy(&buf[..n]);
+    let status = head
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|code| code.parse::<u16>().ok())
+        .unwrap_or(0);
+    (200..300).contains(&status)
+}
+
+fn post_webhook_once(url: &str, body: &str) -> bool {
+    if url.starts_with("http://") {
+        return http_post_plain(url, body);
+    }
+    let mut child = match Command::new("curl")
+        .args([
+            "-fsS",
+            "-m",
+            "10",
+            "-X",
+            "POST",
+            "-H",
+            "Content-Type: application/json",
+            "-H",
+            "User-Agent: RUBHYSANT/0.1",
+            "--data-binary",
+            "@-",
+            url,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(_) => return false,
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(body.as_bytes());
+    }
+    child.wait().map(|status| status.success()).unwrap_or(false)
 }
 
 /// Push a feedback payload to the configured webhook (Discord, Slack, ntfy or
@@ -405,24 +445,14 @@ pub fn deliver_feedback_webhook(feedback: &Value) {
     };
     let body = payload.to_string();
     std::thread::spawn(move || {
-        if url.starts_with("http://") {
-            let _ = http_post_plain(&url, &body);
-            return;
+        for attempt in 0..3u32 {
+            if post_webhook_once(&url, &body) {
+                return;
+            }
+            if attempt < 2 {
+                std::thread::sleep(std::time::Duration::from_millis(500 * (attempt as u64 + 1)));
+            }
         }
-        let mut child = match Command::new("curl")
-            .args(["-sS", "-m", "10", "-X", "POST", "-H", "Content-Type: application/json", "--data-binary", "@-", &url])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-        {
-            Ok(c) => c,
-            Err(_) => return,
-        };
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(body.as_bytes());
-        }
-        let _ = child.wait();
     });
 }
 
@@ -856,4 +886,24 @@ mod tests {
         assert_eq!(v["room"]["status"], "waiting");
         assert_eq!(v["room"]["round"], 1);
     }
+    #[test]
+    fn http_post_plain_checks_status() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            for status in ["500 Internal Server Error", "204 No Content"] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf);
+                let resp = format!("HTTP/1.1 {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", status);
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+        let url = format!("http://{}/hook", addr);
+        assert!(!http_post_plain(&url, "{}"));
+        assert!(http_post_plain(&url, "{}"));
+        handle.join().unwrap();
+    }
+
 }
