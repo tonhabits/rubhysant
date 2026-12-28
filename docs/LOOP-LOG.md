@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer | Know which settings tab is open with a screen reader | Settings tabs now sit in a role=tablist and expose aria-selected that follows the active tab (38bf52c) | node --check web/js/settings-ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Consumer | Know which Codex section I am reading while scrolling | The Codex side nav now highlights the section in view (IntersectionObserver + aria-current) and clears the observer on leave (c8f8152) | node --check web/js/pages/codex.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Consumer | Discover the camera zoom keys from the shortcut list | Added + / - to the shortcut reference modal and refreshed the next-candidate list in docs/LOOP.md (ffe54fd) | node --check web/js/settings-ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Consumer | Pick a star rating in Bazaar without guessing what each star button does | Bazaar rating star buttons now carry aria-label and title (Beri 1-5 bintang) (679c513) | node --check web/js/pages/bazaar.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
