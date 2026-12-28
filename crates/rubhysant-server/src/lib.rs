@@ -1044,6 +1044,40 @@ mod tests {
         assert_eq!(v["room"]["status"], "waiting");
         assert_eq!(v["room"]["round"], 1);
     }
+    #[tokio::test]
+    async fn room_host_transfer_prefers_real_member() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "room_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let host_token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "room_guest", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let guest_token = v["token"].as_str().unwrap().to_string();
+        let guest_id = v["user"]["id"].as_str().unwrap().to_string();
+
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host_token), Some(json!({"puzzle_id": "cube-2", "name": "Uji Host", "simulated": true}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        assert!(v["room"]["members"].as_array().unwrap().iter().any(|m| m["simulated"] == true));
+
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest_token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["members"].as_array().unwrap().len(), 4);
+
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/leave", rid), Some(&host_token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["host_id"], guest_id.as_str());
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&guest_token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["status"], "racing");
+
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/leave", rid), Some(&guest_token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_ne!(v["room"]["host_id"], guest_id.as_str());
+        assert!(v["room"]["members"].as_array().unwrap().iter().any(|m| m["user_id"] == v["room"]["host_id"] && m["simulated"] == true));
+    }
+
     #[test]
     fn http_post_plain_checks_status() {
         use std::io::{Read, Write};

@@ -1938,9 +1938,9 @@ pub async fn room_leave(State(state): State<AppState>, headers: HeaderMap, Path(
             if room.members.is_empty() {
                 remove = true;
             } else if room.host_id == u.id {
-                let first = room.members[0].clone();
-                room.host_id = first.user_id;
-                room.host_name = first.name;
+                let next = room.members.iter().find(|m| !m.simulated).cloned().unwrap_or_else(|| room.members[0].clone());
+                room.host_id = next.user_id;
+                room.host_name = next.name;
             }
         }
         let rv = if remove {

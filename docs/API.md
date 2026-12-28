@@ -319,7 +319,7 @@ Body: `{ "code": "A1B2" }` (case-insensitive 4-character room code) → `{ "room
 
 ### `POST /api/rooms/{id}/leave`
 
-→ `{ "ok": true }`. Host transfers to the next member; empty rooms are removed.
+→ `{ "ok": true }`. Host transfers to the next non-simulated member when one remains (otherwise a simulated member); empty rooms are removed.
 
 ### `POST /api/rooms/{id}/ready`
 
