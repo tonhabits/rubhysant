@@ -460,9 +460,16 @@ export async function renderPlay(view, param, query) {
       const trialP = trialForPuzzle(p.id);
       const cleared = trialP && progress[trialP.id];
       const active = p.id === puzzle.id;
+      const openPuzzle = () => { if (!active) app.go('#/play/' + p.id); };
       pickList.appendChild(h('div', {
-        class: 'puzzle-pick-item ' + (active ? 'active' : ''), style: { '--pc': p.accent },
-        onClick: () => { if (!active) app.go('#/play/' + p.id); },
+        class: 'puzzle-pick-item ' + (active ? 'active' : ''),
+        style: { '--pc': p.accent },
+        role: 'button',
+        tabindex: '0',
+        'aria-current': active ? 'true' : null,
+        'aria-label': `${p.dim}D ${L(p, 'name')} — ${p.size_label} · ${p.family}`,
+        onClick: openPuzzle,
+        onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPuzzle(); } },
       },
         h('span', { class: 'pp-dim' }, p.dim + 'D'),
         h('span', {}, h('div', { class: 'pp-name' }, L(p, 'name')), h('div', { class: 'pp-sub' }, p.size_label + ' · ' + p.family)),

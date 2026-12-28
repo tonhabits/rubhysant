@@ -49,14 +49,19 @@ export async function renderLadder(view) {
       const prog = progress[tr.id];
       const unlocked = (tr.requires || []).every((r) => progress[r]);
       const isNext = nextTrial && nextTrial.id === tr.id;
+      const openTrial = () => {
+        if (!unlocked) { toast(t('ladder.locked'), '', 'info', 2400); sound.error(); return; }
+        sound.click();
+        app.go(`#/play/${tr.puzzle_id}?mode=trial&trial=${tr.id}`);
+      };
       const node = h('div', {
         class: `ladder-node ${prog ? 'cleared' : ''} ${unlocked ? '' : 'locked'}`,
+        role: 'button',
+        tabindex: '0',
+        'aria-label': `${String(tr.order).padStart(2, '0')}: ${L(tr, 'title')}${unlocked ? '' : ' — ' + t('ladder.locked')}`,
         style: { '--ac': act.accent, ...(isNext ? { boxShadow: `0 0 0 1px ${act.accent}, 0 0 34px -12px ${act.accent}` } : {}) },
-        onClick: () => {
-          if (!unlocked) { toast(t('ladder.locked'), '', 'info', 2400); sound.error(); return; }
-          sound.click();
-          app.go(`#/play/${tr.puzzle_id}?mode=trial&trial=${tr.id}`);
-        },
+        onClick: openTrial,
+        onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTrial(); } },
       },
         h('div', { class: 'ln-top' },
           h('span', { class: 'ln-order' }, `UJIAN ${String(tr.order).padStart(2, '0')}${isNext ? ' · BERIKUTNYA' : ''}`),
