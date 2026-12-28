@@ -795,3 +795,5 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 .ladder-node:focus-visible, .puzzle-pick-item:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .codex-nav .btn.active { border-color: var(--line-strong); color: var(--text); }
+.skip-link { position: absolute; left: 16px; top: -80px; z-index: 9999; padding: 8px 14px; border-radius: 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); font-size: 13px; transition: top 0.15s; }
+.skip-link:focus { top: 12px; }
