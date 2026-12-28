@@ -37,7 +37,7 @@ async function loadItems() {
     return data.items || [];
   }
   const raw = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
-  return (raw.feedback || []).map((f) => ({ ...f, votes: Array.isArray(f.votes) ? f.votes.length : (f.votes || 0) }));
+  return (raw.feedback || []).filter((f) => !f.archived).map((f) => ({ ...f, votes: Array.isArray(f.votes) ? f.votes.length : (f.votes || 0) }));
 }
 
 function counts(items) {
