@@ -49,6 +49,7 @@ const js = bench();
 setWasm(wasm);
 const w = bench();
 console.log('RUBHYSANT engine benchmark (lower is better)\n');
+let mismatches = 0;
 for (let i = 0; i < cases.length; i++) {
   const a = js[i], b = w[i];
   const sp = (x, y) => (x / Math.max(y, 0.001)).toFixed(1) + '×';
@@ -56,6 +57,10 @@ for (let i = 0; i < cases.length; i++) {
   console.log('  applyToken : JS ' + a.apply.toFixed(1) + ' ms  WASM ' + b.apply.toFixed(1) + ' ms  → ' + sp(a.apply, b.apply) + ' faster');
   console.log('  metrics    : JS ' + a.metrics.toFixed(1) + ' ms  WASM ' + b.metrics.toFixed(1) + ' ms  → ' + sp(a.metrics, b.metrics) + ' faster');
   console.log('  stateHash  : JS ' + a.hash.toFixed(1) + ' ms  WASM ' + b.hash.toFixed(1) + ' ms  → ' + sp(a.hash, b.hash) + ' faster');
-  if (a.hashVal !== b.hashVal) console.log('  !! hash mismatch between JS and WASM');
+  if (a.hashVal !== b.hashVal) { mismatches++; console.log('  !! hash mismatch between JS and WASM'); }
+}
+if (mismatches) {
+  console.error('FAIL: ' + mismatches + ' engine state hash mismatch(es) between JS and WASM');
+  process.exit(1);
 }
 
