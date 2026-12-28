@@ -73,6 +73,7 @@ pub fn router() -> Router<AppState> {
         .route("/feedback", get(feedback_list).post(feedback_create))
         .route("/feedback/inbox", get(feedback_inbox))
         .route("/feedback/seen", post(feedback_seen_all))
+        .route("/feedback/bulk", post(feedback_bulk))
         .route("/feedback/{id}", patch(feedback_patch))
         .route("/feedback/{id}/vote", post(feedback_vote))
 }
@@ -2351,7 +2352,7 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
         }
         (fb, !owner_ids.is_empty())
     });
-    let public_view = feedback_view(&fb, viewer.as_ref(), false);
+    let public_view = feedback_view(&fb, None, false);
     state.broadcast(json!({"type": "feedback", "feedback": public_view, "owner": true}));
     deliver_feedback_webhook(&json!({
         "id": &fb.id,
@@ -2462,7 +2463,7 @@ pub async fn feedback_seen_all(State(state): State<AppState>, headers: HeaderMap
 
 pub async fn feedback_vote(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
-    let out = state.write(|st| -> Result<Value, ApiError> {
+    let (view, public_view) = state.write(|st| -> Result<(Value, Value), ApiError> {
         let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
         if let Some(pos) = f.votes.iter().position(|v| v == &u.id) {
             f.votes.remove(pos);
@@ -2471,10 +2472,99 @@ pub async fn feedback_vote(State(state): State<AppState>, headers: HeaderMap, Pa
         }
         f.updated_at = now();
         let view = feedback_view(f, Some(&u), u.is_owner);
-        Ok(json!({"feedback": view}))
+        let public_view = feedback_view(f, None, false);
+        Ok((view, public_view))
     })?;
-    state.broadcast(json!({"type": "feedback", "feedback": out["feedback"].clone(), "owner": false}));
-    Ok(Json(out))
+    state.broadcast(json!({"type": "feedback", "feedback": public_view, "owner": false}));
+    Ok(Json(json!({"feedback": view})))
+}
+
+fn feedback_status_label(status: &str) -> &'static str {
+    match status {
+        "new" => "Baru",
+        "triaged" => "Ditriase",
+        "planned" => "Direncanakan",
+        "in_progress" => "Sedang dikerjakan",
+        "fixed" => "Diperbaiki",
+        "closed" => "Ditutup",
+        "declined" => "Ditolak",
+        _ => "Baru",
+    }
+}
+
+fn feedback_priority_label(priority: &str) -> &'static str {
+    match priority {
+        "low" => "Rendah",
+        "normal" => "Normal",
+        "high" => "Tinggi",
+        "critical" => "Kritis",
+        _ => "Normal",
+    }
+}
+
+struct FeedbackChange {
+    changed: bool,
+    status_changed: bool,
+    note_changed: bool,
+}
+
+fn apply_feedback_update(
+    f: &mut Feedback,
+    status: Option<&str>,
+    priority: Option<&str>,
+    owner_note: Option<&str>,
+    seen_by_owner: Option<bool>,
+    by: &str,
+    at: i64,
+) -> FeedbackChange {
+    let old_status = f.status.clone();
+    let old_priority = f.priority.clone();
+    let old_note = f.owner_note.clone();
+    if let Some(s) = status {
+        f.status = s.to_string();
+    }
+    if let Some(p) = priority {
+        f.priority = p.to_string();
+    }
+    if let Some(n) = owner_note {
+        f.owner_note = n.chars().take(1000).collect();
+    }
+    f.seen_by_owner = seen_by_owner.unwrap_or(true);
+    if f.status != old_status {
+        f.resolved_at = if matches!(f.status.as_str(), "fixed" | "closed" | "declined") { Some(at) } else { None };
+    }
+    let status_changed = f.status != old_status;
+    let priority_changed = f.priority != old_priority;
+    let note_changed = f.owner_note != old_note;
+    let changed = status_changed || priority_changed || note_changed;
+    if changed {
+        f.history.push(FeedbackEvent {
+            at,
+            status: f.status.clone(),
+            priority: f.priority.clone(),
+            note: f.owner_note.clone(),
+            by: by.to_string(),
+        });
+        if f.history.len() > 50 {
+            let excess = f.history.len() - 50;
+            f.history.drain(0..excess);
+        }
+    }
+    f.updated_at = at;
+    FeedbackChange { changed, status_changed, note_changed }
+}
+
+fn feedback_update_notification(f: &Feedback, change: &FeedbackChange) -> String {
+    if change.status_changed || change.note_changed {
+        let status_label = feedback_status_label(&f.status);
+        if f.owner_note.is_empty() {
+            format!("Status masukan kamu sekarang: {}.", status_label)
+        } else {
+            format!("Status: {}. Catatan pemilik: {}", status_label, f.owner_note)
+        }
+    } else {
+        format!("Prioritas masukan kamu sekarang: {}.", feedback_priority_label(&f.priority))
+    }
 }
 
 pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
@@ -2482,76 +2572,125 @@ pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, P
     if !u.is_owner {
         return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengubah status masukan."));
     }
+    let status = s_val(&body, "status");
+    if let Some(s) = &status {
+        if !FEEDBACK_STATUSES.contains(&s.as_str()) {
+            return Err(ApiError::bad("Status masukan tidak dikenal."));
+        }
+    }
+    let priority = s_val(&body, "priority");
+    if let Some(p) = &priority {
+        if !FEEDBACK_PRIORITIES.contains(&p.as_str()) {
+            return Err(ApiError::bad("Prioritas masukan tidak dikenal."));
+        }
+    }
+    let owner_note = body.get("owner_note").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let seen_by_owner = body.get("seen_by_owner").and_then(|v| v.as_bool());
     let at = now();
-    let out = state.write(|st| -> Result<Value, ApiError> {
-        let (view, submitter, title, status_label, note) = {
+    let (view, public_view) = state.write(|st| -> Result<(Value, Value), ApiError> {
+        let (view, public_view, submitter, title, body_text) = {
             let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
-            let old_status = f.status.clone();
-            let old_priority = f.priority.clone();
-            let old_note = f.owner_note.clone();
-            if let Some(s) = s_val(&body, "status") {
-                if !FEEDBACK_STATUSES.contains(&s.as_str()) {
-                    return Err(ApiError::bad("Status masukan tidak dikenal."));
-                }
-                f.status = s;
-            }
-            if let Some(p) = s_val(&body, "priority") {
-                if !FEEDBACK_PRIORITIES.contains(&p.as_str()) {
-                    return Err(ApiError::bad("Prioritas masukan tidak dikenal."));
-                }
-                f.priority = p;
-            }
-            if let Some(n) = body.get("owner_note").and_then(|v| v.as_str()) {
-                f.owner_note = n.chars().take(1000).collect();
-            }
-            if let Some(seen) = body.get("seen_by_owner").and_then(|v| v.as_bool()) {
-                f.seen_by_owner = seen;
-            } else {
-                f.seen_by_owner = true;
-            }
-            if f.status != old_status {
-                f.resolved_at = if matches!(f.status.as_str(), "fixed" | "closed" | "declined") { Some(at) } else { None };
-            }
-            if f.status != old_status || f.priority != old_priority || f.owner_note != old_note {
-                f.history.push(FeedbackEvent {
-                    at,
-                    status: f.status.clone(),
-                    priority: f.priority.clone(),
-                    note: f.owner_note.clone(),
-                    by: u.display_name.clone(),
-                });
-                if f.history.len() > 50 {
-                    let excess = f.history.len() - 50;
-                    f.history.drain(0..excess);
-                }
-            }
-            f.updated_at = at;
-            let status_label = match f.status.as_str() {
-                "new" => "Baru",
-                "triaged" => "Ditriase",
-                "planned" => "Direncanakan",
-                "in_progress" => "Sedang dikerjakan",
-                "fixed" => "Diperbaiki",
-                "closed" => "Ditutup",
-                "declined" => "Ditolak",
-                _ => "Baru",
-            }
-            .to_string();
+            let change = apply_feedback_update(
+                f,
+                status.as_deref(),
+                priority.as_deref(),
+                owner_note.as_deref(),
+                seen_by_owner,
+                &u.display_name,
+                at,
+            );
+            let submitter = if change.changed { f.user_id.clone() } else { None };
+            let body_text = if change.changed { Some(feedback_update_notification(f, &change)) } else { None };
             let view = feedback_view(f, Some(&u), true);
-            (view, f.user_id.clone(), f.title.clone(), status_label, f.owner_note.clone())
+            let public_view = feedback_view(f, None, false);
+            (view, public_view, submitter, f.title.clone(), body_text)
         };
-        if let Some(uid) = submitter {
+        if let (Some(uid), Some(body_text)) = (submitter, body_text) {
             if let Some(user) = st.users.get_mut(&uid) {
-                let body_text = if note.is_empty() {
-                    format!("Status masukan kamu sekarang: {}.", status_label)
-                } else {
-                    format!("Status: {}. Catatan pemilik: {}", status_label, note)
-                };
                 add_notification(user, "feedback", format!("Masukan kamu: {}", title), body_text, at);
             }
         }
-        Ok(json!({"feedback": view}))
+        Ok((view, public_view))
     })?;
-    state.broadcast(json!({"type": "feedback", "feedback": out["feedback"].clone(), "owner": false}));
+    state.broadcast(json!({"type": "feedback", "feedback": public_view, "owner": false}));
+    Ok(Json(json!({"feedback": view})))
+}
+
+pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    if !u.is_owner {
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengubah status masukan."));
+    }
+    let ids: HashSet<String> = body
+        .get("ids")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(|s| s.trim().to_string()))
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    if ids.is_empty() {
+        return Err(ApiError::bad("Pilih minimal satu masukan."));
+    }
+    let status = s_val(&body, "status");
+    if let Some(s) = &status {
+        if !FEEDBACK_STATUSES.contains(&s.as_str()) {
+            return Err(ApiError::bad("Status masukan tidak dikenal."));
+        }
+    }
+    let priority = s_val(&body, "priority");
+    if let Some(p) = &priority {
+        if !FEEDBACK_PRIORITIES.contains(&p.as_str()) {
+            return Err(ApiError::bad("Prioritas masukan tidak dikenal."));
+        }
+    }
+    if status.is_none() && priority.is_none() {
+        return Err(ApiError::bad("Pilih status atau prioritas yang ingin diubah."));
+    }
+    let at = now();
+    let out = state.write(|st| -> Value {
+        let mut matched = 0usize;
+        let mut updated = 0usize;
+        let mut items: Vec<Value> = vec![];
+        let mut notifications: Vec<(String, String, String)> = vec![];
+        for f in st.feedback.iter_mut() {
+            if !ids.contains(&f.id) {
+                continue;
+            }
+            matched += 1;
+            let change = apply_feedback_update(
+                f,
+                status.as_deref(),
+                priority.as_deref(),
+                None,
+                None,
+                &u.display_name,
+                at,
+            );
+            if change.changed {
+                updated += 1;
+                if let Some(uid) = f.user_id.clone() {
+                    notifications.push((uid, f.title.clone(), feedback_update_notification(f, &change)));
+                }
+                items.push(feedback_view(f, Some(&u), true));
+            }
+        }
+        for (uid, title, body_text) in notifications {
+            if let Some(user) = st.users.get_mut(&uid) {
+                add_notification(user, "feedback", format!("Masukan kamu: {}", title), body_text, at);
+            }
+        }
+        json!({
+            "matched": matched,
+            "updated": updated,
+            "items": items,
+            "counts": feedback_counts(st),
+        })
+    });
+    if out["updated"].as_u64().unwrap_or(0) > 0 {
+        state.broadcast(json!({"type": "feedback", "refresh": true, "owner": false}));
+    }
     Ok(Json(out))
 }

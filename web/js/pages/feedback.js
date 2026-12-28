@@ -269,6 +269,8 @@ export async function renderFeedback(view, param, query) {
   let searchTimer = null;
   let data = null;
   let disposed = false;
+  const selected = new Set();
+  let selectionSync = () => {};
 
   const tabsEl = h('div', { class: 'tabs' });
   const contentEl = h('div', { style: { marginTop: '14px' } });
@@ -298,7 +300,7 @@ export async function renderFeedback(view, param, query) {
       const unread = id === 'inbox' ? app.me?.feedback_inbox?.unread || 0 : 0;
       tabsEl.appendChild(h('button', {
         class: `tab ${tab === id ? 'active' : ''}`,
-        onClick: () => { tab = id; sound.click(); renderTabs(); load(); },
+        onClick: () => { tab = id; selected.clear(); sound.click(); renderTabs(); load(); },
       }, h('span', { html: icon(ico) }), label, unread > 0 ? h('span', { class: 'fb-badge' }, String(unread)) : null));
     }
   }
@@ -345,9 +347,21 @@ export async function renderFeedback(view, param, query) {
     if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-soft', onClick: () => openManageModal(item, () => load()) }, h('span', { html: icon('edit') }), 'Kelola'));
     actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) }, h('span', { html: icon('globe') }), 'GitHub'));
     if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown([item])); toast(ok ? 'Disalin' : 'Gagal', ok ? 'Markdown masukan disalin.' : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Markdown'));
+    let selectBox = null;
+    if (ownerView) {
+      selectBox = h('input', {
+        type: 'checkbox', class: 'fb-select', checked: selected.has(item.id),
+        'aria-label': `Pilih masukan: ${item.title}`,
+        onChange: () => {
+          if (selectBox.checked) selected.add(item.id); else selected.delete(item.id);
+          selectionSync();
+        },
+      });
+    }
     return h('article', { class: `card fb-card ${item.status === 'fixed' ? 'is-fixed' : ''}`, style: { '--kc': km.color } },
       h('div', { class: 'fb-card-main' },
         h('div', { class: 'fb-card-top' },
+          selectBox,
           h('span', { class: 'fb-kind-chip' }, h('span', { html: icon(km.icon) }), kindLabel(item.kind)),
           h('span', { class: `chip ${sm.chip}` }, statusLabel(item.status)),
           item.priority !== 'normal' ? h('span', { class: `chip ${pm.chip}` }, `Prioritas ${pm.label}`) : null,
@@ -414,6 +428,66 @@ export async function renderFeedback(view, param, query) {
       if (!items.length) {
         contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Inbox masih kosong'), 'Bagikan tautan aplikasi ini ke komunitas — masukan pertama akan muncul di sini.'));
       } else {
+        const visibleIds = new Set(items.map((item) => item.id));
+        for (const id of [...selected]) if (!visibleIds.has(id)) selected.delete(id);
+        const selectAllBox = h('input', {
+          type: 'checkbox', class: 'fb-select', 'aria-label': 'Pilih semua masukan yang tampil',
+          checked: selected.size === items.length,
+          onChange: () => {
+            if (selectAllBox.checked) for (const item of items) selected.add(item.id);
+            else selected.clear();
+            render();
+          },
+        });
+        const bulkStatusSel = h('select', { 'aria-label': 'Status untuk masukan terpilih' },
+          h('option', { value: '' }, 'Status: tidak diubah'),
+          ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k }, getLang() === 'en' ? m.en : m.label)));
+        const bulkPrioritySel = h('select', { 'aria-label': 'Prioritas untuk masukan terpilih' },
+          h('option', { value: '' }, 'Prioritas: tidak diubah'),
+          ...Object.entries(FEEDBACK_PRIORITY).map(([k, m]) => h('option', { value: k }, getLang() === 'en' ? m.en : m.label)));
+        const bulkCountEl = h('span', { class: 'small muted fb-bulk-count' }, '');
+        const bulkApplyBtn = h('button', { class: 'btn btn-sm btn-primary', disabled: selected.size === 0, onClick: applyBulk }, h('span', { html: icon('check') }), 'Terapkan');
+        const bulkClearBtn = h('button', { class: 'btn btn-sm btn-ghost', disabled: selected.size === 0, onClick: () => { selected.clear(); render(); } }, 'Batal');
+        async function applyBulk() {
+          if (!selected.size) return;
+          const payload = { ids: [...selected] };
+          if (bulkStatusSel.value) payload.status = bulkStatusSel.value;
+          if (bulkPrioritySel.value) payload.priority = bulkPrioritySel.value;
+          if (!payload.status && !payload.priority) {
+            toast('Pilih perubahan', 'Tentukan status atau prioritas untuk masukan terpilih.', 'error');
+            return;
+          }
+          bulkApplyBtn.disabled = true;
+          try {
+            const res = await api.post('/feedback/bulk', payload);
+            const n = res.updated ?? 0;
+            toast('Inbox diperbarui', n ? `${n} masukan diperbarui.` : 'Tidak ada perubahan pada masukan terpilih.', 'success');
+            sound.click();
+            selected.clear();
+            app.refreshMe?.().catch(() => {});
+            await load();
+          } catch (e) {
+            toast('Gagal memperbarui', e?.message || String(e), 'error');
+            bulkApplyBtn.disabled = false;
+          }
+        }
+        const bulkBar = h('div', { class: 'fb-bulk-bar', role: 'region', 'aria-label': 'Aksi massal inbox' },
+          h('label', { class: 'row fb-bulk-all', style: { gap: '6px' } }, selectAllBox, `Pilih semua (${items.length})`),
+          bulkStatusSel,
+          bulkPrioritySel,
+          bulkApplyBtn,
+          bulkClearBtn,
+          bulkCountEl,
+        );
+        selectionSync = () => {
+          selectAllBox.checked = selected.size === items.length;
+          selectAllBox.indeterminate = selected.size > 0 && selected.size < items.length;
+          bulkCountEl.textContent = selected.size ? `${selected.size} dipilih` : '';
+          bulkApplyBtn.disabled = selected.size === 0;
+          bulkClearBtn.disabled = selected.size === 0;
+        };
+        contentEl.appendChild(bulkBar);
+        selectionSync();
         const list = h('div', { class: 'fb-list' });
         for (const item of items) list.appendChild(card(item, true));
         contentEl.appendChild(list);

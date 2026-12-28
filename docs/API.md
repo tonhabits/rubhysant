@@ -381,9 +381,13 @@ Owner only. Returns every item sorted oldest-first plus counts: `{ "items": [Fee
 
 Owner only. Marks every unseen feedback item as seen and returns `{ "changed": N, "counts": {...} }`. Broadcasts a refresh frame so open inboxes update.
 
+### `POST /api/feedback/bulk`
+
+Owner only. Body: `{ "ids": ["fb_..."], "status"?, "priority"? }` (at least one of `status` or `priority`). Applies the change to every matching item, appends one history entry per changed item, marks changed items seen, notifies their submitters and broadcasts a refresh frame. Unknown ids are ignored; unchanged items are not rewritten. Rejects empty `ids` and unknown status/priority values with `400`, and non-owners with `403`. → `{ "matched": 2, "updated": 2, "items": [FeedbackView...], "counts": {...} }`.
+
 ### `PATCH /api/feedback/{id}`
 
-Owner only. Body: `{ "status"?, "priority"?, "owner_note"?, "seen_by_owner"? }`. Changing status, priority or owner_note appends an entry to history; changing status sets `resolved_at` for `fixed`/`closed`/`declined`, notifies the submitter and broadcasts the updated item. → `{ "feedback": FeedbackView }`.
+Owner only. Body: `{ "status"?, "priority"?, "owner_note"?, "seen_by_owner"? }`. Changing status, priority or owner_note appends an entry to history; changing status sets `resolved_at` for `fixed`/`closed`/`declined`. Invalid input is rejected before anything is mutated. The submitter is notified only when status, priority or owner_note actually changed, and the broadcast uses the public view without private contact fields. → `{ "feedback": FeedbackView }`.
 
 ### `POST /api/feedback/{id}/vote`
 

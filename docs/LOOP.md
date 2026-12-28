@@ -99,6 +99,6 @@ RUBHYSANT_LOOP_MODEL, RUBHYSANT_LOOP_INTERVAL or RUBHYSANT_LOOP_TIMEOUT.
 ## Current next candidates
 
 - Feedback delivery log: persist the last webhook attempt/status per item.
-- Owner inbox bulk status/priority actions.
+- Owner inbox bulk owner-note / archive actions.
 - More engine benchmarks and regression fixtures for high-dimensional moves.
 - Keep the outside-Capy loop fed with real consumer feedback.

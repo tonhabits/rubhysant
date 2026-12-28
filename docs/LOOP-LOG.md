@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer + Head of dev | Triage many inbox items at once without opening each one | Bulk selection + status/priority bar, POST /api/feedback/bulk, public broadcast privacy fix | cargo test -p rubhysant-server (2 passed); headless Chromium E2E: 2 selected, triaged/high applied, unselected unchanged, history recorded, zero console/page errors |
 | 2026-12-28 | Consumer | Avoid duplicate feedback by seeing similar existing items while typing a title | Token-overlap suggestion list in the feedback modal, click to jump to the board | node --check feedback.js; headless Chromium E2E: suggestion shows existing item and votes, click closes modal, zero console/page errors |
 | 2026-12-28 | Head of dev | Clear the owner inbox unread badge in one action after triage | POST /api/feedback/seen + Tandai Semua Dibaca button in the owner inbox | cargo test -p rubhysant-server (2 passed); API test: changed 1 then 0, non-owner forbidden; node --check feedback.js |
 | 2026-12-28 | Consumer | Find feedback quickly on the board and filter the owner inbox by kind/status | q search + kind/status filters on /api/feedback, search box and inbox filter bar in the UI | cargo test -p rubhysant-server (2 passed); headless Chromium E2E: board search, inbox search, inbox status filter, zero console/page errors |

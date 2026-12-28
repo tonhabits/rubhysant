@@ -765,6 +765,7 @@ mod tests {
     #[tokio::test]
     async fn universe_smoke_flow() {
         let state = AppState::new(None, true);
+        let mut rx = state.subscribe();
         let app = build_router(state);
         let (s, v) = call(&app, "GET", "/api/health", None, None).await;
         assert_eq!(s, StatusCode::OK);
@@ -834,6 +835,7 @@ mod tests {
         assert_eq!(v["room"]["status"], "racing");
 
         // Feedback → owner inbox flow
+        while rx.try_recv().is_ok() {}
         let (s, v) = call(&app, "POST", "/api/feedback", Some(&token), Some(json!({"kind": "feature", "title": "Mode latihan buta", "body": "Tambahkan mode latihan tanpa melihat.", "contact": "tester@example.com", "page": "play/cube-3"}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let fid = v["feedback"]["id"].as_str().unwrap().to_string();
@@ -891,6 +893,64 @@ mod tests {
         let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
         assert!(v["user"]["notifications"].as_array().unwrap().iter().any(|n| n["kind"] == "feedback"));
+        // Bulk triage: owner only, validated, atomic, idempotent.
+        let (s, v) = call(&app, "POST", "/api/feedback", Some(&token2), Some(json!({"kind": "bug", "title": "Bug kedua", "body": "Tombol tidak merespons saat ditekan.", "contact": "tester2@example.com"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let fid2 = v["feedback"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/feedback", Some(&token2), Some(json!({"kind": "idea", "title": "Ide ketiga", "body": "Tambahkan pintasan papan ketik."}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let fid3 = v["feedback"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", "/api/feedback/bulk", Some(&token2), Some(json!({"ids": [fid2], "status": "triaged"}))).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        let (s, _) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [], "status": "triaged"}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [fid2]}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [fid2], "status": "nope"}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [fid2], "priority": "nope"}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, v) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [fid2, fid3, "fb_missing"], "status": "in_progress", "priority": "high"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["matched"], 2);
+        assert_eq!(v["updated"], 2);
+        assert_eq!(v["items"].as_array().unwrap().len(), 2);
+        assert!(v["items"].as_array().unwrap().iter().all(|x| x["status"] == "in_progress" && x["priority"] == "high"));
+        assert_eq!(v["counts"]["by_status"]["in_progress"], 2);
+        let (s, v) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [fid2, fid3], "status": "in_progress", "priority": "high"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["updated"], 0);
+        assert_eq!(v["items"].as_array().unwrap().len(), 0);
+        let (s, v) = call(&app, "POST", "/api/feedback/bulk", Some(&token), Some(json!({"ids": [fid3], "priority": "critical"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["updated"], 1);
+        assert_eq!(v["items"][0]["status"], "in_progress");
+        assert_eq!(v["items"][0]["priority"], "critical");
+        let hist = v["items"][0]["history"].as_array().unwrap();
+        assert_eq!(hist.len(), 3);
+        assert_eq!(hist[2]["priority"], "critical");
+        assert_eq!(hist[2]["by"], "Penguji");
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token2), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let notes_before = v["user"]["notifications"].as_array().unwrap().len();
+        let (s, v) = call(&app, "PATCH", &format!("/api/feedback/{}", fid2), Some(&token), Some(json!({"status": "in_progress", "priority": "high", "owner_note": ""}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["feedback"]["history"].as_array().unwrap().len(), 2);
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token2), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["user"]["notifications"].as_array().unwrap().len(), notes_before);
+        let (s, _) = call(&app, "PATCH", &format!("/api/feedback/{}", fid2), Some(&token), Some(json!({"status": "fixed", "priority": "nope"}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, v) = call(&app, "GET", "/api/feedback?box=inbox&q=kedua", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["items"][0]["status"], "in_progress");
+        let mut leaked = false;
+        while let Ok(ev) = rx.try_recv() {
+            if ev["feedback"].get("contact").is_some() || ev["feedback"].get("user_id").is_some() {
+                leaked = true;
+            }
+        }
+        assert!(!leaked, "public feedback broadcast leaked private fields");
         // Room quick match + chat + finish + rematch
         let (s, v) = call(&app, "POST", "/api/rooms/quick", Some(&token2), Some(json!({"puzzle_id": "cube-2"}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
