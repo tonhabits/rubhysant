@@ -16,6 +16,8 @@ const wasm = instance.exports;
 const cases = [
   { name: 'cube-3', kind: { family: 'hypercube', dims: [3, 3, 3] }, tokens: ['R', 'U', "R'", "U'", 'F', 'D', 'L', 'B'], iters: 4000 },
   { name: 'hyper-34', kind: { family: 'hypercube', dims: [3, 3, 3, 3] }, tokens: ['R(YZ)', 'U(XW)', "F(XW)'", 'A(XY)', 'L(YW)', "D(XZ)'"], iters: 1500 },
+  { name: 'hyper-35', kind: { family: 'hypercube', dims: [3, 3, 3, 3, 3] }, tokens: ['R(YZ)', 'U(XW)', "F(XW)'", 'A(XY)', 'L(YW)', "D(XZ)'"], iters: 200 },
+  { name: 'hyper-26', kind: { family: 'hypercube', dims: [2, 2, 2, 2, 2, 2] }, tokens: ['R(YZ)', 'U(XW)', "F(XW)'", 'A(XY)'], iters: 400 },
   { name: 'hyper-210', kind: { family: 'hypercube', dims: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2] }, tokens: ['R(YZ)', 'U(XW)', "F(XW)'", 'A(XY)'], iters: 300 },
 ];
 
