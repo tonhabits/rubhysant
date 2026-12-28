@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Consumer | Discover the camera zoom keys from the shortcut list | Added + / - to the shortcut reference modal and refreshed the next-candidate list in docs/LOOP.md (ffe54fd) | node --check web/js/settings-ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Consumer | Pick a star rating in Bazaar without guessing what each star button does | Bazaar rating star buttons now carry aria-label and title (Beri 1-5 bintang) (679c513) | node --check web/js/pages/bazaar.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Consumer | Know which page the side rail link points to with a screen reader | The active rail nav link now carries aria-current=page and loses it when another route is opened (99358d2) | node --check web/js/main.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Head of dev | Fail CI when JS and WASM engine hashes drift instead of only printing a warning | bench-engine.mjs now counts JS/WASM state hash mismatches and exits non-zero, failing the CI benchmark step on drift (7017e7d) | node --check scripts/bench-engine.mjs; node scripts/bench-engine.mjs (exit 0, no mismatches) |
