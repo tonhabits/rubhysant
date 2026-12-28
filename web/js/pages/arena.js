@@ -309,6 +309,7 @@ export async function renderArena(view, param, query) {
         app.go('#/play/' + res.room.puzzle_id + '?mode=room&room=' + res.room.id);
       } catch (e) { toast(t('toast.error'), e.message, 'error'); }
     } }, t('arena.joinCode'));
+    codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); joinCodeBtn.click(); } });
     const createBar = h('div', { class: 'card pad', style: { marginBottom: '12px' } },
       h('div', { class: 'row wrap' },
         puzzleSel, nameIn,
