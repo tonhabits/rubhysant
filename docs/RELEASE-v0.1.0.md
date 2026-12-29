@@ -33,12 +33,22 @@ desktop shell and CLI.
 | `rubhysant-linux-x86_64` | Release binary built on Debian 13 x86_64 with the desktop feature (`serve`, `desktop`, `catalog`, `scramble`, `solve`, `bench`, `export-fixtures`). On headless Linux the `serve` and engine subcommands run without webkit; rebuild with `--no-default-features` if the WebKit runtime libraries are missing. |
 | `rubhysant_core.wasm` | Pinned WASM engine core (`web/assets/rubhysant_core.wasm`, SHA-256 `63fd071f…d7b41a2`). Rebuild after engine changes with `bash scripts/build-wasm.sh`. |
 | `rubhysant-web-v0.1.0.tar.gz` | Complete `web/` client bundle (HTML, CSS, JS, fonts, screenshots assets and the WASM core). The server binary also embeds this bundle. |
-| `SHA256SUMS` | SHA-256 checksums for the three assets above. |
+| `rubhysant-v0.1.0-linux-x86_64.tar.gz` | Self-contained Linux application archive built by the `release` workflow on `ubuntu-latest`: `rubhysant` binary, `web/` bundle, `README.md` and `SHA256SUMS.txt`. |
+| `rubhysant-v0.1.0-windows-x86_64.zip` | Self-contained Windows application archive built by the `release` workflow on `windows-latest`: `rubhysant.exe`, `web/` bundle, `README.md` and `SHA256SUMS.txt`. |
+| `SHA256SUMS` | SHA-256 checksums for the binary, WASM core and web bundle. |
+| `SHA256SUMS-packages` | SHA-256 checksums for the Linux `.tar.gz` and Windows `.zip` archives. |
+
+The Linux and Windows archives are produced by `.github/workflows/release.yml`
+(matrix `ubuntu-latest` + `windows-latest`, triggered on `v*` tags or
+`workflow_dispatch` with a tag input). Extract an archive and run
+`./rubhysant serve --addr 127.0.0.1:8787 --data-dir data` (Linux) or
+`rubhysant.exe serve --addr 127.0.0.1:8787 --data-dir data` (Windows).
 
 Verify downloads:
 
 ```bash
 sha256sum -c SHA256SUMS
+sha256sum -c SHA256SUMS-packages
 ```
 
 ## Quick start from the assets

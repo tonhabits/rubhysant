@@ -244,7 +244,8 @@ The first tagged release is **v0.1.0** — see [docs/RELEASE-v0.1.0.md](docs/REL
 - `rubhysant-linux-x86_64` — release binary with the desktop feature (`serve`, `desktop`, `catalog`, `scramble`, `solve`, `bench`, `export-fixtures`).
 - `rubhysant_core.wasm` — pinned WASM engine core.
 - `rubhysant-web-v0.1.0.tar.gz` — complete web client bundle.
-- `SHA256SUMS` — checksums for the three assets above.
+- `rubhysant-v0.1.0-linux-x86_64.tar.gz` and `rubhysant-v0.1.0-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`.
+- `SHA256SUMS` and `SHA256SUMS-packages` — checksums for the binary/WASM/web assets and for the Linux/Windows archives.
 
 Verify and run:
 
