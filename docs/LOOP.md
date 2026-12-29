@@ -544,3 +544,48 @@ endlessly at a paced rate (each un-counted attempt pays a tenth and each counted
 challenge keeps its first-clear reward), then per-move submission as the real
 answer to client-side solving, then a result-card review of an assisted finish.
 The owner inbox is at 0 open items again this cycle.
+
+### v0.3.0+11 cycle note (2026-12-30)
+
+The previous cycle stopped an impossible pace from claiming an *event* challenge,
+and its note pointed at "a challenge can still be replayed endlessly at a paced
+rate". Checking that one level down found a bigger door: an expedition. Evidence
+from the code: the `"expedition"` arm of `session_complete` paid its full reward
+(`15 + 3·diff` XP and `8 + 2·diff` credits) on *every* clear and bumped
+`Expedition.completions` each time, and `session_create` never marked a player's
+own expedition as a board they drew. Live release probe: a brand-new account
+published a one-token `cube-7` expedition (`scramble_len: 1`, difficulty 8),
+flipped the single token (`YZ@X=4+` → `YZ@X=4-`) and earned **39 XP and 24
+credits per click, forever** — an unlimited credit faucet into the Bazaar, a
+season-XP pump, and a self-inflated completion counter on the Studio board. A
+catalog-length board on your own expedition was pre-solvable the same way (the
+seed is public in `GET /api/expeditions`).
+
+This cycle makes the expedition follow the rule the rest of the universe already
+follows. `session_create` marks an expedition session `custom_board: true` when
+the player is its author (a board they drew, so it can never write a personal
+record), and `session_complete` pays the full reward and counts a completion only
+for the **first** clean, paced clear of *someone else's* expedition
+(`User.expeditions_cleared`). A repeat clear, an assisted or impossibly paced
+clear, or a run on your own board pays a tenth of the XP, no credits, and does
+not touch `Expedition.completions`. The response reports
+`expedition_progress: {expedition_id, counted, own_board, first_clear, completions}`
+and the result card shows the `Tidak masuk rekor` chip, like trials and events.
+
+Verification: 39 server tests (new
+`expedition_own_board_or_repeat_clear_pays_a_consolation`: the author's own board
+pays 2 XP / 0 credits / 0 completions twice over, a visitor's first clear pays
+21 XP + 12 credits and one completion, the same visitor again 2 XP / 0 credits /
+still one completion), 23 core tests, release build, `node --check
+web/js/pages/play.js`, smoke-ui 11 routes + room-flow + room-duo, and a live
+release-server probe: the farmer's three clears paid 3 XP each with 0 credits
+(`own_board: true`, `completions: 0`) while a second account's first clear of the
+same board paid 39 XP + 24 credits (`counted: true`, `completions: 1`) and its
+repeat 3 XP / 0 credits with the count unchanged.
+
+Shipped as 9ec42ad.
+
+Next: the same "a paced repeat still pays" question for the event consolation
+(a tenth of the reward per attempt, uncapped), then per-move submission as the
+real answer to client-side solving, then a result-card review of an assisted
+finish. The owner inbox is at 0 open items again this cycle.
