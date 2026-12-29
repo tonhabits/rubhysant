@@ -60,6 +60,13 @@ show a `Memasang …` chip while the download runs, and refresh the status chips
 when it finishes. The same commands remain available in the CLI
 (`rubhysant manager install <tag>` / `use <tag>`).
 
+A **Lokasi & Data** card below the version list shows the live manager state:
+the active manager version, manager home, versions folder, the stable user data
+directory and the active version folder, each with a copy button, plus a
+copyable command to launch the active build against the stable data directory.
+It refreshes after every install or switch, so the user can see exactly where
+the launcher and their data live without opening a terminal.
+
 `<home>` defaults to:
 
 - Linux: `$RUBHYSANT_HOME`, else `$XDG_DATA_HOME/rubhysant`, else

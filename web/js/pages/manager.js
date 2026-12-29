@@ -106,6 +106,16 @@ export async function renderManager(view) {
     versionList,
   );
 
+  // ── Manager locations & data ──────────────────────────────────────────
+  const locationBox = h('div', { class: 'col', style: { gap: '6px' } }, h('div', { class: 'small muted' }, 'Memuat lokasi manager…'));
+  const locationCard = h('section', { class: 'card pad' },
+    h('div', { class: 'section-head', style: { margin: '0 0 10px' } },
+      h('div', {}, h('div', { class: 'eyebrow' }, 'LOKASI & DATA'), h('h3', {}, 'Manajer, Versi & Data Pengguna')),
+      h('span', { class: 'chip green' }, 'data aman'),
+    ),
+    locationBox,
+  );
+
   // ── WebGL preview ─────────────────────────────────────────────────────
   const previewCanvas = h('canvas', { role: 'img', 'aria-label': 'Pratinjau 3D puzzle RUBHYSANT' });
   const previewSelect = h('select', { 'aria-label': 'Pilih puzzle pratinjau' });
@@ -145,6 +155,7 @@ export async function renderManager(view) {
 
   root.appendChild(hero);
   root.appendChild(versionCard);
+  root.appendChild(locationCard);
   root.appendChild(previewCard);
   root.appendChild(docsCard);
 
@@ -166,6 +177,49 @@ export async function renderManager(view) {
     if (installingTag) box.appendChild(h('span', { class: 'chip cyan' }, 'Memasang ' + installingTag + '…'));
   };
 
+  const renderLocation = () => {
+    clear(locationBox);
+    const m = managerInfo;
+    if (!m) {
+      locationBox.appendChild(h('div', { class: 'small muted' }, 'Status manager belum tersedia.'));
+      return;
+    }
+    const row = (label, value, copy) => h('div', { class: 'row wrap', style: { justifyContent: 'space-between', gap: '8px', alignItems: 'center' } },
+      h('span', { class: 'small muted' }, label),
+      h('span', { class: 'row wrap', style: { gap: '6px', alignItems: 'center' } },
+        h('span', { class: 'mono small', style: { overflowWrap: 'anywhere' } }, value || '—'),
+        copy && value ? h('button', {
+          class: 'btn btn-sm btn-ghost',
+          title: 'Salin',
+          onClick: async () => {
+            const ok = await copyText(value);
+            toast(ok ? 'Disalin' : 'Lokasi manager', value, ok ? 'success' : 'info');
+          },
+        }, icon('copy')) : null,
+      ),
+    );
+    locationBox.appendChild(row('Versi manager aktif', m.active || 'belum ada', false));
+    locationBox.appendChild(row('Home manager', m.home, true));
+    locationBox.appendChild(row('Folder versi terpasang', m.versions_dir, true));
+    locationBox.appendChild(row('Data pengguna (tidak disentuh)', m.data_dir, true));
+    if (m.active_dir) locationBox.appendChild(row('Folder versi aktif', m.active_dir, true));
+    locationBox.appendChild(h('p', { class: 'muted small', style: { margin: '4px 0 0' } },
+      'Instal, pasang ulang, atau ganti versi hanya menulis ke folder versi dan current.json. Profil, room, dan seluruh data pengguna tetap di direktori data di atas.'));
+    const launchCmd = m.active_dir ? m.active_dir + '/rubhysant serve --addr 127.0.0.1:8787 --data-dir "' + m.data_dir + '"' : '';
+    if (launchCmd) {
+      locationBox.appendChild(h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '4px', alignItems: 'center' } },
+        h('span', { class: 'mono small muted', style: { overflowWrap: 'anywhere' } }, launchCmd),
+        h('button', {
+          class: 'btn btn-sm btn-soft',
+          onClick: async () => {
+            const ok = await copyText(launchCmd);
+            toast(ok ? 'Perintah disalin' : 'Perintah jalankan', launchCmd, ok ? 'success' : 'info');
+          },
+        }, icon('copy') + '<span>Salin perintah jalankan</span>'),
+      ));
+    }
+  };
+
   const switchVersion = async (tag) => {
     try {
       const res = await api.post('/manager/use', { tag });
@@ -173,6 +227,7 @@ export async function renderManager(view) {
       sound.click();
       managerInfo = await api.get('/manager');
       renderStatus();
+      renderLocation();
       renderVersions();
       return res;
     } catch (e) {
@@ -191,6 +246,7 @@ export async function renderManager(view) {
       toast('Versi terpasang', tag + ' lolos verifikasi sha256 dan aktif untuk peluncuran berikutnya. Data pengguna tidak disentuh.', 'success');
       sound.click();
       managerInfo = await api.get('/manager');
+      renderLocation();
       return res;
     } catch (e) {
       toast(t('toast.error'), e?.message || String(e), 'error');
@@ -339,7 +395,7 @@ export async function renderManager(view) {
     versionInfo = { version: app.version || '0.2.0' };
   }
   if (!disposed) renderStatus();
-  const loadManager = api.get('/manager').then((res) => { managerInfo = res; }).catch(() => {});
+  const loadManager = api.get('/manager').then((res) => { managerInfo = res; renderLocation(); }).catch(() => { renderLocation(); });
   const loadDocs = api.get('/docs').then((res) => { docsList = res.docs || []; }).catch(() => { docsList = []; });
   const loadManifest = fetch('/releases.json').then((r) => r.ok ? r.json() : null).then((m) => { if (m) manifest = m; }).catch(() => {});
   const loadRemote = fetch('https://api.github.com/repos/tonhabits/rubhysant/releases?per_page=20')

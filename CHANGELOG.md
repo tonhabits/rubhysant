@@ -6,6 +6,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Added
+
+- **Manager location & data card**: `#/manager` now renders a **Lokasi & Data**
+  card from `GET /api/manager` showing the active manager version, manager home,
+  versions folder, the stable user data directory (all copyable), the active
+  version folder and a copyable launch command for the active build; it
+  refreshes after every install or switch. Docs/MANAGER.md describes the card.
+  Verification: `node --input-type=module --check web/js/pages/manager.js`,
+  `scripts/smoke-ui.mjs` manager route + room-flow + room-duo.
+
 ### Fixed
 
 - **A free board pays its prize once per puzzle per day**: a free session is

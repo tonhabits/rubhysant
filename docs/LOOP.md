@@ -759,3 +759,16 @@ free board at 2 XP a second (no credits) and other modes pay a tenth per clear
 with no limit; a one-time courtesy per board is the honest fix. Per-move
 submission remains the real answer to client-side solving. The owner inbox is at
 0 open items.
+
+### v0.4.0+4 cycle note (2026-12-30)
+
+The concurrent cycle shipped `cd2e3f8` (a server-drawn free board pays its prize
+once per puzzle per UTC day), so this cycle took the Manager polish item: the
+page showed release rows and status chips but never told the user where the
+launcher, installed versions or user data actually live. A new **Lokasi &
+Data** card reads `GET /api/manager` and shows the active manager version,
+manager home, versions folder, stable user data directory, active version
+folder (each copyable) and a copyable launch command for the active build,
+refreshing after install/switch. Verification: `node --input-type=module
+--check web/js/pages/manager.js`, smoke-ui 11 routes + room-flow + room-duo with
+no page errors, 44 server + 23 core tests on the combined tree.
