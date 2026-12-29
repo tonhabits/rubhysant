@@ -8,6 +8,29 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A personal record needs a pace a player could hold**: the moves of a solo run
+  only arrive with `POST /api/sessions/{id}/complete`, so the server never saw
+  them land. A script could open a session, solve the server-drawn catalogue
+  board offline and post the real solution within the same instant: the run came
+  back clean, the clamped `time_ms` was ~1 ms, and 19 moves at 0.05 ms per move
+  wrote `stats.best["cube-2"] = 1`, unlocked the record achievements and took
+  rank #1. A completion is now `paced` when its reported span is at least
+  `moves * 80 ms` (12.5 moves per second — past a human on the click/tap board,
+  far slower than a script), a room finish is re-checked against the race-clock
+  time that is actually stored, and `recorded` requires it next to the existing
+  clean/server-drawn/catalogue-length rules. An unpaced run still pays its XP and
+  credits but writes no `stats.best`, no daily best, no trial stars and no
+  leaderboard place, and the result card shows the `Waktu tidak wajar` chip. The
+  run carries a new `paced` field (legacy runs default to true). Verification:
+  new server test `impossible_pace_cannot_write_a_personal_record` (instant
+  completion of a clean free run, a 30 s run on the same board and an instant
+  trial clear), the two existing record tests now backdate their clean session so
+  the pace check is exercised honestly, 35 server + 23 core tests, release build,
+  `node --check` on i18n.js / play.js / smoke-ui.mjs, smoke-ui 11 routes + room
+  flow + room-duo, and a live release probe: the instant clean solve returned
+  `paced: false, recorded: false` with 20 XP, an empty `stats.best` and no board
+  row, while the same board solved behind a real 3 s clock recorded `3009 ms` and
+  rank #1.
 - **A personal record needs a board the player did not draw**: a free session may
   override `seed` and `scramble_len`, so a client could ask for a one-move board
   (or a board it had pre-computed offline) and submit the solution it already

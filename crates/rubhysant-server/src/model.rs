@@ -131,6 +131,11 @@ pub struct Run {
     /// and seeded runs default to true.
     #[serde(default = "default_true")]
     pub recorded: bool,
+    /// True when the reported span is at least `moves * api::MIN_MS_PER_MOVE`, the
+    /// fastest pace the server believes a player held on the board. Legacy runs
+    /// default to true.
+    #[serde(default = "default_true")]
+    pub paced: bool,
     #[serde(default)]
     pub simulated: bool,
     #[serde(default)]

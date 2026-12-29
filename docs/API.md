@@ -203,7 +203,9 @@ Asking the solver is what makes a run assisted, so the server records the use it
 
 Body: `{ "moves": ["R", "U'", ...], "elapsed_ms": 12345, "assisted": false }`. The `assisted` flag is a claim, not the verdict: a session that called `/solve` is completed as assisted regardless of what the body says.
 
-The response carries `recorded`: a personal record needs a board the player did not draw. A run is `recorded: true` only when it is clean (`assisted: false`), the session's board is server-drawn (`custom_board: false`, i.e. no `seed`/`scramble_len` override), and the scramble is at least the puzzle's catalog `scramble_len` (a user-built expedition may be shorter). Only a recorded run writes `stats.best` (the key that unlocks the record achievements); every other run still pays its XP and credits but stays off the personal records and the leaderboards.
+The response carries `recorded` and `paced`: a personal record needs a board the player did not draw, played at a pace a player could hold. A run is `recorded: true` only when it is clean (`assisted: false`), the session's board is server-drawn (`custom_board: false`, i.e. no `seed`/`scramble_len` override), the scramble is at least the puzzle's catalog `scramble_len` (a user-built expedition may be shorter) **and** `paced` is true. Only a recorded run writes `stats.best` (the key that unlocks the record achievements); every other run still pays its XP and credits but stays off the personal records and the leaderboards.
+
+The moves only arrive with the finish, so the server never watches them land; the one pacing fact it can check is whether the reported span could have been played on the board. `paced` is `elapsed_ms >= moves * 80 ms` (12.5 moves per second, well past a human on the click/tap board and far slower than a script that solves the scramble offline). A room finish is re-checked against the time actually stored, which is clamped to the race clock. An unpaced run is treated exactly like an assisted one for personal records: no `stats.best`, no daily best, no trial stars and no leaderboard place (`trial_progress` reports `paced: false` and `counted: false`), while the XP and credits still land.
 
 The server replays `scramble + moves` on the Rust engine. If not solved → `422 { "error": "Puzzle belum terpecahkan.", "solved": false, "in_place": 51, "stickers": 54 }`.
 
@@ -213,12 +215,13 @@ Response:
 {
   "accepted": true,
   "recorded": true,
+  "paced": true,
   "run": { "id": "run_00001", "user_id", "user_name", "puzzle_id", "mode", "ref_id", "challenge_id",
-           "time_ms", "moves", "assisted", "recorded": true, "simulated": false, "scramble": [...], "solution": [...],
-           "created_at", "stars" },
+           "time_ms", "moves", "assisted", "recorded": true, "paced": true, "simulated": false,
+           "scramble": [...], "solution": [...], "created_at", "stars" },
   "rewards": { "xp": 35, "credits": 16, "level_up": false, "level": 2, "rank": "Pengembara" },
   "achievements": [AchievementDef...],
-  "trial_progress": { "trial_id", "stars", "best_time_ms", "best_moves", "first_clear" },
+  "trial_progress": { "trial_id", "stars", "best_time_ms", "best_moves", "first_clear", "counted", "paced" },
   "event_progress": { "event_id", "completed": [...], "total_time_ms", "bonus_claimed" },
   "user": User,
   "season": SeasonView

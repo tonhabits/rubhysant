@@ -1826,9 +1826,11 @@ mod tests {
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&clean_token), Some(json!({"mode": "trial", "trial_id": tid.clone()}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let clean_sid = v["session"]["id"].as_str().unwrap().to_string();
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", clean_sid), Some(&clean_token), Some(json!({"moves": solution.clone(), "elapsed_ms": 1200}))).await;
+        backdate_session(&state, &clean_sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", clean_sid), Some(&clean_token), Some(json!({"moves": solution.clone(), "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["run"]["assisted"], false, "{:?}", v);
+        assert_eq!(v["paced"], json!(true), "a 30 s clear is a plausible pace: {:?}", v);
         assert!(v["trial_progress"]["stars"].as_u64().unwrap() >= 1, "a clean trial clear still earns stars: {:?}", v["trial_progress"]);
         assert_eq!(v["trial_progress"]["counted"], json!(true), "{:?}", v["trial_progress"]);
         let (s, me) = call(&app, "GET", "/api/me", Some(&clean_token), None).await;
@@ -1870,6 +1872,18 @@ mod tests {
         let (s, me) = call(&app, "GET", "/api/me", Some(&clean_token), None).await;
         assert_eq!(s, StatusCode::OK);
         assert!(!me["user"]["daily"].as_object().unwrap().is_empty(), "a clean daily still writes its best: {:?}", me["user"]["daily"]);
+    }
+
+    /// Pretend the session was opened `ms` ago, so a completion posted right away
+    /// is judged at the pace a real player would have held. The tests drive the API
+    /// as fast as a script would, which the pacing rule rightly refuses to record.
+    fn backdate_session(state: &AppState, sid: &str, ms: i64) {
+        state.write(|st| {
+            if let Some(s) = st.sessions.get_mut(sid) {
+                s.started_at_ms -= ms;
+                s.started_at -= ms / 1000;
+            }
+        });
     }
 
     /// The moves that solve a session's own scramble, computed locally from the
@@ -1958,17 +1972,89 @@ mod tests {
         assert_eq!(v["session"]["custom_board"], json!(false), "{:?}", v["session"]);
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid);
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1200}))).await;
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["recorded"], json!(true), "{:?}", v);
+        assert_eq!(v["paced"], json!(true), "{:?}", v);
         let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
         let best = me["user"]["stats"]["best"].get("cube-2").cloned().expect("a server-drawn clean run still writes stats.best");
         let best_ms = best.as_u64().unwrap();
-        assert!(best_ms >= 1 && best_ms <= 1200, "the record is the server-clamped time: {:?}", best);
+        assert!(best_ms >= 1 && best_ms <= 30_000, "the record is the server-clamped time: {:?}", best);
         let (s, lb) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2", None, None).await;
         assert_eq!(s, StatusCode::OK);
         assert!(lb["rows"].as_array().unwrap().iter().any(|r| r["user_id"] == uid.as_str() && r["time_ms"] == json!(best_ms)), "a server-drawn clean run still reaches the leaderboard: {:?}", lb["rows"]);
+    }
+
+    #[tokio::test]
+    async fn impossible_pace_cannot_write_a_personal_record() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "pace_tester", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+
+        // 1. The script-shaped solve: create a session, answer the proof within the
+        // same instant and claim 1 ms. The server cannot see the moves land, but it
+        // can see that 20 moves in ~0 ms was never played on the board.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof.clone(), "elapsed_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["paced"], json!(false), "a sub-millisecond-per-move solve is not a pace: {:?}", v);
+        assert_eq!(v["recorded"], json!(false), "an impossible pace must not record: {:?}", v);
+        assert_eq!(v["run"]["paced"], json!(false), "{:?}", v["run"]);
+        assert!(v["rewards"]["xp"].as_u64().unwrap() > 0, "the run still pays out: {:?}", v["rewards"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_none(), "an impossible pace must not set stats.best: {:?}", me["user"]["stats"]["best"]);
+        assert!(me["user"]["achievements"].as_array().unwrap().iter().all(|a| a != "mosaic-master"), "a record achievement must stay locked: {:?}", me["user"]["achievements"]);
+        let (s, lb) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(lb["rows"].as_array().unwrap().iter().all(|r| r["user_id"] != uid.as_str()), "an impossible pace must not reach the leaderboard: {:?}", lb["rows"]);
+
+        // 2. The same board at a pace a player could hold: the clock has to have run
+        // for the record to count.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["paced"], json!(true), "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "a plausible pace may record: {:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_some(), "a plausible pace still writes stats.best: {:?}", me["user"]["stats"]["best"]);
+
+        // 3. A trial clear posted in the same instant earns no stars, the same rule
+        // the assisted gate already follows.
+        let trial = rubhysant_core::trials_ref().iter().find(|t| t.puzzle_id == "cube-2").cloned().expect("cube-2 trial");
+        let tid = trial.id.clone();
+        state.write(|st| {
+            for u in st.users.values_mut() {
+                for req in &trial.requires {
+                    u.progress.entry(req.clone()).or_insert(TrialProgress { stars: 1, best_time_ms: 60_000, best_moves: 40, cleared_at: 0 });
+                }
+            }
+        });
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "trial", "trial_id": tid.clone()}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["trial_progress"]["counted"], json!(false), "an impossible pace must not count as a trial clear: {:?}", v["trial_progress"]);
+        assert_eq!(v["trial_progress"]["stars"], 0, "{:?}", v["trial_progress"]);
+        assert_eq!(v["trial_progress"]["paced"], json!(false), "{:?}", v["trial_progress"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["progress"].get(&tid).is_none(), "an impossible pace must not create a trial record: {:?}", me["user"]["progress"]);
     }
 
     #[tokio::test]

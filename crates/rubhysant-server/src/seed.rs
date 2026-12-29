@@ -367,6 +367,7 @@ pub fn seed_state(now: i64) -> UniverseState {
             moves,
             assisted: false,
             recorded: true,
+            paced: true,
             simulated: true,
             scramble,
             solution,

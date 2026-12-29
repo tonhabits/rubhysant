@@ -27,6 +27,12 @@ use rubhysant_core::{
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
+/// The fastest sustained pace the server believes a player held on the board:
+/// 12.5 moves per second, well past a human speedcuber on the click/tap board but
+/// far slower than a script that solves the scramble offline. A completion whose
+/// reported span is shorter than `moves * MIN_MS_PER_MOVE` was not played.
+pub const MIN_MS_PER_MOVE: u64 = 80;
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/health", get(health))
@@ -1018,7 +1024,12 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     // client-picked seed, and at least the catalog scramble length (a user-built
     // expedition may also be shorter than the catalog board).
     let catalog_board = sess.scramble.len() >= def.scramble_len as usize;
-    let recorded = !assisted && !sess.custom_board && catalog_board;
+    // Pacing: a solo board is drawn server-side, but the moves only arrive with the
+    // finish, so the server never watches them land. The one thing it can check is
+    // whether the reported span could have been played on the board at all. A run
+    // that claims less than MIN_MS_PER_MOVE per move was solved off the board and
+    // cannot become a record, exactly like an assisted one.
+    let mut paced = elapsed_ms >= move_count as u64 * MIN_MS_PER_MOVE;
     let mut room_broadcast: Option<Room> = None;
     let out = state.write(|st| -> Result<Value, ApiError> {
         let sess = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
@@ -1053,15 +1064,16 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     xp = (t.reward_xp as u64) / 10;
                     credits = 0;
                 }
-                if assisted {
-                    // A solver-assisted clear still pays out (a quarter), but it is not a
-                    // personal record: no stars, no best time/moves, and the trial stays
-                    // uncleared so it cannot unlock a trial-backed achievement either.
+                if assisted || !paced {
+                    // A solver-assisted (or impossibly paced) clear still pays out, but it
+                    // is not a personal record: no stars, no best time/moves, and the trial
+                    // stays uncleared so it cannot unlock a trial-backed achievement either.
                     stars = 0;
                     let cur = user.progress.get(&t.id);
                     trial_progress_out = Some(json!({
                         "trial_id": t.id,
-                        "assisted": true,
+                        "assisted": assisted,
+                        "paced": paced,
                         "counted": false,
                         "stars": cur.map(|e| e.stars).unwrap_or(0),
                         "best_time_ms": cur.map(|e| e.best_time_ms).unwrap_or(u64::MAX),
@@ -1083,16 +1095,18 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     if move_count < e.best_moves {
                         e.best_moves = move_count;
                     }
-                    trial_progress_out = Some(json!({"trial_id": t.id, "counted": true, "stars": e.stars, "best_time_ms": e.best_time_ms, "best_moves": e.best_moves, "first_clear": first}));
+                    trial_progress_out = Some(json!({"trial_id": t.id, "counted": true, "paced": true, "stars": e.stars, "best_time_ms": e.best_time_ms, "best_moves": e.best_moves, "first_clear": first}));
                 }
             }
             "daily" => {
                 let date = sess.ref_id.clone().unwrap_or_else(|| today_utc(at));
                 xp = 25 + diff * 4;
                 credits = 15 + diff * 3;
-                if assisted {
-                    // Assisted daily runs must not rewrite the day's personal best.
-                    notes.push(("daily".into(), "Tantangan Harian selesai (dibantu solver)".into(), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
+                if assisted || !paced {
+                    // Assisted (or impossibly paced) daily runs must not rewrite the day's
+                    // personal best.
+                    let why = if assisted { "dibantu solver" } else { "waktu tidak wajar" };
+                    notes.push(("daily".into(), format!("Tantangan Harian selesai ({})", why), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
                 } else {
                     let e = user.daily.entry(date.clone()).or_insert(DailyAttempt { best_time_ms: u64::MAX, best_moves: u32::MAX });
                     if elapsed_ms < e.best_time_ms {
@@ -1158,6 +1172,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 let room_elapsed_ms = elapsed_since_ms(room.started_at, room.started_at_ms, at);
                 m.finished = true;
                 m.time_ms = elapsed_ms.min(room_elapsed_ms.max(1));
+                // Re-check the pace against the time that is actually stored, since a
+                // room finish is clamped to the race clock, not to the session clock.
+                paced = m.time_ms >= move_count as u64 * MIN_MS_PER_MOVE;
                 m.moves = move_count;
                 m.progress = 100;
                 assisted = assisted || round_solver;
@@ -1170,6 +1187,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 credits = 5 + diff * 2;
             }
         }
+        // The only finish that may write a personal record: clean, on a server-drawn
+        // catalog board, and at a pace a player could hold on the board.
+        let recorded = !assisted && !sess.custom_board && catalog_board && paced;
         if assisted {
             xp /= 4;
             credits /= 4;
@@ -1213,6 +1233,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             moves: move_count,
             assisted,
             recorded,
+            paced,
             simulated: false,
             scramble: sess.scramble.clone(),
             solution: moves.clone(),
@@ -1233,6 +1254,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "accepted": true,
             "run": run,
             "recorded": recorded,
+            "paced": paced,
             "rewards": {"xp": xp, "credits": credits, "level_up": level_up, "level": level_after, "rank": rank_for(level_after)},
             "achievements": new_ach,
             "trial_progress": trial_progress_out,
