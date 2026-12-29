@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | Have reduced motion on by default when my OS asks for it | First-visit settings now start with visuals.reducedMotion=true when prefers-reduced-motion matches; stored settings stay untouched (7fcb5f0) | node --check web/js/settings.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Switch Studio tabs with the arrow keys | Studio tablist handles ArrowLeft/ArrowRight, activates the adjacent tab and keeps focus on it (79bdf99) | node --check web/js/pages/studio.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Switch Arena and Masukan tabs with the arrow keys | Both tablists now handle ArrowLeft/ArrowRight, activating the adjacent tab and keeping focus on it (7f484c9) | node --check web/js/pages/arena.js; node --check web/js/pages/feedback.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Switch settings tabs with the arrow keys | The settings tablist now handles ArrowLeft/ArrowRight to move focus and open the adjacent tab (cbda520) | node --check web/js/settings-ui.js; cargo build --release -p rubhysant-cli; server restarted |
