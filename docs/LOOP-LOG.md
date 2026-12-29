@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | Know what the move console and chat inputs are for with a screen reader | Added aria-label to the Play Lab move console, Play Lab room chat, Arena watch chat and Commons chat inputs (475b072) | node --check web/js/pages/play.js; node --check web/js/pages/arena.js; node --check web/js/pages/commons.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Switch the leaderboard range tabs with the arrow keys | The Arena leaderboard scope tabs are now a role=tablist with role=tab, aria-selected and ArrowLeft/ArrowRight handling, sharing a wireTablist helper with the main Arena tabs (f5ba139) | node --check web/js/pages/arena.js; cargo test -p rubhysant-core (23 passed); cargo test -p rubhysant-server (10 passed); cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Have leaderboard and Codex table headers announced with their column | All th elements in Arena boards and Codex tables now carry scope=col (6cb1b5b) | node --check web/js/pages/arena.js; node --check web/js/pages/codex.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Head of dev | Make the server crate clippy-clean | Marked the seed bot helper with allow(clippy::too_many_arguments), matching the neighbouring item helper (ea681a9) | cargo clippy -p rubhysant-server (0 warnings); cargo test -p rubhysant-server (10 passed) |
