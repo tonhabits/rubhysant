@@ -131,7 +131,8 @@ export function openModal({ title = '', body = '', wide = false, actions = null,
   const backdrop = h('div', { class: 'modal-backdrop' });
   const titleId = 'modal-title-' + Math.random().toString(36).slice(2, 8);
   const modal = h('div', { class: `modal ${wide ? 'wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' });
-  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
+  const prevFocus = document.activeElement;
+  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); try { prevFocus?.focus?.({ preventScroll: true }); } catch { /* noop */ } onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const head = h('div', { class: 'modal-head' }, h('h3', { id: titleId }, title), h('button', { class: 'modal-close', onClick: close, title: 'Tutup', 'aria-label': 'Tutup', html: icon('x') }));
   const bodyEl = h('div', { class: 'modal-body' });
