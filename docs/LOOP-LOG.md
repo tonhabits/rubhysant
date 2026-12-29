@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | Know what the Play Lab replay controls and icon-only HUD buttons do with a screen reader | Added aria-label to the replay progress slider, step back/forward buttons, replay speed select, and the settings and shortcuts icon buttons (b6f30dc) | node --check web/js/pages/play.js; cargo test -p rubhysant-core (23 passed); cargo test -p rubhysant-server (10 passed); cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Hear which setting a slider or dropdown controls | Settings sliders and selects now carry aria-label from their row label (e3d5566) | node --check web/js/settings-ui.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Know what the Arena room and leaderboard controls are for with a screen reader | Added aria-label to the leaderboard puzzle filter, room puzzle select, room name and room code inputs (dbd4a7b) | node --check web/js/pages/arena.js; cargo test -p rubhysant-core (23 passed); cargo test -p rubhysant-server (10 passed); cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Know the command palette search box name with a screen reader | Added aria-label Cari perintah to the palette search input (190a203) | node --check web/js/main.js; cargo build --release -p rubhysant-cli; server restarted |
