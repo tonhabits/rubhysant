@@ -26,6 +26,10 @@ function arg(name, fallback = null) {
 
 const baseArg = arg('url');
 const routes = (arg('routes', 'observatory,play,ladder,arena,bazaar,commons,studio,codex,profile,feedback')).split(',').map((r) => r.trim()).filter(Boolean);
+const ROUTE_MARKERS = {
+  observatory: '.hero', play: 'canvas', ladder: '.ladder-hero', arena: '.tabs', bazaar: '.card',
+  commons: '.card', studio: '.tabs', codex: '.codex-layout', profile: '.profile-grid', feedback: '.tabs',
+};
 const chromeBin = process.env.CHROME_BIN || [
   '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome',
   '/usr/local/bin/chromium', '/usr/local/bin/google-chrome', '/opt/google/chrome/google-chrome',
@@ -219,6 +223,10 @@ async function main() {
       if (state.current !== route) problems.push('aria-current is ' + (state.current || 'none') + ', expected ' + route);
       if (state.failed) problems.push('page failed to load');
       if (state.text.length < 10) problems.push('page text too short');
+      const marker = ROUTE_MARKERS[route];
+      if (marker && !(await evaluate(cdp, '!!document.querySelector(' + JSON.stringify(marker) + ')'))) {
+        problems.push('missing page marker ' + marker);
+      }
       if (state.errors?.length) problems.push('auth error: ' + state.errors.join('; '));
     }
     results.push({ route, heading: state?.heading || '', ok: problems.length === 0, problems });

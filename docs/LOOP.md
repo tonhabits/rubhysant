@@ -148,6 +148,6 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Add route-specific content assertions to scripts/smoke-ui.mjs and cover the room flow end to end.
+- Cover the multiplayer room flow end to end in scripts/smoke-ui.mjs (create room, ready, start, finish, rematch).
 - Multiplayer room polish: lobby copy, rematch flow and live chat feedback.
 - Keep the Particle-1 loop fed with real consumer feedback.
