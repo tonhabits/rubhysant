@@ -425,3 +425,43 @@ Next: the solo pacing question stays open (a bot can still solve a server-drawn
 board fast — only per-move submission answers that), then a result-card review
 of an assisted finish. The loop still needs real consumer feedback: the owner
 inbox (data/universe.json) is at 0 open items again this cycle.
+
+### v0.3.0+8 cycle note (2026-12-30)
+
+The previous cycle stopped a client-drawn board from becoming a record, but it
+left the board the server drew wide open. Evidence from the code: the moves of a
+solo run arrive only with `POST /api/sessions/{id}/complete`, so the server
+never sees them land; the clamp only bounds the *claim* by wall-clock time since
+the session was created. A live release probe solved a server-drawn cube-2 board
+locally and posted the real solution within the same instant: `assisted: false`,
+`paced` did not exist, `time_ms: 1`, `stats.best {"cube-2": 1}`, and rank #1 — 19
+moves at 0.05 ms per move counted as the world record.
+
+This cycle makes the pace part of the record rule. A completion is `paced` when
+its reported span is at least `moves * 80 ms` (12.5 moves per second — past a
+human on the click/tap board, far slower than a script), and `recorded` now
+requires it next to the existing clean / server-drawn / catalogue-length rules.
+A room finish re-checks the pace against the race-clock time it actually stores,
+an unpaced run pays its XP and credits but writes no `stats.best`, no daily
+best, no trial stars (`trial_progress.counted: false`) and takes no leaderboard
+place, and the result card shows the `Waktu tidak wajar` chip so the player is
+told why.
+
+Verification: 35 server tests (new `impossible_pace_cannot_write_a_personal_record`:
+instant clean free run, a 30 s run on the same board, an instant trial clear;
+`assisted_clear_never_writes_personal_records` and
+`client_drawn_board_cannot_write_a_personal_record` now backdate their clean
+session through the new `backdate_session` helper so the pace check is exercised
+honestly instead of accidentally), 23 core tests, release build, `node --check` on
+`web/js/i18n.js`, `web/js/pages/play.js`, `scripts/smoke-ui.mjs`, smoke-ui 11
+routes + room-flow + room-duo, and a live release-server probe: the instant clean
+solve returned `paced: false, recorded: false` with 20 XP, an empty `stats.best`
+and no board row, while the same board behind a real 3 s clock recorded
+`3009 ms` and rank #1.
+
+Shipped as 1ee7dec.
+
+Next: the same pacing rule for the room podium (a bot can still win a race by
+posting an offline solution at the gun; `RoomView.ranking` sorts on time only),
+then per-move submission as the real fix, then a result-card review of an
+assisted finish. The owner inbox is at 0 open items again this cycle.
