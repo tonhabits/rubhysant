@@ -213,8 +213,8 @@ impl Puzzle {
                 for cubie in 0..cubies {
                     let mut c = vec![0u16; d];
                     let mut rem = cubie;
-                    for j in 0..d {
-                        c[j] = (rem % n) as u16;
+                    for cj in c.iter_mut() {
+                        *cj = (rem % n) as u16;
                         rem /= n;
                     }
                     for a in 0..d {
@@ -290,8 +290,8 @@ impl Puzzle {
                 let n = *size as usize;
                 let mut cubie = 0usize;
                 let mut stride = 1usize;
-                for j in 0..d {
-                    cubie += coords[j] as usize * stride;
+                for &coord in coords.iter().take(d) {
+                    cubie += coord as usize * stride;
                     stride *= n;
                 }
                 (cubie * d + axis as usize) * 2 + side as usize
@@ -383,8 +383,7 @@ impl Puzzle {
                         }
                         let nb = dims[b] as i32;
                         let nc = dims[c] as i32;
-                        for i in 0..n {
-                            let p = &self.coords[i];
+                        for (i, p) in self.coords.iter().enumerate().take(n) {
                             let mut ok = true;
                             for &(a, v) in fixed {
                                 if p[a as usize] != v {
@@ -422,8 +421,7 @@ impl Puzzle {
                             }
                             seen[a] = true;
                         }
-                        for i in 0..n {
-                            let p = &self.coords[i];
+                        for (i, p) in self.coords.iter().enumerate().take(n) {
                             let mut ok = true;
                             for &(a, v) in fixed {
                                 if p[a as usize] != v {
