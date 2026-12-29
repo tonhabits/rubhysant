@@ -416,7 +416,7 @@ async function renderRoute() {
   const query = Object.fromEntries(new URLSearchParams(queryPart || ''));
   try { app.pageCleanup?.(); } catch (e) { console.error(e); }
   app.pageCleanup = null;
-  document.querySelectorAll('#rail-nav a').forEach((a) => {
+  document.querySelectorAll('#rail-nav a, #rail-user').forEach((a) => {
     const active = a.dataset.route === route;
     a.classList.toggle('active', active);
     if (active) a.setAttribute('aria-current', 'page');

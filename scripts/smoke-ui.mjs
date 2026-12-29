@@ -194,6 +194,9 @@ async function main() {
           children: view ? view.children.length : 0,
           loading: !!view?.querySelector('.loading'),
           text: view ? (view.innerText || '').trim() : '',
+          activeRoute: document.querySelector('.rail a.active')?.dataset.route || '',
+          current: document.querySelector('.rail a[aria-current="page"]')?.dataset.route || '',
+          failed: /Gagal memuat halaman/.test(view?.innerText || ''),
           errors: [...document.querySelectorAll('#auth-error:not(.hidden)')].map((e) => e.textContent.trim()),
         };
       })()`);
@@ -209,6 +212,9 @@ async function main() {
       if (!state.children) problems.push('view is empty');
       if (state.loading) problems.push('still loading');
       if (!state.heading) problems.push('missing topbar heading');
+      if (state.activeRoute !== route) problems.push('active nav is ' + (state.activeRoute || 'none') + ', expected ' + route);
+      if (state.current !== route) problems.push('aria-current is ' + (state.current || 'none') + ', expected ' + route);
+      if (state.failed) problems.push('page failed to load');
       if (state.text.length < 10) problems.push('page text too short');
       if (state.errors?.length) problems.push('auth error: ' + state.errors.join('; '));
     }
