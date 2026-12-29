@@ -7,6 +7,7 @@ use rubhysant_core::{
 use serde_json::json;
 use std::collections::HashMap;
 
+#[allow(clippy::too_many_arguments)]
 fn bot(
     id: &str,
     username: &str,
