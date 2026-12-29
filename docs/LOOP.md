@@ -298,6 +298,8 @@ solved through `/solve` and submitted as `assisted: false` came back
 `assisted: true` with 5 XP, left `stats.best` empty and unlocked only
 `first-light`.
 
+Shipped as 5ac78a9.
+
 Next: two-user room ready/join/leave and chat in smoke, then a session-start
 nonce for solo runs. The loop still needs real consumer feedback to keep
 choosing items from.
