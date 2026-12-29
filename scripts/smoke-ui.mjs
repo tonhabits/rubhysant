@@ -25,7 +25,7 @@ function arg(name, fallback = null) {
 }
 
 const baseArg = arg('url');
-const routes = (arg('routes', 'observatory,play,ladder,arena,feedback')).split(',').map((r) => r.trim()).filter(Boolean);
+const routes = (arg('routes', 'observatory,play,ladder,arena,bazaar,commons,studio,codex,profile,feedback')).split(',').map((r) => r.trim()).filter(Boolean);
 const chromeBin = process.env.CHROME_BIN || ['chromium', 'chromium-browser', 'google-chrome'].find((b) => existsSync('/usr/bin/' + b) || existsSync('/usr/local/bin/' + b)) || 'chromium';
 
 function freePort() {
