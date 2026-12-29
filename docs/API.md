@@ -222,7 +222,7 @@ Response:
   "rewards": { "xp": 35, "credits": 16, "level_up": false, "level": 2, "rank": "Pengembara" },
   "achievements": [AchievementDef...],
   "trial_progress": { "trial_id", "stars", "best_time_ms", "best_moves", "first_clear", "counted", "paced" },
-  "event_progress": { "event_id", "completed": [...], "total_time_ms", "bonus_claimed" },
+  "event_progress": { "event_id", "completed": [...], "total_time_ms", "bonus_claimed", "counted" },
   "user": User,
   "season": SeasonView
 }

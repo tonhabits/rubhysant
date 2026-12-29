@@ -8,6 +8,30 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **An impossible pace cannot claim an event challenge**: the pacing rule covered
+  personal records and the room podium, but the event branch of
+  `POST /api/sessions/{id}/complete` still pushed the challenge id into
+  `event_progress.completed`, added the reported time to `total_time_ms` and
+  unlocked the event bonus, while the event board in `event_view` filtered on
+  `!assisted` only. A script that read the event challenge board, solved it
+  offline and posted the real solution with `elapsed_ms: 1` came back
+  `paced: false, recorded: false` and still completed the challenge, claimed the
+  120+ XP bonus and took rank #1 on that event's leaderboard with a total time of
+  1 ms. An event clear now follows the same rule as every other record: only a
+  clean, paced finish (`!assisted && paced`) completes the challenge, adds to the
+  event clock and can unlock the bonus; anything else pays a tenth of the
+  challenge reward (a quarter of that if assisted), leaves the challenge open and
+  reports `event_progress.counted: false`. `event_leaderboard` now filters on
+  `recorded` instead of `!assisted`, so the event board and the `scope=event`
+  leaderboard agree with the record rule. The result card shows the
+  `Tidak masuk rekor` chip for an uncounted event clear. Verification: new server
+  test `impossible_pace_cannot_claim_an_event_challenge` (an instant clear leaves
+  `completed` empty, `bonus_claimed: false`, `total_time_ms: 0` and no event board
+  row, while the same challenge behind a real 30 s clock completes, claims the
+  bonus and ranks #1), 38 server + 23 core tests, release build, `node --check`,
+  `scripts/smoke-ui.mjs` (11 routes + room-flow + room-duo) and a live release
+  probe: the instant event clear returned `counted: false`, 7 XP, an empty
+  `my_completed`, `bonus_claimed: false` and an empty event leaderboard.
 - **An impossible pace cannot win a room race**: the solo pacing rule stopped an
   instant solve from becoming a personal record, but the room podium still sorted
   on time alone. A racer could read the race board, solve it offline and post the

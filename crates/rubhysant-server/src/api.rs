@@ -223,7 +223,9 @@ fn leaderboard_rows(st: &UniverseState, runs: Vec<&Run>, limit: usize) -> Vec<Va
 fn event_leaderboard(st: &UniverseState, ev: &Event) -> Vec<Value> {
     let mut per_user: HashMap<String, (HashSet<String>, u64)> = HashMap::new();
     for r in &st.runs {
-        if r.mode == "event" && r.ref_id.as_deref() == Some(ev.id.as_str()) && !r.assisted {
+        // The event board is a record board, so it takes exactly the runs the record
+        // rule accepts: clean, server-drawn and paced (`recorded`).
+        if r.mode == "event" && r.ref_id.as_deref() == Some(ev.id.as_str()) && r.recorded {
             if let Some(cid) = &r.challenge_id {
                 let e = per_user.entry(r.user_id.clone()).or_default();
                 if e.0.insert(cid.clone()) {
@@ -237,7 +239,7 @@ fn event_leaderboard(st: &UniverseState, ev: &Event) -> Vec<Value> {
     // Recompute exact total time using best run per challenge.
     let mut best_per: HashMap<(String, String), u64> = HashMap::new();
     for r in &st.runs {
-        if r.mode == "event" && r.ref_id.as_deref() == Some(ev.id.as_str()) && !r.assisted {
+        if r.mode == "event" && r.ref_id.as_deref() == Some(ev.id.as_str()) && r.recorded {
             if let Some(cid) = &r.challenge_id {
                 let key = (r.user_id.clone(), cid.clone());
                 let e = best_per.entry(key).or_insert(u64::MAX);
@@ -1124,23 +1126,33 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 let ev = st.events.iter().find(|e| e.id == eid).cloned().ok_or_else(|| ApiError::not_found("Event tidak ditemukan"))?;
                 let ch = ev.challenges.iter().find(|c| c.id == cid).cloned().ok_or_else(|| ApiError::not_found("Tantangan tidak ditemukan"))?;
                 let ep = user.event_progress.entry(ev.id.clone()).or_insert(EventProgress { joined_at: at, ..Default::default() });
-                let first = !ep.completed.contains(&ch.id);
-                if first {
-                    ep.completed.push(ch.id.clone());
-                    ep.total_time_ms += elapsed_ms;
-                    xp = ch.reward_xp;
-                    credits = ch.reward_credits;
-                    notes.push(("event".into(), format!("Tantangan event selesai: {}", ch.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                // An event challenge is an event record, so it follows the same rule as
+                // every other record: a solver-assisted or impossibly paced clear pays a
+                // small consolation, but it must not complete the challenge, add to the
+                // event clock (which the event board ranks on) or unlock the bonus.
+                if !assisted && paced {
+                    let first = !ep.completed.contains(&ch.id);
+                    if first {
+                        ep.completed.push(ch.id.clone());
+                        ep.total_time_ms += elapsed_ms;
+                        xp = ch.reward_xp;
+                        credits = ch.reward_credits;
+                        notes.push(("event".into(), format!("Tantangan event selesai: {}", ch.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                    } else {
+                        xp = ch.reward_xp / 10;
+                    }
+                    if ev.challenges.iter().all(|c| ep.completed.contains(&c.id)) && !ep.bonus_claimed {
+                        ep.bonus_claimed = true;
+                        xp += ev.reward_xp;
+                        credits += ev.reward_credits;
+                        notes.push(("event".into(), format!("Event tuntas: {}", ev.title), format!("Bonus {} XP dan {} Kredit Prisma telah ditambahkan.", ev.reward_xp, ev.reward_credits)));
+                    }
                 } else {
+                    let why = if assisted { "dibantu solver" } else { "waktu tidak wajar" };
                     xp = ch.reward_xp / 10;
+                    notes.push(("event".into(), format!("Tantangan event tidak dicatat: {} ({})", ch.title, why), format!("{} langkah dalam {} — tantangan tetap terbuka.", move_count, fmt_time(elapsed_ms))));
                 }
-                if ev.challenges.iter().all(|c| ep.completed.contains(&c.id)) && !ep.bonus_claimed {
-                    ep.bonus_claimed = true;
-                    xp += ev.reward_xp;
-                    credits += ev.reward_credits;
-                    notes.push(("event".into(), format!("Event tuntas: {}", ev.title), format!("Bonus {} XP dan {} Kredit Prisma telah ditambahkan.", ev.reward_xp, ev.reward_credits)));
-                }
-                event_progress_out = Some(json!({"event_id": ev.id, "completed": ep.completed, "total_time_ms": ep.total_time_ms, "bonus_claimed": ep.bonus_claimed}));
+                event_progress_out = Some(json!({"event_id": ev.id, "completed": ep.completed, "total_time_ms": ep.total_time_ms, "bonus_claimed": ep.bonus_claimed, "counted": !assisted && paced}));
             }
             "expedition" => {
                 let xid = sess.ref_id.clone().unwrap_or_default();

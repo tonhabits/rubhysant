@@ -158,7 +158,7 @@ The server stores and verifies canonical tokens: `XY@Z=2-` (plane XY, fixed axis
 - **Ladder** — 34 trials across five acts. Each trial requires the previous one; stars depend on par moves/time.
 - **Season** — seasonal XP unlocks tier rewards (credits, exclusive skins, titles) claimable in Profile.
 - **Achievements** — 18 badges for milestones: first solve, 4D/5D/7D solves, Klein & torus solves, cuboid king, marathon, curator, architect, voice, seasoned, collector, act completions and more.
-- **Daily & events** — separate leaderboards; event challenges can be replayed to improve your best time, and completing every challenge grants a bonus.
+- **Daily & events** — separate leaderboards; event challenges can be replayed to improve your best time, and completing every challenge grants a bonus. A challenge only counts when the clear is clean (no Solver) and paced (at least 80 ms per move) — an assisted or impossibly fast clear pays a small consolation and leaves the challenge open.
 
 ## Solver etiquette
 

@@ -501,3 +501,44 @@ Next: per-move submission is the only real answer to client-side solving (a bot
 can still play *slowly enough* to be paced, or wait out the clock), then a
 result-card review of an assisted finish, then more manager polish. The loop
 still needs real consumer feedback: the owner inbox is at 0 open items again.
+
+### v0.3.0+10 cycle note (2026-12-30)
+
+The previous cycle made an impossible pace lose a *room* race, but nobody had
+checked the other board that still took the same submission at face value: the
+event board. Evidence from `session_complete`: the `"event"` arm pushed the
+challenge id into `event_progress.completed`, added the reported time to
+`total_time_ms` and unlocked the event bonus regardless of `assisted` or `paced`,
+and `event_leaderboard` (the board inside `GET /api/events`) filtered on
+`!run.assisted` only - unlike `leaderboard_rows`, which needs `recorded`. Live
+release probe: an account created a community event, read the challenge board,
+solved it offline and posted the real 19-move solution with `elapsed_ms: 1`; the
+completion came back `paced: false, recorded: false` and *still* reported
+`event_progress: {completed: [ch], total_time_ms: 1, bonus_claimed: true}`, paid
+216 XP in one instant, and put the account at rank #1 on the event leaderboard
+with a total time of 1 ms.
+
+This cycle applies the record rule to events. An event clear completes the
+challenge, adds to the event clock and can unlock the event bonus only when it is
+clean and paced (`!assisted && paced`); an assisted or impossibly fast clear pays
+a tenth of the challenge reward (a quarter of that if assisted), leaves the
+challenge open and reports `event_progress.counted: false`. `event_leaderboard`
+now filters on `recorded` instead of `!assisted`, so the event board, the
+`scope=event` leaderboard and the record rule finally agree. The result card
+shows the `Tidak masuk rekor` chip for an uncounted event clear, and
+`docs/PLAYING.md` / `docs/API.md` state the rule.
+
+Verification: 38 server tests (new
+`impossible_pace_cannot_claim_an_event_challenge`: instant clear leaves
+`completed` empty, `bonus_claimed: false`, `total_time_ms: 0` and no event board
+row, while the same challenge behind a 30 s clock completes, claims the bonus and
+ranks #1), 23 core tests, release build, `node --check web/js/pages/play.js`,
+smoke-ui 11 routes + room-flow + room-duo, and a live release probe: the instant
+event clear returned `counted: false`, 7 XP, empty `my_completed`,
+`bonus_claimed: false` and an empty event leaderboard.
+
+Next: the event *board* is honest now, but a challenge can still be replayed
+endlessly at a paced rate (each un-counted attempt pays a tenth and each counted
+challenge keeps its first-clear reward), then per-move submission as the real
+answer to client-side solving, then a result-card review of an assisted finish.
+The owner inbox is at 0 open items again this cycle.

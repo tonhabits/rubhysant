@@ -2071,6 +2071,66 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn impossible_pace_cannot_claim_an_event_challenge() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "event_pacer", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+
+        // A one-challenge event: completing the challenge also claims its bonus.
+        let (s, v) = call(&app, "POST", "/api/events", Some(&token), Some(json!({"title": "Pacu Cepat", "puzzle_id": "cube-2", "duration_hours": 4}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let eid = v["event"]["id"].as_str().unwrap().to_string();
+        let cid = v["event"]["challenges"][0]["id"].as_str().unwrap().to_string();
+
+        // 1. The script-shaped solve: prove the board and claim 1 ms. It pays out, but
+        // the challenge must stay open: no `completed`, no event clock, no bonus.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "event", "event_id": eid, "challenge_id": cid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["paced"], json!(false), "{:?}", v);
+        assert_eq!(v["recorded"], json!(false), "{:?}", v);
+        assert_eq!(v["event_progress"]["counted"], json!(false), "{:?}", v["event_progress"]);
+        assert!(v["event_progress"]["completed"].as_array().unwrap().is_empty(), "an impossible pace must not complete the challenge: {:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["bonus_claimed"], json!(false), "an impossible pace must not claim the bonus: {:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["total_time_ms"], json!(0), "an impossible pace must not write the event clock: {:?}", v["event_progress"]);
+        let (s, evs) = call(&app, "GET", "/api/events", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let ev = evs["events"].as_array().unwrap().iter().find(|e| e["id"] == json!(eid)).cloned().expect("event listed");
+        assert!(ev["leaderboard"].as_array().unwrap().iter().all(|r| r["user_id"] != json!(uid)), "an impossible pace must not take an event board place: {:?}", ev["leaderboard"]);
+        let (s, lb) = call(&app, "GET", &format!("/api/leaderboards?scope=event&ref_id={}", eid), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(lb["rows"].as_array().unwrap().is_empty(), "the event scope board must stay empty: {:?}", lb["rows"]);
+
+        // 2. The same challenge at a pace a player could hold counts as before, bonus included.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "event", "event_id": eid, "challenge_id": cid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["paced"], json!(true), "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "{:?}", v);
+        assert_eq!(v["event_progress"]["counted"], json!(true), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["completed"], json!([cid]), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["bonus_claimed"], json!(true), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["total_time_ms"], json!(30_000), "{:?}", v["event_progress"]);
+        let (s, evs) = call(&app, "GET", "/api/events", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let ev = evs["events"].as_array().unwrap().iter().find(|e| e["id"] == json!(eid)).cloned().expect("event listed");
+        let row = ev["leaderboard"].as_array().unwrap().iter().find(|r| r["user_id"] == json!(uid)).cloned();
+        let row = row.unwrap_or_else(|| panic!("a plausible pace reaches the event board: {:?}", ev["leaderboard"]));
+        assert_eq!(row["rank"], json!(1), "{:?}", row);
+        assert_eq!(row["total_time_ms"], json!(30_000), "{:?}", row);
+    }
+
+    #[tokio::test]
     async fn room_member_solver_use_sticks_across_sessions_in_the_round() {
         let state = AppState::new(None, true);
         let app = build_router(state.clone());
