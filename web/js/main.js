@@ -371,7 +371,7 @@ function openPalette() {
   items.push({ label: 'Buka Repositori GitHub', sub: 'Aksi', ico: 'globe', run: () => { try { window.open('https://github.com/tonhabits/rubhysant', '_blank', 'noopener,noreferrer'); } catch { /* ignore */ } } });
   items.push({ label: 'Keluar dari akun', sub: 'Aksi', ico: 'logout', run: () => logout() });
 
-  const input = h('input', { type: 'text', placeholder: 'Cari halaman, puzzle, atau aksi…', autocomplete: 'off' });
+  const input = h('input', { type: 'text', placeholder: 'Cari halaman, puzzle, atau aksi…', 'aria-label': 'Cari perintah', autocomplete: 'off' });
   const listEl = h('div', { class: 'palette-list', role: 'listbox', 'aria-label': 'Hasil perintah' });
   const box = h('div', { class: 'palette-box' }, h('div', { class: 'palette-input' }, h('span', { html: icon('search') }), input), listEl);
   const wrap = h('div', { class: 'palette', onMousedown: (e) => { if (e.target === wrap) close(); } }, box);
