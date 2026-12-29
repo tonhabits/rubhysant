@@ -465,3 +465,39 @@ Next: the same pacing rule for the room podium (a bot can still win a race by
 posting an offline solution at the gun; `RoomView.ranking` sorts on time only),
 then per-move submission as the real fix, then a result-card review of an
 assisted finish. The owner inbox is at 0 open items again this cycle.
+
+### v0.3.0+9 cycle note (2026-12-30)
+
+The previous cycle made the pace part of the *solo* record rule, but the room
+podium was left sorting on time alone. Evidence from `room_finish` and
+`room_ranking`: the finish endpoint proved the solve and clamped `time_ms`
+against the race clock, then sorted finished members purely by time, so a racer
+who read the board from `GET /api/rooms`, solved it offline and posted the proven
+solution at the gun got `time_ms: 1` and rank #1 — the same exploit the solo path
+had just refused, one door over.
+
+This cycle adds the pace to the podium. `RoomMember.paced` records whether the
+stored race time covers the moves at `MIN_MS_PER_MOVE` (80 ms) — set by
+`POST /api/rooms/{id}/finish`, set by the room branch of `session_complete`
+(which already re-checked the pace), and reset by a start and a rematch —
+and `room_ranking` places an unpaced finish behind every paced finish, exactly
+like a solver-assisted one. A finish like that is still a finish, still pays its
+XP and credits, and still cannot write a personal record. The live room list
+and the result card now tag it with the `Waktu tidak wajar` chip. Membership
+rows written before this change default to paced, so old state files keep their
+boards.
+
+Verification: 37 server tests (new: `impossible_pace_cannot_win_a_room_race` —
+a 1 ms proven finish ranks behind an honest 8 s finish and a rematch clears the
+mark — and `room_ranking_puts_paced_finishes_before_impossible_paces`), 23 core
+tests, release build, `node --check web/js/pages/play.js`, smoke-ui 11 routes +
+room-flow + room-duo, and a live release probe: the guest's 1 ms proven finish
+came back `paced: false, moves: 19, time_ms: 1` and ranked behind the host's
+3 s finish.
+
+Shipped as 528a305.
+
+Next: per-move submission is the only real answer to client-side solving (a bot
+can still play *slowly enough* to be paced, or wait out the clock), then a
+result-card review of an assisted finish, then more manager polish. The loop
+still needs real consumer feedback: the owner inbox is at 0 open items again.
