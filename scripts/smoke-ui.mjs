@@ -257,6 +257,8 @@ async function main() {
       await evaluate(cdp, `(() => {
         const inp = [...document.querySelectorAll('#view input')].find((i) => i.placeholder === 'Nama room');
         inp.value = ${JSON.stringify(roomName)};
+        const chk = [...document.querySelectorAll('#view label')].find((l) => /Arsiparis/.test(l.textContent))?.querySelector('input[type=checkbox]');
+        if (chk) chk.checked = false;
         const btn = [...document.querySelectorAll('#view button')].find((b) => /Buat Room|Create Room/.test(b.textContent));
         if (btn) btn.click();
       })()`);
@@ -276,11 +278,56 @@ async function main() {
           const diag = await evaluate(cdp, `location.hash + ' | ' + (document.getElementById('view')?.innerText || '').slice(0, 200)`);
           roomProblems.push('room did not enter racing state in UI: ' + JSON.stringify(diag));
         }
-        const roomsRes = await fetch(base + '/api/rooms', { headers: { Authorization: 'Bearer ' + token } });
-        const rooms = (await roomsRes.json()).rooms || [];
-        const room = rooms.find((r) => r.name === roomName);
+        const apiPost = async (apiPath, body) => {
+          const res = await fetch(base + '/api' + apiPath, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify(body ?? {}),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) throw new Error(apiPath + ' HTTP ' + res.status + ' ' + JSON.stringify(data));
+          return data;
+        };
+        const fetchRoom = async () => {
+          const res = await fetch(base + '/api/rooms', { headers: { Authorization: 'Bearer ' + token } });
+          return ((await res.json()).rooms || []).find((r) => r.name === roomName);
+        };
+        const room = await fetchRoom();
         if (!room) roomProblems.push('room missing from /api/rooms');
         else if (room.status !== 'racing') roomProblems.push('server room status is ' + room.status);
+        else if (!racing) { /* already reported */ }
+        else {
+          try {
+            const sess = await apiPost('/sessions', { puzzle_id: room.puzzle_id, mode: 'room', room_id: room.id });
+            const sid = sess.session.id;
+            const sol = await apiPost('/sessions/' + sid + '/solve', { moves: [] });
+            const moves = (sol.solution || []).map((m) => m.token);
+            const comp = await apiPost('/sessions/' + sid + '/complete', { moves, elapsed_ms: 1500, assisted: false });
+            if (!comp.accepted) roomProblems.push('room finish was not accepted');
+            const finished = await waitFor(`(() => {
+              const view = document.getElementById('view');
+              return !!view && /Balapan selesai|Race finished/.test(view.innerText) && [...view.querySelectorAll('button')].some((b) => /Rematch/.test(b.textContent));
+            })()`);
+            if (!finished) roomProblems.push('finished room UI or Rematch button not shown');
+            else {
+              await evaluate(cdp, `(() => {
+                const btn = [...document.querySelectorAll('#view button')].find((b) => /Rematch/.test(b.textContent));
+                if (btn) btn.click();
+              })()`);
+              const rematched = await waitFor(`(() => {
+                const view = document.getElementById('view');
+                return !!view && /Menunggu pemain siap|Waiting for players/.test(view.innerText);
+              })()`);
+              if (!rematched) roomProblems.push('room UI did not return to waiting after rematch');
+              const after = await fetchRoom();
+              if (!after) roomProblems.push('room missing after rematch');
+              else if (after.status !== 'waiting') roomProblems.push('room status after rematch is ' + after.status);
+              else if (after.round !== 1) roomProblems.push('room round after rematch is ' + after.round);
+            }
+          } catch (err) {
+            roomProblems.push('finish/rematch API failed: ' + (err?.message || String(err)).slice(0, 200));
+          }
+        }
       }
     }
     results.push({ route: 'room-flow', heading: roomName, ok: roomProblems.length === 0, problems: roomProblems });

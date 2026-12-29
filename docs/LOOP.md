@@ -36,7 +36,7 @@ consumers and new feedback. The loop never ends while the universe lives.
    - node --check on changed JavaScript files
    - optional UI smoke: node scripts/smoke-ui.mjs (spawns the release server +
      headless Chromium, or pass --url http://127.0.0.1:8787; with a spawned server
-     it also creates a room, starts the race and checks the Play Lab redirect)
+     it also creates a room, starts the race, checks the Play Lab redirect, finishes via a room session and verifies the host Rematch button resets the room to round 1)
 5. **Ship** — commit with a clear message and push to main. If direct push is
    blocked, open a PR with pr_create and merge only after CI is green.
 6. **Close the loop** — set the feedback item to fixed (or closed/declined with
@@ -149,6 +149,6 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Extend the room flow in scripts/smoke-ui.mjs through ready, finish and rematch.
+- Cover two-user room ready/join/leave and chat in smoke, and audit room result edge cases for real bugs.
 - Multiplayer room polish: lobby copy, rematch flow and live chat feedback.
 - Keep the Particle-1 loop fed with real consumer feedback.
