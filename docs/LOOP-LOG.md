@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Head of dev | Catch JavaScript syntax errors before the build | CI now runs node --check on every web/js and scripts JS/MJS file after Node setup (7da748a) | local run of the same loop checked 24 files; git diff --check |
 | 2026-12-28 | Consumer | Read the archive controls in English too | Archive chip, stats label, Show archived toggle, Archive/Restore bulk options and the empty-selection toast are now bilingual (eb0eba5) | node --check web/js/pages/feedback.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-28 | Head of dev | Keep archived feedback out of the triage digest | feedback-digest.mjs now skips archived items when reading data/universe.json, matching the owner inbox API (5fb3de8) | node --check scripts/feedback-digest.mjs; synthetic data with one archived item shows total 1 and lists only the active item |
 | 2026-12-28 | Consumer | Jump straight to the main content with the keyboard | A skip-to-content link appears on first focus and moves focus to the main view without changing the hash route (f72a2cb) | git diff --check; cargo build --release -p rubhysant-cli; server restarted and index.html serves the skip link |
