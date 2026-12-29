@@ -146,6 +146,6 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Multiplayer room sharing and lobby polish.
-- Continue the accessibility pass across settings, studio and codex.
+- Room results trust: derive or limit the reported elapsed time from the room start on the server.
+- A headless-browser smoke script for the main routes (Observatory, Play, Ladder, Arena, Masukan).
 - Keep the Particle-1 loop fed with real consumer feedback.
