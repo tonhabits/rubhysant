@@ -336,7 +336,7 @@ Body: `{ "progress": 0–100, "moves": 12 }` → `{ "room": RoomView, "changed":
 
 ### `POST /api/rooms/{id}/finish`
 
-Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards; a session created before a rematch is rejected with `409` because it no longer matches the room's current seed, and a session created while the room was still `waiting` is rejected with `409` because it was not bound to the running race's `started_at`.
+Body: `{ "moves": 30, "time_ms": 22000 }` → `{ "room": RoomView }`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. The reported `time_ms` is capped at the wall-clock time elapsed since the race started (at least 1 ms), so a client cannot claim a finish faster than the race has run. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards; a session created before a rematch is rejected with `409` because it no longer matches the room's current seed, and a session created while the room was still `waiting` is rejected with `409` because it was not bound to the running race's `started_at`.
 
 ### `POST /api/rooms/{id}/rematch`
 

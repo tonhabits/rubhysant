@@ -1081,6 +1081,28 @@ mod tests {
         assert_eq!(v["room"]["round"], 1);
     }
     #[tokio::test]
+    async fn room_finish_time_clamped_to_elapsed() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "clamp_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Clamp", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at -= 1;
+            }
+        });
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"moves": 4, "time_ms": 9000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(v["room"]["members"].as_array().unwrap().iter().any(|m| m["time_ms"] == 1000), "time should be clamped to elapsed: {}", v);
+    }
+
+    #[tokio::test]
     async fn room_ready_requires_membership() {
         let state = AppState::new(None, true);
         let app = build_router(state);
@@ -1139,7 +1161,7 @@ mod tests {
     #[tokio::test]
     async fn room_race_integrity_rejects_early_repeat_and_nonmember_results() {
         let state = AppState::new(None, true);
-        let app = build_router(state);
+        let app = build_router(state.clone());
         let register = |username: &'static str| {
             let app = app.clone();
             async move {
@@ -1179,6 +1201,11 @@ mod tests {
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["room"]["status"], "racing");
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at -= 30;
+            }
+        });
 
         // Non-members cannot report progress, finish, or complete room sessions for rewards.
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/progress", rid), Some(&outsider), Some(json!({"progress": 50, "moves": 5}))).await;

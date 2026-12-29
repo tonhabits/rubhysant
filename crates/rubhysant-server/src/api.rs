@@ -2088,13 +2088,14 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         if room.status != "racing" {
             return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
         }
+        let elapsed_ms = ((at - room.started_at).max(0) as u64) * 1000;
         let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
         if m.finished {
             return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
         }
         m.finished = true;
         m.progress = 100;
-        m.time_ms = time_ms;
+        m.time_ms = time_ms.min(elapsed_ms.max(1));
         m.moves = moves;
         refresh_room(room, at);
         let rc = room.clone();
