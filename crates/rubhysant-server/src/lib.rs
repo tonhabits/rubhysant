@@ -667,7 +667,7 @@ pub fn online_counts(st: &UniverseState, at: i64) -> (usize, usize) {
 
 pub fn refresh_room(room: &mut Room, at: i64) {
     if room.status == "racing" {
-        let elapsed = (at - room.started_at).max(0) as u64;
+        let elapsed = (at - room.started_at).max(0) as u64 * 1000;
         for m in room.members.iter_mut() {
             if m.simulated && !m.finished && m.target_ms > 0 {
                 if elapsed >= m.target_ms {
@@ -1080,6 +1080,24 @@ mod tests {
         assert_eq!(v["room"]["status"], "waiting");
         assert_eq!(v["room"]["round"], 1);
     }
+    #[test]
+    fn refresh_room_advances_simulated_racers_in_milliseconds() {
+        let mut room = Room {
+            status: "racing".into(),
+            started_at: 1_000,
+            members: vec![RoomMember { user_id: "bot".into(), name: "Arsiparis".into(), simulated: true, target_ms: 16_000, ..Default::default() }],
+            ..Default::default()
+        };
+        refresh_room(&mut room, 1_010);
+        assert!(!room.members[0].finished);
+        assert_eq!(room.members[0].progress, 62);
+        refresh_room(&mut room, 1_016);
+        assert!(room.members[0].finished);
+        assert_eq!(room.members[0].time_ms, 16_000);
+        assert_eq!(room.members[0].progress, 100);
+        assert_eq!(room.status, "finished");
+    }
+
     #[tokio::test]
     async fn room_finish_time_clamped_to_elapsed() {
         let state = AppState::new(None, true);
