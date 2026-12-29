@@ -160,6 +160,10 @@ The OpenCode DeepSeek runner stays available as another fallback:
   round) instead of only a `solver` tag.
 - Let an assisted finish be reviewed from the result card (who used the solver,
   on which round) instead of only being tagged.
+- Cap the *count* of practice consolations: a same-day repeat of a free board
+  still pays 2 XP and other modes pay a tenth per clear, so a script can loop a
+  board at a few XP per second with no credits. A one-time courtesy per board
+  per day is the honest fix.
 - More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
 
@@ -663,6 +667,19 @@ tests, `node --input-type=module --check` on i18n.js and play.js, and smoke-ui.
 Next: the uncapped consolation XP on repeated event/expedition/trial attempts
 (a one-time courtesy per board), then per-move submission.
 
+### v0.4.0+4 cycle note (2026-12-30)
+
+The concurrent cycle shipped `cd2e3f8` (a server-drawn free board pays its prize
+once per puzzle per UTC day), so this cycle took the Manager polish item: the
+page showed release rows and status chips but never told the user where the
+launcher, installed versions or user data actually live. A new **Lokasi &
+Data** card reads `GET /api/manager` and shows the active manager version,
+manager home, versions folder, stable user data directory, active version
+folder (each copyable) and a copyable launch command for the active build,
+refreshing after install/switch. Verification: `node --input-type=module
+--check web/js/pages/manager.js`, smoke-ui manager route + room-flow + room-duo
+with no page errors.
+
 ### v0.4.0+2 cycle note (2026-12-30)
 
 The previous cycle closed the own-event reward loophole and left a list of
@@ -700,3 +717,45 @@ courtesy per board. Also still open: the daily challenge pays its full
 `25 + 4·difficulty` XP and `15 + 3·difficulty` credits on every clear of the same
 fixed board (no once-per-day rule at all), then per-move submission as the real
 answer to client-side solving. The owner inbox is at 0 open items again.
+
+### Free-board faucet cycle note (2026-12-30)
+
+Critique of the previous three cycles with evidence: the daily prize, the
+hand-drawn practice board, the own-expedition board, the own-event board and the
+room ladder were all bounded, but the **free branch of
+`POST /api/sessions/{id}/complete` was still an uncapped faucet**. A free
+session is drawn server-side (so it may record a personal best), yet it paid
+`10 + 5·difficulty` XP and `5 + 2·difficulty` credits on *every* completion. The
+moves only arrive with the finish, so the server never sees them land: a script
+could create a free session, read the scramble, solve it with the bundled
+solver (`rubhysant solve <puzzle> --moves "<scramble>"`) and complete it in a
+loop. On a 3×3 that is **25 XP and 11 credits per pass, forever** - faster than
+the daily faucet the last cycle closed, and level-ups pay `25·level` credits on
+top.
+
+A free board is now a daily board per puzzle: the first clean, paced clear of a
+puzzle per UTC day pays in full and stamps `user.free_prize_day[puzzle_id] = date`;
+a same-day repeat pays a tenth of the XP and no credits (it still records and may
+still improve `stats.best`); an assisted or unpaced clear pays the same
+consolation. A free run always pays at least 1 XP, so a fair practice lap never
+reads `+0 XP` (this also keeps `universe_smoke_flow`, whose 3×3 clear goes
+through `/solve`, green). The completion response reports
+`free_progress: {puzzle_id, date, counted, first_clear, prize_paid, assisted, paced}`
+and the result card chips `Hadiah puzzle ini sudah diklaim hari ini`.
+
+Verification: 44 server tests (new
+`a_free_board_pays_its_prize_once_per_puzzle_per_day`: 25 XP + 11 credits, then
+2 XP + 0, 2 XP + 0 on the same puzzle; cube-3 the same day still pays 25 + 11; a
+stored earlier day pays again), 23 core tests, release build,
+`node --input-type=module --check` on play.js and i18n.js, smoke-ui 11 routes +
+room-flow + room-duo, and a live probe of the real exploit against the release
+binary: three clean, paced cube-3 free clears paid **25 XP + 11 credits, then
+2 XP + 0, 2 XP + 0**.
+
+Shipped as cd2e3f8.
+
+Next: the consolation in *count* is still uncapped - a script can now loop a
+free board at 2 XP a second (no credits) and other modes pay a tenth per clear
+with no limit; a one-time courtesy per board is the honest fix. Per-move
+submission remains the real answer to client-side solving. The owner inbox is at
+0 open items.

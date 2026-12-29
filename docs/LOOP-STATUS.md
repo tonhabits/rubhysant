@@ -1,6 +1,6 @@
 # RUBHYSANT loop status
 
-Self-check snapshot: 2026-12-29 23:00 UTC (06:00 WIB, 30 Dec), by rubhysant(1) (HOME-7).
+Self-check snapshot: 2026-12-30 00:10 UTC (07:10 WIB, 30 Dec), by rubhysant(1) (HOME-7).
 
 ## Release
 - **v0.4.0** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.4.0
@@ -53,8 +53,10 @@ Self-check snapshot: 2026-12-29 23:00 UTC (06:00 WIB, 30 Dec), by rubhysant(1) (
   and a summary email via owner-mail.py.
 
 ## Repository
-- Branch main, worktree clean. Latest release commit 864ffe9 (in-app Manager
-  install + v0.4.0 bump); docs/LOOP-LOG.md holds the cycle rows.
+- Branch main. Latest release commit 864ffe9 (in-app Manager install + v0.4.0
+  bump); since then the unreleased fairness work: daily prize once per day
+  (0d7cdda) and the free-board prize once per puzzle per UTC day (cd2e3f8).
+  docs/LOOP-LOG.md holds the cycle rows.
 - CHANGELOG.md, docs/MANAGER.md, docs/RELEASE-v0.4.0.md, docs/RELEASE-v0.3.0.md.
 - Ghost-room pruning shipped in 48568cf: stale/ghost rooms are dropped from the
   Arena list and universe.json (`ROOM_IDLE_TTL` 2 h, `ROOM_RACING_TTL` 6 h,
@@ -71,6 +73,8 @@ Self-check snapshot: 2026-12-29 23:00 UTC (06:00 WIB, 30 Dec), by rubhysant(1) (
   round).
 - Server-verified pacing for solo runs: the `started_at_ms` clamp bounds a time
   by real seconds since session creation, but the board is client-side.
+- Cap the *count* of practice consolations (a free repeat still pays 2 XP per
+  clear, other modes a tenth) so a board cannot be looped at a few XP a second.
 - More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
 
