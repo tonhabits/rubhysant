@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | See the Codex side nav links look like proper buttons with hover | The codex-nav CSS selectors now also match its .btn elements, so the intended spacing, color and hover apply (5d32db3) | git diff --check; cargo build --release -p rubhysant-cli; server restarted with the updated CSS |
 | 2026-12-29 | Head of dev | Keep the README highlights in step with the shipped loop work | README feedback and multiplayer bullets now mention delivery log/retry/history, bulk owner note, archive, room code copy and ready checkmarks (02d0a1a) | git diff --check; README reviewed against FEEDBACK.md and the latest commits |
 | 2026-12-29 | Consumer | Do not get logged out by one misclick | The profile logout button now asks for confirmation before clearing the session (ff99ba8) | node --check web/js/pages/profile.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Do not lose my settings to one misclick | Reset to defaults in the settings modal now asks for confirmation first (74c0a82) | node --check web/js/settings-ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
