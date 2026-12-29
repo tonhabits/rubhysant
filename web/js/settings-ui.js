@@ -11,7 +11,7 @@ function sliderRow(label, path, min, max, step, fmt, hint = '') {
   };
   const out = h('output', { class: 'set-val' }, fmt(cur()));
   const input = h('input', {
-    type: 'range', min: String(min), max: String(max), step: String(step), value: String(cur()),
+    type: 'range', 'aria-label': label, min: String(min), max: String(max), step: String(step), value: String(cur()),
     onInput: () => {
       const v = parseFloat(input.value);
       out.textContent = fmt(v);
@@ -45,7 +45,7 @@ function toggleRow(label, path, hint = '', onChange = null) {
 function selectRow(label, path, options, hint = '') {
   const parts = path.split('.');
   const cur = parts.reduce((o, k) => o[k], settings);
-  const sel = h('select', { onChange: () => updateSetting(path, sel.value) },
+  const sel = h('select', { 'aria-label': label, onChange: () => updateSetting(path, sel.value) },
     ...options.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
   return h('div', { class: 'set-row' },
     h('div', { class: 'set-label' }, h('b', {}, label), hint ? h('small', {}, hint) : null),
