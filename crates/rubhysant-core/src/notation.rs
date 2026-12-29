@@ -540,8 +540,8 @@ pub fn basic_moves(puzzle: &Puzzle) -> Vec<MoveDef> {
     if dim == 3 || dim == 4 {
         let skip_inner = dim == 3 && is_cube && dims[0] == 3;
         if !skip_inner {
-            for a in 0..dim {
-                for k in 2..dims[a] {
+            for (a, &size) in dims.iter().enumerate().take(dim) {
+                for k in 2..size {
                     for (b, c) in planes_for(a) {
                         push_moves(a, 1, b, c, k, &mut out);
                     }

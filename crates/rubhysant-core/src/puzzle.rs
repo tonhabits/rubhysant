@@ -135,20 +135,20 @@ impl Puzzle {
                     return Err("panjang sisi harus 2..12".into());
                 }
                 let mut axis_cells = Vec::with_capacity(d);
-                for a in 0..d {
+                for (a, _) in dims.iter().enumerate().take(d) {
                     let mut p = 1usize;
-                    for j in 0..d {
+                    for (j, &dj) in dims.iter().enumerate() {
                         if j != a {
-                            p *= dims[j];
+                            p *= dj;
                         }
                     }
                     axis_cells.push(p);
                 }
                 let mut offsets = Vec::with_capacity(d);
                 let mut off = 0usize;
-                for a in 0..d {
+                for cell in axis_cells.iter().take(d) {
                     offsets.push(off);
-                    off += 2 * axis_cells[a];
+                    off += 2 * cell;
                 }
                 let total = off;
                 if total > 120_000 {
