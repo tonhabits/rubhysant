@@ -1117,6 +1117,21 @@ mod tests {
         assert_eq!(room.status, "finished");
     }
 
+    #[test]
+    fn room_ranking_puts_clean_finishes_before_assisted() {
+        let room = Room {
+            members: vec![
+                RoomMember { user_id: "solver".into(), finished: true, time_ms: 1_000, assisted: true, ..Default::default() },
+                RoomMember { user_id: "slow".into(), finished: true, time_ms: 9_000, ..Default::default() },
+                RoomMember { user_id: "fast".into(), finished: true, time_ms: 4_000, ..Default::default() },
+                RoomMember { user_id: "racing".into(), progress: 80, ..Default::default() },
+                RoomMember { user_id: "waiting".into(), progress: 10, ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        assert_eq!(api::room_ranking(&room), vec!["fast", "slow", "solver", "racing", "waiting"]);
+    }
+
     #[tokio::test]
     async fn room_finish_time_clamped_to_elapsed() {
         let state = AppState::new(None, true);
@@ -1546,6 +1561,79 @@ mod tests {
         assert_eq!(s, StatusCode::CONFLICT);
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"moves": 2, "time_ms": 1}))).await;
         assert_eq!(s, StatusCode::CONFLICT);
+    }
+
+    #[tokio::test]
+    async fn room_assisted_finish_is_marked_and_ranked_last() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, host_id) = register("assist_host").await;
+        let (guest, guest_id) = register("assist_guest").await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Solver", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at -= 60;
+            }
+        });
+
+        // The guest wins on the clock but leans on the solver: fastest, still marked.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let guest_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", guest_sid), Some(&guest), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let guest_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", guest_sid), Some(&guest), Some(json!({"moves": guest_solution, "elapsed_ms": 1500, "assisted": true}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+
+        // The host solves it clean, slower, and still takes the top of the podium.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&host), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let host_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", host_sid), Some(&host), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let host_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", host_sid), Some(&host), Some(json!({"moves": host_solution, "elapsed_ms": 9000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        assert_eq!(room["status"], "finished");
+        let guest_row = room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().unwrap();
+        let host_row = room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == host_id.as_str()).cloned().unwrap();
+        assert_eq!(guest_row["assisted"], true, "solver win must be flagged: {:?}", guest_row);
+        assert_eq!(host_row["assisted"], false);
+        assert_eq!(guest_row["time_ms"], 1500);
+        let ranking: Vec<String> = room["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "clean finish outranks a faster solver finish: {:?}", ranking);
+
+        // A rematch clears the flag so the next round starts honest.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(v["room"]["members"].as_array().unwrap().iter().all(|m| m["assisted"] == false), "rematch leaks the old solver flag: {:?}", v);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"moves": 12, "time_ms": 4000, "assisted": true}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let host_row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == host_id.as_str()).cloned().unwrap();
+        assert_eq!(host_row["assisted"], true, "the finish endpoint must record the assisted flag too: {:?}", host_row);
+        let ranking: Vec<String> = v["room"]["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "a finisher still ranks above an unfinished racer: {:?}", ranking);
     }
 
     #[tokio::test]

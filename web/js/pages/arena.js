@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app } from '../store.js';
 import { t, L, getLang } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers } from '../ui.js';
 import { sound } from '../audio.js';
 
 const STATUS_CHIP = { waiting: ['cyan', 'Menunggu'], racing: ['amber', 'Balapan'], finished: ['green', 'Selesai'] };
@@ -267,10 +267,10 @@ export async function renderArena(view, param, query) {
     const append = (m) => { if (!m || seen.has(m.id)) return; seen.add(m.id); msgs.push(m); if (msgs.length > 60) msgs.shift(); renderChat(); };
     const renderMembers = () => {
       clear(membersEl);
-      const list = [...(cur.members || [])].sort((a, b) => (b.finished ? 1 : 0) - (a.finished ? 1 : 0) || (a.finished && b.finished ? a.time_ms - b.time_ms : (b.progress || 0) - (a.progress || 0)));
+      const list = orderRoomMembers(cur.members, cur.ranking);
       for (const m of list) {
-        membersEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') },
-          h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '') + (m.ready && cur.status === 'waiting' ? ' ✓' : '')),
+        membersEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? 'Diselesaikan dengan bantuan solver' : '' },
+          h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '') + (m.assisted ? ' · solver' : '') + (m.ready && cur.status === 'waiting' ? ' ✓' : '')),
           h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
           h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
       }
@@ -370,9 +370,9 @@ export async function renderArena(view, param, query) {
             h('span', { class: 'chip ' + chipCls }, chipLabel),
           ),
         ),
-        h('div', { class: 'room-members' }, ...(r.members || []).map((m) => h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') },
+        h('div', { class: 'room-members' }, ...orderRoomMembers(r.members, r.ranking).map((m) => h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? 'Diselesaikan dengan bantuan solver' : '' },
           h('span', { class: 'sigil sm', html: sigil(m.user_id) }),
-          h('span', { class: 'rm-name' }, m.name, m.user_id === me ? ' (kamu)' : '', m.simulated ? ' · arsiparis' : '', m.ready && r.status === 'waiting' ? ' ✓' : ''),
+          h('span', { class: 'rm-name' }, m.name, m.user_id === me ? ' (kamu)' : '', m.simulated ? ' · arsiparis' : '', m.assisted ? ' · solver' : '', m.ready && r.status === 'waiting' ? ' ✓' : ''),
           h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
           h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%'),
         ))),

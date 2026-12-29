@@ -1099,6 +1099,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 m.time_ms = elapsed_ms.min(room_elapsed_ms.max(1));
                 m.moves = move_count;
                 m.progress = 100;
+                m.assisted = assisted;
                 refresh_room(room, at);
                 room_broadcast = Some(room.clone());
             }
@@ -1964,6 +1965,20 @@ pub fn prune_stale_rooms(st: &mut UniverseState, at: i64) -> usize {
     n
 }
 
+/// Podium order for a room: finishers first, solver-assisted finishes behind
+/// every clean finish, then the fastest time, then live progress. Shared by the
+/// server view and the client so a room board and a result card cannot disagree.
+pub fn room_ranking(r: &Room) -> Vec<String> {
+    let mut ms: Vec<&RoomMember> = r.members.iter().collect();
+    ms.sort_by(|a, b| {
+        b.finished
+            .cmp(&a.finished)
+            .then(a.assisted.cmp(&b.assisted))
+            .then(if a.finished && b.finished { a.time_ms.cmp(&b.time_ms) } else { b.progress.cmp(&a.progress) })
+    });
+    ms.iter().map(|m| m.user_id.clone()).collect()
+}
+
 pub fn rooms_payload(st: &UniverseState) -> Value {
     let mut rooms: Vec<&Room> = st.rooms.values().collect();
     rooms.sort_by_key(|r| std::cmp::Reverse(r.created_at));
@@ -1987,6 +2002,7 @@ fn room_view(_st: &UniverseState, r: &Room) -> Value {
         v["difficulty"] = json!(d.difficulty);
     }
     v["member_count"] = json!(r.members.len());
+    v["ranking"] = json!(room_ranking(r));
     let scramble = if !r.scramble.is_empty() {
         r.scramble.clone()
     } else {
@@ -2032,11 +2048,11 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
         let id = st.next_id("room");
         let code = format!("{:04X}", seed_from(&["room-code", &id, &at.to_string()]) & 0xffff);
         let seed = seed_from(&["room", &id, &at.to_string()]);
-        let mut members = vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 }];
+        let mut members = vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false }];
         if simulated {
             let bots: Vec<User> = st.users.values().filter(|b| b.simulated).take(2).cloned().collect();
             for b in bots {
-                members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0 });
+                members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false });
             }
         }
         let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
@@ -2079,7 +2095,7 @@ fn join_room_inner(st: &mut UniverseState, id: &str, u: &User, at: i64) -> Resul
         if room.members.len() >= 8 {
             return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
         }
-        room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 });
+        room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false });
     }
     let rc = room.clone();
     Ok(room_view(st, &rc))
@@ -2192,6 +2208,7 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
             m.finished = false;
             m.time_ms = 0;
             m.moves = 0;
+            m.assisted = false;
             if m.simulated {
                 m.target_ms = base + i as u64 * 5_000 + (room.seed.wrapping_mul(i as u64 + 7) % 9_000);
             }
@@ -2237,6 +2254,7 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
     let u = auth(&state, &headers)?;
     let moves = u_val(&body, "moves").unwrap_or(0) as u32;
     let time_ms = u_val(&body, "time_ms").unwrap_or(0).max(1);
+    let assisted = body.get("assisted").and_then(|v| v.as_bool()).unwrap_or(false);
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
@@ -2253,6 +2271,7 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         m.progress = 100;
         m.time_ms = time_ms.min(elapsed_ms.max(1));
         m.moves = moves;
+        m.assisted = assisted;
         refresh_room(room, at);
         let rc = room.clone();
         let rv = room_view(st, &rc);
@@ -2311,7 +2330,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                     puzzle_id: pid,
                     seed,
                     status: "waiting".into(),
-                    members: vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 }],
+                    members: vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false }],
                     created_at: at,
                     started_at: 0,
                     simulated: false,
@@ -2329,7 +2348,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                 if room.members.len() >= 8 {
                     return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
                 }
-                room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0 });
+                room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false });
             }
             refresh_room(room, at);
             room.clone()
@@ -2369,6 +2388,7 @@ pub async fn room_rematch(State(state): State<AppState>, headers: HeaderMap, Pat
             m.time_ms = 0;
             m.moves = 0;
             m.target_ms = 0;
+            m.assisted = false;
             m.ready = m.user_id == host;
         }
         let rc = room.clone();

@@ -4,6 +4,23 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **A room race no longer crowns a solver win**: solver-assisted runs are
+  excluded from every leaderboard in the product, but the room podium ignored
+  that. `RoomMember` now carries `assisted`, which the room-session completion
+  path (and `POST /api/rooms/{id}/finish`) sets from the run's own flag, and
+  `RoomView.ranking` gives the shared podium order — finishers first,
+  solver-assisted finishes behind every clean finish, then the fastest time,
+  then live progress. A race start and a rematch clear the flag so the next
+  round starts honest.
+- The Room board, the live-watch modal, the room cards in the Arena and the
+  result card all render that one order (via a new `orderRoomMembers` helper)
+  instead of four copies of a local sort, and mark an assisted finish with a
+  `solver` tag.
+
 ## [0.3.0] — 2026-12-30
 
 ### Added

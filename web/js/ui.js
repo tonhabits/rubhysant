@@ -166,6 +166,21 @@ export function confirmDialog(title, body, okLabel = 'Ya', danger = false) {
   });
 }
 
+// Podium order for a room, mirroring the server's `room_ranking`: finishers
+// first, solver-assisted finishes behind every clean finish, then the fastest
+// time, then live progress. The server sends `ranking`; the local sort is a
+// fallback for an older server response.
+export function orderRoomMembers(members, ranking) {
+  const list = [...(members || [])];
+  if (Array.isArray(ranking) && ranking.length) {
+    const pos = new Map(ranking.map((id, i) => [id, i]));
+    return list.sort((a, b) => (pos.has(a.user_id) ? pos.get(a.user_id) : 9999) - (pos.has(b.user_id) ? pos.get(b.user_id) : 9999));
+  }
+  return list.sort((a, b) => (b.finished ? 1 : 0) - (a.finished ? 1 : 0)
+    || (a.assisted ? 1 : 0) - (b.assisted ? 1 : 0)
+    || (a.finished && b.finished ? a.time_ms - b.time_ms : (b.progress || 0) - (a.progress || 0)));
+}
+
 export function fmtTime(ms) {
   if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return '—';
   const v = Number(ms);

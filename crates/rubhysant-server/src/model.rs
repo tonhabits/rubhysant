@@ -341,6 +341,11 @@ pub struct RoomMember {
     pub simulated: bool,
     #[serde(default)]
     pub target_ms: u64,
+    /// True when the finish came from a solver-assisted run. Assisted runs never
+    /// count on a leaderboard, so a room race marks them and ranks them after
+    /// every clean finish instead of crowning them.
+    #[serde(default)]
+    pub assisted: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

@@ -474,6 +474,7 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .room-member .rm-time { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
 .room-member .progress { width: 64px; height: 4px; }
 .room-member.finished .rm-time { color: var(--green); }
+.room-member.assisted .rm-time { color: var(--amber); }
 
 /* ── Bazaar ────────────────────────────────────────────────────────── */
 .market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 13px; }
@@ -784,6 +785,7 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .room-result .rr-rank { font-family: var(--font-mono); color: var(--amber); font-weight: 700; }
 .room-result b { flex: 1; }
 .room-result .mono { color: var(--cyan); }
+.room-result .rr-tag { font-family: var(--font-mono); font-size: 10px; color: var(--amber); border: 1px solid rgba(255, 190, 90, 0.35); border-radius: 6px; padding: 1px 5px; margin-left: 5px; }
 @media (max-width: 720px) {
   .fb-card { grid-template-columns: 1fr; }
   .fb-card-side { flex-direction: row; align-items: center; justify-content: space-between; }

@@ -6,7 +6,7 @@
 import { api } from '../api.js';
 import { app, puzzleById, trialForPuzzle, ownedItems } from '../store.js';
 import { t, L, getLang } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, starsHtml } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, starsHtml, orderRoomMembers } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 import { axisLetter } from '../engine.js';
@@ -507,10 +507,10 @@ export async function renderPlay(view, param, query) {
   function renderRoomMembers() {
     if (!roomLiveEl || !latestRoom) return;
     clear(roomLiveEl);
-    const members = [...(latestRoom.members || [])].sort((a, b) => (b.finished ? 1 : 0) - (a.finished ? 1 : 0) || (a.finished && b.finished ? a.time_ms - b.time_ms : (b.progress || 0) - (a.progress || 0)));
+    const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
     for (const m of members) {
-      roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') },
-        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? ' (kamu)' : '') + (m.simulated ? ' · arsiparis' : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
+      roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? 'Diselesaikan dengan bantuan solver' : '' },
+        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? ' (kamu)' : '') + (m.simulated ? ' · arsiparis' : '') + (m.assisted ? ' · solver' : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
         h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
         h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
     }
@@ -861,9 +861,9 @@ export async function renderPlay(view, param, query) {
       parts.push('<div class="notif-item unread" style="margin-bottom:6px"><b>🏆 ' + esc(L(a, 'name')) + '</b><small>' + esc(L(a, 'desc')) + ' (+' + a.xp + ' XP)</small></div>');
     }
     if (mode === 'room' && latestRoom) {
-      const members = [...(latestRoom.members || [])].sort((a, b) => (b.finished ? 1 : 0) - (a.finished ? 1 : 0) || (a.finished && b.finished ? a.time_ms - b.time_ms : (b.progress || 0) - (a.progress || 0)));
+      const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
       parts.push('<div class="eyebrow" style="margin:12px 0 6px">KLASEMEN ROOM</div><div class="room-results">' +
-        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
+        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
         '</div>');
     }
     const actions = [];

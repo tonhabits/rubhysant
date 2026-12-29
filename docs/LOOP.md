@@ -189,3 +189,30 @@ one source of truth for the manager home. Verification: 23 server tests (incl.
 `manager::tests::tag_must_be_a_safe_path_component`), 23 core tests, release
 build, `node --check web/js/pages/manager.js`, smoke-ui 11 routes + room flow.
 Next: two-user room smoke, room result edge audit, and Manager polish.
+
+### v0.3.0+1 cycle note (2026-12-30)
+
+The previous cycle shipped the manager API with real guards and left "audit room
+result edges" as the next item. Auditing it found the product's own fairness
+rule broken in one place: solver-assisted runs are excluded from every
+leaderboard (`leaderboard_rows`, daily/weekly/trial/event/expedition), trial
+records and event credit, but the room race podium had no idea a win came from
+the Solver button. `POST /api/sessions/{id}/complete` accepted `assisted: true`
+and divided the rewards, then marked the member finished with a top time, so an
+assisted racer took rank #1 on the room board, in the live-watch modal and in
+the result card. The client also duplicated that ranking sort in four places
+(play board, result card, Arena card, live-watch modal), so any fix would have
+had to be written four times.
+
+This cycle fixes both: `RoomMember.assisted` records the flag (from the session
+completion and from `POST /api/rooms/{id}/finish`), a race start and a rematch
+clear it, and the server publishes `RoomView.ranking` as the single podium order
+- finishers first, assisted finishes behind every clean finish, then the fastest
+time, then live progress. The four client sites now call one shared
+`orderRoomMembers(members, ranking)` helper and tag an assisted finish `solver`.
+Verification: 25 server tests (incl. `room_assisted_finish_is_marked_and_ranked_last`
+and `room_ranking_puts_clean_finishes_before_assisted`), 23 core tests, release
+build, `node --check` on ui.js / play.js / arena.js, smoke-ui 11 routes + room
+flow, and a live server run where the solver finish came back `assisted: true`
+and ranked behind the slower clean finish. Next: cover two-user room
+ready/join/leave and chat in smoke, and the solo-session nonce/start check.

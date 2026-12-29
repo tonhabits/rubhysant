@@ -54,6 +54,17 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
   serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.3.0 build.
 
 ## Next
-- Cover two-user room ready/join/leave and chat in smoke, audit room result edges.
+- Cover two-user room ready/join/leave and chat in smoke.
+- Add a server-side nonce/start check for solo sessions (the session clock is
+  second-granular, so a fast legit solve is stored rounded down).
 - More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
+
+## Room fairness (unreleased, after v0.3.0)
+- `RoomMember.assisted` + `RoomView.ranking`: a solver-assisted room finish is
+  flagged and ranked behind every clean finish; start and rematch clear the
+  flag. Client uses one `orderRoomMembers` helper and shows a `solver` tag.
+- Server tests: 25 passed (incl. `room_assisted_finish_is_marked_and_ranked_last`,
+  `room_ranking_puts_clean_finishes_before_assisted`); core 23 passed;
+  release build; smoke-ui 11 routes + room flow; live run confirmed the flag and
+  the ranking.
