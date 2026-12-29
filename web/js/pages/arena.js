@@ -209,19 +209,19 @@ export async function renderArena(view, param, query) {
   }
 
   function openCreateEvent() {
-    const title = h('input', { type: 'text', placeholder: 'mis. Turnamen Tesseract Sabtu', maxlength: '60' });
-    const desc = h('textarea', { placeholder: 'Deskripsi event…', maxlength: '400' });
-    const puzzleSel = h('select', {}, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, p.dim + 'D · ' + L(p, 'name'))));
-    const hours = h('input', { type: 'number', min: '1', max: '168', value: '72' });
-    const chTitle = h('input', { type: 'text', placeholder: 'Judul tantangan (opsional)', maxlength: '60' });
+    const title = h('input', { type: 'text', id: 'ev-title', placeholder: 'mis. Turnamen Tesseract Sabtu', maxlength: '60' });
+    const desc = h('textarea', { id: 'ev-desc', placeholder: 'Deskripsi event…', maxlength: '400' });
+    const puzzleSel = h('select', { id: 'ev-puzzle' }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, p.dim + 'D · ' + L(p, 'name'))));
+    const hours = h('input', { type: 'number', id: 'ev-hours', min: '1', max: '168', value: '72' });
+    const chTitle = h('input', { type: 'text', id: 'ev-challenge', placeholder: 'Judul tantangan (opsional)', maxlength: '60' });
     const body = h('div', {},
-      h('div', { class: 'field' }, h('label', {}, 'Judul event'), title),
-      h('div', { class: 'field' }, h('label', {}, 'Deskripsi'), desc),
+      h('div', { class: 'field' }, h('label', { for: 'ev-title' }, 'Judul event'), title),
+      h('div', { class: 'field' }, h('label', { for: 'ev-desc' }, 'Deskripsi'), desc),
       h('div', { class: 'form-grid' },
-        h('div', { class: 'field' }, h('label', {}, 'Puzzle'), puzzleSel),
-        h('div', { class: 'field' }, h('label', {}, 'Durasi (jam)'), hours),
+        h('div', { class: 'field' }, h('label', { for: 'ev-puzzle' }, 'Puzzle'), puzzleSel),
+        h('div', { class: 'field' }, h('label', { for: 'ev-hours' }, 'Durasi (jam)'), hours),
       ),
-      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Judul tantangan'), chTitle),
+      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'ev-challenge' }, 'Judul tantangan'), chTitle),
     );
     openModal({
       title: 'Buat Event Komunitas', body,
