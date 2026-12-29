@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | Hear which Studio field a screen reader is on | Studio Forge, Skin, Event and Blueprint labels now use for/id to point at their inputs and selects, and the six skin colour pickers have aria-labels (4863fda) | node --check web/js/pages/studio.js; cargo test -p rubhysant-core (23 passed); cargo test -p rubhysant-server (11 passed); cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Head of dev | Reject ready signals from players who are not in the room | POST /api/rooms/{id}/ready now returns 403 for non-members like progress/finish, with a new room_ready_requires_membership test (eeb7fd9) | cargo test -p rubhysant-server (11 passed, incl. new test); cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Head of dev | Keep the next-candidate list current | Refreshed the LOOP.md candidates to room result trust, a headless smoke script and keeping the loop fed (f9b12ed) | docs reviewed against recent cycles |
 | 2026-12-29 | Consumer | Know what the Play Lab replay controls and icon-only HUD buttons do with a screen reader | Added aria-label to the replay progress slider, step back/forward buttons, replay speed select, and the settings and shortcuts icon buttons (b6f30dc) | node --check web/js/pages/play.js; cargo test -p rubhysant-core (23 passed); cargo test -p rubhysant-server (10 passed); cargo build --release -p rubhysant-cli; server restarted |

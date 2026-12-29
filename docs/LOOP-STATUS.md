@@ -1,6 +1,6 @@
 # RUBHYSANT loop status
 
-Self-check snapshot: 2026-12-29 06:25 UTC (13:25 WIB), by HOME-7 (rubhysant(1) — sementara).
+Self-check snapshot: 2026-12-29 06:52 UTC (13:52 WIB), by HOME-7 (rubhysant(1) — sementara).
 
 ## Loop stack
 - Thread: HOME-7 (rubhysant(1) — sementara) on model deepseek/deepseek-v4.1-flash-1214-ads
@@ -12,18 +12,19 @@ Self-check snapshot: 2026-12-29 06:25 UTC (13:25 WIB), by HOME-7 (rubhysant(1) �
 
 ## Repository
 - Branch main (worktree detached at origin/main), worktree clean. Latest commits:
-  b6f30dc (Play Lab replay/HUD aria-labels), 166d50a (loop log), e3d5566 (settings
-  slider/select labels), 481afa4 (loop log), dbd4a7b (Arena control labels).
-- docs/LOOP-LOG.md holds 67 cycle rows; docs/LOOP.md holds the loop protocol and
+  4863fda (Studio label associations), 5166b23 (loop log), eeb7fd9 (room ready
+  membership guard + test), f9b12ed (candidate refresh), e4a3552 (loop log),
+  b6f30dc (Play Lab aria-labels).
+- docs/LOOP-LOG.md holds 69 cycle rows; docs/LOOP.md holds the loop protocol and
   the next candidates. Feedback digest: 0 items.
 
 ## Services
 - Persistent server: ./target/release/rubhysant serve --addr 127.0.0.1:8787 --data-dir data
-  in /data/home/capy/tonhabits/rubhysant, /api/catalog HTTP 200, served play.js
-  includes the new aria-labels.
+  in /data/home/capy/tonhabits/rubhysant, /api/catalog HTTP 200, served studio.js
+  includes the new label associations.
 - Loop service: active, enabled, linger on.
 
 ## Next
 - Keep waking every 900 s and shipping one verified commit per cycle.
-- Next candidates: see docs/LOOP.md (multiplayer room polish, accessibility pass
-  across studio/codex, keep the loop fed with real feedback).
+- Next candidates: see docs/LOOP.md (room result trust, headless-browser smoke
+  script, keep the loop fed with real feedback).
