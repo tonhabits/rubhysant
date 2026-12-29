@@ -345,10 +345,10 @@ pub fn parse_token(puzzle: &Puzzle, token: &str) -> Result<Vec<Move>, String> {
                 if puzzle.dims.iter().any(|&x| x != n) {
                     return Err("M/E/S hanya untuk kubus seragam".into());
                 }
-                if n % 2 == 0 || n < 5 {
+                if n.is_multiple_of(2) || n < 5 {
                     return Err("M/E/S memerlukan kubus ganjil >= 5×5".into());
                 }
-                let k = (n + 1) / 2;
+                let k = n.div_ceil(2);
                 let face = match chars[0] {
                     'M' => "L",
                     'E' => "D",
@@ -508,10 +508,11 @@ pub fn basic_moves(puzzle: &Puzzle) -> Vec<MoveDef> {
             if let Ok(moves) = parse_friendly(puzzle, &token) {
                 let label = if dim >= 4 {
                     format!(
-                        "{}{}·{}{}",
+                        "{}{}·{}{}{}",
                         k_prefix,
                         face_tok,
-                        format!("{}{}", axis_letter(b), axis_letter(c)),
+                        axis_letter(b),
+                        axis_letter(c),
                         modifier
                     )
                 } else {

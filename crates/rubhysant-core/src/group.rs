@@ -76,7 +76,7 @@ pub fn metrics(state: &[u32]) -> GroupMetrics {
         }
     }
     let in_place = state.iter().enumerate().filter(|(i, &s)| s as usize == *i).count();
-    let parity = if (n - cycles) % 2 == 0 { 1 } else { -1 };
+    let parity = if (n - cycles).is_multiple_of(2) { 1 } else { -1 };
     GroupMetrics { stickers: n, in_place, cycles, order, parity, max_cycle }
 }
 
