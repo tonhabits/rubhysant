@@ -171,3 +171,21 @@ of 1 ms for free/daily/trial/event runs and wrote it into `stats.best`, trial
 records and the leaderboard. Non-room completions are now capped at the seconds
 the server has seen since the session was created (room keeps the tighter
 race-start cap).
+
+### v0.3.0 cycle note (2026-12-30)
+
+The previous cycle committed the v0.3.0 changelog (48568cf) while the code it
+described was still uncommitted in the worktree, and the guards the text
+promised were not there: `POST /api/manager/use` accepted *any* logged-in user
+and checked the tag with a charset test that lets `.` and `..` through, so
+`{"tag":".."}` resolved to the manager home (an existing directory) and
+rewrote `current.json` to point the active version at the user data directory.
+This cycle commits the manager API together with real guards: the switch is
+owner-only (`403` for a second account), `manager::valid_tag` is shared by the
+endpoint and `rubhysant manager install|use` (rejects blank, `.`, `..`,
+separators; `use` requires a directory), and the CLI/server module move keeps
+one source of truth for the manager home. Verification: 23 server tests (incl.
+`manager_endpoints_report_state_and_guard_switches`,
+`manager::tests::tag_must_be_a_safe_path_component`), 23 core tests, release
+build, `node --check web/js/pages/manager.js`, smoke-ui 11 routes + room flow.
+Next: a v0.3.0 manifest entry with archive sha256, and two-user room smoke.

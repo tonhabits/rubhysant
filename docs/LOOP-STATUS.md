@@ -1,6 +1,6 @@
 # RUBHYSANT loop status
 
-Self-check snapshot: 2026-12-29 18:30 UTC (01:30 WIB, 30 Dec), by rubhysant(1) (HOME-7).
+Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (HOME-7).
 
 ## Release
 - **v0.2.1** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.2.1
@@ -14,6 +14,9 @@ Self-check snapshot: 2026-12-29 18:30 UTC (01:30 WIB, 30 Dec), by rubhysant(1) (
 - Note: a second RUBHYSANT loop committed 9e13765 concurrently (author RUBHYSANT
   Loop) on top of HOME-7's working changes; verified 19 server + 23 core tests pass
   and released from that commit.
+- **v0.3.0 pending**: version bumped in Cargo.toml/web/index.html, notes in
+  docs/RELEASE-v0.3.0.md; needs a web/releases.json manifest entry (archive
+  sha256) and a tag once CI builds the archives.
 
 ## Manager / launcher (v0.2.0+)
 - In-app page #/manager: version picker (manifest + GitHub API), sha256, copyable
@@ -31,19 +34,22 @@ Self-check snapshot: 2026-12-29 18:30 UTC (01:30 WIB, 30 Dec), by rubhysant(1) (
   and a summary email via owner-mail.py.
 
 ## Repository
-- Branch main, worktree clean. Latest commits: 9e13765 (v0.2.1 fixes) + manifest/log
-  update in this commit; docs/LOOP-LOG.md holds 89 cycle rows.
+- Branch main, worktree clean. Latest commit ca578ac (manager API + owner/tag
+  guards, v0.3.0 bump) on top of 48568cf (ghost-room pruning); docs/LOOP-LOG.md
+  holds the cycle rows.
 - CHANGELOG.md, docs/MANAGER.md, docs/RELEASE-v0.2.1.md, docs/RELEASE-v0.2.0.md.
-- Unreleased fix: stale/ghost rooms are pruned from the Arena list and
-  universe.json (`ROOM_IDLE_TTL` 2 h, `ROOM_RACING_TTL` 6 h, no-human rooms
-  immediately); the live 30-hour-old `room_daily` lobby was removed.
+- Ghost-room pruning shipped in 48568cf: stale/ghost rooms are dropped from the
+  Arena list and universe.json (`ROOM_IDLE_TTL` 2 h, `ROOM_RACING_TTL` 6 h,
+  no-human rooms immediately).
+- Manager API: GET /api/manager (state) and POST /api/manager/use (owner-only
+  switch, tag validated as a safe path component) now committed and tested.
 
 ## Services
 - Persistent server: /data/home/capy/tonhabits/rubhysant/target/release/rubhysant
   serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.2.1 build.
 
 ## Next
+- Publish the v0.3.0 manifest entry (archive sha256) and tag the release.
 - Cover two-user room ready/join/leave and chat in smoke, audit room result edges.
-- Prune also on a timer (server-wide sweep) once rooms carry a last-activity field.
-- More manager polish (in-app install status, data-dir picker).
+- More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
