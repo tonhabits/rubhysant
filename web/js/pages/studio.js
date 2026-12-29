@@ -23,6 +23,15 @@ export async function renderStudio(view, param, query) {
   let replayRuns = [];
 
   const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Studio' });
+  tabsEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const btns = [...tabsEl.querySelectorAll('button')];
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
+    tabsEl.querySelector('.tab.active')?.focus();
+  });
   const formCol = h('div', { class: 'col' });
   const previewCanvas = h('canvas', { role: 'img', 'aria-label': 'Pratinjau' });
   const previewBox = h('div', { class: 'studio-preview' }, previewCanvas);
