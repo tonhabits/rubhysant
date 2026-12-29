@@ -1,8 +1,20 @@
 # RUBHYSANT loop status
 
-Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (HOME-7).
+Self-check snapshot: 2026-12-29 23:00 UTC (06:00 WIB, 30 Dec), by rubhysant(1) (HOME-7).
 
 ## Release
+- **v0.4.0** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.4.0
+  (tag v0.4.0 → 864ffe9). 7 assets: Linux .tar.gz + Windows .zip archives,
+  standalone binary, pinned WASM core, web bundle, SHA256SUMS, SHA256SUMS-packages.
+  Workflow run 52631369391 green; archives verified with sha256sum -c; live
+  `POST /api/manager/install` probe installed v0.3.0 with sha256 verified.
+- **v0.4.0 archive sha256 (manifest)**: linux
+  1847c21cadbb332b94cd85c5ec90f08ad4cfb898bd7416aefa365dc7cd124bb6, windows
+  f53a90346c11d65a5289b2289bebb27fdb26f50f2052ab740ede101179989602.
+- v0.4.0 collects the fairness work since v0.3.0 (server-side solver mark,
+  assisted/custom-board/unpaced runs excluded from records, race board at the
+  start gun, proven room finishes, event/expedition reward rules, ms clock) plus
+  in-app Manager install/reinstall (`POST /api/manager/install`, Pasang buttons).
 - **v0.3.0** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.3.0
   (tag v0.3.0 → 7f0c0ed). 7 assets: Linux .tar.gz + Windows .zip archives,
   standalone binary, pinned WASM core, web bundle, SHA256SUMS, SHA256SUMS-packages.
@@ -24,8 +36,10 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
   299c29a5615e897b41ea0dc79f8da9177f71fe74fd391213f5a40650646579d9.
 
 ## Manager / launcher (v0.2.0+)
-- In-app page #/manager: version picker (manifest + GitHub API), sha256, copyable
-  install/use commands, live WebGL preview, route gallery, embedded docs reader.
+- In-app page #/manager: version picker (manifest + GitHub API), sha256,
+  **Pasang** / **Pasang ulang** / **Jadikan aktif** buttons calling
+  `POST /api/manager/install` and `POST /api/manager/use`, live WebGL preview,
+  route gallery, embedded docs reader.
 - CLI: rubhysant manager status|versions|install <tag>|use <tag>; stable data dir
   (~/.local/share/rubhysant/data or RUBHYSANT_DATA_DIR) separate from versions.
 - Server: GET /api/version (api_version 1, protocol rubhysant-http-v1+ws-v1,
@@ -39,10 +53,9 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
   and a summary email via owner-mail.py.
 
 ## Repository
-- Branch main, worktree clean. Latest commit ca578ac (manager API + owner/tag
-  guards, v0.3.0 bump) on top of 48568cf (ghost-room pruning); docs/LOOP-LOG.md
-  holds the cycle rows.
-- CHANGELOG.md, docs/MANAGER.md, docs/RELEASE-v0.2.1.md, docs/RELEASE-v0.2.0.md.
+- Branch main, worktree clean. Latest release commit 864ffe9 (in-app Manager
+  install + v0.4.0 bump); docs/LOOP-LOG.md holds the cycle rows.
+- CHANGELOG.md, docs/MANAGER.md, docs/RELEASE-v0.4.0.md, docs/RELEASE-v0.3.0.md.
 - Ghost-room pruning shipped in 48568cf: stale/ghost rooms are dropped from the
   Arena list and universe.json (`ROOM_IDLE_TTL` 2 h, `ROOM_RACING_TTL` 6 h,
   no-human rooms immediately).
@@ -51,7 +64,7 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
 
 ## Services
 - Persistent server: /data/home/capy/tonhabits/rubhysant/target/release/rubhysant
-  serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.3.0 build.
+  serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.4.0 build.
 
 ## Next
 - Result-card review of an assisted finish (who used the solver, on which
