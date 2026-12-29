@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | Do not get logged out by one misclick | The profile logout button now asks for confirmation before clearing the session (ff99ba8) | node --check web/js/pages/profile.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Do not lose my settings to one misclick | Reset to defaults in the settings modal now asks for confirmation first (74c0a82) | node --check web/js/settings-ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-29 | Head of dev | Catch JavaScript syntax errors before the build | CI now runs node --check on every web/js and scripts JS/MJS file after Node setup (7da748a) | local run of the same loop checked 24 files; git diff --check |
 | 2026-12-28 | Consumer | Read the archive controls in English too | Archive chip, stats label, Show archived toggle, Archive/Restore bulk options and the empty-selection toast are now bilingual (eb0eba5) | node --check web/js/pages/feedback.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
