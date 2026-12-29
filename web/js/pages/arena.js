@@ -18,16 +18,19 @@ export async function renderArena(view, param, query) {
   let boardData = null;
   let disposed = false;
 
+  const wireTablist = (el) => {
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const btns = [...el.querySelectorAll('button')];
+      const i = btns.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
+      el.querySelector('.tab.active')?.focus();
+    });
+  };
   const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Arena' });
-  tabsEl.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const btns = [...tabsEl.querySelectorAll('button')];
-    const i = btns.indexOf(document.activeElement);
-    if (i < 0) return;
-    e.preventDefault();
-    btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
-    tabsEl.querySelector('.tab.active')?.focus();
-  });
+  wireTablist(tabsEl);
   const contentEl = h('div', { style: { marginTop: '14px' } });
 
   const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
@@ -72,10 +75,13 @@ export async function renderArena(view, param, query) {
     if (disposed || tab !== 'boards') return;
     clear(contentEl);
 
-    const scopeTabs = h('div', { class: 'tabs', style: { marginBottom: '12px' } });
+    const scopeTabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Rentang papan peringkat', style: { marginBottom: '12px' } });
+    wireTablist(scopeTabs);
     for (const [id, label] of [['daily', t('arena.daily')], ['weekly', t('arena.weekly')], ['alltime', t('arena.alltime')], ['xp', t('arena.xp')]]) {
       scopeTabs.appendChild(h('button', {
         class: 'tab ' + (boardScope === id ? 'active' : ''),
+        role: 'tab',
+        'aria-selected': boardScope === id ? 'true' : 'false',
         onClick: () => { boardScope = id; sound.click(); loadBoards(); },
       }, label));
     }
