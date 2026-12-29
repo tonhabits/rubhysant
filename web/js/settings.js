@@ -30,7 +30,10 @@ function merge(base, src) {
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? merge(DEFAULT_SETTINGS, JSON.parse(raw)) : clone(DEFAULT_SETTINGS);
+    if (raw) return merge(DEFAULT_SETTINGS, JSON.parse(raw));
+    const fresh = clone(DEFAULT_SETTINGS);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) fresh.visuals.reducedMotion = true;
+    return fresh;
   } catch {
     return clone(DEFAULT_SETTINGS);
   }
