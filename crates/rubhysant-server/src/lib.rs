@@ -1081,6 +1081,28 @@ mod tests {
         assert_eq!(v["room"]["round"], 1);
     }
     #[tokio::test]
+    async fn room_ready_requires_membership() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "ready_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let host = v["token"].as_str().unwrap().to_string();
+        let host_id = v["user"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "ready_outsider", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let outsider = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Siap", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/ready", rid), Some(&outsider), Some(json!({"ready": true}))).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/ready", rid), Some(&host), Some(json!({"ready": true}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == host_id.as_str()).cloned().unwrap();
+        assert_eq!(row["ready"], true);
+    }
+
+    #[tokio::test]
     async fn room_host_transfer_prefers_real_member() {
         let state = AppState::new(None, true);
         let app = build_router(state);

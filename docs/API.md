@@ -324,7 +324,7 @@ Body: `{ "code": "A1B2" }` (case-insensitive 4-character room code) → `{ "room
 
 ### `POST /api/rooms/{id}/ready`
 
-Body: `{ "ready": true }` → `{ "room": RoomView }`.
+Member only; non-members get `403`. Body: `{ "ready": true }` → `{ "room": RoomView }`.
 
 ### `POST /api/rooms/{id}/start`
 

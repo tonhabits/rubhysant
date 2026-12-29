@@ -1998,9 +1998,8 @@ pub async fn room_ready(State(state): State<AppState>, headers: HeaderMap, Path(
     let ready = body.get("ready").and_then(|v| v.as_bool()).unwrap_or(true);
     let out = state.write(|st| -> Result<Value, ApiError> {
         let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
-        if let Some(m) = room.members.iter_mut().find(|m| m.user_id == u.id) {
-            m.ready = ready;
-        }
+        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
+        m.ready = ready;
         let rc = room.clone();
         let rv = room_view(st, &rc);
         Ok(json!({"room": rv}))
