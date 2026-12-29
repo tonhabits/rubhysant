@@ -1872,6 +1872,105 @@ mod tests {
         assert!(!me["user"]["daily"].as_object().unwrap().is_empty(), "a clean daily still writes its best: {:?}", me["user"]["daily"]);
     }
 
+    /// The moves that solve a session's own scramble, computed locally from the
+    /// core crate so a test can finish a run without touching the API solver.
+    fn session_proof(state: &AppState, sid: &str) -> Vec<Value> {
+        use rubhysant_core::{find_puzzle, parse_token, solve_tokens, Puzzle};
+        let (puzzle_id, scramble) = state.read(|st| {
+            let s = st.sessions.get(sid).expect("session exists");
+            (s.puzzle_id.clone(), s.scramble.clone())
+        });
+        let def = find_puzzle(&puzzle_id).expect("puzzle def");
+        let puzzle = Puzzle::new(def.kind.clone()).expect("puzzle builds");
+        let mut arr = puzzle.solved_state();
+        for tok in &scramble {
+            for mv in parse_token(&puzzle, tok).expect("scramble token parses") {
+                puzzle.apply_move(&mut arr, &mv).expect("scramble applies");
+            }
+        }
+        solve_tokens(&puzzle, &arr).expect("scramble solves").into_iter().map(|t| json!(t)).collect()
+    }
+
+    #[tokio::test]
+    async fn client_drawn_board_cannot_write_a_personal_record() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "board_drawer", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+
+        // 1. A free session that overrides seed and scramble_len: the client picked
+        // a one-move cube-2 board, so its 1 ms "record" must not survive.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free", "scramble_len": 1, "seed": 7}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["session"]["custom_board"], json!(true), "{:?}", v["session"]);
+        assert_eq!(v["session"]["scramble"].as_array().unwrap().len(), 1);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], json!(false), "a hand-picked board is still a clean run: {:?}", v);
+        assert_eq!(v["recorded"], json!(false), "a hand-picked board must not record: {:?}", v);
+        assert_eq!(v["run"]["recorded"], json!(false), "{:?}", v["run"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_none(), "a hand-picked board must not set stats.best: {:?}", me["user"]["stats"]["best"]);
+        assert!(me["user"]["achievements"].as_array().unwrap().iter().all(|a| a != "mosaic-master"), "a hand-picked board must not unlock a record achievement: {:?}", me["user"]["achievements"]);
+        let (s, lb) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(lb["rows"].as_array().unwrap().iter().all(|r| r["user_id"] != uid.as_str()), "a hand-picked board must not reach the leaderboard: {:?}", lb["rows"]);
+
+        // 2. The same leak one field over: a catalog-length board with a client-chosen
+        // seed can be pre-solved offline and replayed for a clean fast run.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free", "seed": 11}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["session"]["custom_board"], json!(true), "{:?}", v["session"]);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(false), "a client-chosen seed must not record: {:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_none(), "a client-chosen seed must not set stats.best: {:?}", me["user"]["stats"]["best"]);
+
+        // 3. A user-built expedition shorter than the catalog board is the same
+        // hole, and the solver-free finish on it must not record either.
+        let (s, v) = call(&app, "POST", "/api/expeditions", Some(&token), Some(json!({"title": "Papan Sepele", "puzzle_id": "cube-2", "scramble_len": 1, "par_moves": 4, "par_time_ms": 60_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let xid = v["expedition"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "expedition", "expedition_id": xid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(false), "a sub-catalog expedition board must not record: {:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_none(), "a sub-catalog expedition board must not set stats.best: {:?}", me["user"]["stats"]["best"]);
+
+        // 4. A plain free run - the board the server drew, at catalog length - still
+        // records its best time and takes its leaderboard place.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["session"]["custom_board"], json!(false), "{:?}", v["session"]);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "{:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let best = me["user"]["stats"]["best"].get("cube-2").cloned().expect("a server-drawn clean run still writes stats.best");
+        let best_ms = best.as_u64().unwrap();
+        assert!(best_ms >= 1 && best_ms <= 1200, "the record is the server-clamped time: {:?}", best);
+        let (s, lb) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(lb["rows"].as_array().unwrap().iter().any(|r| r["user_id"] == uid.as_str() && r["time_ms"] == json!(best_ms)), "a server-drawn clean run still reaches the leaderboard: {:?}", lb["rows"]);
+    }
+
     #[tokio::test]
     async fn room_member_solver_use_sticks_across_sessions_in_the_round() {
         let state = AppState::new(None, true);

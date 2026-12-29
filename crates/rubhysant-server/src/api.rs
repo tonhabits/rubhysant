@@ -176,7 +176,7 @@ fn leaderboard_rows(st: &UniverseState, runs: Vec<&Run>, limit: usize) -> Vec<Va
     let defs = catalog_ref();
     let mut best: HashMap<String, &Run> = HashMap::new();
     for r in runs {
-        if r.assisted {
+        if r.assisted || !r.recorded {
             continue;
         }
         match best.get(&r.user_id) {
@@ -743,6 +743,10 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
         let scramble_len: usize;
         let mut ref_id: Option<String> = None;
         let mut challenge_id: Option<String> = None;
+        // A free session may override `seed` and `scramble_len`. That turns the
+        // board into a practice board the player drew: it still pays rewards,
+        // but it can never become a personal record or a leaderboard entry.
+        let mut custom_board = false;
         let mut trial_id: Option<String> = None;
         let mut trial_obj: Option<Trial> = None;
         let mut event_obj: Option<Event> = None;
@@ -812,6 +816,7 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
             }
             _ => {
                 let d = defs.iter().find(|d| d.id == puzzle_id).cloned().ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                custom_board = body.get("seed").and_then(|v| v.as_u64()).is_some() || body.get("scramble_len").and_then(|v| v.as_u64()).is_some();
                 seed = u_val(&body, "seed").unwrap_or_else(|| seed_from(&["free", &u.id, &d.id, &at.to_string(), &st.counter.to_string()]));
                 scramble_len = u_val(&body, "scramble_len").map(|x| x as usize).unwrap_or(d.scramble_len as usize).clamp(1, 200);
             }
@@ -857,6 +862,7 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
             room_round,
             room_started_at,
             solver_used: false,
+            custom_board,
         };
         st.sessions.insert(sid.clone(), sess);
         // prune old completed sessions
@@ -874,6 +880,7 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 "trial_id": trial_id,
                 "started_at": at,
                 "started_at_ms": at_ms,
+                "custom_board": custom_board,
                 "scramble": scramble_views,
                 "room_round": room_round,
                 "room_started_at": room_started_at,
@@ -1007,6 +1014,11 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     }
     let move_count = moves.len() as u32;
     let diff = def.difficulty as u64;
+    // A personal record needs a board the player did not draw: no solver help, no
+    // client-picked seed, and at least the catalog scramble length (a user-built
+    // expedition may also be shorter than the catalog board).
+    let catalog_board = sess.scramble.len() >= def.scramble_len as usize;
+    let recorded = !assisted && !sess.custom_board && catalog_board;
     let mut room_broadcast: Option<Room> = None;
     let out = state.write(|st| -> Result<Value, ApiError> {
         let sess = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
@@ -1169,8 +1181,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         user.stats.total_moves += move_count as u64;
         user.stats.total_time_ms += elapsed_ms;
         // `stats.best` is the personal record and the key that unlocks most
-        // achievements, so a solver-assisted run never writes it.
-        if !assisted {
+        // achievements, so only a clean run on a server-drawn catalog board
+        // writes it.
+        if recorded {
             let best = user.stats.best.entry(sess.puzzle_id.clone()).or_insert(u64::MAX);
             if elapsed_ms < *best {
                 *best = elapsed_ms;
@@ -1199,6 +1212,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             time_ms: elapsed_ms,
             moves: move_count,
             assisted,
+            recorded,
             simulated: false,
             scramble: sess.scramble.clone(),
             solution: moves.clone(),
@@ -1218,6 +1232,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         Ok(json!({
             "accepted": true,
             "run": run,
+            "recorded": recorded,
             "rewards": {"xp": xp, "credits": credits, "level_up": level_up, "level": level_after, "rank": rank_for(level_after)},
             "achievements": new_ach,
             "trial_progress": trial_progress_out,
@@ -1278,7 +1293,7 @@ pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap
             .runs
             .iter()
             .filter(|r| {
-                if r.assisted {
+                if r.assisted || !r.recorded {
                     return false;
                 }
                 match scope.as_str() {

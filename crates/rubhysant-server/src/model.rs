@@ -126,6 +126,11 @@ pub struct Run {
     pub moves: u32,
     #[serde(default)]
     pub assisted: bool,
+    /// True when this run is allowed to count as a record: a clean solve of a
+    /// board the player did not draw at a catalog scramble length. Legacy runs
+    /// and seeded runs default to true.
+    #[serde(default = "default_true")]
+    pub recorded: bool,
     #[serde(default)]
     pub simulated: bool,
     #[serde(default)]
@@ -135,6 +140,10 @@ pub struct Run {
     pub created_at: i64,
     #[serde(default)]
     pub stars: u8,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -329,6 +338,11 @@ pub struct Session {
     /// then report `assisted: false` to keep a leaderboard place.
     #[serde(default)]
     pub solver_used: bool,
+    /// True when the client picked the board itself (`seed` / `scramble_len`
+    /// override on a free session). Such a run is practice: it pays its rewards
+    /// but it cannot write a personal record or reach a leaderboard.
+    #[serde(default)]
+    pub custom_board: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

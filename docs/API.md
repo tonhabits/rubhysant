@@ -170,7 +170,7 @@ Body:
 | `event_id`, `challenge_id` | event | Event must be active. |
 | `expedition_id` | expedition | Increments `plays`. |
 | `room_id` | room | Uses the room's puzzle, current seed and round scramble. The session records the room `round` and `started_at`; it can only be completed during that race (a lobby-created session is rejected with `409` after the race starts). |
-| `seed`, `scramble_len` | free | Optional overrides (scramble length clamped 1–200). |
+| `seed`, `scramble_len` | free | Optional overrides (scramble length clamped 1–200). An override makes the board a practice board: the session comes back `custom_board: true` and its completion can never record a personal best or a leaderboard place. |
 
 Response:
 
@@ -178,7 +178,8 @@ Response:
 {
   "session": { "id": "ses_00001", "puzzle_id": "cube-3", "mode": "free", "seed": 123456789,
                "ref_id": null, "challenge_id": null, "trial_id": null, "started_at": 1766900000,
-               "started_at_ms": 1766900000123, "room_round": null, "room_started_at": null,
+               "started_at_ms": 1766900000123, "custom_board": false,
+               "room_round": null, "room_started_at": null,
                "scramble": [{ "token": "R", "label": "R", "moves": [{ "kind": "slice", "plane": [1,2], "dir": -1, "fixed": [[0,2]] }] }] },
   "puzzle": PuzzleDef,
   "generators": [MoveDef...],
@@ -202,6 +203,8 @@ Asking the solver is what makes a run assisted, so the server records the use it
 
 Body: `{ "moves": ["R", "U'", ...], "elapsed_ms": 12345, "assisted": false }`. The `assisted` flag is a claim, not the verdict: a session that called `/solve` is completed as assisted regardless of what the body says.
 
+The response carries `recorded`: a personal record needs a board the player did not draw. A run is `recorded: true` only when it is clean (`assisted: false`), the session's board is server-drawn (`custom_board: false`, i.e. no `seed`/`scramble_len` override), and the scramble is at least the puzzle's catalog `scramble_len` (a user-built expedition may be shorter). Only a recorded run writes `stats.best` (the key that unlocks the record achievements); every other run still pays its XP and credits but stays off the personal records and the leaderboards.
+
 The server replays `scramble + moves` on the Rust engine. If not solved → `422 { "error": "Puzzle belum terpecahkan.", "solved": false, "in_place": 51, "stickers": 54 }`.
 
 Response:
@@ -209,8 +212,9 @@ Response:
 ```json
 {
   "accepted": true,
+  "recorded": true,
   "run": { "id": "run_00001", "user_id", "user_name", "puzzle_id", "mode", "ref_id", "challenge_id",
-           "time_ms", "moves", "assisted", "simulated": false, "scramble": [...], "solution": [...],
+           "time_ms", "moves", "assisted", "recorded": true, "simulated": false, "scramble": [...], "solution": [...],
            "created_at", "stars" },
   "rewards": { "xp": 35, "credits": 16, "level_up": false, "level": 2, "rank": "Pengembara" },
   "achievements": [AchievementDef...],
@@ -227,7 +231,7 @@ Rewards: free `10 + 5·difficulty` XP / `5 + 2·difficulty` credits; trial first
 
 Query: `scope` = `alltime` (default) | `weekly` | `daily` | `trial` | `event` | `expedition` | `xp`; optional `puzzle_id`, `ref_id`, `limit` (1–100, default 50).
 
-Run-based scopes return `{ "scope", "puzzle_id", "ref_id", "rows": [{ "rank", "run_id", "user_id", "name", "title", "simulated", "time_ms", "moves", "puzzle_id", "puzzle_name", "mode", "stars", "created_at", "created_iso" }] }` — best run per user, assisted runs excluded.
+Run-based scopes return `{ "scope", "puzzle_id", "ref_id", "rows": [{ "rank", "run_id", "user_id", "name", "title", "simulated", "time_ms", "moves", "puzzle_id", "puzzle_name", "mode", "stars", "created_at", "created_iso" }] }` — best run per user; assisted runs and unrecorded practice runs (`recorded: false`) are excluded.
 
 `scope=xp` returns `{ "scope": "xp", "rows": [{ "rank", "user_id", "name", "title", "simulated", "xp", "level", "rank_title", "solves" }] }` (guests excluded).
 

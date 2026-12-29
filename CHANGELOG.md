@@ -8,6 +8,22 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A personal record needs a board the player did not draw**: a free session may
+  override `seed` and `scramble_len`, so a client could ask for a one-move board
+  (or a board it had pre-computed offline) and submit the solution it already
+  knew. The run came back clean and set `stats.best["cube-3"] = 1 ms`, unlocked
+  `speed-of-thought` and `cube-cartographer`, and took rank #1 on the all-time
+  `cube-3` leaderboard — all from one API call. `POST /api/sessions` now returns
+  `custom_board` for any override, and a completion is `recorded` only when the
+  run is clean, the board is server-drawn and the scramble is at least the
+  catalog `scramble_len` (a user-built expedition can be shorter). `recorded`
+  gates `stats.best` (and with it the record achievements) and the leaderboards;
+  an unrecorded practice run still pays its normal XP and credits. Verification:
+  new server test `client_drawn_board_cannot_write_a_personal_record` (custom
+  `scramble_len`, client seed and a sub-catalog expedition board are refused,
+  while a plain free run still records) and a live release probe where the same
+  exploit that produced `stats.best {"cube-3":1}` now returns `recorded: false`,
+  an empty `stats.best`, `['first-light']` only and no leaderboard row.
 - **A room race is drawn at the start gun, not in the lobby**: the room's
   scramble and seed were generated when the room was created, so `GET /api/rooms`
   (and a lobby-mode session) published the board while the room was still

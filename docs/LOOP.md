@@ -384,3 +384,44 @@ and its completion returned `assisted: true`, 200.
 
 Next: a result-card review of an assisted finish, and the solo timing question
 (client-side solving has no real pacing today).
+
+### v0.3.0+7 cycle note (2026-12-30)
+
+The previous cycle made the *race* board unforgeable, so this one checked the
+other half of the same fairness rule: what a *solo* run is allowed to become.
+Evidence from `session_create`: a free session accepted both `seed` and
+`scramble_len` from the body. A script could therefore ask for a one-move
+`cube-3` board (or a board it had pre-computed offline), learn the single token,
+and post it as a clean finish. Live probe on the release binary: a fresh account
+came back from `POST /api/sessions/{id}/complete` with `assisted: false`,
+`time_ms: 1`, `stats.best {"cube-3": 1}`, achievements
+`['first-light','cube-cartographer','speed-of-thought']` and **rank #1 on the
+all-time cube-3 leaderboard** — three record achievements and a board place from
+one hand-drawn board. A user-built expedition with `scramble_len: 1` is the same
+hole by another door.
+
+This cycle adds one invariant: **a personal record needs a board the player did
+not draw.** `Session.custom_board` is set when a free session overrides `seed`
+or `scramble_len` (and the session response announces it), and the completion
+computes `recorded = !assisted && !custom_board && scramble.len() >= catalog
+scramble_len`. `recorded` is stored on the run, returned in the response, gates
+the `stats.best` write (so the record achievements follow) and is skipped by
+`leaderboard_rows` and the leaderboard scope filter next to `assisted`. A
+practice run is still a normal run: full XP, full credits, its `Run` is stored,
+it just cannot become a record.
+
+Verification: 34 server tests (new `client_drawn_board_cannot_write_a_personal_record`:
+a custom `scramble_len` board, a client-chosen seed at catalog length, and a
+sub-catalog expedition board all come back `recorded: false` with no
+`stats.best`, no `mosaic-master` and no leaderboard row, while a plain
+server-drawn free run still writes `stats.best`, reaches the leaderboard and
+matches its own record), 23 core tests, release build, `node --check
+scripts/smoke-ui.mjs`, smoke-ui, and a live release-server probe: the exact
+exploit that produced `stats.best {"cube-3":1}` and rank #1 now returns
+`recorded: false`, an empty `stats.best`, `['first-light']` only and an empty
+leaderboard.
+
+Next: the solo pacing question stays open (a bot can still solve a server-drawn
+board fast — only per-move submission answers that), then a result-card review
+of an assisted finish. The loop still needs real consumer feedback: the owner
+inbox (data/universe.json) is at 0 open items again this cycle.
