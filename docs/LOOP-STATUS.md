@@ -1,6 +1,6 @@
 # RUBHYSANT loop status
 
-Self-check snapshot: 2026-12-29 06:52 UTC (13:52 WIB), by HOME-7 (rubhysant(1) — sementara).
+Self-check snapshot: 2026-12-29 07:25 UTC (14:25 WIB), by HOME-7 (rubhysant(1) — sementara).
 
 ## Loop stack
 - Thread: HOME-7 (rubhysant(1) — sementara) on model deepseek/deepseek-v4.1-flash-1214-ads
@@ -12,16 +12,16 @@ Self-check snapshot: 2026-12-29 06:52 UTC (13:52 WIB), by HOME-7 (rubhysant(1) �
 
 ## Repository
 - Branch main (worktree detached at origin/main), worktree clean. Latest commits:
-  4863fda (Studio label associations), 5166b23 (loop log), eeb7fd9 (room ready
-  membership guard + test), f9b12ed (candidate refresh), e4a3552 (loop log),
-  b6f30dc (Play Lab aria-labels).
-- docs/LOOP-LOG.md holds 69 cycle rows; docs/LOOP.md holds the loop protocol and
+  4e4715b (Arena event modal label associations), 5839d61 (loop log), e685794
+  (feedback dialog and profile input labels), 5d7dbc0 (Bazaar publish labels),
+  9a5dba2 (loop log), 4863fda (Studio label associations).
+- docs/LOOP-LOG.md holds 73 cycle rows; docs/LOOP.md holds the loop protocol and
   the next candidates. Feedback digest: 0 items.
 
 ## Services
 - Persistent server: ./target/release/rubhysant serve --addr 127.0.0.1:8787 --data-dir data
-  in /data/home/capy/tonhabits/rubhysant, /api/catalog HTTP 200, served studio.js
-  includes the new label associations.
+  in /data/home/capy/tonhabits/rubhysant, /api/catalog HTTP 200, served arena.js
+  includes the new event modal ids.
 - Loop service: active, enabled, linger on.
 
 ## Next
