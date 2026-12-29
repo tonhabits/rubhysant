@@ -109,6 +109,16 @@ export function openSettingsModal(initialTab = 'physics') {
   for (const [id, label, ico] of TABS) {
     tabsEl.appendChild(h('button', { class: 'tab', role: 'tab', 'aria-selected': 'false', dataset: { tab: id }, onClick: () => { tab = id; sound.click(); render(); } }, h('span', { html: icon(ico) }), label));
   }
+  tabsEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const btns = [...tabsEl.querySelectorAll('button')];
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const next = btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length];
+    next.focus();
+    next.click();
+  });
   const wrap = h('div', { class: 'settings-modal' }, tabsEl, bodyEl,
     h('div', { class: 'row', style: { justifyContent: 'space-between', marginTop: '14px', flexWrap: 'wrap', gap: '8px' } },
       h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await confirmDialog('Reset pengaturan?', 'Semua pengaturan pengalaman akan dikembalikan ke bawaan.', 'Reset', true); if (!ok) return; resetSettings(); toast('Pengaturan', 'Dikembalikan ke bawaan.', 'info'); render(); } }, 'Reset ke Bawaan'),
