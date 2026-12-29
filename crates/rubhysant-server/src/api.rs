@@ -1083,6 +1083,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         let mut stars: u8 = 0;
         let mut notes: Vec<(String, String, String)> = Vec::new();
         let mut trial_progress_out: Option<Value> = None;
+        let mut daily_progress_out: Option<Value> = None;
         let mut event_progress_out: Option<Value> = None;
         let mut expedition_progress_out: Option<Value> = None;
         match sess.mode.as_str() {
@@ -1141,14 +1142,18 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             }
             "daily" => {
                 let date = sess.ref_id.clone().unwrap_or_else(|| today_utc(at));
-                xp = 25 + diff * 4;
-                credits = 15 + diff * 3;
-                if assisted || !paced {
-                    // Assisted (or impossibly paced) daily runs must not rewrite the day's
-                    // personal best.
-                    let why = if assisted { "dibantu solver" } else { "waktu tidak wajar" };
-                    notes.push(("daily".into(), format!("Tantangan Harian selesai ({})", why), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
-                } else {
+                let base_xp = 25 + diff * 4;
+                let base_credits = 15 + diff * 3;
+                // The daily board is the same scramble for everyone all UTC day, so
+                // only the first clean, paced clear pays the day's prize; replaying it
+                // to improve a personal best pays a tenth of the XP and no credits, and
+                // an assisted or impossibly paced clear pays the same consolation
+                // without touching the day's record.
+                let counted = !assisted && paced;
+                let first_clear = counted && !user.daily.contains_key(&date);
+                if counted {
+                    xp = if first_clear { base_xp } else { base_xp / 10 };
+                    credits = if first_clear { base_credits } else { 0 };
                     let e = user.daily.entry(date.clone()).or_insert(DailyAttempt { best_time_ms: u64::MAX, best_moves: u32::MAX });
                     if elapsed_ms < e.best_time_ms {
                         e.best_time_ms = elapsed_ms;
@@ -1156,8 +1161,28 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     if move_count < e.best_moves {
                         e.best_moves = move_count;
                     }
-                    notes.push(("daily".into(), "Tantangan Harian selesai".into(), format!("Waktu {} — {} langkah.", fmt_time(elapsed_ms), move_count)));
+                    if first_clear {
+                        notes.push(("daily".into(), "Tantangan Harian selesai".into(), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                    } else {
+                        notes.push(("daily".into(), "Tantangan Harian diulang".into(), format!("Waktu {} — {} langkah. Hadiah penuh hanya untuk penyelesaian bersih pertama hari ini.", fmt_time(elapsed_ms), move_count)));
+                    }
+                } else {
+                    let why = if assisted { "dibantu solver" } else { "waktu tidak wajar" };
+                    xp = base_xp / 10;
+                    credits = 0;
+                    notes.push(("daily".into(), format!("Tantangan Harian selesai ({})", why), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
                 }
+                let cur = user.daily.get(&date);
+                daily_progress_out = Some(json!({
+                    "date": date,
+                    "counted": counted,
+                    "first_clear": first_clear,
+                    "prize_paid": first_clear,
+                    "assisted": assisted,
+                    "paced": paced,
+                    "best_time_ms": cur.map(|e| e.best_time_ms).unwrap_or(u64::MAX),
+                    "best_moves": cur.map(|e| e.best_moves).unwrap_or(u32::MAX),
+                }));
             }
             "event" => {
                 let eid = sess.ref_id.clone().unwrap_or_default();
@@ -1384,6 +1409,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "rewards": {"xp": xp, "credits": credits, "level_up": level_up, "level": level_after, "rank": rank_for(level_after)},
             "achievements": new_ach,
             "trial_progress": trial_progress_out,
+            "daily_progress": daily_progress_out,
             "event_progress": event_progress_out,
             "expedition_progress": expedition_progress_out,
             "user": public_user(&user),

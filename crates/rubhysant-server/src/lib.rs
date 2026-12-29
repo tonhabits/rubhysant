@@ -2256,6 +2256,73 @@ mod tests {
         assert!(ev["leaderboard"].as_array().unwrap().iter().all(|r| r["user_id"] != json!(author_id)), "the author's own clear must not reach the event board: {:?}", ev["leaderboard"]);
     }
 
+    /// The daily board is one fixed scramble all UTC day: the first clean, paced
+    /// clear pays the day's prize, a repeat to improve the best pays a tenth of the
+    /// XP and no credits, and an assisted clear pays the same consolation without
+    /// touching the day's record.
+    #[tokio::test]
+    async fn daily_first_clear_pays_the_prize_and_repeats_pay_a_consolation() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "daily_prize", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // 1. First clean, paced clear of the day pays the full daily prize and records the best.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let diff = v["puzzle"]["difficulty"].as_u64().expect("difficulty");
+        let base_xp = 25 + diff * 4;
+        let base_credits = 15 + diff * 3;
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        state.write(|st| { if let Some(sess) = st.sessions.get_mut(&sid) { sess.scramble.clear(); } });
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": [], "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(base_xp), "first daily clear pays the prize: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(base_credits), "{:?}", v["rewards"]);
+        assert_eq!(v["daily_progress"]["first_clear"], json!(true), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["prize_paid"], json!(true), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["counted"], json!(true), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["best_time_ms"], json!(1200), "{:?}", v["daily_progress"]);
+
+        // 2. Replaying the same daily board cleanly improves the best but pays only a
+        // tenth of the XP and no credits.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid2 = v["session"]["id"].as_str().unwrap().to_string();
+        state.write(|st| { if let Some(sess) = st.sessions.get_mut(&sid2) { sess.scramble.clear(); } });
+        backdate_session(&state, &sid2, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": [], "elapsed_ms": 900}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(base_xp / 10), "a repeat daily pays a consolation: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "a repeat daily pays no credits: {:?}", v["rewards"]);
+        assert_eq!(v["daily_progress"]["first_clear"], json!(false), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["prize_paid"], json!(false), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["counted"], json!(true), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["best_time_ms"], json!(900), "a repeat can still improve the best: {:?}", v["daily_progress"]);
+
+        // 3. An assisted clear pays the consolation without touching the day's record.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid3 = v["session"]["id"].as_str().unwrap().to_string();
+        state.write(|st| {
+            if let Some(sess) = st.sessions.get_mut(&sid3) {
+                sess.scramble.clear();
+                sess.solver_used = true;
+            }
+        });
+        backdate_session(&state, &sid3, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid3), Some(&token), Some(json!({"moves": [], "elapsed_ms": 500, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], json!(true), "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!((base_xp / 10) / 4), "an assisted daily pays a quarter of the consolation: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "{:?}", v["rewards"]);
+        assert_eq!(v["daily_progress"]["counted"], json!(false), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["prize_paid"], json!(false), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["best_time_ms"], json!(900), "an assisted daily must not rewrite the best: {:?}", v["daily_progress"]);
+    }
+
     /// Play one session of an expedition to the finish with a real proof and a
     /// plausible pace, and return the completion response.
     async fn play_expedition(app: &Router, state: &AppState, token: &str, xid: &str) -> serde_json::Value {

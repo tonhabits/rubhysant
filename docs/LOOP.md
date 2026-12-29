@@ -644,6 +644,25 @@ Next: the uncapped consolation XP on repeated event/expedition/trial attempts,
 then per-move submission as the real answer to client-side solving, then a
 result-card review of an assisted finish.
 
+### v0.4.0+3 cycle note (2026-12-30)
+
+The previous note flagged the daily challenge as the next open economy hole:
+the daily board is one fixed scramble for everyone all UTC day, and the daily
+branch of `session_complete` paid `25 + 4·difficulty` XP and `15 + 3·difficulty`
+credits on every clear of it, with an unpaced clear keeping the full credits too.
+This cycle makes the daily follow the rest of the universe: only the first
+clean, paced clear of the UTC day pays the prize and writes `user.daily`; a clean
+repeat still improves the best time/moves but pays a tenth of the XP and no
+credits, and an assisted or unpaced clear pays the same consolation without
+touching the day's record. The response reports `daily_progress` and the result
+card shows `Hadiah harian sudah diklaim` (repeat) or `Tidak masuk rekor`
+(assisted/unpaced). Verification: 43 server tests (new
+`daily_first_clear_pays_the_prize_and_repeats_pay_a_consolation`), 23 core
+tests, `node --input-type=module --check` on i18n.js and play.js, and smoke-ui.
+
+Next: the uncapped consolation XP on repeated event/expedition/trial attempts
+(a one-time courtesy per board), then per-move submission.
+
 ### v0.4.0+2 cycle note (2026-12-30)
 
 The previous cycle closed the own-event reward loophole and left a list of

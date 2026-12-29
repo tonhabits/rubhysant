@@ -229,6 +229,8 @@ The response carries `recorded` and `paced`: a personal record needs a board the
 
 An expedition is a community board: its author picked the seed and the scramble length. Only the first clean, paced clear of *someone else's* expedition pays the full reward and counts as a completion; a repeat clear — or a run on an expedition you published yourself (`session.custom_board: true`) — is a practice lap that pays a tenth of the reward, no credits, and does not increment `Expedition.completions`. `expedition_progress` reports `{"expedition_id", "counted", "own_board", "first_clear", "completions"}`.
 
+The daily board is one fixed scramble all UTC day. Only the first clean, paced clear of the day pays the daily prize and writes the day's record; replaying it cleanly improves `best_time_ms`/`best_moves` but pays a tenth of the XP and no credits, and an assisted or unpaced clear pays the same consolation without touching the day's record. `daily_progress` reports `{"date", "counted", "first_clear", "prize_paid", "assisted", "paced", "best_time_ms", "best_moves"}`.
+
 The moves only arrive with the finish, so the server never watches them land; the one pacing fact it can check is whether the reported span could have been played on the board. `paced` is `elapsed_ms >= moves * 80 ms` (12.5 moves per second, well past a human on the click/tap board and far slower than a script that solves the scramble offline). A room finish is re-checked against the time actually stored, which is clamped to the race clock. An unpaced run is treated exactly like an assisted one for personal records: no `stats.best`, no daily best, no trial stars and no leaderboard place (`trial_progress` reports `paced: false` and `counted: false`), while the XP and credits still land.
 
 The server replays `scramble + moves` on the Rust engine. If not solved → `422 { "error": "Puzzle belum terpecahkan.", "solved": false, "in_place": 51, "stickers": 54 }`.
@@ -246,6 +248,7 @@ Response:
   "rewards": { "xp": 35, "credits": 16, "level_up": false, "level": 2, "rank": "Pengembara" },
   "achievements": [AchievementDef...],
   "trial_progress": { "trial_id", "stars", "best_time_ms", "best_moves", "first_clear", "counted", "paced" },
+  "daily_progress": { "date", "counted": true, "first_clear": true, "prize_paid": true, "assisted": false, "paced": true, "best_time_ms", "best_moves" },
   "event_progress": { "event_id", "completed": [...], "total_time_ms", "bonus_claimed", "counted" },
   "expedition_progress": { "expedition_id", "counted", "own_board", "first_clear", "completions" },
   "user": User,
@@ -253,7 +256,7 @@ Response:
 }
 ```
 
-Rewards: free `10 + 5·difficulty` XP / `5 + 2·difficulty` credits - but a free session that overrides `seed` or `scramble_len` is a board the player drew (`custom_board: true`) and pays only a tenth of the XP and no credits, the same practice rule your own expedition and your own event follow; trial first clear `reward_xp` / `reward_credits` (10% XP on repeats); daily `25 + 4·difficulty` / `15 + 3·difficulty`; event challenge rewards + full-event bonus on an event published by someone else (10% XP and no credits on a challenge of your own event, which also pays no bonus and records nothing); expedition `15 + 3·difficulty` / `8 + 2·difficulty` on the first clear of another explorer's board (10% XP and no credits on a repeat or on your own board); room `20 + 4·difficulty` / `10 + 3·difficulty`. Assisted runs earn ¼. Level-ups grant `25 × level` bonus credits.
+Rewards: free `10 + 5·difficulty` XP / `5 + 2·difficulty` credits - but a free session that overrides `seed` or `scramble_len` is a board the player drew (`custom_board: true`) and pays only a tenth of the XP and no credits, the same practice rule your own expedition and your own event follow; trial first clear `reward_xp` / `reward_credits` (10% XP on repeats); daily `25 + 4·difficulty` / `15 + 3·difficulty` on the first clean, paced clear of the UTC day (10% XP and no credits on repeats, an assisted or unpaced clear); event challenge rewards + full-event bonus on an event published by someone else (10% XP and no credits on a challenge of your own event, which also pays no bonus and records nothing); expedition `15 + 3·difficulty` / `8 + 2·difficulty` on the first clear of another explorer's board (10% XP and no credits on a repeat or on your own board); room `20 + 4·difficulty` / `10 + 3·difficulty`. Assisted runs earn ¼. Level-ups grant `25 × level` bonus credits.
 
 ### `GET /api/leaderboards`
 

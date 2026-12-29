@@ -849,6 +849,7 @@ export async function renderPlay(view, param, query) {
     const tp = res.trial_progress;
     const ep = res.event_progress;
     const xp2 = res.expedition_progress;
+    const dp = res.daily_progress;
     const parts = [];
     parts.push('<div class="row wrap" style="gap:8px;margin-bottom:12px">' +
       '<span class="chip cyan">' + fmtTime(timeMs) + '</span>' +
@@ -858,6 +859,7 @@ export async function renderPlay(view, param, query) {
       (res.custom_board ? '<span class="chip">' + t('play.practiceBoard') + '</span>' : '') +
       (tp ? '<span class="stars" style="font-size:16px">' + starsHtml(tp.stars) + '</span>' : '') +
       (tp && tp.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
+      (dp && dp.prize_paid === false ? '<span class="chip">' + t(dp.counted ? 'play.dailyRepeat' : 'play.notRecorded') + '</span>' : '') +
       (ep && ep.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (xp2 && xp2.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       '</div>');

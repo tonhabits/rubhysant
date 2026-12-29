@@ -8,6 +8,26 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The daily challenge pays its prize once per day**: the daily board is one
+  fixed scramble for everyone all UTC day, and the daily branch of
+  `POST /api/sessions/{id}/complete` paid its full `25 + 4·difficulty` XP and
+  `15 + 3·difficulty` credits on *every* clear, so a script could replay the
+  same solved board for unlimited credits and season XP; an unpaced clear also
+  kept the full credits. Now only the first clean, paced clear of the UTC day
+  pays the prize and writes `user.daily`; a clean repeat still improves
+  `best_time_ms`/`best_moves` but pays a tenth of the XP and no credits, and an
+  assisted or unpaced clear pays the same consolation without touching the
+  day's record. The response reports `daily_progress: {date, counted,
+  first_clear, prize_paid, assisted, paced, best_time_ms, best_moves}` and the
+  result card shows `Hadiah harian sudah diklaim` (or `Tidak masuk rekor` when
+  the clear was assisted/unpaced). Verification: new server test
+  `daily_first_clear_pays_the_prize_and_repeats_pay_a_consolation` (first clear
+  pays the full prize and records 1200 ms; a clean 900 ms repeat pays a tenth
+  and 0 credits while improving the best; an assisted clear pays a quarter of
+  the consolation and leaves the 900 ms best), 43 server + 23 core tests,
+  `node --input-type=module --check` on i18n.js and play.js, and
+  `scripts/smoke-ui.mjs`.
+
 - **A hand-drawn practice board is not a prize**: a free session may carry a
   `seed` and a `scramble_len` the player chose, which made it a board they drew.
   It could not become a personal record, but it still paid the full free reward,
