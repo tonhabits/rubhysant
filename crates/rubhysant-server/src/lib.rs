@@ -1671,17 +1671,16 @@ mod tests {
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", guest_sid), Some(&guest), Some(json!({"moves": []}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let guest_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", guest_sid), Some(&guest), Some(json!({"moves": guest_solution, "elapsed_ms": 1500, "assisted": true}))).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", guest_sid), Some(&guest), Some(json!({"moves": guest_solution.clone(), "elapsed_ms": 1500, "assisted": true}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
 
-        // The host solves it clean, slower, and still takes the top of the podium.
+        // The host finishes slower and never asks the solver, so the host takes the
+        // top of the podium. Every room session shares the room scramble, so the
+        // guest's tokens solve the host's session too - no solver call needed.
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&host), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let host_sid = v["session"]["id"].as_str().unwrap().to_string();
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", host_sid), Some(&host), Some(json!({"moves": []}))).await;
-        assert_eq!(s, StatusCode::OK, "{:?}", v);
-        let host_solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", host_sid), Some(&host), Some(json!({"moves": host_solution, "elapsed_ms": 9000}))).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", host_sid), Some(&host), Some(json!({"moves": guest_solution, "elapsed_ms": 9000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
 
         let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
@@ -1708,6 +1707,81 @@ mod tests {
         assert_eq!(host_row["assisted"], true, "the finish endpoint must record the assisted flag too: {:?}", host_row);
         let ranking: Vec<String> = v["room"]["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
         assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "a finisher still ranks above an unfinished racer: {:?}", ranking);
+    }
+
+    #[tokio::test]
+    async fn solver_help_forces_assisted_even_when_client_reports_clean() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "clean_claim", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+
+        // The client presses Solver and then dishonestly submits assisted: false.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["assisted"], true, "the solver response must announce the run as assisted: {:?}", v);
+        let solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": solution, "elapsed_ms": 2500, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], true, "the server records the solver use, not the client claim: {:?}", v);
+        assert!(v["run"]["time_ms"].as_u64().unwrap() >= 1, "the run still carries the server-clamped time: {:?}", v);
+
+        // An assisted run never reaches a leaderboard row.
+        let (s, v) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(v["rows"].as_array().unwrap().iter().all(|r| r["user_id"] != uid.as_str()), "a solver-assisted run must not rank: {:?}", v);
+    }
+
+    #[tokio::test]
+    async fn room_member_solver_use_sticks_across_sessions_in_the_round() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "round_helper", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Solver Swap", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at -= 60;
+            }
+        });
+
+        // Ask the solver on a throwaway session, then race with a fresh clean one.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let helper_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", helper_sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let fresh_sid = v["session"]["id"].as_str().unwrap().to_string();
+        assert_ne!(helper_sid, fresh_sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", fresh_sid), Some(&token), Some(json!({"moves": solution, "elapsed_ms": 1200, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], true, "a swapped session keeps the solver mark: {:?}", v);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        let row = room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == uid.as_str()).cloned().unwrap();
+        assert_eq!(row["assisted"], true, "the room board flags the round: {:?}", row);
+
+        // A rematch clears the mark so the next round starts honest again.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == uid.as_str()).cloned().unwrap();
+        assert_eq!(row["solver_used"], false, "a rematch must forget last round's solver use: {:?}", row);
     }
 
     #[tokio::test]

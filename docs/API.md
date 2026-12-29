@@ -194,11 +194,13 @@ Response:
 
 Body: `{ "moves": ["R", "U'"] }` — moves already applied by the player after the scramble.
 
-Response: `{ "solution": [{ "token", "label", "moves" }], "solver": true, "count": 18 }`. Returns `422` when no solver exists for the puzzle.
+Response: `{ "solution": [{ "token", "label", "moves" }], "solver": true, "count": 18, "assisted": true }`. Returns `422` when no solver exists for the puzzle.
+
+Asking the solver is what makes a run assisted, so the server records the use itself: the session is marked `solver_used` (and, for a room session, the member for the current round), and `POST /api/sessions/{id}/complete` then stores `assisted: true` on the run, quarters the rewards and keeps it off every leaderboard even when the client sends `assisted: false`. A race start and a rematch clear the member mark, so a finished round cannot taint the next one.
 
 ### `POST /api/sessions/{id}/complete`
 
-Body: `{ "moves": ["R", "U'", ...], "elapsed_ms": 12345, "assisted": false }`.
+Body: `{ "moves": ["R", "U'", ...], "elapsed_ms": 12345, "assisted": false }`. The `assisted` flag is a claim, not the verdict: a session that called `/solve` is completed as assisted regardless of what the body says.
 
 The server replays `scramble + moves` on the Rust engine. If not solved → `422 { "error": "Puzzle belum terpecahkan.", "solved": false, "in_place": 51, "stickers": 54 }`.
 
@@ -364,7 +366,7 @@ Marks all notifications read → `{ "user": User }`.
 
 Rooms are real-time race lobbies. Up to 8 explorers (real or simulated Archivists) share a puzzle, scramble, live progress, chat and rematch rounds. Every room mutation broadcasts `{"type":"room","room":RoomView}` and a refreshed `{"type":"rooms","rooms":[RoomView]}` summary to all WebSocket clients.
 
-`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms, assisted}], created_at, started_at, started_at_ms, simulated, puzzle_name, accent, size_label, difficulty, member_count, ranking [user_id], scramble [tokens], chat [ChatMessage], round`.
+`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms, assisted, solver_used}], created_at, started_at, started_at_ms, simulated, puzzle_name, accent, size_label, difficulty, member_count, ranking [user_id], scramble [tokens], chat [ChatMessage], round`.
 
 `ranking` is the podium order: finishers first, solver-assisted finishes (`assisted: true`) behind every clean finish, then the fastest time, then live progress. Assisted runs never count on a leaderboard, so a room race never crowns one either; the client renders this list instead of sorting on its own. A rematch and a race start clear both `finished` and `assisted`. The room `scramble` uses the puzzle's catalog `scramble_len` and is the same move sequence returned by a room-mode session.
 

@@ -324,6 +324,11 @@ pub struct Session {
     pub room_round: Option<u32>,
     #[serde(default)]
     pub room_started_at: Option<i64>,
+    /// True once this session asked the server solver for its solution. The
+    /// completion path reads it, so a client cannot press the Solver button and
+    /// then report `assisted: false` to keep a leaderboard place.
+    #[serde(default)]
+    pub solver_used: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -349,6 +354,11 @@ pub struct RoomMember {
     /// every clean finish instead of crowning them.
     #[serde(default)]
     pub assisted: bool,
+    /// True when this member asked the server solver for help during the current
+    /// round. A race start and a rematch clear it; any finish in that round is
+    /// marked assisted even if the client reports `assisted: false`.
+    #[serde(default)]
+    pub solver_used: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

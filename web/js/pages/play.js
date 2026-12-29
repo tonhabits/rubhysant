@@ -822,6 +822,9 @@ export async function renderPlay(view, param, query) {
         assisted,
       });
       sessionDone = true;
+      // The server decides whether the run was solver-assisted; mirror its verdict
+      // so the result card never claims a clean run the server does not agree with.
+      if (res.run && res.run.assisted) assisted = true;
       app.toastRewards(res);
       if (res.user) { app.me.user = res.user; app.user = res.user; }
       if (res.season) app.me.season = res.season;

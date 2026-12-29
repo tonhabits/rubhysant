@@ -55,9 +55,10 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
 
 ## Next
 - Cover two-user room ready/join/leave and chat in smoke.
+- Keep assisted runs out of personal records (`stats.best`, trial stars, daily
+  best) so a solver solve cannot unlock a speed achievement.
 - Add a server-side session-start nonce (millisecond `started_at_ms` clamp is
   now shipped).
-- Cover two-user room ready/join/leave and chat in smoke.
 - More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
 
@@ -65,7 +66,14 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
 - `RoomMember.assisted` + `RoomView.ranking`: a solver-assisted room finish is
   flagged and ranked behind every clean finish; start and rematch clear the
   flag. Client uses one `orderRoomMembers` helper and shows a `solver` tag.
-- Server tests: 25 passed (incl. `room_assisted_finish_is_marked_and_ranked_last`,
-  `room_ranking_puts_clean_finishes_before_assisted`); core 23 passed;
-  release build; smoke-ui 11 routes + room flow; live run confirmed the flag and
-  the ranking.
+- The solver flag is now server-side: `Session.solver_used` is set by
+  `POST /api/sessions/{id}/solve`, `RoomMember.solver_used` marks the round, and
+  `session_complete` ignores a client `assisted: false` after solver use — so a
+  solve response really cannot launder a leaderboard place. Start/rematch clear
+  the member mark.
+- Server tests: 29 passed (incl. `room_assisted_finish_is_marked_and_ranked_last`,
+  `room_ranking_puts_clean_finishes_before_assisted`,
+  `solver_help_forces_assisted_even_when_client_reports_clean`,
+  `room_member_solver_use_sticks_across_sessions_in_the_round`); core 23 passed;
+  release build; smoke-ui 11 routes + room flow; live run confirmed the flag,
+  the ranking and the leaderboard exclusion.

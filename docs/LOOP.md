@@ -152,11 +152,10 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Publish the v0.2.1 manifest entry (sha256 archives) and verify the release
-  workflow assets.
-- Cover two-user room ready/join/leave and chat in smoke, and audit room result
-  edge cases for real bugs.
 - Cover two-user room ready/join/leave and chat in smoke.
+- Keep assisted runs out of personal records: `stats.best`, the trial stars and
+  `user.daily.best_time_ms` still take a solver-assisted solve, so an assisted
+  run can unlock a speed achievement or show a "Rekor pribadi baru!" card.
 - Add a server-side nonce/start check for solo sessions too (millisecond start is
   now in place; a nonce bound to the session start is still open).
 - Keep the loop fed with real consumer feedback.
@@ -234,3 +233,37 @@ keeps its time instead of rounding down, while the existing over-claim tests
 still cap a 999_999 ms claim. Verification: 27 server tests, 23 core tests,
 release build, smoke-ui manager route + room-flow. Next: two-user room
 ready/join/leave and chat in smoke, then a session-start nonce.
+
+### v0.3.0+3 cycle note (2026-12-30)
+
+The previous cycle made a solver-assisted finish rank last in a room race, but it
+only believed what the client said. Evidence from the code: `session_solve`
+returned the solution and wrote nothing, and `session_complete` read
+`assisted` straight from the request body, so the entire documented fairness
+rule ("assisted runs earn quarter rewards and are excluded from leaderboards")
+rested on the honesty of the same client that pressed the Solver button. A
+modified client - or a bug in the Play page - could open the Solver, copy the
+tokens and submit `assisted: false` for a full 20 XP and the top of the board.
+
+This cycle moves that decision to the server: `Session.solver_used` is set by
+`POST /api/sessions/{id}/solve` (and the solve response now announces
+`"assisted": true`), `RoomMember.solver_used` marks the member for the current
+round so swapping to a fresh session cannot hide the help in a race, and
+`session_complete` derives `assisted` from the session plus the member instead
+of the body. A race start and a rematch clear the member mark, like `assisted`.
+The Play result card now mirrors `run.assisted` from the response, so the UI can
+never claim a clean run the server disagrees with.
+
+Verification: 29 server tests (new: `solver_help_forces_assisted_even_when_client_reports_clean`
+and `room_member_solver_use_sticks_across_sessions_in_the_round`; the room podium
+test now finishes the clean run without ever calling the solver, since every room
+session shares the room scramble), 23 core tests, release build,
+`node --check web/js/pages/play.js`, smoke-ui 11 routes + room flow, and a live
+server run: the solver user who sent `assisted: false` was stored as
+`assisted: true` with 5 XP and stayed off the cube-2 leaderboard, while an honest
+run with the same scramble and moves got 20 XP and rank #1.
+
+Next: the same leak one level down - an assisted run still writes
+`stats.best`, trial stars and the daily best time, so it can unlock a speed
+achievement and the personal-record toast. Also still open: two-user room
+ready/join/leave and chat in smoke, and a session-start nonce for solo runs.

@@ -8,6 +8,17 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Solver button can no longer launder a leaderboard place**: the
+  `assisted` flag was only ever a client claim, so a player who pressed Solver
+  (`POST /api/sessions/{id}/solve`) and then submitted `assisted: false` kept
+  full rewards and a leaderboard row. The server now records the solver use on
+  the session (`solver_used`) and on the room member for the current round, and
+  the completion path stores `assisted: true`, quarters the rewards and keeps the
+  run off every leaderboard whatever the body says. Swapping to a fresh session
+  after asking for the solution no longer helps in a room race, because the
+  member mark survives the round; a race start and a rematch clear it. The solve
+  response announces `assisted: true` and the Play result card mirrors the
+  server's verdict instead of its own flag.
 - **Fast legit solves are no longer rounded down to 1 ms**: the server clamp for
   `POST /api/sessions/{id}/complete` and `POST /api/rooms/{id}/finish` compared
   client-claimed time against a second-granular `started_at`, so a solve inside
