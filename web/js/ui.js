@@ -129,10 +129,11 @@ export function toast(title, body = '', kind = 'info', ms = 4600) {
 export function openModal({ title = '', body = '', wide = false, actions = null, onClose = null } = {}) {
   const root = document.getElementById('modal-root');
   const backdrop = h('div', { class: 'modal-backdrop' });
-  const modal = h('div', { class: `modal ${wide ? 'wide' : ''}` });
+  const titleId = 'modal-title-' + Math.random().toString(36).slice(2, 8);
+  const modal = h('div', { class: `modal ${wide ? 'wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' });
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const head = h('div', { class: 'modal-head' }, h('h3', {}, title), h('button', { class: 'modal-close', onClick: close, title: 'Tutup', 'aria-label': 'Tutup', html: icon('x') }));
+  const head = h('div', { class: 'modal-head' }, h('h3', { id: titleId }, title), h('button', { class: 'modal-close', onClick: close, title: 'Tutup', 'aria-label': 'Tutup', html: icon('x') }));
   const bodyEl = h('div', { class: 'modal-body' });
   if (body instanceof Node) bodyEl.appendChild(body); else bodyEl.innerHTML = body;
   modal.appendChild(head); modal.appendChild(bodyEl);
@@ -145,6 +146,7 @@ export function openModal({ title = '', body = '', wide = false, actions = null,
   backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
   document.addEventListener('keydown', onKey);
   root.appendChild(backdrop);
+  try { modal.focus({ preventScroll: true }); } catch { /* noop */ }
   return { close, el: modal, bodyEl };
 }
 
