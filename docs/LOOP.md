@@ -34,6 +34,8 @@ consumers and new feedback. The loop never ends while the universe lives.
    - if the engine or WASM changed: bash scripts/build-wasm.sh, export fixtures,
      node scripts/verify-engine.mjs fixtures.json, node scripts/bench-engine.mjs
    - node --check on changed JavaScript files
+   - optional UI smoke: node scripts/smoke-ui.mjs (spawns the release server +
+     headless Chromium, or pass --url http://127.0.0.1:8787)
 5. **Ship** — commit with a clear message and push to main. If direct push is
    blocked, open a PR with pr_create and merge only after CI is green.
 6. **Close the loop** — set the feedback item to fixed (or closed/declined with
@@ -146,6 +148,6 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Room results trust: derive or limit the reported elapsed time from the room start on the server.
-- A headless-browser smoke script for the main routes (Observatory, Play, Ladder, Arena, Masukan).
+- Extend scripts/smoke-ui.mjs to Bazaar, Commons, Studio, Codex and Profile, and run it in CI where Chromium is available.
+- Multiplayer room polish: lobby copy, rematch flow and live chat feedback.
 - Keep the Particle-1 loop fed with real consumer feedback.
