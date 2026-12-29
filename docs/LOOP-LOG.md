@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | Find the feedback API in the Codex API table | Added a GET/POST /api/feedback… row describing the board, owner inbox, bulk triage, archive and webhook retry (553704d) | node --check web/js/pages/codex.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Return my keyboard focus to where I opened a modal from | Closing a modal now restores focus to the element that had it before the modal opened (777dca4) | node --check web/js/ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-29 | Consumer | Have modals announced as dialogs with their title and focus moved inside | openModal now renders role=dialog with aria-modal and aria-labelledby, and focuses the modal on open (571c279) | node --check web/js/ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-29 | Head of dev | Clean up server lints without changing behavior | Fixed needless borrows, redundant closure, sort_by_key, identity op and no-op clamp in api.rs, lib.rs and seed.rs (96c91ef) | cargo test -p rubhysant-server (10 passed); cargo clippy -p rubhysant-server leaves only the seed bot too-many-arguments warning |
