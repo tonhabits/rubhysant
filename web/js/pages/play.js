@@ -546,6 +546,8 @@ export async function renderPlay(view, param, query) {
     if (st === 'waiting') {
       if (isHost) roomStatusEl.appendChild(h('button', { class: 'btn btn-sm btn-primary', onClick: startRoom }, h('span', { html: icon('bolt') }), 'Mulai'));
       else roomStatusEl.appendChild(h('button', { class: 'btn btn-sm ' + (me?.ready ? 'btn-soft' : ''), onClick: toggleReady }, me?.ready ? 'Siap ✓' : 'Siap'));
+    } else if (st === 'finished' && isHost) {
+      roomStatusEl.appendChild(h('button', { class: 'btn btn-sm btn-primary', onClick: () => rematch() }, h('span', { html: icon('refresh') }), 'Rematch'));
     }
     const hint = st === 'waiting' ? 'Papan terkunci sampai host memulai balapan.' : st === 'finished' ? 'Balapan selesai — tunggu host memulai rematch.' : 'Timer dimulai pada langkah pertamamu.';
     roomStatusEl.appendChild(h('div', { class: 'small muted', style: { width: '100%' } }, hint));
