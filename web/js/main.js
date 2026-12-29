@@ -372,7 +372,7 @@ function openPalette() {
   items.push({ label: 'Keluar dari akun', sub: 'Aksi', ico: 'logout', run: () => logout() });
 
   const input = h('input', { type: 'text', placeholder: 'Cari halaman, puzzle, atau aksi…', autocomplete: 'off' });
-  const listEl = h('div', { class: 'palette-list' });
+  const listEl = h('div', { class: 'palette-list', role: 'listbox', 'aria-label': 'Hasil perintah' });
   const box = h('div', { class: 'palette-box' }, h('div', { class: 'palette-input' }, h('span', { html: icon('search') }), input), listEl);
   const wrap = h('div', { class: 'palette', onMousedown: (e) => { if (e.target === wrap) close(); } }, box);
   let filtered = items;
@@ -381,7 +381,7 @@ function openPalette() {
   const renderList = () => {
     clear(listEl);
     filtered.slice(0, 40).forEach((it, i) => {
-      const row = h('div', { class: 'palette-item ' + (i === sel ? 'sel' : ''), onClick: () => { close(); it.run(); } },
+      const row = h('div', { class: 'palette-item ' + (i === sel ? 'sel' : ''), role: 'option', 'aria-selected': i === sel ? 'true' : 'false', onClick: () => { close(); it.run(); } },
         h('span', { class: 'pi-ico', html: icon(it.ico) }), h('span', {}, it.label), h('small', {}, it.sub));
       listEl.appendChild(row);
     });
