@@ -11,6 +11,7 @@ use rubhysant_core::{
     basic_moves, catalog, find_puzzle, is_solved, metrics, parse_token, scramble_defs, scramble_tokens, solve_tokens,
     solver_available, state_hash, Puzzle, PuzzleKind,
 };
+use rubhysant_server::manager::{data_home, default_data_dir, installed_versions, read_current, versions_root, write_current};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
@@ -126,40 +127,6 @@ enum ManagerCmd {
     Install { tag: String },
     /// Switch the active version to an installed release
     Use { tag: String },
-}
-
-fn data_home() -> PathBuf {
-    if let Ok(v) = std::env::var("RUBHYSANT_HOME") {
-        if !v.trim().is_empty() {
-            return PathBuf::from(v);
-        }
-    }
-    #[cfg(target_os = "windows")]
-    if let Ok(appdata) = std::env::var("APPDATA") {
-        if !appdata.trim().is_empty() {
-            return PathBuf::from(appdata).join("rubhysant");
-        }
-    }
-    if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
-        if !xdg.trim().is_empty() {
-            return PathBuf::from(xdg).join("rubhysant");
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        if !home.trim().is_empty() {
-            return PathBuf::from(home).join(".local/share/rubhysant");
-        }
-    }
-    PathBuf::from("rubhysant-home")
-}
-
-fn default_data_dir() -> PathBuf {
-    if let Ok(v) = std::env::var("RUBHYSANT_DATA_DIR") {
-        if !v.trim().is_empty() {
-            return PathBuf::from(v);
-        }
-    }
-    data_home().join("data")
 }
 
 fn main() {
@@ -419,34 +386,6 @@ fn cmd_bench(iters: usize) -> i32 {
 
 const RELEASES_MANIFEST: &str = include_str!("../../../web/releases.json");
 
-fn current_file() -> PathBuf {
-    data_home().join("current.json")
-}
-
-fn versions_root() -> PathBuf {
-    data_home().join("versions")
-}
-
-fn read_current() -> Option<(String, PathBuf)> {
-    let raw = fs::read_to_string(current_file()).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
-    let tag = v.get("tag")?.as_str()?.to_string();
-    let dir = v
-        .get("dir")
-        .and_then(|d| d.as_str())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| versions_root().join(&tag));
-    Some((tag, dir))
-}
-
-fn write_current(tag: &str, dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(data_home()).map_err(|e| e.to_string())?;
-    let doc = serde_json::json!({ "tag": tag, "dir": dir.display().to_string(), "updated_at": rubhysant_server::now() });
-    let tmp = current_file().with_extension("json.tmp");
-    fs::write(&tmp, serde_json::to_string_pretty(&doc).unwrap()).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, current_file()).map_err(|e| e.to_string())
-}
-
 fn platform_slug() -> &'static str {
     #[cfg(target_os = "windows")]
     {
@@ -508,20 +447,6 @@ fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn installed_versions() -> Vec<String> {
-    let mut tags: Vec<String> = fs::read_dir(versions_root())
-        .map(|rd| {
-            rd.filter_map(|e| e.ok())
-                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
-                .filter_map(|e| e.file_name().into_string().ok())
-                .filter(|n| !n.starts_with('.'))
-                .collect()
-        })
-        .unwrap_or_default();
-    tags.sort();
-    tags
-}
-
 fn cmd_manager(cmd: ManagerCmd) -> i32 {
     let home = data_home();
     let data = default_data_dir();
@@ -580,8 +505,12 @@ fn cmd_manager(cmd: ManagerCmd) -> i32 {
             }
         },
         ManagerCmd::Use { tag } => {
+            if !rubhysant_server::manager::valid_tag(&tag) {
+                eprintln!("tag rilis tidak valid: {tag}");
+                return 1;
+            }
             let dest = versions_root().join(&tag);
-            if !dest.exists() {
+            if !dest.is_dir() {
                 eprintln!("versi {tag} belum terpasang di {} - jalankan `rubhysant manager install {tag}`", dest.display());
                 return 1;
             }
@@ -601,7 +530,7 @@ fn cmd_manager(cmd: ManagerCmd) -> i32 {
 }
 
 fn manager_install(tag: &str) -> Result<String, String> {
-    if tag.is_empty() || !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_') {
+    if !rubhysant_server::manager::valid_tag(tag) {
         return Err(format!("tag rilis tidak valid: {tag}"));
     }
     let slug = platform_slug();

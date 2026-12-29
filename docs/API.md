@@ -37,6 +37,43 @@ Stable compatibility handshake used by clients and the release manager. Returns:
 `api_version` and `protocol` are bumped only on breaking changes; older
 clients keep connecting while `version` advances.
 
+### `GET /api/manager`
+
+Installed/active release state of the local manager home (public read). Used by
+the Manager page to show which version the launcher will start next:
+
+```json
+{
+  "ok": true,
+  "app_version": "0.3.0",
+  "home": "/home/user/.local/share/rubhysant",
+  "data_dir": "/home/user/.local/share/rubhysant/data",
+  "versions_dir": "/home/user/.local/share/rubhysant/versions",
+  "installed": ["v0.2.1", "v0.3.0"],
+  "active": "v0.3.0",
+  "active_dir": "/home/user/.local/share/rubhysant/versions/v0.3.0",
+  "data_safe": true
+}
+```
+
+### `POST /api/manager/use`
+
+Switch the active version pointer to an already installed release. Requires an
+owner token; other accounts get `403`. The body is `{ "tag": "v0.2.1" }`.
+Invalid tags (blank, `..`, separators) return `400`, a tag that is not
+installed returns `404`. On success `current.json` is rewritten atomically for
+the next launch; the user data directory is never touched.
+
+```json
+{
+  "ok": true,
+  "active": "v0.2.1",
+  "active_dir": "/home/user/.local/share/rubhysant/versions/v0.2.1",
+  "data_dir": "/home/user/.local/share/rubhysant/data",
+  "note": "Versi aktif diganti untuk peluncuran berikutnya; data pengguna tidak disentuh."
+}
+```
+
 ### `GET /api/docs`
 
 Lists the documentation embedded in the server binary: `README.md`,

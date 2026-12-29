@@ -4,7 +4,30 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.3.0] — 2026-12-30
+
+### Added
+
+- **In-app Manager state and version switch**: the server now exposes
+  `GET /api/manager` (app version, manager home, stable data dir, versions dir,
+  installed tags, active tag, `data_safe`) and `POST /api/manager/use`
+  (`{ "tag": "v0.3.0" }`). Switching is owner-only, validates the tag as a safe
+  path component (rejecting `..`, separators and blank names), answers `404`
+  for a tag that is not installed, writes `current.json` atomically and never
+  touches the user data directory. Added
+  `manager_endpoints_report_state_and_guard_switches` covering public status,
+  guest refusal (`403`), traversal tags (`400`), missing tag (`404`) and an
+  owner switch.
+- **Manager page wired to the live state**: `#/manager` loads `/api/manager`,
+  shows the active manager version and installed count, marks each release as
+  berjalan / aktif di manager / terpasang / tersedia, and offers a one-click
+  **Jadikan aktif** button for installed versions that calls
+  `POST /api/manager/use` and refreshes the status chips.
+- Shared `rubhysant_server::manager` module now backs both the CLI
+  (`rubhysant manager status|versions|install|use`) and the HTTP API, so the
+  two cannot drift apart. One `valid_tag` rule is used by the endpoint and by
+  `manager install` / `manager use`, which also now requires the target to be a
+  directory (not any existing path).
 
 ### Fixed
 
@@ -24,9 +47,17 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Verification
 
-- `cargo test -p rubhysant-server` (21 tests), `cargo test -p rubhysant-core`
-  (23 tests), release build, `scripts/smoke-ui.mjs` 11 routes against a server
-  loaded with the live `universe.json`.
+- `cargo test -p rubhysant-server` (23 tests, incl.
+  `manager_endpoints_report_state_and_guard_switches` and
+  `manager::tests::tag_must_be_a_safe_path_component`),
+  `cargo test -p rubhysant-core` (23 tests), release build,
+  `node --check web/js/pages/manager.js`, `scripts/smoke-ui.mjs --routes manager`
+  (Manager route loads `/api/manager` with no page errors) and the 11-route +
+  room-flow smoke.
+- Note: the previous cycle committed this changelog entry (48568cf) before the
+  manager code was committed, and the guards it described (owner `403`, `..`
+  rejected as `400`) were not actually implemented. This cycle implements them
+  and covers them with tests, so the released text now matches the code.
 
 ## [0.2.1] — 2026-12-30
 
@@ -104,6 +135,7 @@ application archives plus the pinned WASM core and web bundle.
 - Release assets: Linux binary, pinned `rubhysant_core.wasm`, web bundle,
   `SHA256SUMS`, plus Linux `.tar.gz` and Windows `.zip` application archives.
 
+[0.3.0]: docs/RELEASE-v0.3.0.md
 [0.2.1]: docs/RELEASE-v0.2.1.md
 [0.2.0]: docs/RELEASE-v0.2.0.md
 [0.1.0]: docs/RELEASE-v0.1.0.md

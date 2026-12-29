@@ -75,6 +75,7 @@ export async function renderManager(view) {
   let previewTimer = null;
   let previewIndex = 0;
   let versionInfo = null;
+  let managerInfo = null;
   let manifest = { versions: [] };
   let remoteReleases = [];
   let docsList = [];
@@ -157,11 +158,32 @@ export async function renderManager(view) {
     box.appendChild(h('span', { class: 'chip' }, 'Skema data v' + (v.schema_version ?? '?')));
     box.appendChild(h('span', { class: 'chip cyan' }, 'Data: ' + (v.data_dir || 'default')));
     if (v.min_client) box.appendChild(h('span', { class: 'chip' }, 'Klien min v' + v.min_client));
+    if (managerInfo) {
+      box.appendChild(h('span', { class: 'chip ' + (managerInfo.active ? 'green' : '') }, managerInfo.active ? 'Manager aktif: ' + managerInfo.active : 'Manager: belum ada versi terpasang'));
+      box.appendChild(h('span', { class: 'chip' }, 'Terpasang: ' + ((managerInfo.installed || []).length || 0)));
+    }
+  };
+
+  const switchVersion = async (tag) => {
+    try {
+      const res = await api.post('/manager/use', { tag });
+      toast('Versi aktif diganti', tag + ' akan dipakai pada peluncuran berikutnya. Data pengguna tidak disentuh.', 'success');
+      sound.click();
+      managerInfo = await api.get('/manager');
+      renderStatus();
+      renderVersions();
+      return res;
+    } catch (e) {
+      toast(t('toast.error'), e?.message || String(e), 'error');
+      return null;
+    }
   };
 
   const renderVersions = () => {
     clear(versionList);
     const currentTag = 'v' + ((versionInfo && versionInfo.version) || '0.0.0');
+    const installed = managerInfo?.installed || [];
+    const activeTag = managerInfo?.active || null;
     const byTag = new Map();
     for (const item of manifest.versions || []) byTag.set(item.tag, { ...item, source: 'manifest' });
     for (const rel of remoteReleases || []) {
@@ -182,17 +204,21 @@ export async function renderManager(view) {
     }
     for (const v of versions) {
       const isCurrent = v.tag === currentTag;
+      const isInstalled = installed.includes(v.tag);
+      const isActive = activeTag === v.tag;
       const lin = v.assets?.['linux-x86_64'];
       const win = v.assets?.['windows-x86_64'];
       const row = h('div', { class: 'card pad mgr-version' + (isCurrent ? ' current' : '') },
         h('div', { class: 'row wrap', style: { justifyContent: 'space-between', gap: '8px' } },
           h('div', { class: 'row wrap', style: { gap: '8px' } },
             h('b', { class: 'mono' }, v.tag),
-            isCurrent ? h('span', { class: 'chip green' }, '● AKTIF') : h('span', { class: 'chip' }, 'tersedia'),
+            isCurrent ? h('span', { class: 'chip green' }, '● BERJALAN') : null,
+            isActive ? h('span', { class: 'chip green' }, '● AKTIF DI MANAGER') : isInstalled ? h('span', { class: 'chip cyan' }, 'terpasang') : h('span', { class: 'chip' }, 'tersedia'),
             v.date ? h('span', { class: 'small muted' }, v.date) : null,
             v.source === 'github' ? h('span', { class: 'chip cyan' }, 'GitHub') : null,
           ),
           h('div', { class: 'row wrap', style: { gap: '6px' } },
+            isInstalled && !isActive ? h('button', { class: 'btn btn-sm btn-primary', onClick: () => switchVersion(v.tag) }, icon('check') + '<span>Jadikan aktif</span>') : null,
             h('button', {
               class: 'btn btn-sm btn-soft',
               onClick: async () => {
@@ -288,13 +314,14 @@ export async function renderManager(view) {
     versionInfo = { version: app.version || '0.2.0' };
   }
   if (!disposed) renderStatus();
+  const loadManager = api.get('/manager').then((res) => { managerInfo = res; }).catch(() => {});
   const loadDocs = api.get('/docs').then((res) => { docsList = res.docs || []; }).catch(() => { docsList = []; });
   const loadManifest = fetch('/releases.json').then((r) => r.ok ? r.json() : null).then((m) => { if (m) manifest = m; }).catch(() => {});
   const loadRemote = fetch('https://api.github.com/repos/tonhabits/rubhysant/releases?per_page=20')
     .then((r) => r.ok ? r.json() : [])
     .then((list) => { if (Array.isArray(list)) remoteReleases = list; })
     .catch(() => {});
-  await Promise.allSettled([loadDocs, loadManifest, loadRemote]);
+  await Promise.allSettled([loadDocs, loadManifest, loadRemote, loadManager]);
   if (disposed) return;
   renderVersions();
   renderDocChips();

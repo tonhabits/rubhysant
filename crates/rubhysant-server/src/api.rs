@@ -32,6 +32,8 @@ pub fn router() -> Router<AppState> {
         .route("/version", get(version_info))
         .route("/docs", get(docs_list))
         .route("/docs/{*name}", get(docs_get))
+        .route("/manager", get(manager_status))
+        .route("/manager/use", post(manager_use))
         .route("/universe", get(universe))
         .route("/catalog", get(catalog_handler))
         .route("/puzzles/{id}", get(puzzle_detail))
@@ -333,6 +335,49 @@ pub async fn version_info(State(state): State<AppState>) -> Json<Value> {
         "features": ["rooms", "feedback", "docs", "manager", "events", "market", "studio"],
         "time": now(),
     }))
+}
+
+/// Installed/active release state of the local manager home.
+pub async fn manager_status() -> Json<Value> {
+    let current = crate::manager::read_current();
+    let installed = crate::manager::installed_versions();
+    let active = current.as_ref().map(|(t, _)| t.clone());
+    Json(json!({
+        "ok": true,
+        "app_version": env!("CARGO_PKG_VERSION"),
+        "home": crate::manager::data_home().display().to_string(),
+        "data_dir": crate::manager::default_data_dir().display().to_string(),
+        "versions_dir": crate::manager::versions_root().display().to_string(),
+        "installed": installed,
+        "active": active,
+        "active_dir": current.as_ref().map(|(_, d)| d.display().to_string()),
+        "data_safe": true,
+    }))
+}
+
+/// Switch the active version pointer to an already installed release. Never
+/// touches the user data directory; the new version is used on the next launch.
+pub async fn manager_use(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    if !u.is_owner {
+        return Err(ApiError::forbidden("Hanya owner mesin ini yang dapat mengganti versi aktif."));
+    }
+    let tag = s_val(&body, "tag").ok_or_else(|| ApiError::bad("Tag versi wajib diisi."))?;
+    if !crate::manager::valid_tag(&tag) {
+        return Err(ApiError::bad("Tag versi tidak valid."));
+    }
+    let dir = crate::manager::versions_root().join(&tag);
+    if !dir.is_dir() {
+        return Err(ApiError::not_found("Versi belum terpasang di mesin ini. Pasang lewat `rubhysant manager install <tag>`."));
+    }
+    crate::manager::write_current(&tag, &dir).map_err(ApiError::bad)?;
+    Ok(Json(json!({
+        "ok": true,
+        "active": tag,
+        "active_dir": dir.display().to_string(),
+        "data_dir": crate::manager::default_data_dir().display().to_string(),
+        "note": "Versi aktif diganti untuk peluncuran berikutnya; data pengguna tidak disentuh.",
+    })))
 }
 
 const README_DOC: &str = include_str!("../../../README.md");

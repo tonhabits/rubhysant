@@ -3,6 +3,7 @@
 //! race rooms. Also serves the embedded web client.
 
 pub mod api;
+pub mod manager;
 pub mod model;
 pub mod seed;
 pub mod ws;
@@ -1231,6 +1232,43 @@ mod tests {
         let t = row["time_ms"].as_u64().unwrap();
         assert!(t >= 9_000, "time_ms {t} was not clamped to server elapsed");
         assert!(t <= 20_000, "time_ms {t} unexpectedly large");
+    }
+
+    #[tokio::test]
+    async fn manager_endpoints_report_state_and_guard_switches() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "GET", "/api/manager", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["ok"], true);
+        assert_eq!(v["data_safe"], true);
+        assert!(v["installed"].is_array());
+        assert!(v["versions_dir"].as_str().unwrap().contains("versions"));
+        assert!(v["data_dir"].as_str().unwrap().contains("data"));
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "mgr_user", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", "/api/manager/use", None, Some(json!({"tag": "v0.1.0"}))).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        let (s, _) = call(&app, "POST", "/api/manager/use", Some(&token), Some(json!({"tag": "../etc"}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        // `.` and `..` pass a plain charset check but resolve to the home or
+        // versions directory, so they must be rejected as bad tags, not 404s.
+        let (s, _) = call(&app, "POST", "/api/manager/use", Some(&token), Some(json!({"tag": ".."}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _) = call(&app, "POST", "/api/manager/use", Some(&token), Some(json!({"tag": "."}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _) = call(&app, "POST", "/api/manager/use", Some(&token), Some(json!({"tag": "v0.0.0-not-installed"}))).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        // A second account is not the machine owner and cannot switch builds.
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "mgr_guest", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let guest = v["token"].as_str().unwrap().to_string();
+        let (s, me) = call(&app, "GET", "/api/me", Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", me);
+        assert_eq!(me["is_owner"], false);
+        let (s, _) = call(&app, "POST", "/api/manager/use", Some(&guest), Some(json!({"tag": "v0.1.0"}))).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
     }
 
     #[tokio::test]

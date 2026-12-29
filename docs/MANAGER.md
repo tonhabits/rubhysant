@@ -38,6 +38,21 @@ and the GitHub releases API (when online), showing each version's Linux
 version (downgrade or upgrade). `rubhysant manager status` prints the active
 version and the data directory.
 
+### Switching from inside the app
+
+The Manager page uses the same state and pointer through the server API:
+
+- `GET /api/manager` reports the app version, manager home, stable data dir,
+  versions dir, installed tags and the active tag (`data_safe: true`).
+- `POST /api/manager/use` with `{ "tag": "v0.2.1" }` is owner-only, rejects
+  unsafe or missing tags (`400`/`404`), rewrites `current.json` atomically and
+  never touches user data.
+
+Each installed release row in `#/manager` shows a **Jadikan aktif** button when
+it is not the active manager version; clicking it calls the endpoint and
+refreshes the status chips. Installation still runs through
+`rubhysant manager install <tag>` (which verifies the archive sha256).
+
 `<home>` defaults to:
 
 - Linux: `$RUBHYSANT_HOME`, else `$XDG_DATA_HOME/rubhysant`, else

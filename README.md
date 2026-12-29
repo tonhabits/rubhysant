@@ -253,15 +253,15 @@ The JS engine and the WASM core must reproduce the exact FNV-1a state hash, cycl
 
 ## Releases
 
-Current release: **v0.2.1** — see [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) (room chat membership and room session time trust fixes) and [docs/RELEASE-v0.2.0.md](docs/RELEASE-v0.2.0.md) for the Manager & launcher release. GitHub Release assets:
+Current release: **v0.3.0** — see [docs/RELEASE-v0.3.0.md](docs/RELEASE-v0.3.0.md) (in-app Manager state/switch API and ghost-room pruning), [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) (room trust fixes) and [docs/RELEASE-v0.2.0.md](docs/RELEASE-v0.2.0.md) (Manager & launcher release). GitHub Release assets:
 
-- `rubhysant-v0.2.1-linux-x86_64.tar.gz` and `rubhysant-v0.2.1-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`.
+- `rubhysant-v0.3.0-linux-x86_64.tar.gz` and `rubhysant-v0.3.0-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`.
 - `rubhysant-linux-x86_64` — release binary with the desktop feature (`serve`, `desktop`, `manager`, `catalog`, `scramble`, `solve`, `bench`, `export-fixtures`).
 - `rubhysant_core.wasm` — pinned WASM engine core.
-- `rubhysant-web-v0.2.0.tar.gz` — complete web client bundle.
+- `rubhysant-web-v0.3.0.tar.gz` — complete web client bundle.
 - `SHA256SUMS` and `SHA256SUMS-packages` — checksums for the binary/WASM/web assets and for the Linux/Windows archives.
 
-Release history: **v0.2.1** (room trust fixes), **v0.2.0** (Manager & launcher), **v0.1.0** (first release).
+Release history: **v0.3.0** (in-app Manager switch & Arena cleanup), **v0.2.1** (room trust fixes), **v0.2.0** (Manager & launcher), **v0.1.0** (first release).
 
 Verify and run:
 
@@ -288,6 +288,7 @@ chmod +x rubhysant-linux-x86_64
 - [docs/RELEASE-v0.1.0.md](docs/RELEASE-v0.1.0.md) — first release notes, assets, checksums and verification.
 - [docs/RELEASE-v0.2.0.md](docs/RELEASE-v0.2.0.md) — Manager & launcher release notes.
 - [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) — room trust fixes release notes.
+- [docs/RELEASE-v0.3.0.md](docs/RELEASE-v0.3.0.md) — in-app Manager switch & Arena cleanup release notes.
 
 ---
 
