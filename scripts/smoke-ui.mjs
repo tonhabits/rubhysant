@@ -25,6 +25,7 @@ function arg(name, fallback = null) {
 }
 
 const baseArg = arg('url');
+const runRoomFlow = process.argv.includes('--room-flow') || !baseArg;
 const routes = (arg('routes', 'observatory,play,ladder,arena,bazaar,commons,studio,codex,profile,feedback')).split(',').map((r) => r.trim()).filter(Boolean);
 const ROUTE_MARKERS = {
   observatory: '.hero', play: 'canvas', ladder: '.ladder-hero', arena: '.tabs', bazaar: '.card',
@@ -231,6 +232,59 @@ async function main() {
     }
     results.push({ route, heading: state?.heading || '', ok: problems.length === 0, problems });
     if (problems.length) failures.push(route + ': ' + problems.join(', '));
+  }
+
+  if (runRoomFlow) {
+    const roomName = 'Smoke Room ' + Date.now().toString(36).slice(-4);
+    loaded = waitLoad();
+    await cdp.send('Page.navigate', { url: base + '/?smoke=room#/arena?tab=rooms' });
+    await loaded;
+    const roomProblems = [];
+    const waitFor = async (expr, timeoutMs = 9000) => {
+      const end = Date.now() + timeoutMs;
+      while (Date.now() < end) {
+        if (await evaluate(cdp, expr)) return true;
+        await sleep(200);
+      }
+      return false;
+    };
+    const ready = await waitFor(`(() => {
+      const inp = [...document.querySelectorAll('#view input')].find((i) => i.placeholder === 'Nama room');
+      return !!inp;
+    })()`);
+    if (!ready) roomProblems.push('room create form not found');
+    else {
+      await evaluate(cdp, `(() => {
+        const inp = [...document.querySelectorAll('#view input')].find((i) => i.placeholder === 'Nama room');
+        inp.value = ${JSON.stringify(roomName)};
+        const btn = [...document.querySelectorAll('#view button')].find((b) => /Buat Room|Create Room/.test(b.textContent));
+        if (btn) btn.click();
+      })()`);
+      const created = await waitFor(`[...document.querySelectorAll('#view .room-card')].some((c) => c.textContent.includes(${JSON.stringify(roomName)}))`);
+      if (!created) roomProblems.push('created room card not shown');
+      else {
+        await evaluate(cdp, `(() => {
+          const card = [...document.querySelectorAll('#view .room-card')].find((c) => c.textContent.includes(${JSON.stringify(roomName)}));
+          const btn = [...card.querySelectorAll('button')].find((b) => /Mulai Balapan|Start Race/.test(b.textContent));
+          if (btn) btn.click();
+        })()`);
+        const racing = await waitFor(`(() => {
+          const view = document.getElementById('view');
+          return location.hash.startsWith('#/play/') && !!view && view.innerText.includes(${JSON.stringify(roomName)}) && /Balapan berlangsung|Race in progress/.test(view.innerText);
+        })()`);
+        if (!racing) {
+          const diag = await evaluate(cdp, `location.hash + ' | ' + (document.getElementById('view')?.innerText || '').slice(0, 200)`);
+          roomProblems.push('room did not enter racing state in UI: ' + JSON.stringify(diag));
+        }
+        const roomsRes = await fetch(base + '/api/rooms', { headers: { Authorization: 'Bearer ' + token } });
+        const rooms = (await roomsRes.json()).rooms || [];
+        const room = rooms.find((r) => r.name === roomName);
+        if (!room) roomProblems.push('room missing from /api/rooms');
+        else if (room.status !== 'racing') roomProblems.push('server room status is ' + room.status);
+      }
+    }
+    results.push({ route: 'room-flow', heading: roomName, ok: roomProblems.length === 0, problems: roomProblems });
+    if (roomProblems.length) failures.push('room-flow: ' + roomProblems.join(', '));
   }
 
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
