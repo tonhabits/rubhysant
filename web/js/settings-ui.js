@@ -1,6 +1,6 @@
 // Settings and keyboard-shortcut modals shared by the whole app.
 
-import { h, icon, openModal, toast } from './ui.js';
+import { h, icon, openModal, toast, confirmDialog } from './ui.js';
 import { settings, updateSetting, resetSettings, onSettings } from './settings.js';
 import { sound } from './audio.js';
 
@@ -111,7 +111,7 @@ export function openSettingsModal(initialTab = 'physics') {
   }
   const wrap = h('div', { class: 'settings-modal' }, tabsEl, bodyEl,
     h('div', { class: 'row', style: { justifyContent: 'space-between', marginTop: '14px', flexWrap: 'wrap', gap: '8px' } },
-      h('button', { class: 'btn btn-sm btn-ghost', onClick: () => { resetSettings(); toast('Pengaturan', 'Dikembalikan ke bawaan.', 'info'); render(); } }, 'Reset ke Bawaan'),
+      h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await confirmDialog('Reset pengaturan?', 'Semua pengaturan pengalaman akan dikembalikan ke bawaan.', 'Reset', true); if (!ok) return; resetSettings(); toast('Pengaturan', 'Dikembalikan ke bawaan.', 'info'); render(); } }, 'Reset ke Bawaan'),
       h('span', { class: 'small muted' }, 'Perubahan langsung diterapkan & tersimpan.'),
     ),
   );
