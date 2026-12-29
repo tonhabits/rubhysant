@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Head of dev | Clean up engine lints without changing behavior | Fixed clippy's manual is_multiple_of / div_ceil and nested format! in rubhysant-core (group.rs, notation.rs) (354dd59) | cargo test -p rubhysant-core (23 passed); cargo clippy -p rubhysant-core warnings reduced |
 | 2026-12-29 | Consumer | Have the command palette results announced as options | The palette result list is a role=listbox with role=option and aria-selected on the highlighted row (b164257) | node --check web/js/main.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | See the Codex side nav links look like proper buttons with hover | The codex-nav CSS selectors now also match its .btn elements, so the intended spacing, color and hover apply (5d32db3) | git diff --check; cargo build --release -p rubhysant-cli; server restarted with the updated CSS |
 | 2026-12-29 | Head of dev | Keep the README highlights in step with the shipped loop work | README feedback and multiplayer bullets now mention delivery log/retry/history, bulk owner note, archive, room code copy and ready checkmarks (02d0a1a) | git diff --check; README reviewed against FEEDBACK.md and the latest commits |
