@@ -933,12 +933,12 @@ export async function renderPlay(view, param, query) {
   let solverBtn;
   if (mode === 'replay') {
     clear(hudBottom);
-    progressEl = h('input', { type: 'range', min: '0', max: String(solution.length), step: '1', value: '0', onInput: () => { stopReplay(); setReplayIndex(parseInt(progressEl.value, 10) || 0); } });
+    progressEl = h('input', { type: 'range', min: '0', max: String(solution.length), step: '1', value: '0', 'aria-label': 'Posisi langkah replay', onInput: () => { stopReplay(); setReplayIndex(parseInt(progressEl.value, 10) || 0); } });
     stepLabel = h('span', { class: 'mono small muted' }, '0/' + solution.length);
     playBtn = h('button', { class: 'btn btn-primary btn-sm', onClick: toggleReplay, html: icon('play') + '<span>Play</span>' });
-    const backBtn = h('button', { class: 'btn btn-sm', onClick: () => { stopReplay(); setReplayIndex(replayIdx - 1); } }, '◀');
-    const fwdBtn = h('button', { class: 'btn btn-sm', onClick: () => { stopReplay(); stepReplay(); } }, '▶');
-    const speedSel = h('select', { style: { width: '84px' }, onChange: () => { replaySpeed = parseInt(speedSel.value, 10); if (replayPlaying) { stopReplay(); toggleReplay(); } } },
+    const backBtn = h('button', { class: 'btn btn-sm', 'aria-label': 'Langkah sebelumnya', onClick: () => { stopReplay(); setReplayIndex(replayIdx - 1); } }, '◀');
+    const fwdBtn = h('button', { class: 'btn btn-sm', 'aria-label': 'Langkah berikutnya', onClick: () => { stopReplay(); stepReplay(); } }, '▶');
+    const speedSel = h('select', { style: { width: '84px' }, 'aria-label': 'Kecepatan replay', onChange: () => { replaySpeed = parseInt(speedSel.value, 10); if (replayPlaying) { stopReplay(); toggleReplay(); } } },
       h('option', { value: '900' }, '0.5×'), h('option', { value: '520', selected: true }, '1×'), h('option', { value: '220' }, '2×'));
     hudBottom.appendChild(h('div', { class: 'move-console', style: { gap: '10px' } }, playBtn, backBtn, fwdBtn, progressEl, stepLabel, speedSel));
     setReplayIndex(0);
@@ -948,8 +948,8 @@ export async function renderPlay(view, param, query) {
     const resetBtn = h('button', { class: 'btn btn-sm', onClick: reset }, icon('reset') + '<span>' + t('play.reset') + '</span>');
     solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, icon('solve') + '<span>' + t('play.solve') + '</span>');
     const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, icon('share') + '<span>' + t('play.share') + '</span>');
-    const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pengaturan', onClick: () => openSettingsModal('physics') }, icon('settings'));
-    const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pintasan keyboard (?)', onClick: () => openShortcutsModal() }, icon('keyboard'));
+    const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pengaturan', 'aria-label': 'Pengaturan', onClick: () => openSettingsModal('physics') }, icon('settings'));
+    const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pintasan keyboard (?)', 'aria-label': 'Pintasan keyboard', onClick: () => openShortcutsModal() }, icon('keyboard'));
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);
