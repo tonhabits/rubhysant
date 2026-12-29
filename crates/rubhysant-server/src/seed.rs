@@ -44,6 +44,7 @@ fn bot(
         event_progress: HashMap::new(),
         expeditions_cleared: Vec::new(),
         daily: HashMap::new(),
+        free_prize_day: HashMap::new(),
         notifications: Vec::new(),
     }
 }

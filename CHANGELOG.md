@@ -8,6 +8,29 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A free board pays its prize once per puzzle per day**: a free session is
+  drawn server-side, so it could record a personal best, but its reward had no
+  cap at all - `10 + 5·difficulty` XP and `5 + 2·difficulty` credits on *every*
+  completion. Since the moves only arrive with the finish, a script could create
+  a free session, solve the drawn board with the bundled solver in a loop and
+  collect **25 XP and 11 credits per pass on a 3×3 forever** (a level every few
+  loops, and levels pay credits). The prize is now one clean, paced clear of a
+  puzzle per UTC day: the first pays in full and is stamped on the new
+  `user.free_prize_day`, a same-day repeat pays a tenth of the XP and no
+  credits (it may still improve `stats.best` and still records), and an assisted
+  or unpaced clear pays the same consolation. A free run always pays at least
+  1 XP so a fair practice lap never reads `+0 XP`. The completion response
+  reports `free_progress: {puzzle_id, date, counted, first_clear, prize_paid,
+  assisted, paced}` and the result card shows `Hadiah puzzle ini sudah diklaim
+  hari ini`. Verification: new server test
+  `a_free_board_pays_its_prize_once_per_puzzle_per_day` (25 XP + 11 credits then
+  2 XP + 0 credits on the same puzzle; a different puzzle the same day still
+  pays 25 + 11; a stored earlier day pays again), 44 server + 23 core tests,
+  `cargo build --release -p rubhysant-cli`, `node --input-type=module --check`
+  on play.js and i18n.js, `scripts/smoke-ui.mjs` (11 routes + room-flow +
+  room-duo ok), and a live probe on the release binary: three clean, paced
+  cube-3 free clears paid 25 XP + 11 credits, 2 XP + 0, 2 XP + 0.
+
 - **The daily challenge pays its prize once per day**: the daily board is one
   fixed scramble for everyone all UTC day, and the daily branch of
   `POST /api/sessions/{id}/complete` paid its full `25 + 4·difficulty` XP and

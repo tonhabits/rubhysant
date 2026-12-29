@@ -1086,6 +1086,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         let mut daily_progress_out: Option<Value> = None;
         let mut event_progress_out: Option<Value> = None;
         let mut expedition_progress_out: Option<Value> = None;
+        let mut free_progress_out: Option<Value> = None;
         match sess.mode.as_str() {
             "trial" => {
                 let tid = sess.trial_id.clone().or_else(|| sess.ref_id.clone()).unwrap_or_default();
@@ -1328,13 +1329,45 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // A board you drew is a practice lap: a tenth of the XP, no credits,
                 // the same rule your own expedition and your own event follow.
                 let full_xp = 10 + diff * 5;
+                let full_credits = 5 + diff * 2;
+                let date = today_utc(at);
+                // A free board is drawn server-side, but the moves only arrive with
+                // the finish, so the server never watches them land. That let a
+                // script create a free session, solve the (random) drawn board with
+                // the bundled solver and complete it again and again - 20 XP and 9
+                // credits per loop on a cube, forever. The prize is now one clean,
+                // paced clear of a puzzle per UTC day; a replay the same day is a
+                // practice lap that pays a tenth of the XP and no credits (it may
+                // still improve `stats.best`).
+                let counted = !assisted && paced && !sess.custom_board;
+                let first_today = counted && user.free_prize_day.get(&sess.puzzle_id).map(|d| d.as_str() != date.as_str()).unwrap_or(true);
                 if sess.custom_board {
                     xp = full_xp / 10;
                     notes.push(("practice".into(), "Papan latihan sendiri".into(), "Papan ini kamu susun sendiri. Hadiah penuh hanya untuk papan yang diacak server.".into()));
-                } else {
+                } else if first_today {
                     xp = full_xp;
-                    credits = 5 + diff * 2;
+                    credits = full_credits;
+                    user.free_prize_day.insert(sess.puzzle_id.clone(), date.clone());
+                } else {
+                    xp = full_xp / 10;
+                    let why = if assisted {
+                        "dibantu solver"
+                    } else if !paced {
+                        "waktu tidak wajar"
+                    } else {
+                        "hadiah hari ini sudah diklaim"
+                    };
+                    notes.push(("practice".into(), format!("Putaran latihan ({})", why), "Hadiah penuh satu kali sehari untuk tiap puzzle yang diacak server.".into()));
                 }
+                free_progress_out = Some(json!({
+                    "puzzle_id": sess.puzzle_id.clone(),
+                    "date": date.clone(),
+                    "counted": counted,
+                    "first_clear": first_today,
+                    "prize_paid": first_today,
+                    "assisted": assisted,
+                    "paced": paced,
+                }));
             }
         }
         // The only finish that may write a personal record: clean, on a server-drawn
@@ -1343,6 +1376,12 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         if assisted {
             xp /= 4;
             credits /= 4;
+        }
+        // A free practice lap pays a tenth of the prize and no credits, which for a
+        // 3x3 leaves a quarter of 2 XP after the solver cut: a token 1 XP keeps the
+        // result card from reading "+0 XP" for a run that was finished fairly.
+        if xp == 0 && sess.mode == "free" {
+            xp = 1;
         }
         user.xp += xp;
         user.season_xp += xp;
@@ -1412,6 +1451,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "daily_progress": daily_progress_out,
             "event_progress": event_progress_out,
             "expedition_progress": expedition_progress_out,
+            "free_progress": free_progress_out,
             "user": public_user(&user),
             "season": season_view(st, Some(&user)),
         }))

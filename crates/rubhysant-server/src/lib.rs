@@ -2056,6 +2056,78 @@ mod tests {
         assert_eq!(v["rewards"]["credits"], json!(9), "a server-drawn free run still pays 5 + 2*2: {:?}", v["rewards"]);
     }
 
+    /// The free board is drawn server-side, but the moves only arrive with the
+    /// finish: a script could create a free session, solve the drawn board with the
+    /// bundled solver and complete it in a loop for 20 XP and 9 credits each time.
+    /// The prize is now one clean, paced clear of a puzzle per UTC day.
+    #[tokio::test]
+    async fn a_free_board_pays_its_prize_once_per_puzzle_per_day() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "free_farmer", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // 1. First clean, paced clear of a server-drawn cube-2 (difficulty 2) pays
+        // 10 + 5*2 XP and 5 + 2*2 credits.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(20), "the first free clear of the day pays the prize: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(9), "{:?}", v["rewards"]);
+        assert_eq!(v["free_progress"]["first_clear"], json!(true), "{:?}", v["free_progress"]);
+        assert_eq!(v["free_progress"]["prize_paid"], json!(true), "{:?}", v["free_progress"]);
+        assert_eq!(v["free_progress"]["counted"], json!(true), "{:?}", v["free_progress"]);
+
+        // 2. A second clean, paced clear of the same puzzle on the same day is a
+        // practice lap: a tenth of the XP, no credits, but it still records a best.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid2 = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid2);
+        backdate_session(&state, &sid2, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 20_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(2), "a same-day free repeat pays a tenth: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "a same-day free repeat pays no credits: {:?}", v["rewards"]);
+        assert_eq!(v["free_progress"]["first_clear"], json!(false), "{:?}", v["free_progress"]);
+        assert_eq!(v["free_progress"]["prize_paid"], json!(false), "{:?}", v["free_progress"]);
+        assert_eq!(v["recorded"], json!(true), "a paced repeat is still a clean record: {:?}", v);
+
+        // 3. A different puzzle on the same day still pays its own full prize.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-3", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid3 = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid3);
+        backdate_session(&state, &sid3, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid3), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 40_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(25), "a different puzzle pays 10 + 5*3: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(11), "a different puzzle pays 5 + 2*3: {:?}", v["rewards"]);
+        assert_eq!(v["free_progress"]["prize_paid"], json!(true), "{:?}", v["free_progress"]);
+
+        // 4. Yesterday's prize does not block today's: a stored earlier day pays again.
+        state.write(|st| {
+            if let Some(u) = st.users.values_mut().find(|u| u.username == "free_farmer") {
+                u.free_prize_day.insert("cube-2".into(), "2001-01-01".into());
+            }
+        });
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid4 = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid4);
+        backdate_session(&state, &sid4, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid4), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 25_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(20), "a new UTC day pays the prize again: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(9), "{:?}", v["rewards"]);
+        assert_eq!(v["free_progress"]["prize_paid"], json!(true), "{:?}", v["free_progress"]);
+    }
+
     #[tokio::test]
     async fn impossible_pace_cannot_write_a_personal_record() {
         let state = AppState::new(None, true);

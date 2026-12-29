@@ -231,6 +231,8 @@ An expedition is a community board: its author picked the seed and the scramble 
 
 The daily board is one fixed scramble all UTC day. Only the first clean, paced clear of the day pays the daily prize and writes the day's record; replaying it cleanly improves `best_time_ms`/`best_moves` but pays a tenth of the XP and no credits, and an assisted or unpaced clear pays the same consolation without touching the day's record. `daily_progress` reports `{"date", "counted", "first_clear", "prize_paid", "assisted", "paced", "best_time_ms", "best_moves"}`.
 
+A free board is drawn server-side, so it can become a personal record, but the prize is still one clean, paced clear per puzzle per UTC day: a same-day repeat on the same puzzle pays a tenth of the XP and no credits (it may still improve `stats.best`), and an assisted or unpaced clear pays the same consolation. A free run always pays at least 1 XP. `free_progress` reports `{"puzzle_id", "date", "counted", "first_clear", "prize_paid", "assisted", "paced"}` and is `null` for every other mode.
+
 The moves only arrive with the finish, so the server never watches them land; the one pacing fact it can check is whether the reported span could have been played on the board. `paced` is `elapsed_ms >= moves * 80 ms` (12.5 moves per second, well past a human on the click/tap board and far slower than a script that solves the scramble offline). A room finish is re-checked against the time actually stored, which is clamped to the race clock. An unpaced run is treated exactly like an assisted one for personal records: no `stats.best`, no daily best, no trial stars and no leaderboard place (`trial_progress` reports `paced: false` and `counted: false`), while the XP and credits still land.
 
 The server replays `scramble + moves` on the Rust engine. If not solved → `422 { "error": "Puzzle belum terpecahkan.", "solved": false, "in_place": 51, "stickers": 54 }`.
@@ -251,6 +253,7 @@ Response:
   "daily_progress": { "date", "counted": true, "first_clear": true, "prize_paid": true, "assisted": false, "paced": true, "best_time_ms", "best_moves" },
   "event_progress": { "event_id", "completed": [...], "total_time_ms", "bonus_claimed", "counted" },
   "expedition_progress": { "expedition_id", "counted", "own_board", "first_clear", "completions" },
+  "free_progress": { "puzzle_id", "date", "counted": true, "first_clear": true, "prize_paid": true, "assisted": false, "paced": true },
   "user": User,
   "season": SeasonView
 }

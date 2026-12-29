@@ -850,6 +850,7 @@ export async function renderPlay(view, param, query) {
     const ep = res.event_progress;
     const xp2 = res.expedition_progress;
     const dp = res.daily_progress;
+    const fp = res.free_progress;
     const parts = [];
     parts.push('<div class="row wrap" style="gap:8px;margin-bottom:12px">' +
       '<span class="chip cyan">' + fmtTime(timeMs) + '</span>' +
@@ -862,6 +863,7 @@ export async function renderPlay(view, param, query) {
       (dp && dp.prize_paid === false ? '<span class="chip">' + t(dp.counted ? 'play.dailyRepeat' : 'play.notRecorded') + '</span>' : '') +
       (ep && ep.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (xp2 && xp2.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
+      (fp && fp.prize_paid === false ? '<span class="chip">' + t(fp.counted ? 'play.freeRepeat' : 'play.notRecorded') + '</span>' : '') +
       '</div>');
     parts.push('<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">' +
       '<div class="stat-card"><b>+' + (rw.xp || 0) + '</b><small>XP</small></div>' +

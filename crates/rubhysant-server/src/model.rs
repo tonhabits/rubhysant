@@ -112,6 +112,12 @@ pub struct User {
     pub expeditions_cleared: Vec<String>,
     #[serde(default)]
     pub daily: HashMap<String, DailyAttempt>,
+    /// The UTC day on which a free-mode prize was last paid for a puzzle.
+    /// A free board is drawn server-side, but the server never sees the moves
+    /// land, so the same puzzle could be solved again and again for the full
+    /// prize; one prize per puzzle per UTC day makes a replay a practice lap.
+    #[serde(default)]
+    pub free_prize_day: HashMap<String, String>,
     #[serde(default)]
     pub notifications: Vec<Notification>,
 }
