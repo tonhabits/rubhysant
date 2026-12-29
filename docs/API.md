@@ -253,7 +253,7 @@ Response:
 }
 ```
 
-Rewards: free `10 + 5·difficulty` XP / `5 + 2·difficulty` credits; trial first clear `reward_xp` / `reward_credits` (10% XP on repeats); daily `25 + 4·difficulty` / `15 + 3·difficulty`; event challenge rewards + full-event bonus; expedition `15 + 3·difficulty` / `8 + 2·difficulty` on the first clear of another explorer's board (10% XP and no credits on a repeat or on your own board); room `20 + 4·difficulty` / `10 + 3·difficulty`. Assisted runs earn ¼. Level-ups grant `25 × level` bonus credits.
+Rewards: free `10 + 5·difficulty` XP / `5 + 2·difficulty` credits; trial first clear `reward_xp` / `reward_credits` (10% XP on repeats); daily `25 + 4·difficulty` / `15 + 3·difficulty`; event challenge rewards + full-event bonus on an event published by someone else (10% XP and no credits on a challenge of your own event, which also pays no bonus and records nothing); expedition `15 + 3·difficulty` / `8 + 2·difficulty` on the first clear of another explorer's board (10% XP and no credits on a repeat or on your own board); room `20 + 4·difficulty` / `10 + 3·difficulty`. Assisted runs earn ¼. Level-ups grant `25 × level` bonus credits.
 
 ### `GET /api/leaderboards`
 

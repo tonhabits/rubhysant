@@ -830,6 +830,10 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 scramble_len = d.scramble_len as usize;
                 ref_id = Some(ev.id.clone());
                 challenge_id = Some(ch.id.clone());
+                // The account that published the event drew its challenge, so playing
+                // your own event is playing a board you drew: no personal record and no
+                // place on your own event board (same rule as your own expedition).
+                custom_board = ev.created_by.as_deref() == Some(u.id.as_str());
                 event_obj = Some(ev);
             }
             "expedition" => {
@@ -1165,7 +1169,14 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // every other record: a solver-assisted or impossibly paced clear pays a
                 // small consolation, but it must not complete the challenge, add to the
                 // event clock (which the event board ranks on) or unlock the bonus.
-                if !assisted && paced {
+                //
+                // An event is also a community board: anyone may publish one, so the
+                // account that published it must not be the one paid for clearing it.
+                // Without this a fresh account published an event, played its own
+                // challenge once and collected the challenge prize *and* the event
+                // bonus (216 XP, 148 credits on a cube-2), then published another.
+                let own_event = ev.created_by.as_deref() == Some(user.id.as_str());
+                if !assisted && paced && !own_event {
                     let first = !ep.completed.contains(&ch.id);
                     if first {
                         ep.completed.push(ch.id.clone());
@@ -1183,11 +1194,27 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         notes.push(("event".into(), format!("Event tuntas: {}", ev.title), format!("Bonus {} XP dan {} Kredit Prisma telah ditambahkan.", ev.reward_xp, ev.reward_credits)));
                     }
                 } else {
-                    let why = if assisted { "dibantu solver" } else { "waktu tidak wajar" };
+                    let why = if own_event {
+                        "event buatanmu sendiri"
+                    } else if assisted {
+                        "dibantu solver"
+                    } else {
+                        "waktu tidak wajar"
+                    };
                     xp = ch.reward_xp / 10;
+                    if own_event {
+                        credits = 0;
+                    }
                     notes.push(("event".into(), format!("Tantangan event tidak dicatat: {} ({})", ch.title, why), format!("{} langkah dalam {} — tantangan tetap terbuka.", move_count, fmt_time(elapsed_ms))));
                 }
-                event_progress_out = Some(json!({"event_id": ev.id, "completed": ep.completed, "total_time_ms": ep.total_time_ms, "bonus_claimed": ep.bonus_claimed, "counted": !assisted && paced}));
+                event_progress_out = Some(json!({
+                    "event_id": ev.id,
+                    "completed": ep.completed,
+                    "total_time_ms": ep.total_time_ms,
+                    "bonus_claimed": ep.bonus_claimed,
+                    "own_event": own_event,
+                    "counted": !assisted && paced && !own_event,
+                }));
             }
             "expedition" => {
                 let xid = sess.ref_id.clone().unwrap_or_default();

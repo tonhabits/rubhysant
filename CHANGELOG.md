@@ -4,6 +4,24 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **An event author cannot farm their own event**: anyone may publish a community
+  event, and the account that published it was paid the full challenge prize,
+  the event bonus and a place on its own event board (216 XP and 148 credits on
+  a cube-2, repeatable by publishing another event). Playing your own event is
+  now playing a board you drew: `custom_board: true` so it cannot write a
+  personal record, and the event branch pays only a tenth of the XP, no credits,
+  no completion, no event clock and no bonus (`event_progress.own_event: true`,
+  `counted: false`). A visitor clearing the same challenge still earns the full
+  prize and bonus. Verification: new server test
+  `event_author_cannot_claim_their_own_event_reward` (author's own clean paced
+  clear pays a consolation with `own_event: true`, `completed` empty,
+  `bonus_claimed: false`, 0 credits; a visitor gets 76 + 140 XP and 52 + 96
+  credits; the event board holds only the visitor), 41 server + 23 core tests.
+
 ## [0.4.0] — 2026-12-30
 
 ### Added

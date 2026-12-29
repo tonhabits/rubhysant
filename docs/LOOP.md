@@ -612,3 +612,22 @@ web/js/pages/manager.js`, smoke-ui 11 routes + room-flow + room-duo, and a live
 release probe where `POST /api/manager/install {"tag":"v0.3.0"}` downloaded the
 published archive, verified its sha256, extracted it and switched `current.json`
 while every user in the separate data directory stayed intact.
+Shipped as 864ffe9 (v0.4.0) + manifest 8a20cc4.
+
+### v0.4.0+1 cycle note (2026-12-30)
+
+The previous cycle made an expedition author unable to farm their own board, but
+the same self-dealing was open one board over: anyone may publish a community
+event, and the author's clean paced clear of their own challenge collected the
+full challenge prize *and* the event bonus (216 XP, 148 credits on a cube-2)
+while also writing a personal record and taking rank #1 on the event board. An
+own-event session is now `custom_board: true`, and the event branch pays only a
+tenth of the XP, no credits, no completion, no event clock and no bonus, with
+`event_progress.own_event: true` and `counted: false`; a visitor clearing the
+same challenge still earns the full prize and bonus. Verification: 41 server
+tests (new `event_author_cannot_claim_their_own_event_reward`), 23 core tests,
+docs/API.md and docs/PLAYING.md updated.
+
+Next: the uncapped consolation XP on repeated event/expedition/trial attempts,
+then per-move submission as the real answer to client-side solving, then a
+result-card review of an assisted finish.

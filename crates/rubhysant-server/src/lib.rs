@@ -2083,13 +2083,18 @@ mod tests {
     async fn impossible_pace_cannot_claim_an_event_challenge() {
         let state = AppState::new(None, true);
         let app = build_router(state.clone());
+        // The event is published by someone else, so the pace is the only thing this
+        // test is measuring (an own-event clear is refused for a different reason).
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "event_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let host = v["token"].as_str().unwrap().to_string();
         let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "event_pacer", "password": "rahasia123"}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let token = v["token"].as_str().unwrap().to_string();
         let uid = v["user"]["id"].as_str().unwrap().to_string();
 
         // A one-challenge event: completing the challenge also claims its bonus.
-        let (s, v) = call(&app, "POST", "/api/events", Some(&token), Some(json!({"title": "Pacu Cepat", "puzzle_id": "cube-2", "duration_hours": 4}))).await;
+        let (s, v) = call(&app, "POST", "/api/events", Some(&host), Some(json!({"title": "Pacu Cepat", "puzzle_id": "cube-2", "duration_hours": 4}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let eid = v["event"]["id"].as_str().unwrap().to_string();
         let cid = v["event"]["challenges"][0]["id"].as_str().unwrap().to_string();
@@ -2137,6 +2142,71 @@ mod tests {
         let row = row.unwrap_or_else(|| panic!("a plausible pace reaches the event board: {:?}", ev["leaderboard"]));
         assert_eq!(row["rank"], json!(1), "{:?}", row);
         assert_eq!(row["total_time_ms"], json!(30_000), "{:?}", row);
+    }
+
+    /// Play an event challenge to a clean, plausibly paced finish and return the
+    /// completion response.
+    async fn play_event_challenge(app: &Router, state: &AppState, token: &str, eid: &str, cid: &str) -> serde_json::Value {
+        let (s, v) = call(app, "POST", "/api/sessions", Some(token), Some(json!({"mode": "event", "event_id": eid, "challenge_id": cid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(state, &sid);
+        backdate_session(state, &sid, 600_000);
+        let (s, v) = call(app, "POST", &format!("/api/sessions/{}/complete", sid), Some(token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        v
+    }
+
+    /// An event is a community board like an expedition: the account that published
+    /// it must not be able to author the event and then farm its own reward, challenge
+    /// prize and event bonus included, for as many events as it cares to publish.
+    #[tokio::test]
+    async fn event_author_cannot_claim_their_own_event_reward() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "evt_author", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let author = v["token"].as_str().unwrap().to_string();
+        let author_id = v["user"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "evt_visitor", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let visitor = v["token"].as_str().unwrap().to_string();
+
+        // The author publishes a community event: cube-2 (difficulty 2) pays a 76 XP
+        // and 52 credit challenge prize plus a 140 XP and 96 credit event bonus.
+        let (s, v) = call(&app, "POST", "/api/events", Some(&author), Some(json!({"title": "Pesta Pacu", "puzzle_id": "cube-2", "duration_hours": 4}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let eid = v["event"]["id"].as_str().unwrap().to_string();
+        let cid = v["event"]["challenges"][0]["id"].as_str().unwrap().to_string();
+
+        // 1. The author plays their own challenge cleanly and at a plausible pace.
+        // It is a board they published themselves, so it pays a consolation, does not
+        // complete the challenge, adds nothing to the event clock and claims no bonus.
+        let v = play_event_challenge(&app, &state, &author, &eid, &cid).await;
+        assert_eq!(v["event_progress"]["own_event"], json!(true), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["counted"], json!(false), "{:?}", v["event_progress"]);
+        assert!(v["event_progress"]["completed"].as_array().unwrap().is_empty(), "an author must not complete their own challenge: {:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["bonus_claimed"], json!(false), "an author must not claim the bonus: {:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["total_time_ms"], json!(0), "an author must not write the event clock: {:?}", v["event_progress"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "an author must not be paid credits for their own event: {:?}", v["rewards"]);
+        assert!(v["rewards"]["xp"].as_u64().unwrap() <= 76 / 4, "an author gets a consolation, not the prize: {:?}", v["rewards"]);
+
+        // 2. A visitor clearing the same challenge is paid in full, bonus included,
+        // so the rule blocks only the self-dealing, not the event.
+        let v = play_event_challenge(&app, &state, &visitor, &eid, &cid).await;
+        assert_eq!(v["event_progress"]["own_event"], json!(false), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["counted"], json!(true), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["completed"], json!([cid]), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["bonus_claimed"], json!(true), "{:?}", v["event_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!(76 + 140), "a visitor earns the prize and the bonus: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(52 + 96), "{:?}", v["rewards"]);
+
+        // 3. The author's event board place is untouched by the self-dealing check:
+        // only the visitor's clean paced clear is on it.
+        let (s, evs) = call(&app, "GET", "/api/events", Some(&author), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let ev = evs["events"].as_array().unwrap().iter().find(|e| e["id"] == json!(eid)).cloned().expect("event listed");
+        assert!(ev["leaderboard"].as_array().unwrap().iter().all(|r| r["user_id"] != json!(author_id)), "the author's own clear must not reach the event board: {:?}", ev["leaderboard"]);
     }
 
     /// Play one session of an expedition to the finish with a real proof and a
