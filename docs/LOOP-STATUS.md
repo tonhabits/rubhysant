@@ -54,13 +54,23 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
   serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.3.0 build.
 
 ## Next
-- Cover two-user room ready/join/leave and chat in smoke.
-- Keep assisted runs out of personal records (`stats.best`, trial stars, daily
-  best) so a solver solve cannot unlock a speed achievement.
-- Add a server-side session-start nonce (millisecond `started_at_ms` clamp is
-  now shipped).
+- Add a server-side session-start signal/nonce for solo runs (a pre-solved
+  scramble can still claim a tiny time; the millisecond `started_at_ms` clamp is
+  shipped).
 - More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
+
+## Room race proof (unreleased, after v0.3.0)
+- `POST /api/rooms/{id}/finish` requires a proof: `tokens` replays against the
+  room scramble and an empty/wrong list is refused with `422`.
+- The solver mark lives on the round (`Room.round_solver`), `solver_used` per
+  member is derived from it, and leave + rejoin or a lobby pre-solve cannot
+  clear it; only a rematch does.
+- Server tests: 33 passed (incl. `room_finish_requires_a_proven_solve`,
+  `solver_mark_survives_leaving_and_rejoining_the_room`,
+  `lobby_solver_use_taints_the_round_after_the_start`); core 23 passed; release
+  build; smoke-ui 11 routes + room flow + new two-user `room-duo` step; live
+  release run confirmed the `422` refusals and the surviving mark.
 
 ## Room fairness (unreleased, after v0.3.0)
 - `RoomMember.assisted` + `RoomView.ranking`: a solver-assisted room finish is

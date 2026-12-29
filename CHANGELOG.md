@@ -8,6 +8,22 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A room race finish now has to prove the solve**: `POST /api/rooms/{id}/finish`
+  accepted `{ "moves": 1, "time_ms": 1 }` and marked the member finished, so
+  any racer could take rank #1 a couple of hundred milliseconds after the race
+  started without touching the puzzle: the recorded time is capped at the race
+  clock, and that clock is exactly what a fabricated finish claims. The endpoint
+  now replays `tokens` against the room's scramble exactly like a session
+  completion, refuses an empty or wrong move list with `422` without marking the
+  member finished, and records the move count from the proof.
+- **The solver mark belongs to the round, not to a membership row**: a racer who
+  asked the server solver, left the room and joined again mid-race got a fresh
+  member record with `solver_used: false` and could then finish as a clean run.
+  The mark now lives on the room (`Room.round_solver`) and the per-member
+  `solver_used` flag is derived from it, so leave + rejoin keeps it; a lobby
+  session solved before the start still taints that round (same scramble), and
+  only a rematch — a new scramble — clears it. `POST /api/rooms/{id}/finish` also
+  stops overwriting the mark with the client's `assisted` flag.
 - **A solver-assisted run no longer writes a personal record**: the fairness
   rule kept assisted runs off the leaderboards, but they still wrote
   `stats.best`, upgraded the trial record (stars, best time, best moves) and

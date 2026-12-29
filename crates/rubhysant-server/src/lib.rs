@@ -854,11 +854,31 @@ mod tests {
         (status, val)
     }
 
+    /// The moves that solve the room's current scramble, computed locally from the
+    /// core crate so a test can prove a finish without asking the API solver (which
+    /// would mark the runner assisted).
+    fn room_proof(state: &AppState, rid: &str) -> Vec<Value> {
+        use rubhysant_core::{find_puzzle, parse_token, solve_tokens, Puzzle};
+        let (puzzle_id, scramble) = state.read(|st| {
+            let r = st.rooms.get(rid).expect("room exists");
+            (r.puzzle_id.clone(), r.scramble.clone())
+        });
+        let def = find_puzzle(&puzzle_id).expect("puzzle def");
+        let puzzle = Puzzle::new(def.kind.clone()).expect("puzzle builds");
+        let mut arr = puzzle.solved_state();
+        for tok in &scramble {
+            for mv in parse_token(&puzzle, tok).expect("scramble token parses") {
+                puzzle.apply_move(&mut arr, &mv).expect("scramble applies");
+            }
+        }
+        solve_tokens(&puzzle, &arr).expect("scramble solves").into_iter().map(|t| json!(t)).collect()
+    }
+
     #[tokio::test]
     async fn universe_smoke_flow() {
         let state = AppState::new(None, true);
         let mut rx = state.subscribe();
-        let app = build_router(state);
+        let app = build_router(state.clone());
         let (s, v) = call(&app, "GET", "/api/health", None, None).await;
         assert_eq!(s, StatusCode::OK);
         assert_eq!(v["ok"], true);
@@ -1109,7 +1129,8 @@ mod tests {
         assert_eq!(v["message"]["body"], "Halo room!");
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", qid), Some(&token2), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
-        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", qid), Some(&token2), Some(json!({"moves": 12, "time_ms": 5000}))).await;
+        let q_proof = room_proof(&state, &qid);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", qid), Some(&token2), Some(json!({"tokens": q_proof.clone(), "time_ms": 5000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", qid), Some(&token2), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
@@ -1167,7 +1188,8 @@ mod tests {
                 r.started_at -= 1;
             }
         });
-        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"moves": 4, "time_ms": 9000}))).await;
+        let proof = room_proof(&state, &rid);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"tokens": proof, "time_ms": 9000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert!(v["room"]["members"].as_array().unwrap().iter().any(|m| m["time_ms"] == 1000), "time should be clamped to elapsed: {}", v);
     }
@@ -1279,7 +1301,8 @@ mod tests {
                 r.started_at_ms = started_ms;
             }
         });
-        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"moves": 3, "time_ms": 9000}))).await;
+        let proof = room_proof(&state, &rid);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"tokens": proof, "time_ms": 9000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let t = v["room"]["members"].as_array().unwrap().iter().find(|m| m["finished"] == true).unwrap()["time_ms"].as_u64().unwrap();
         assert!(t >= 300, "room finish time was rounded down: {t}ms");
@@ -1540,7 +1563,7 @@ mod tests {
         // Nothing may be posted before the host starts the race.
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/progress", rid), Some(&host), Some(json!({"progress": 40, "moves": 4}))).await;
         assert_eq!(s, StatusCode::CONFLICT);
-        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"moves": 9, "time_ms": 4000}))).await;
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": room_proof(&state, &rid), "time_ms": 4000}))).await;
         assert_eq!(s, StatusCode::CONFLICT);
 
         // A room session created in the lobby cannot be completed before the race starts.
@@ -1566,7 +1589,7 @@ mod tests {
         // Non-members cannot report progress, finish, or complete room sessions for rewards.
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/progress", rid), Some(&outsider), Some(json!({"progress": 50, "moves": 5}))).await;
         assert_eq!(s, StatusCode::FORBIDDEN);
-        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&outsider), Some(json!({"moves": 3, "time_ms": 1000}))).await;
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&outsider), Some(json!({"tokens": room_proof(&state, &rid), "time_ms": 1000}))).await;
         assert_eq!(s, StatusCode::FORBIDDEN);
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&outsider), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
@@ -1584,10 +1607,10 @@ mod tests {
         assert_eq!(v["user"]["xp"].as_u64().unwrap(), outsider_xp);
 
         // The host's first finish stands; retrying it cannot rewrite the podium time.
-        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"moves": 12, "time_ms": 9000}))).await;
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": room_proof(&state, &rid), "time_ms": 9000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["room"]["status"], "racing");
-        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"moves": 1, "time_ms": 1}))).await;
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": room_proof(&state, &rid), "time_ms": 1}))).await;
         assert_eq!(s, StatusCode::CONFLICT);
         let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
         assert_eq!(s, StatusCode::OK);
@@ -1595,7 +1618,7 @@ mod tests {
         let host_row = room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == host_id.as_str()).cloned().unwrap();
         assert_eq!(host_row["finished"], true);
         assert_eq!(host_row["time_ms"], 9000);
-        assert_eq!(host_row["moves"], 12);
+        assert_eq!(host_row["moves"], host_solution.len() as u64);
 
         // A second completion path for an already-finished member is rejected without rewards.
         let (s, v) = call(&app, "GET", "/api/me", Some(&host), None).await;
@@ -1633,7 +1656,7 @@ mod tests {
         assert_eq!(s, StatusCode::CONFLICT);
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/progress", rid), Some(&guest), Some(json!({"progress": 50, "moves": 2}))).await;
         assert_eq!(s, StatusCode::CONFLICT);
-        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"moves": 2, "time_ms": 1}))).await;
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"tokens": room_proof(&state, &rid), "time_ms": 1}))).await;
         assert_eq!(s, StatusCode::CONFLICT);
     }
 
@@ -1701,7 +1724,8 @@ mod tests {
         assert!(v["room"]["members"].as_array().unwrap().iter().all(|m| m["assisted"] == false), "rematch leaks the old solver flag: {:?}", v);
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
         assert_eq!(s, StatusCode::OK);
-        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"moves": 12, "time_ms": 4000, "assisted": true}))).await;
+        let proof = room_proof(&state, &rid);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": proof, "time_ms": 4000, "assisted": true}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let host_row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == host_id.as_str()).cloned().unwrap();
         assert_eq!(host_row["assisted"], true, "the finish endpoint must record the assisted flag too: {:?}", host_row);
@@ -1892,6 +1916,134 @@ mod tests {
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == uid.as_str()).cloned().unwrap();
         assert_eq!(row["solver_used"], false, "a rematch must forget last round's solver use: {:?}", row);
+    }
+
+    #[tokio::test]
+    async fn room_finish_requires_a_proven_solve() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "proof_racer", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Bukti", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+
+        // A bare claim ("I finished") is not a finish: no moves, no proof.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"moves": 1, "time_ms": 1}))).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "an unproven finish must be rejected: {:?}", v);
+        // Moves that do not solve the room's scramble are refused too.
+        let wrong = state.read(|st| st.rooms.get(&rid).unwrap().scramble.clone());
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"tokens": wrong, "time_ms": 1}))).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "a wrong move list must be rejected: {:?}", v);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        let row = room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == uid.as_str()).cloned().unwrap();
+        assert_eq!(row["finished"], false, "a rejected finish must not mark the member finished: {:?}", row);
+
+        // The real solution is accepted and its move count is recorded.
+        let proof = room_proof(&state, &rid);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"tokens": proof.clone(), "time_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == uid.as_str()).cloned().unwrap();
+        assert_eq!(row["finished"], true);
+        assert_eq!(row["moves"], proof.len() as u64, "the recorded move count comes from the proof: {:?}", row);
+    }
+
+    #[tokio::test]
+    async fn solver_mark_survives_leaving_and_rejoining_the_room() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, host_id) = register("rejoin_host").await;
+        let (guest, guest_id) = register("rejoin_guest").await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Kabur", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at -= 60;
+            }
+        });
+
+        // The guest asks the solver, then leaves and joins again to wipe the member row.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let helper_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", helper_sid), Some(&guest), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/leave", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().unwrap();
+        assert_eq!(row["solver_used"], true, "the mark belongs to the round, not the membership row: {:?}", row);
+
+        // Racing again from a fresh session is still an assisted finish.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let fresh_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", fresh_sid), Some(&guest), Some(json!({"moves": solution, "elapsed_ms": 1200, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], true, "leave + rejoin must not launder the solver: {:?}", v);
+
+        // The clean host still outranks the assisted guest.
+        let proof = room_proof(&state, &rid);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": proof, "time_ms": 9999}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let ranking: Vec<String> = v["room"]["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "a clean finish ranks ahead of an assisted one: {:?}", ranking);
+    }
+
+    #[tokio::test]
+    async fn lobby_solver_use_taints_the_round_after_the_start() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "lobby_helper", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Lobi", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+
+        // A lobby session shares the round's scramble, so asking the solver before the
+        // gun is asking for the answer to the race itself.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let lobby_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", lobby_sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        let rows = room["members"].as_array().unwrap();
+        assert_eq!(rows[0]["solver_used"], true, "the lobby solve still marks the racing round: {:?}", rows);
+
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let race_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", race_sid), Some(&token), Some(json!({"moves": solution, "elapsed_ms": 1200, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], true, "a lobby pre-solve is still an assisted finish: {:?}", v);
     }
 
     #[tokio::test]

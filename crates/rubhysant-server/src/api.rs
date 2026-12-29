@@ -947,8 +947,8 @@ pub async fn session_solve(State(state): State<AppState>, headers: HeaderMap, Pa
         .collect();
     // Asking the solver is what makes a run assisted, so the server records it
     // here instead of trusting the `assisted` flag the client sends on complete.
-    // A room session also marks the member for the current round, so swapping to
-    // a fresh session cannot launder the help away.
+    // A room session also marks the whole current round for that user, so neither
+    // a fresh session nor leaving and rejoining the room can launder the help.
     state.write(|st| {
         if let Some(s) = st.sessions.get_mut(&id) {
             s.solver_used = true;
@@ -956,8 +956,8 @@ pub async fn session_solve(State(state): State<AppState>, headers: HeaderMap, Pa
         if sess.mode == "room" {
             if let Some(rid) = sess.ref_id.as_deref() {
                 if let Some(room) = st.rooms.get_mut(rid) {
-                    if let Some(m) = room.members.iter_mut().find(|m| m.user_id == u.id) {
-                        m.solver_used = true;
+                    if !room.round_solver.iter().any(|x| x == &u.id) {
+                        room.round_solver.push(u.id.clone());
                     }
                 }
             }
@@ -1138,6 +1138,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 if room.started_at == 0 || sess.room_round != Some(room.round) || sess.room_started_at != Some(room.started_at) {
                     return Err(ApiError::conflict("Sesi room ini dibuat sebelum balapan dimulai. Mulai ulang balapan."));
                 }
+                let round_solver = room.round_solver.iter().any(|x| x == &user.id);
                 let m = room.members.iter_mut().find(|m| m.user_id == user.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
                 if m.finished {
                     return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
@@ -1147,7 +1148,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 m.time_ms = elapsed_ms.min(room_elapsed_ms.max(1));
                 m.moves = move_count;
                 m.progress = 100;
-                assisted = assisted || m.solver_used;
+                assisted = assisted || round_solver;
                 m.assisted = assisted;
                 refresh_room(room, at);
                 room_broadcast = Some(room.clone());
@@ -2056,6 +2057,14 @@ fn room_view(_st: &UniverseState, r: &Room) -> Value {
     }
     v["member_count"] = json!(r.members.len());
     v["ranking"] = json!(room_ranking(r));
+    // The solver mark belongs to the race round, not to a membership row, so the
+    // per-member flag is derived here and cannot be cleared by leaving the room.
+    if let Some(arr) = v["members"].as_array_mut() {
+        for m in arr.iter_mut() {
+            let uid = m["user_id"].as_str().unwrap_or("").to_string();
+            m["solver_used"] = json!(r.round_solver.iter().any(|x| x == &uid));
+        }
+    }
     let scramble = if !r.scramble.is_empty() {
         r.scramble.clone()
     } else {
@@ -2101,11 +2110,11 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
         let id = st.next_id("room");
         let code = format!("{:04X}", seed_from(&["room-code", &id, &at.to_string()]) & 0xffff);
         let seed = seed_from(&["room", &id, &at.to_string()]);
-        let mut members = vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, solver_used: false }];
+        let mut members = vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false }];
         if simulated {
             let bots: Vec<User> = st.users.values().filter(|b| b.simulated).take(2).cloned().collect();
             for b in bots {
-                members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false, solver_used: false });
+                members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false });
             }
         }
         let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
@@ -2128,6 +2137,7 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
             chat: vec![],
             scramble,
             round: 0,
+            round_solver: vec![],
         };
         st.rooms.insert(id.clone(), room.clone());
         let rv = room_view(st, &room);
@@ -2149,7 +2159,7 @@ fn join_room_inner(st: &mut UniverseState, id: &str, u: &User, at: i64) -> Resul
         if room.members.len() >= 8 {
             return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
         }
-        room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, solver_used: false });
+        room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false });
     }
     let rc = room.clone();
     Ok(room_view(st, &rc))
@@ -2264,11 +2274,13 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
             m.time_ms = 0;
             m.moves = 0;
             m.assisted = false;
-            m.solver_used = false;
             if m.simulated {
                 m.target_ms = base + i as u64 * 5_000 + (room.seed.wrapping_mul(i as u64 + 7) % 9_000);
             }
         }
+        // `round_solver` deliberately survives the start: a lobby session shares the
+        // round's scramble, so asking the solver before the gun still means the
+        // runner knows the answer. Only a rematch (a new scramble) clears it.
         let rc = room.clone();
         let rv = room_view(st, &rc);
         Ok(json!({"room": rv}))
@@ -2308,17 +2320,38 @@ pub async fn room_progress(State(state): State<AppState>, headers: HeaderMap, Pa
 
 pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
-    let moves = u_val(&body, "moves").unwrap_or(0) as u32;
     let time_ms = u_val(&body, "time_ms").unwrap_or(0).max(1);
-    let assisted = body.get("assisted").and_then(|v| v.as_bool()).unwrap_or(false);
+    let claimed_assisted = body.get("assisted").and_then(|v| v.as_bool()).unwrap_or(false);
+    // A finish is a claim that the puzzle was solved, so the caller has to prove
+    // it: without the moves the room would crown whoever posted first at ~200 ms
+    // after the start regardless of the scramble.
+    let tokens = str_list(&body, "tokens");
+    if tokens.is_empty() {
+        return Err(ApiError::unprocessable(
+            "Sertakan tokens langkah yang menyelesaikan puzzle ini (atau selesaikan lewat POST /api/sessions/{id}/complete).",
+        ));
+    }
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
-        refresh_room(room, at);
-        if room.status != "racing" {
+        let (puzzle_id, started_at, started_at_ms, round_solver, status) = {
+            let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+            refresh_room(room, at);
+            (room.puzzle_id.clone(), room.started_at, room.started_at_ms, room.round_solver.iter().any(|x| x == &u.id), room.status.clone())
+        };
+        if status != "racing" {
             return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
         }
-        let elapsed_ms = elapsed_since_ms(room.started_at, room.started_at_ms, at);
+        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+        let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+        let scramble = st.rooms.get(&id).map(|r| r.scramble.clone()).unwrap_or_default();
+        let state_arr = replay_state(&puzzle, &scramble, &tokens)?;
+        if !is_solved(&state_arr) {
+            let ms = metrics(&state_arr);
+            return Err(ApiError::unprocessable("Langkah ini belum menyelesaikan puzzle.").with_extra(json!({"solved": false, "in_place": ms.in_place, "stickers": ms.stickers})));
+        }
+        let move_count = tokens.len() as u32;
+        let elapsed_ms = elapsed_since_ms(started_at, started_at_ms, at);
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
         let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
         if m.finished {
             return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
@@ -2326,8 +2359,8 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         m.finished = true;
         m.progress = 100;
         m.time_ms = time_ms.min(elapsed_ms.max(1));
-        m.moves = moves;
-        m.assisted = assisted;
+        m.moves = move_count;
+        m.assisted = claimed_assisted || round_solver;
         refresh_room(room, at);
         let rc = room.clone();
         let rv = room_view(st, &rc);
@@ -2386,7 +2419,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                     puzzle_id: pid,
                     seed,
                     status: "waiting".into(),
-                    members: vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, solver_used: false }],
+                    members: vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false }],
                     created_at: at,
                     started_at: 0,
                     started_at_ms: 0,
@@ -2394,6 +2427,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                     chat: vec![],
                     scramble,
                     round: 0,
+                    round_solver: vec![],
                 };
                 st.rooms.insert(id.clone(), room);
                 (id, true)
@@ -2405,7 +2439,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                 if room.members.len() >= 8 {
                     return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
                 }
-                room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, solver_used: false });
+                room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false });
             }
             refresh_room(room, at);
             room.clone()
@@ -2447,9 +2481,9 @@ pub async fn room_rematch(State(state): State<AppState>, headers: HeaderMap, Pat
             m.moves = 0;
             m.target_ms = 0;
             m.assisted = false;
-            m.solver_used = false;
             m.ready = m.user_id == host;
         }
+        room.round_solver.clear();
         let rc = room.clone();
         Ok(json!({"room": room_view(st, &rc)}))
     })?;

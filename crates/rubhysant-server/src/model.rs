@@ -354,11 +354,6 @@ pub struct RoomMember {
     /// every clean finish instead of crowning them.
     #[serde(default)]
     pub assisted: bool,
-    /// True when this member asked the server solver for help during the current
-    /// round. A race start and a rematch clear it; any finish in that round is
-    /// marked assisted even if the client reports `assisted: false`.
-    #[serde(default)]
-    pub solver_used: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -387,6 +382,13 @@ pub struct Room {
     pub scramble: Vec<String>,
     #[serde(default)]
     pub round: u32,
+    /// User ids that asked the server solver for help during the current round.
+    /// The mark belongs to the race, not to a membership row, so leaving the room
+    /// and joining again mid-race cannot wipe it. A rematch clears it (a new
+    /// scramble), and any finish in the round is marked assisted whatever the
+    /// client reports.
+    #[serde(default)]
+    pub round_solver: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

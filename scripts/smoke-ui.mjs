@@ -335,6 +335,51 @@ async function main() {
     if (roomProblems.length) failures.push('room-flow: ' + roomProblems.join(', '));
   }
 
+  // Two-user room flow (API only): a second explorer joins by code, marks ready,
+  // chats, leaves, and loses chat access once they are no longer a member.
+  if (runRoomFlow) {
+    const duoProblems = [];
+    const call = async (method, apiPath, tok, body) => {
+      const res = await fetch(base + '/api' + apiPath, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => null);
+      return { status: res.status, data };
+    };
+    try {
+      const reg2 = await call('POST', '/auth/register', null, { username: 'smoke2' + Date.now().toString(36).slice(-7), password: 'smoke-pass-1234' });
+      if (reg2.status !== 200) throw new Error('second register HTTP ' + reg2.status);
+      const token2 = reg2.data.token;
+      const uid2 = reg2.data.user.id;
+      const made = await call('POST', '/rooms', token, { puzzle_id: 'cube-2', name: 'Smoke Duo ' + Date.now().toString(36).slice(-4), simulated: false });
+      const room = made.data?.room;
+      if (!room) throw new Error('duo room create HTTP ' + made.status);
+      const joined = await call('POST', '/rooms/join-code', token2, { code: room.code });
+      if (joined.status !== 200) duoProblems.push('join by code HTTP ' + joined.status);
+      else if (!(joined.data.room.members || []).some((m) => m.user_id === uid2)) duoProblems.push('joined member missing from room');
+      const ready = await call('POST', '/rooms/' + room.id + '/ready', token2, { ready: true });
+      const row = (ready.data?.room?.members || []).find((m) => m.user_id === uid2);
+      if (!row?.ready) duoProblems.push('second member did not become ready');
+      const said = await call('POST', '/rooms/' + room.id + '/chat', token2, { body: 'halo dari penjelajah kedua' });
+      if (said.status !== 200) duoProblems.push('chat HTTP ' + said.status);
+      const listed = await call('GET', '/rooms', token, undefined);
+      const live = (listed.data?.rooms || []).find((r) => r.id === room.id);
+      if (!(live?.chat || []).some((m) => m.body === 'halo dari penjelajah kedua')) duoProblems.push('room chat did not reach the room view');
+      const left = await call('POST', '/rooms/' + room.id + '/leave', token2, undefined);
+      if (left.status !== 200) duoProblems.push('leave HTTP ' + left.status);
+      const after = (left.data?.room?.members || []).map((m) => m.user_id);
+      if (after.includes(uid2)) duoProblems.push('left member still listed');
+      const ghost = await call('POST', '/rooms/' + room.id + '/chat', token2, { body: 'masih di sini?' });
+      if (ghost.status !== 403) duoProblems.push('ex-member chat HTTP ' + ghost.status + ' (expected 403)');
+    } catch (err) {
+      duoProblems.push('two-user flow failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'room-duo', heading: 'join-code + ready + chat + leave', ok: duoProblems.length === 0, problems: duoProblems });
+    if (duoProblems.length) failures.push('room-duo: ' + duoProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

@@ -540,8 +540,8 @@ pub fn seed_state(now: i64) -> UniverseState {
         seed: seed_from(&["room", "daily", &today]),
         status: "waiting".into(),
         members: vec![
-            RoomMember { user_id: "u_nyx".into(), name: "Nyx-7".into(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false, solver_used: false },
-            RoomMember { user_id: "u_zephyr".into(), name: "Zephyr".into(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false, solver_used: false },
+            RoomMember { user_id: "u_nyx".into(), name: "Nyx-7".into(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false },
+            RoomMember { user_id: "u_zephyr".into(), name: "Zephyr".into(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false },
         ],
         created_at: now - 1_800,
         started_at: 0,
@@ -550,6 +550,7 @@ pub fn seed_state(now: i64) -> UniverseState {
         chat: Vec::new(),
         scramble: Vec::new(),
         round: 0,
+        round_solver: vec![],
     };
     room.members.shrink_to_fit();
     st.rooms.insert(room.id.clone(), room);

@@ -152,11 +152,13 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Cover two-user room ready/join/leave and chat in smoke.
-- Add a server-side nonce/start check for solo sessions too (millisecond start is
-  now in place; a nonce bound to the session start is still open).
-- Make the room-finish path keep the same personal-record promise as the
-  session path, and let an assisted finish be reviewed from the result card.
+- Add a server-side start signal/nonce for solo sessions: the millisecond
+  `started_at_ms` clamp is in place, but a client that pre-solves a scramble and
+  submits a small `elapsed_ms` still writes a record, because the client timer
+  starts on the first move.
+- Let an assisted finish be reviewed from the result card (who used the solver,
+  on which round) instead of only being tagged.
+- More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
 
 ### v0.2.1 cycle note (2026-12-30)
@@ -303,3 +305,43 @@ Shipped as 5ac78a9.
 Next: two-user room ready/join/leave and chat in smoke, then a session-start
 nonce for solo runs. The loop still needs real consumer feedback to keep
 choosing items from.
+
+### v0.3.0+5 cycle note (2026-12-30)
+
+The previous cycle made the server the authority on *who* used the solver, but
+nobody had checked what the room race accepts as a finish. Evidence from
+`room_finish`: it read `moves` as a number and `assisted` from the body, never
+touched the puzzle and marked the member finished. Live probe on the release
+binary: a `POST /api/rooms/{id}/finish` with `{"moves": 1, "time_ms": 1}` a few
+hundred milliseconds after the start came back `200`, `finished: true`,
+`time_ms: 29` (clamped to the race clock, which is what a fabricated finish
+claims) and rank #1 on the podium. The same probe showed the solver mark could
+be wiped: the guest asked the server solver, then `leave` + `join` mid-race gave a
+fresh member row with `solver_used: false`, and the round's help was gone.
+
+This cycle fixes both. `POST /api/rooms/{id}/finish` now requires a proof:
+`tokens` is replayed against the room scramble exactly like a session
+completion, an empty or wrong move list is refused with `422` without marking
+the member finished, and the recorded `moves` count comes from the proof. And the
+solver mark now lives on the race, not on a membership row: `Room.round_solver`
+records the user ids that asked for help on that round's scramble, the
+per-member `solver_used` flag in `RoomView` is derived from it, `session_solve`
+sets it, `session_complete` and `room_finish` both read it (the finish endpoint
+no longer overwrites it with the client's `assisted` flag), and only a rematch —
+a new scramble — clears it. A lobby session solved before the gun now taints the
+round too, because it shares the room's scramble.
+
+Verification: 33 server tests (new: `room_finish_requires_a_proven_solve`,
+`solver_mark_survives_leaving_and_rejoining_the_room`,
+`lobby_solver_use_taints_the_round_after_the_start`; the existing room tests now
+supply a proof computed from the core crate), 23 core tests, release build,
+`node --check scripts/smoke-ui.mjs`, smoke-ui 11 routes + room flow + the new
+two-user `room-duo` step (join by code, ready, chat, leave, `403` chat after
+leaving), and a live release-server run: a bare claim returned `422`, a wrong
+move list returned `422`, the rejoined guest's row still reported
+`solver_used: true`, their clean claim came back `assisted: true` with 7 XP
+against the host's 28 XP and ranked behind the host.
+
+Next: the same proof idea for solo sessions (a session-start signal so a
+pre-solved scramble cannot claim 1 ms), and the remaining session-start nonce.
+The loop still needs real consumer feedback to keep choosing items from.
