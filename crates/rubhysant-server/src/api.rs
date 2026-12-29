@@ -1295,8 +1295,21 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 room_broadcast = Some(room.clone());
             }
             _ => {
-                xp = 10 + diff * 5;
-                credits = 5 + diff * 2;
+                // A free session may carry a `seed` and a `scramble_len` the player
+                // picked themselves, which makes it a board they drew - pre-solvable
+                // offline and printable. It already cannot become a record; it also
+                // must not be a prize. Without this, a one-move 7x7 paid 50 XP and 21
+                // credits per completion, forever, from the same inverted token.
+                // A board you drew is a practice lap: a tenth of the XP, no credits,
+                // the same rule your own expedition and your own event follow.
+                let full_xp = 10 + diff * 5;
+                if sess.custom_board {
+                    xp = full_xp / 10;
+                    notes.push(("practice".into(), "Papan latihan sendiri".into(), "Papan ini kamu susun sendiri. Hadiah penuh hanya untuk papan yang diacak server.".into()));
+                } else {
+                    xp = full_xp;
+                    credits = 5 + diff * 2;
+                }
             }
         }
         // The only finish that may write a personal record: clean, on a server-drawn
@@ -1367,6 +1380,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "run": run,
             "recorded": recorded,
             "paced": paced,
+            "custom_board": sess.custom_board,
             "rewards": {"xp": xp, "credits": credits, "level_up": level_up, "level": level_after, "rank": rank_for(level_after)},
             "achievements": new_ach,
             "trial_progress": trial_progress_out,

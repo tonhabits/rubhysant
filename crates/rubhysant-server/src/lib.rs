@@ -2010,6 +2010,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_hand_drawn_free_board_pays_a_practice_consolation() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "board_farmer", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // 1. A one-move cube-3 the client drew itself: pre-solved, the same inverted
+        // token replayed forever. It cannot record (previous cycle), and it must not
+        // be a prize either: a tenth of the XP and no credits.
+        let mut drawn_xp = 0u64;
+        let mut drawn_credits = 0u64;
+        for _ in 0..3 {
+            let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-3", "mode": "free", "scramble_len": 1, "seed": 424242}))).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            assert_eq!(v["session"]["custom_board"], json!(true), "{:?}", v["session"]);
+            let sid = v["session"]["id"].as_str().unwrap().to_string();
+            let proof = session_proof(&state, &sid);
+            backdate_session(&state, &sid, 600_000);
+            let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 3000}))).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            assert_eq!(v["recorded"], json!(false), "{:?}", v);
+            assert_eq!(v["custom_board"], json!(true), "{:?}", v);
+            assert_eq!(v["rewards"]["xp"], json!(2), "a drawn board pays a tenth of 10 + 5*3: {:?}", v["rewards"]);
+            assert_eq!(v["rewards"]["credits"], json!(0), "a drawn board pays no credits: {:?}", v["rewards"]);
+            drawn_xp += v["rewards"]["xp"].as_u64().unwrap();
+            drawn_credits += v["rewards"]["credits"].as_u64().unwrap();
+        }
+        assert_eq!(drawn_xp, 6, "three hand-drawn clears must not be a faucet");
+        assert_eq!(drawn_credits, 0, "three hand-drawn clears must not mint credits");
+
+        // 2. The board the server drew, same puzzle, still pays the full prize.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["session"]["custom_board"], json!(false), "{:?}", v["session"]);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "{:?}", v);
+        assert_eq!(v["custom_board"], json!(false), "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(20), "a server-drawn free run still pays 10 + 5*2: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(9), "a server-drawn free run still pays 5 + 2*2: {:?}", v["rewards"]);
+    }
+
+    #[tokio::test]
     async fn impossible_pace_cannot_write_a_personal_record() {
         let state = AppState::new(None, true);
         let app = build_router(state.clone());

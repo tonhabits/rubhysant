@@ -8,6 +8,24 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A hand-drawn practice board is not a prize**: a free session may carry a
+  `seed` and a `scramble_len` the player chose, which made it a board they drew.
+  It could not become a personal record, but it still paid the full free reward,
+  so a fresh account drew a one-move cube-7 (`scramble_len: 1`), flipped the one
+  token and collected **50 XP and 21 credits per completion, forever** - a level
+  per three clicks and an unlimited Prism Credit faucet. A board you drew is now
+  a practice lap, exactly like your own expedition or your own event: a tenth of
+  the XP, no credits, a `Papan latihan sendiri` note and a result-card chip
+  (`custom_board: true` is echoed in the completion response). A free run on the
+  board the server drew still pays `10 + 5·difficulty` XP and
+  `5 + 2·difficulty` credits. Verification: new server test
+  `a_hand_drawn_free_board_pays_a_practice_consolation` (three hand-drawn clears
+  pay 2 XP / 0 credits each on a 3×3 and never a record; a server-drawn free run
+  on the same puzzle still pays 20 XP + 9 credits and records), 42 server + 23
+  core tests, release build, `node --check` on
+  `web/js/i18n.js` / `web/js/pages/play.js`, smoke-ui 11 routes + room-flow +
+  room-duo, and a live release-server probe: the same one-move 7×7 that paid
+  50 XP + 21 credits per click now pays 5 XP + 0 credits.
 - **An event author cannot farm their own event**: anyone may publish a community
   event, and the account that published it was paid the full challenge prize,
   the event bonus and a place on its own event board (216 XP and 148 credits on

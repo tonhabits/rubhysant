@@ -855,6 +855,7 @@ export async function renderPlay(view, param, query) {
       '<span class="chip">' + history.length + ' ' + t('common.moves') + '</span>' +
       (assisted ? '<span class="chip amber">' + t('play.assisted') + '</span>' : '') +
       (res.paced === false ? '<span class="chip amber">' + t('play.notPaced') + '</span>' : '') +
+      (res.custom_board ? '<span class="chip">' + t('play.practiceBoard') + '</span>' : '') +
       (tp ? '<span class="stars" style="font-size:16px">' + starsHtml(tp.stars) + '</span>' : '') +
       (tp && tp.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (ep && ep.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
