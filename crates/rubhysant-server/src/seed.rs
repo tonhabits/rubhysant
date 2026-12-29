@@ -221,7 +221,7 @@ pub fn seed_state(now: i64) -> UniverseState {
             description: "Masuki permukaan satu sisi. Tiga ujian Klein menanti dengan hadiah bagi mereka yang berani membalik orientasi.".into(),
             description_en: "Enter the one-sided surface. Three Klein trials await with rewards for those brave enough to reverse orientation.".into(),
             kind: "topology".into(),
-            starts_at: now - 86_400 * 1,
+            starts_at: now - 86_400,
             ends_at: now + 86_400 * 2,
             accent: "#8b7bff".into(),
             challenges: vec![

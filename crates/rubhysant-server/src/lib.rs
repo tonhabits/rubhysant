@@ -111,7 +111,7 @@ fn hsl_hex(h: f64, s: f64, l: f64) -> String {
         _ => (c, 0.0, x),
     };
     let m = l - c / 2.0;
-    let to = |v: f64| (((v + m) * 255.0).round() as u8).min(255);
+    let to = |v: f64| ((v + m) * 255.0).round() as u8;
     format!("#{:02x}{:02x}{:02x}", to(r), to(g), to(b))
 }
 
@@ -269,7 +269,7 @@ pub fn evaluate_achievements(st: &UniverseState, u: &mut User, at: i64) -> Vec<r
             u.achievements.push(def.id.clone());
             u.xp += def.xp as u64;
             u.season_xp += def.xp as u64;
-            add_notification(u, "achievement", &format!("Pencapaian: {}", def.name), &def.desc, at);
+            add_notification(u, "achievement", format!("Pencapaian: {}", def.name), &def.desc, at);
             unlocked.push(def);
         }
     }

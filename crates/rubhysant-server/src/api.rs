@@ -1285,7 +1285,7 @@ pub async fn event_create(State(state): State<AppState>, headers: HeaderMap, Jso
         };
         st.events.push(ev.clone());
         if let Some(user) = st.users.get_mut(&u.id) {
-            add_notification(user, "event", "Event komunitas diterbitkan", &format!("'{}' kini aktif di Arena selama {} jam.", title, hours), at);
+            add_notification(user, "event", "Event komunitas diterbitkan", format!("'{}' kini aktif di Arena selama {} jam.", title, hours), at);
         }
         Ok(json!({"event": event_view(st, &ev, Some(&u))}))
     })?;
@@ -1392,7 +1392,7 @@ pub async fn market_acquire(State(state): State<AppState>, headers: HeaderMap, P
         if let Some(it) = st.market.iter_mut().find(|i| i.id == item.id) {
             it.downloads += 1;
         }
-        add_notification(&mut user, "market", format!("Item diperoleh: {}", item.name), &format!("{} Kredit Prisma digunakan.", item.price), at);
+        add_notification(&mut user, "market", format!("Item diperoleh: {}", item.name), format!("{} Kredit Prisma digunakan.", item.price), at);
         let new_ach = evaluate_achievements(st, &mut user, at);
         st.users.insert(user.id.clone(), user.clone());
         Ok(json!({"user": public_user(&user), "item": item, "achievements": new_ach}))
@@ -1820,7 +1820,7 @@ pub fn rooms_payload(st: &UniverseState) -> Value {
 }
 
 pub fn broadcast_rooms(state: &AppState) {
-    let payload = state.read(|st| rooms_payload(st));
+    let payload = state.read(rooms_payload);
     state.broadcast(json!({"type": "rooms", "rooms": payload["rooms"]}));
 }
 
@@ -2485,7 +2485,7 @@ pub async fn feedback_list(State(state): State<AppState>, headers: HeaderMap, Qu
         if sort == "votes" {
             items.sort_by(|a, b| b.votes.len().cmp(&a.votes.len()).then(b.created_at.cmp(&a.created_at)));
         } else {
-            items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+            items.sort_by_key(|a| std::cmp::Reverse(a.created_at));
         }
         let rows: Vec<Value> = items.iter().map(|f| feedback_view(f, viewer.as_ref(), is_owner)).collect();
         json!({
@@ -2508,7 +2508,7 @@ pub async fn feedback_inbox(State(state): State<AppState>, headers: HeaderMap) -
     }
     let v = state.read(|st| {
         let mut items: Vec<&Feedback> = st.feedback.iter().filter(|f| !f.archived).collect();
-        items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        items.sort_by_key(|a| std::cmp::Reverse(a.created_at));
         let rows: Vec<Value> = items.iter().map(|f| feedback_view(f, Some(&viewer), true)).collect();
         json!({"items": rows, "counts": feedback_counts(st)})
     });
