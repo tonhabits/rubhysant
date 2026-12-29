@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | Have modals announced as dialogs with their title and focus moved inside | openModal now renders role=dialog with aria-modal and aria-labelledby, and focuses the modal on open (571c279) | node --check web/js/ui.js; cargo build --release -p rubhysant-cli; server restarted with the updated bundle |
 | 2026-12-29 | Head of dev | Clean up server lints without changing behavior | Fixed needless borrows, redundant closure, sort_by_key, identity op and no-op clamp in api.rs, lib.rs and seed.rs (96c91ef) | cargo test -p rubhysant-server (10 passed); cargo clippy -p rubhysant-server leaves only the seed bot too-many-arguments warning |
 | 2026-12-29 | Head of dev | Clear the last engine clippy warnings | Remaining index loops in puzzle.rs replaced with iterator forms; rubhysant-core now builds clippy-clean (7b5c066) | cargo test -p rubhysant-core (23 passed); cargo clippy -p rubhysant-core reports no warnings |
 | 2026-12-29 | Head of dev | Finish the simple engine lint cleanup | Replaced index loops with iterators in notation.rs inner-slice generation and puzzle.rs axis cell/offset computation (c07591f) | cargo test -p rubhysant-core (23 passed); cargo clippy -p rubhysant-core remaining warnings down to 4 |
