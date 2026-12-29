@@ -31,7 +31,7 @@ export async function renderCommons(view, param, query) {
   const channelTabs = h('div', { class: 'tabs', style: { marginBottom: '12px' } });
   const postsEl = h('div', {});
   const chatMessages = h('div', { class: 'chat-messages' });
-  const chatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke semesta…', maxlength: '500', autocomplete: 'off' });
+  const chatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke semesta…', 'aria-label': 'Tulis pesan ke chat publik', maxlength: '500', autocomplete: 'off' });
   const chatForm = h('form', { class: 'chat-form', onSubmit: (e) => { e.preventDefault(); sendChat(); } }, chatInput, h('button', { class: 'btn btn-primary btn-sm', type: 'submit' }, icon('send')));
   const chatCard = h('div', { class: 'card pad' },
     h('div', { class: 'section-head', style: { margin: '0 0 8px' } },

@@ -102,7 +102,7 @@ export async function renderPlay(view, param, query) {
     ),
   );
 
-  const consoleInput = h('input', { type: 'text', placeholder: t('play.console'), autocomplete: 'off', spellcheck: 'false' });
+  const consoleInput = h('input', { type: 'text', placeholder: t('play.console'), 'aria-label': 'Konsol gerakan', autocomplete: 'off', spellcheck: 'false' });
   const consoleBox = h('div', { class: 'move-console' }, h('span', {}, '›'), consoleInput);
   const actionsBox = h('div', { class: 'play-actions' });
   const hudBottom = h('div', { class: 'play-hud-bottom' }, consoleBox, actionsBox);
@@ -602,7 +602,7 @@ export async function renderPlay(view, param, query) {
       roomStatusEl = h('div', { class: 'room-status row wrap' });
       roomLiveEl = h('div', { class: 'room-live' });
       roomChatEl = h('div', { class: 'room-chat' });
-      roomChatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke room…', maxlength: '300', autocomplete: 'off' });
+      roomChatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke room…', 'aria-label': 'Tulis pesan ke room', maxlength: '300', autocomplete: 'off' });
       const sendBtn = h('button', { class: 'btn btn-sm btn-soft', title: 'Kirim pesan', 'aria-label': 'Kirim pesan', onClick: () => sendRoomChat() }, h('span', { html: icon('send') }));
       roomChatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); sendRoomChat(); } });
       infoBox.appendChild(roomStatusEl);

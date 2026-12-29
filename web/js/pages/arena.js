@@ -256,7 +256,7 @@ export async function renderArena(view, param, query) {
     let cur = room;
     const membersEl = h('div', { class: 'room-live' });
     const chatEl = h('div', { class: 'room-chat' });
-    const chatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke room…', maxlength: '300', autocomplete: 'off' });
+    const chatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke room…', 'aria-label': 'Tulis pesan ke room', maxlength: '300', autocomplete: 'off' });
     const seen = new Set();
     const msgs = [];
     const renderChat = () => {
