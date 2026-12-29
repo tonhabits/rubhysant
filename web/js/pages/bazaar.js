@@ -182,25 +182,25 @@ export async function renderBazaar(view, param, query) {
   }
 
   function openPublish() {
-    const kindSel = h('select', {}, ...Object.entries(KIND_LABEL).map(([k, v]) => h('option', { value: k }, v)));
-    const nameIn = h('input', { type: 'text', placeholder: 'Nama karya', maxlength: '40' });
-    const descIn = h('textarea', { placeholder: 'Deskripsi singkat…', maxlength: '300' });
-    const priceIn = h('input', { type: 'number', min: '0', max: '10000', value: '40' });
-    const tagsIn = h('input', { type: 'text', placeholder: 'tag1, tag2' });
+    const kindSel = h('select', { 'aria-label': 'Jenis karya' }, ...Object.entries(KIND_LABEL).map(([k, v]) => h('option', { value: k }, v)));
+    const nameIn = h('input', { type: 'text', placeholder: 'Nama karya', 'aria-label': 'Nama karya', maxlength: '40' });
+    const descIn = h('textarea', { placeholder: 'Deskripsi singkat…', 'aria-label': 'Deskripsi singkat', maxlength: '300' });
+    const priceIn = h('input', { type: 'number', min: '0', max: '10000', value: '40', 'aria-label': 'Harga (Kredit Prisma)' });
+    const tagsIn = h('input', { type: 'text', placeholder: 'tag1, tag2', 'aria-label': 'Tag' });
     const payloadBox = h('div', { style: { marginTop: '4px' } });
 
     const skinColors = ['#5ef2ff', '#8b7bff', '#ff4fd8', '#ffc857', '#6dffb0', '#ff8a3d'];
     const skyColors = ['#04060f', '#0a1226', '#101b3a'];
     const skyAccent = '#5ef2ff';
-    const sndWave = h('select', {}, h('option', { value: 'sine' }, 'sine'), h('option', { value: 'triangle' }, 'triangle'), h('option', { value: 'square' }, 'square'), h('option', { value: 'sawtooth' }, 'sawtooth'));
-    const sndHz = h('input', { type: 'number', min: '110', max: '880', value: '392' });
-    const sndTempo = h('input', { type: 'number', min: '40', max: '200', value: '96' });
-    const sndScale = h('input', { type: 'text', value: '0, 2, 4, 7, 9, 12, 14, 16' });
-    const tplPuzzle = h('select', {}, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, `${p.dim}D · ${L(p, 'name')}`)));
-    const tplLen = h('input', { type: 'number', min: '1', max: '200', value: '20' });
-    const tplPar = h('input', { type: 'number', min: '1', max: '1000', value: '30' });
-    const tplNotes = h('input', { type: 'text', placeholder: 'Catatan template…' });
-    const packItems = h('input', { type: 'text', placeholder: 'mis. skin-aurora, sky-deep-field' });
+    const sndWave = h('select', { 'aria-label': 'Bentuk gelombang' }, h('option', { value: 'sine' }, 'sine'), h('option', { value: 'triangle' }, 'triangle'), h('option', { value: 'square' }, 'square'), h('option', { value: 'sawtooth' }, 'sawtooth'));
+    const sndHz = h('input', { type: 'number', min: '110', max: '880', value: '392', 'aria-label': 'Frekuensi (Hz)' });
+    const sndTempo = h('input', { type: 'number', min: '40', max: '200', value: '96', 'aria-label': 'Tempo (BPM)' });
+    const sndScale = h('input', { type: 'text', value: '0, 2, 4, 7, 9, 12, 14, 16', 'aria-label': 'Tangga nada' });
+    const tplPuzzle = h('select', { 'aria-label': 'Puzzle template' }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, `${p.dim}D · ${L(p, 'name')}`)));
+    const tplLen = h('input', { type: 'number', min: '1', max: '200', value: '20', 'aria-label': 'Panjang kocok' });
+    const tplPar = h('input', { type: 'number', min: '1', max: '1000', value: '30', 'aria-label': 'Par langkah' });
+    const tplNotes = h('input', { type: 'text', placeholder: 'Catatan template…', 'aria-label': 'Catatan template' });
+    const packItems = h('input', { type: 'text', placeholder: 'mis. skin-aurora, sky-deep-field', 'aria-label': 'Daftar item paket' });
 
     let skinInputs = [];
     function renderPayload() {
