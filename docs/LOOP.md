@@ -537,6 +537,8 @@ smoke-ui 11 routes + room-flow + room-duo, and a live release probe: the instant
 event clear returned `counted: false`, 7 XP, empty `my_completed`,
 `bonus_claimed: false` and an empty event leaderboard.
 
+Shipped as 76627d8.
+
 Next: the event *board* is honest now, but a challenge can still be replayed
 endlessly at a paced rate (each un-counted attempt pays a tenth and each counted
 challenge keeps its first-clear reward), then per-move submission as the real
