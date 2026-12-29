@@ -365,6 +365,7 @@ export async function renderArena(view, param, query) {
           ),
           h('div', { class: 'row wrap', style: { gap: '6px' } },
             h('span', { class: 'chip' }, realCount + ' nyata'),
+            r.status === 'waiting' ? h('span', { class: 'chip' }, (r.members || []).filter((m) => m.ready).length + '/' + (r.members || []).length + ' siap') : null,
             r.round ? h('span', { class: 'chip' }, 'Ronde ' + (r.round + 1)) : null,
             h('span', { class: 'chip ' + chipCls }, chipLabel),
           ),

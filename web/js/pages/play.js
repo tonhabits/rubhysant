@@ -541,7 +541,9 @@ export async function renderPlay(view, param, query) {
     const st = latestRoom.status;
     const isHost = latestRoom.host_id === app.user?.id;
     const me = (latestRoom.members || []).find((m) => m.user_id === app.user?.id);
-    const label = st === 'waiting' ? 'Menunggu pemain siap…' : st === 'racing' ? 'Balapan berlangsung!' : 'Balapan selesai';
+    const members = latestRoom.members || [];
+    const readyCount = members.filter((m) => m.ready).length;
+    const label = st === 'waiting' ? 'Menunggu pemain siap… (' + readyCount + '/' + members.length + ' siap)' : st === 'racing' ? 'Balapan berlangsung!' : 'Balapan selesai';
     roomStatusEl.appendChild(h('span', { class: 'chip ' + (st === 'racing' ? 'amber' : st === 'finished' ? 'green' : 'cyan') }, label));
     if (st === 'waiting') {
       if (isHost) roomStatusEl.appendChild(h('button', { class: 'btn btn-sm btn-primary', onClick: startRoom }, h('span', { html: icon('bolt') }), 'Mulai'));
