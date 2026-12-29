@@ -643,3 +643,41 @@ event board (rank #1).
 Next: the uncapped consolation XP on repeated event/expedition/trial attempts,
 then per-move submission as the real answer to client-side solving, then a
 result-card review of an assisted finish.
+
+### v0.4.0+2 cycle note (2026-12-30)
+
+The previous cycle closed the own-event reward loophole and left a list of
+smaller leaks. Checking the largest one found a full economy hole one door over:
+`session_create` lets a *free* session carry its own `seed` and `scramble_len`,
+and the previous "a client-drawn board cannot write a record" fix only stopped
+the record - not the prize. Live release probe: a fresh account asked for
+`{"mode":"free","puzzle_id":"cube-7","scramble_len":1,"seed":424242}`, inverted
+the single scramble token and posted it three times: `recorded: false` (correct)
+but `rewards: {xp: 50, credits: 21}` on **every** clear - a level-up per three
+clicks, an unlimited Prism Credit faucet into the Bazaar and a season-XP pump.
+
+This cycle makes a board you drew a practice lap, the same rule your own
+expedition and your own event already follow: the free branch pays a tenth of
+the XP and no credits when `Session.custom_board` is set, says so in a
+`Papan latihan sendiri` notification, and the completion response echoes
+`custom_board` so the result card can chip it. A free run on the board the
+server drew still pays `10 + 5·difficulty` XP and `5 + 2·difficulty` credits.
+
+Verification: 42 server tests (new
+`a_hand_drawn_free_board_pays_a_practice_consolation`: three hand-drawn one-move
+3×3 clears pay 2 XP / 0 credits each and never a record, while a server-drawn
+free run on the same puzzle pays 20 XP + 9 credits and writes `stats.best`),
+23 core tests, release build, `node --check` on `web/js/i18n.js` and
+`web/js/pages/play.js`, smoke-ui 11 routes + room-flow + room-duo, and a live
+release-server probe of the exact exploit: **50 XP + 21 credits per click
+became 5 XP + 0 credits**.
+
+Shipped as fcd7411.
+
+Next: every consolation (practice board, own expedition, repeat event/trial) is
+paid per clear with no cap in *count*, so a script can still loop a one-move
+board for 5 XP a second - the honest fix is a consolation that is a one-time
+courtesy per board. Also still open: the daily challenge pays its full
+`25 + 4·difficulty` XP and `15 + 3·difficulty` credits on every clear of the same
+fixed board (no once-per-day rule at all), then per-move submission as the real
+answer to client-side solving. The owner inbox is at 0 open items again.
