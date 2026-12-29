@@ -1394,6 +1394,15 @@ mod tests {
         assert_eq!(me["is_owner"], false);
         let (s, _) = call(&app, "POST", "/api/manager/use", Some(&guest), Some(json!({"tag": "v0.1.0"}))).await;
         assert_eq!(s, StatusCode::FORBIDDEN);
+        // In-app install uses the same owner + safe-tag guards before touching the network.
+        let (s, _) = call(&app, "POST", "/api/manager/install", None, Some(json!({"tag": "v0.1.0"}))).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        let (s, _) = call(&app, "POST", "/api/manager/install", Some(&guest), Some(json!({"tag": "v0.1.0"}))).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        for bad in ["", ".", "..", "../etc", "a/b"] {
+            let (s, _) = call(&app, "POST", "/api/manager/install", Some(&token), Some(json!({"tag": bad}))).await;
+            assert_eq!(s, StatusCode::BAD_REQUEST, "tag {bad:?} must be rejected");
+        }
     }
 
     #[tokio::test]

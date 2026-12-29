@@ -4,7 +4,30 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.0] — 2026-12-30
+
+### Added
+
+- **Install and reinstall releases from the Manager page**: the server now
+  exposes `POST /api/manager/install` (`{ "tag": "v0.4.0" }`). It is owner-only
+  (`401`/`403`), validates the tag before any network access (`400`), then runs
+  the same shared `rubhysant_server::manager::install` used by the CLI: download
+  the platform archive and `SHA256SUMS-packages`, verify the sha256, extract into
+  `<home>/versions/<tag>/` atomically (replacing an existing copy of the same
+  tag), and rewrite `current.json`. A download, checksum or extraction failure
+  answers `502` with the reason and leaves the installed versions untouched.
+  The installer moved out of the CLI into the shared manager module, so CLI and
+  server cannot drift; the user data directory is still never touched. The
+  `#/manager` page now shows **Pasang** for versions not installed and **Pasang
+  ulang** for a reinstall (plus **Jadikan aktif** for an installed inactive
+  version), with a `Memasang …` chip while it runs. Verification: new manager
+  test `install_verifies_checksum_and_switches_pointer` (installs a local
+  `file://` release archive, checks pointer and untouched data dir, then proves
+  a tampered checksum aborts without writing), extended
+  `manager_endpoints_report_state_and_guard_switches` (install guards for
+  anonymous/guest/unsafe tags), full server + core suites, release build,
+  `node --input-type=module --check web/js/pages/manager.js`, and
+  `scripts/smoke-ui.mjs`.
 
 ### Fixed
 
@@ -321,6 +344,7 @@ application archives plus the pinned WASM core and web bundle.
 - Release assets: Linux binary, pinned `rubhysant_core.wasm`, web bundle,
   `SHA256SUMS`, plus Linux `.tar.gz` and Windows `.zip` application archives.
 
+[0.4.0]: docs/RELEASE-v0.4.0.md
 [0.3.0]: docs/RELEASE-v0.3.0.md
 [0.2.1]: docs/RELEASE-v0.2.1.md
 [0.2.0]: docs/RELEASE-v0.2.0.md

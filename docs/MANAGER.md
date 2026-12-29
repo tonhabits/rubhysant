@@ -47,11 +47,18 @@ The Manager page uses the same state and pointer through the server API:
 - `POST /api/manager/use` with `{ "tag": "v0.2.1" }` is owner-only, rejects
   unsafe or missing tags (`400`/`404`), rewrites `current.json` atomically and
   never touches user data.
+- `POST /api/manager/install` with `{ "tag": "v0.4.0" }` is owner-only and runs
+  the same verified installer as the CLI (download archive +
+  `SHA256SUMS-packages`, sha256 check, extract, replace `<home>/versions/<tag>`,
+  rewrite `current.json`); failures answer `502` with the reason and leave the
+  installed versions untouched.
 
-Each installed release row in `#/manager` shows a **Jadikan aktif** button when
-it is not the active manager version; clicking it calls the endpoint and
-refreshes the status chips. Installation still runs through
-`rubhysant manager install <tag>` (which verifies the archive sha256).
+Each release row in `#/manager` has a **Pasang** button when the version is not
+installed yet and **Pasang ulang** for a reinstall; an installed version that
+is not active also gets **Jadikan aktif**. The buttons call the endpoints,
+show a `Memasang …` chip while the download runs, and refresh the status chips
+when it finishes. The same commands remain available in the CLI
+(`rubhysant manager install <tag>` / `use <tag>`).
 
 `<home>` defaults to:
 

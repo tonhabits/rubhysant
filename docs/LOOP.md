@@ -589,3 +589,26 @@ Next: the same "a paced repeat still pays" question for the event consolation
 (a tenth of the reward per attempt, uncapped), then per-move submission as the
 real answer to client-side solving, then a result-card review of an assisted
 finish. The owner inbox is at 0 open items again this cycle.
+
+### v0.4.0 cycle note (2026-12-30)
+
+The previous cycles accumulated twelve fairness fixes on main but left the
+release and the Manager install path unfinished: `#/manager` could only switch
+between versions already installed by hand, so a user still had to copy a CLI
+command to install or reinstall a release. This cycle adds
+`POST /api/manager/install` (owner-only, safe-tag validation before any network
+access, `502` on download/checksum/extraction failure) and moves the installer
+out of the CLI into `rubhysant_server::manager::install`, so CLI and server share
+one sha256-verifying implementation. The Manager page now has **Pasang** /
+**Pasang ulang** / **Jadikan aktif** buttons and a `Memasang …` chip. It also
+cuts v0.4.0: the release notes collect the fair-record work shipped since
+v0.3.0 (server-side solver mark, assisted/custom-board/unpaced runs excluded
+from records, race board drawn at the gun, proven room finishes, event and
+expedition reward rules, millisecond clock) plus the in-app installer.
+Verification: 40 server tests (new `install_verifies_checksum_and_switches_pointer`
+and install guards in `manager_endpoints_report_state_and_guard_switches`), 23
+core tests, release build 0.4.0, `node --input-type=module --check
+web/js/pages/manager.js`, smoke-ui 11 routes + room-flow + room-duo, and a live
+release probe where `POST /api/manager/install {"tag":"v0.3.0"}` downloaded the
+published archive, verified its sha256, extracted it and switched `current.json`
+while every user in the separate data directory stayed intact.

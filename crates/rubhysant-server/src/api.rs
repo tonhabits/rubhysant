@@ -41,6 +41,7 @@ pub fn router() -> Router<AppState> {
         .route("/docs/{*name}", get(docs_get))
         .route("/manager", get(manager_status))
         .route("/manager/use", post(manager_use))
+        .route("/manager/install", post(manager_install))
         .route("/universe", get(universe))
         .route("/catalog", get(catalog_handler))
         .route("/puzzles/{id}", get(puzzle_detail))
@@ -386,6 +387,35 @@ pub async fn manager_use(State(state): State<AppState>, headers: HeaderMap, Json
         "active_dir": dir.display().to_string(),
         "data_dir": crate::manager::default_data_dir().display().to_string(),
         "note": "Versi aktif diganti untuk peluncuran berikutnya; data pengguna tidak disentuh.",
+    })))
+}
+
+
+/// Download, verify (sha256) and install a release archive, then point the
+/// active version at it. Owner-only and serialised through the blocking pool
+/// because it runs curl + tar and copies the extracted app.
+pub async fn manager_install(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    if !u.is_owner {
+        return Err(ApiError::forbidden("Hanya owner mesin ini yang dapat memasang versi baru."));
+    }
+    let tag = s_val(&body, "tag").ok_or_else(|| ApiError::bad("Tag versi wajib diisi."))?;
+    if !crate::manager::valid_tag(&tag) {
+        return Err(ApiError::bad("Tag versi tidak valid."));
+    }
+    let t = tag.clone();
+    let output = tokio::task::spawn_blocking(move || crate::manager::install(&t))
+        .await
+        .map_err(|e| ApiError::new(StatusCode::BAD_GATEWAY, format!("Instalasi terhenti: {e}")))?
+        .map_err(|e| ApiError::new(StatusCode::BAD_GATEWAY, format!("Gagal memasang {tag}: {e}")))?;
+    let dir = crate::manager::versions_root().join(&tag);
+    Ok(Json(json!({
+        "ok": true,
+        "active": tag,
+        "active_dir": dir.display().to_string(),
+        "data_dir": crate::manager::default_data_dir().display().to_string(),
+        "output": output,
+        "note": "Versi terpasang dan dijadikan aktif untuk peluncuran berikutnya; data pengguna tidak disentuh.",
     })))
 }
 

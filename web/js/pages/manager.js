@@ -76,6 +76,7 @@ export async function renderManager(view) {
   let previewIndex = 0;
   let versionInfo = null;
   let managerInfo = null;
+  let installingTag = null;
   let manifest = { versions: [] };
   let remoteReleases = [];
   let docsList = [];
@@ -162,6 +163,7 @@ export async function renderManager(view) {
       box.appendChild(h('span', { class: 'chip ' + (managerInfo.active ? 'green' : '') }, managerInfo.active ? 'Manager aktif: ' + managerInfo.active : 'Manager: belum ada versi terpasang'));
       box.appendChild(h('span', { class: 'chip' }, 'Terpasang: ' + ((managerInfo.installed || []).length || 0)));
     }
+    if (installingTag) box.appendChild(h('span', { class: 'chip cyan' }, 'Memasang ' + installingTag + '…'));
   };
 
   const switchVersion = async (tag) => {
@@ -176,6 +178,27 @@ export async function renderManager(view) {
     } catch (e) {
       toast(t('toast.error'), e?.message || String(e), 'error');
       return null;
+    }
+  };
+
+  const installVersion = async (tag) => {
+    if (installingTag) return null;
+    installingTag = tag;
+    renderStatus();
+    renderVersions();
+    try {
+      const res = await api.post('/manager/install', { tag });
+      toast('Versi terpasang', tag + ' lolos verifikasi sha256 dan aktif untuk peluncuran berikutnya. Data pengguna tidak disentuh.', 'success');
+      sound.click();
+      managerInfo = await api.get('/manager');
+      return res;
+    } catch (e) {
+      toast(t('toast.error'), e?.message || String(e), 'error');
+      return null;
+    } finally {
+      installingTag = null;
+      renderStatus();
+      renderVersions();
     }
   };
 
@@ -218,7 +241,9 @@ export async function renderManager(view) {
             v.source === 'github' ? h('span', { class: 'chip cyan' }, 'GitHub') : null,
           ),
           h('div', { class: 'row wrap', style: { gap: '6px' } },
-            isInstalled && !isActive ? h('button', { class: 'btn btn-sm btn-primary', onClick: () => switchVersion(v.tag) }, icon('check') + '<span>Jadikan aktif</span>') : null,
+            !isInstalled ? h('button', { class: 'btn btn-sm btn-primary', disabled: !!installingTag, onClick: () => installVersion(v.tag) }, icon('download') + '<span>' + (installingTag === v.tag ? 'Memasang…' : 'Pasang') + '</span>') : null,
+            isInstalled ? h('button', { class: 'btn btn-sm btn-soft', disabled: !!installingTag, onClick: () => installVersion(v.tag) }, icon('refresh') + '<span>' + (installingTag === v.tag ? 'Memasang ulang…' : 'Pasang ulang') + '</span>') : null,
+            isInstalled && !isActive ? h('button', { class: 'btn btn-sm btn-primary', disabled: !!installingTag, onClick: () => switchVersion(v.tag) }, icon('check') + '<span>Jadikan aktif</span>') : null,
             h('button', {
               class: 'btn btn-sm btn-soft',
               onClick: async () => {

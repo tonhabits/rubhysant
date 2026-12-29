@@ -5,7 +5,7 @@ Base URL: `http://<host>:<port>` (default `http://127.0.0.1:8787`).
 - REST endpoints live under `/api`.
 - JSON request bodies use `Content-Type: application/json`.
 - Authenticated endpoints expect `Authorization: Bearer <token>`.
-- Errors return `{ "error": "message", ...extra }` with an appropriate HTTP status (`400`, `401`, `402`, `403`, `404`, `409`, `422`).
+- Errors return `{ "error": "message", ...extra }` with an appropriate HTTP status (`400`, `401`, `402`, `403`, `404`, `409`, `422`, `502`).
 - The WebSocket endpoint is `/ws?token=<token>` (token optional for read-only presence/chat).
 
 ## Public
@@ -71,6 +71,28 @@ the next launch; the user data directory is never touched.
   "active_dir": "/home/user/.local/share/rubhysant/versions/v0.2.1",
   "data_dir": "/home/user/.local/share/rubhysant/data",
   "note": "Versi aktif diganti untuk peluncuran berikutnya; data pengguna tidak disentuh."
+}
+```
+
+### `POST /api/manager/install`
+
+Download, verify and install a release archive from the GitHub release (or
+`RUBHYSANT_RELEASE_BASE`), then point `current.json` at it. Requires an owner
+token; other accounts get `403`. The body is `{ "tag": "v0.4.0" }`; invalid
+tags return `400` before any network access. The server verifies the archive
+sha256 against `SHA256SUMS-packages`, extracts it into
+`<home>/versions/<tag>/` atomically (a previous copy of the same tag is
+replaced), and never touches the user data directory. A download, checksum or
+extraction failure answers `502` with the reason.
+
+```json
+{
+  "ok": true,
+  "active": "v0.4.0",
+  "active_dir": "/home/user/.local/share/rubhysant/versions/v0.4.0",
+  "data_dir": "/home/user/.local/share/rubhysant/data",
+  "output": "Terpasang v0.4.0 (sha256 ... OK) -> ...",
+  "note": "Versi terpasang dan dijadikan aktif untuk peluncuran berikutnya; data pengguna tidak disentuh."
 }
 ```
 

@@ -12,13 +12,10 @@ use rubhysant_core::{
     solver_available, state_hash, Puzzle, PuzzleKind,
 };
 use rubhysant_server::manager::{data_home, default_data_dir, installed_versions, read_current, versions_root, write_current};
-use sha2::{Digest, Sha256};
 use std::{
-    fs,
     io::Write,
     net::{TcpListener, TcpStream},
-    path::{Path, PathBuf},
-    process::Command,
+    path::PathBuf,
     time::{Duration, Instant},
 };
 
@@ -386,67 +383,6 @@ fn cmd_bench(iters: usize) -> i32 {
 
 const RELEASES_MANIFEST: &str = include_str!("../../../web/releases.json");
 
-fn platform_slug() -> &'static str {
-    #[cfg(target_os = "windows")]
-    {
-        "windows-x86_64"
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        "linux-x86_64"
-    }
-}
-
-fn archive_name(tag: &str, slug: &str) -> String {
-    if slug.starts_with("windows") {
-        format!("rubhysant-{tag}-{slug}.zip")
-    } else {
-        format!("rubhysant-{tag}-{slug}.tar.gz")
-    }
-}
-
-fn release_base(tag: &str) -> String {
-    std::env::var("RUBHYSANT_RELEASE_BASE")
-        .unwrap_or_else(|_| format!("https://github.com/tonhabits/rubhysant/releases/download/{tag}"))
-        .trim_end_matches('/')
-        .to_string()
-}
-
-fn download(url: &str, dest: &Path) -> Result<(), String> {
-    let status = Command::new("curl")
-        .args(["-fsSL", "-o"])
-        .arg(dest)
-        .arg(url)
-        .status()
-        .map_err(|e| format!("curl tidak dapat dijalankan: {e}"))?;
-    if !status.success() {
-        return Err(format!("gagal mengunduh {url}"));
-    }
-    Ok(())
-}
-
-fn sha256_file(path: &Path) -> Result<String, String> {
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
-    let mut h = Sha256::new();
-    h.update(&bytes);
-    Ok(hex::encode(h.finalize()))
-}
-
-fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
-    fs::create_dir_all(dst).map_err(|e| e.to_string())?;
-    for entry in fs::read_dir(src).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let ty = entry.file_type().map_err(|e| e.to_string())?;
-        let to = dst.join(entry.file_name());
-        if ty.is_dir() {
-            copy_dir_all(&entry.path(), &to)?;
-        } else {
-            fs::copy(entry.path(), &to).map_err(|e| e.to_string())?;
-        }
-    }
-    Ok(())
-}
-
 fn cmd_manager(cmd: ManagerCmd) -> i32 {
     let home = data_home();
     let data = default_data_dir();
@@ -494,7 +430,7 @@ fn cmd_manager(cmd: ManagerCmd) -> i32 {
             }
             0
         }
-        ManagerCmd::Install { tag } => match manager_install(&tag) {
+        ManagerCmd::Install { tag } => match rubhysant_server::manager::install(&tag) {
             Ok(msg) => {
                 outln!("{}", msg);
                 0
@@ -527,108 +463,6 @@ fn cmd_manager(cmd: ManagerCmd) -> i32 {
             }
         }
     }
-}
-
-fn manager_install(tag: &str) -> Result<String, String> {
-    if !rubhysant_server::manager::valid_tag(tag) {
-        return Err(format!("tag rilis tidak valid: {tag}"));
-    }
-    let slug = platform_slug();
-    let file = archive_name(tag, slug);
-    let base = release_base(tag);
-    let work = std::env::temp_dir().join(format!("rubhysant-install-{}-{}", tag, rubhysant_server::now()));
-    let _ = fs::remove_dir_all(&work);
-    fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let cleanup = |work: &Path| {
-        let _ = fs::remove_dir_all(work);
-    };
-    if let Err(e) = download(&format!("{base}/SHA256SUMS-packages"), &work.join("SHA256SUMS-packages")) {
-        cleanup(&work);
-        return Err(e);
-    }
-    let archive = work.join(&file);
-    if let Err(e) = download(&format!("{base}/{file}"), &archive) {
-        cleanup(&work);
-        return Err(e);
-    }
-    let sums = match fs::read_to_string(work.join("SHA256SUMS-packages")) {
-        Ok(s) => s,
-        Err(e) => {
-            cleanup(&work);
-            return Err(e.to_string());
-        }
-    };
-    let expected = sums.lines().find_map(|line| {
-        let mut it = line.split_whitespace();
-        let hash = it.next()?;
-        let name = it.next()?.trim_start_matches('*');
-        (name == file).then(|| hash.to_string())
-    });
-    let Some(expected) = expected else {
-        cleanup(&work);
-        return Err(format!("checksum untuk {file} tidak ada di SHA256SUMS-packages"));
-    };
-    let actual = match sha256_file(&archive) {
-        Ok(h) => h,
-        Err(e) => {
-            cleanup(&work);
-            return Err(e);
-        }
-    };
-    if !actual.eq_ignore_ascii_case(&expected) {
-        cleanup(&work);
-        return Err(format!("sha256 tidak cocok untuk {file}: dapat {actual}, harap {expected}"));
-    }
-    let extract_dir = work.join("extract");
-    fs::create_dir_all(&extract_dir).map_err(|e| e.to_string())?;
-    let mut tar = Command::new("tar");
-    if file.ends_with(".zip") {
-        tar.arg("-xf");
-    } else {
-        tar.arg("-xzf");
-    }
-    let status = tar
-        .arg(&archive)
-        .arg("-C")
-        .arg(&extract_dir)
-        .status()
-        .map_err(|e| format!("tar tidak dapat dijalankan: {e}"))?;
-    if !status.success() {
-        cleanup(&work);
-        return Err(format!("gagal mengekstrak {file}"));
-    }
-    let target_name = format!("rubhysant-{tag}-{slug}");
-    let mut extracted = extract_dir.join(&target_name);
-    if !extracted.is_dir() {
-        extracted = fs::read_dir(&extract_dir)
-            .map_err(|e| e.to_string())?
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .find(|p| p.is_dir())
-            .ok_or_else(|| "arsip tidak berisi direktori aplikasi".to_string())?;
-    }
-    fs::create_dir_all(versions_root()).map_err(|e| e.to_string())?;
-    let dest = versions_root().join(tag);
-    let staging = versions_root().join(format!(".{tag}.new"));
-    let _ = fs::remove_dir_all(&staging);
-    copy_dir_all(&extracted, &staging)?;
-    if dest.exists() {
-        let old = versions_root().join(format!(".{tag}.old"));
-        let _ = fs::remove_dir_all(&old);
-        fs::rename(&dest, &old).map_err(|e| e.to_string())?;
-        fs::rename(&staging, &dest).map_err(|e| e.to_string())?;
-        let _ = fs::remove_dir_all(&old);
-    } else {
-        fs::rename(&staging, &dest).map_err(|e| e.to_string())?;
-    }
-    write_current(tag, &dest)?;
-    cleanup(&work);
-    Ok(format!(
-        "Terpasang {tag} (sha256 {actual} OK) -> {}\nVersi aktif: {tag}. Data pengguna tetap di {} dan tidak disentuh.\nJalankan versi aktif dari: {}",
-        dest.display(),
-        default_data_dir().display(),
-        dest.join(if cfg!(target_os = "windows") { "rubhysant.exe" } else { "rubhysant" }).display()
-    ))
 }
 
 fn cmd_export_fixtures(out: &PathBuf) -> i32 {

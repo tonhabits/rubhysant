@@ -51,23 +51,32 @@ pub fn current_file() -> PathBuf {
 }
 
 pub fn read_current() -> Option<(String, PathBuf)> {
-    let raw = fs::read_to_string(current_file()).ok()?;
+    read_current_in(&data_home())
+}
+
+pub fn read_current_in(home: &Path) -> Option<(String, PathBuf)> {
+    let raw = fs::read_to_string(home.join("current.json")).ok()?;
     let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
     let tag = v.get("tag")?.as_str()?.to_string();
     let dir = v
         .get("dir")
         .and_then(|d| d.as_str())
         .map(PathBuf::from)
-        .unwrap_or_else(|| versions_root().join(&tag));
+        .unwrap_or_else(|| home.join("versions").join(&tag));
     Some((tag, dir))
 }
 
-pub fn write_current(tag: &str, dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(data_home()).map_err(|e| e.to_string())?;
+pub fn write_current_in(home: &Path, tag: &str, dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(home).map_err(|e| e.to_string())?;
     let doc = serde_json::json!({ "tag": tag, "dir": dir.display().to_string(), "updated_at": crate::now() });
-    let tmp = current_file().with_extension("json.tmp");
+    let file = home.join("current.json");
+    let tmp = file.with_extension("json.tmp");
     fs::write(&tmp, serde_json::to_string_pretty(&doc).unwrap()).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, current_file()).map_err(|e| e.to_string())
+    fs::rename(&tmp, &file).map_err(|e| e.to_string())
+}
+
+pub fn write_current(tag: &str, dir: &Path) -> Result<(), String> {
+    write_current_in(&data_home(), tag, dir)
 }
 
 /// A release tag must be a single safe path component: it is used verbatim as
@@ -82,8 +91,8 @@ pub fn valid_tag(tag: &str) -> bool {
     tag.len() <= 40 && chars.all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
 }
 
-pub fn installed_versions() -> Vec<String> {
-    let mut tags: Vec<String> = fs::read_dir(versions_root())
+pub fn installed_versions_in(home: &Path) -> Vec<String> {
+    let mut tags: Vec<String> = fs::read_dir(home.join("versions"))
         .map(|rd| {
             rd.filter_map(|e| e.ok())
                 .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
@@ -94,6 +103,182 @@ pub fn installed_versions() -> Vec<String> {
         .unwrap_or_default();
     tags.sort();
     tags
+}
+
+pub fn installed_versions() -> Vec<String> {
+    installed_versions_in(&data_home())
+}
+
+pub fn platform_slug() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "windows-x86_64"
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        "linux-x86_64"
+    }
+}
+
+pub fn archive_name(tag: &str, slug: &str) -> String {
+    if slug.starts_with("windows") {
+        format!("rubhysant-{tag}-{slug}.zip")
+    } else {
+        format!("rubhysant-{tag}-{slug}.tar.gz")
+    }
+}
+
+pub fn release_base(tag: &str) -> String {
+    std::env::var("RUBHYSANT_RELEASE_BASE")
+        .unwrap_or_else(|_| format!("https://github.com/tonhabits/rubhysant/releases/download/{tag}"))
+        .trim_end_matches('/')
+        .to_string()
+}
+
+fn download(url: &str, dest: &Path) -> Result<(), String> {
+    let status = std::process::Command::new("curl")
+        .args(["-fsSL", "-o"])
+        .arg(dest)
+        .arg(url)
+        .status()
+        .map_err(|e| format!("curl tidak dapat dijalankan: {e}"))?;
+    if !status.success() {
+        return Err(format!("gagal mengunduh {url}"));
+    }
+    Ok(())
+}
+
+pub fn sha256_file(path: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    let mut h = Sha256::new();
+    h.update(&bytes);
+    Ok(hex::encode(h.finalize()))
+}
+
+fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
+    fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    for entry in fs::read_dir(src).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let ty = entry.file_type().map_err(|e| e.to_string())?;
+        let to = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_all(&entry.path(), &to)?;
+        } else {
+            fs::copy(entry.path(), &to).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// Download, verify and install a release archive, then point `current.json` at
+/// it. The user data directory is never touched. Shared by the CLI
+/// (`rubhysant manager install`) and `POST /api/manager/install`.
+pub fn install(tag: &str) -> Result<String, String> {
+    install_with(tag, &release_base(tag), &data_home(), &default_data_dir())
+}
+
+pub fn install_with(tag: &str, base: &str, home: &Path, data_dir: &Path) -> Result<String, String> {
+    if !valid_tag(tag) {
+        return Err(format!("tag rilis tidak valid: {tag}"));
+    }
+    let slug = platform_slug();
+    let file = archive_name(tag, slug);
+    let base = base.trim_end_matches('/');
+    let work = std::env::temp_dir().join(format!("rubhysant-install-{tag}-{}-{}", std::process::id(), crate::now_ms()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let cleanup = |work: &Path| {
+        let _ = fs::remove_dir_all(work);
+    };
+    if let Err(e) = download(&format!("{base}/SHA256SUMS-packages"), &work.join("SHA256SUMS-packages")) {
+        cleanup(&work);
+        return Err(e);
+    }
+    let archive = work.join(&file);
+    if let Err(e) = download(&format!("{base}/{file}"), &archive) {
+        cleanup(&work);
+        return Err(e);
+    }
+    let sums = match fs::read_to_string(work.join("SHA256SUMS-packages")) {
+        Ok(s) => s,
+        Err(e) => {
+            cleanup(&work);
+            return Err(e.to_string());
+        }
+    };
+    let expected = sums.lines().find_map(|line| {
+        let mut it = line.split_whitespace();
+        let hash = it.next()?;
+        let name = it.next()?.trim_start_matches('*');
+        (name == file).then(|| hash.to_string())
+    });
+    let Some(expected) = expected else {
+        cleanup(&work);
+        return Err(format!("checksum untuk {file} tidak ada di SHA256SUMS-packages"));
+    };
+    let actual = match sha256_file(&archive) {
+        Ok(h) => h,
+        Err(e) => {
+            cleanup(&work);
+            return Err(e);
+        }
+    };
+    if !actual.eq_ignore_ascii_case(&expected) {
+        cleanup(&work);
+        return Err(format!("sha256 tidak cocok untuk {file}: dapat {actual}, harap {expected}"));
+    }
+    let extract_dir = work.join("extract");
+    fs::create_dir_all(&extract_dir).map_err(|e| e.to_string())?;
+    let mut tar = std::process::Command::new("tar");
+    if file.ends_with(".zip") {
+        tar.arg("-xf");
+    } else {
+        tar.arg("-xzf");
+    }
+    let status = tar
+        .arg(&archive)
+        .arg("-C")
+        .arg(&extract_dir)
+        .status()
+        .map_err(|e| format!("tar tidak dapat dijalankan: {e}"))?;
+    if !status.success() {
+        cleanup(&work);
+        return Err(format!("gagal mengekstrak {file}"));
+    }
+    let target_name = format!("rubhysant-{tag}-{slug}");
+    let mut extracted = extract_dir.join(&target_name);
+    if !extracted.is_dir() {
+        extracted = fs::read_dir(&extract_dir)
+            .map_err(|e| e.to_string())?
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .find(|p| p.is_dir())
+            .ok_or_else(|| "arsip tidak berisi direktori aplikasi".to_string())?;
+    }
+    let versions = home.join("versions");
+    fs::create_dir_all(&versions).map_err(|e| e.to_string())?;
+    let dest = versions.join(tag);
+    let staging = versions.join(format!(".{tag}.new"));
+    let _ = fs::remove_dir_all(&staging);
+    copy_dir_all(&extracted, &staging)?;
+    if dest.exists() {
+        let old = versions.join(format!(".{tag}.old"));
+        let _ = fs::remove_dir_all(&old);
+        fs::rename(&dest, &old).map_err(|e| e.to_string())?;
+        fs::rename(&staging, &dest).map_err(|e| e.to_string())?;
+        let _ = fs::remove_dir_all(&old);
+    } else {
+        fs::rename(&staging, &dest).map_err(|e| e.to_string())?;
+    }
+    write_current_in(home, tag, &dest)?;
+    cleanup(&work);
+    Ok(format!(
+        "Terpasang {tag} (sha256 {actual} OK) -> {}\nVersi aktif: {tag}. Data pengguna tetap di {} dan tidak disentuh.\nJalankan versi aktif dari: {}",
+        dest.display(),
+        data_dir.display(),
+        dest.join(if cfg!(target_os = "windows") { "rubhysant.exe" } else { "rubhysant" }).display()
+    ))
 }
 
 #[cfg(test)]
@@ -109,5 +294,51 @@ mod tests {
             assert!(!valid_tag(bad), "{bad} should be rejected");
         }
         assert!(!valid_tag(&"v".repeat(41)));
+    }
+
+    #[test]
+    fn install_verifies_checksum_and_switches_pointer() {
+        let slug = super::platform_slug();
+        let tag = "v9.9.9";
+        let root = std::env::temp_dir().join(format!("rubhysant-mgr-test-{}-{}", std::process::id(), crate::now_ms()));
+        let pkg = root.join("pkg");
+        let release = root.join("release");
+        let home = root.join("home");
+        let data = home.join("data");
+        let app_dir = pkg.join(format!("rubhysant-{tag}-{slug}"));
+        std::fs::create_dir_all(app_dir.join("web")).unwrap();
+        std::fs::write(app_dir.join("rubhysant"), b"#!/bin/sh\necho test\n").unwrap();
+        std::fs::write(app_dir.join("web/index.html"), b"<html>ok</html>").unwrap();
+        std::fs::create_dir_all(&release).unwrap();
+        let file = super::archive_name(tag, slug);
+        let archive = release.join(&file);
+        let status = std::process::Command::new("tar")
+            .args(["-czf"])
+            .arg(&archive)
+            .arg("-C")
+            .arg(&pkg)
+            .arg(format!("rubhysant-{tag}-{slug}"))
+            .status()
+            .expect("tar");
+        assert!(status.success(), "tar must create the test archive");
+        let sha = super::sha256_file(&archive).unwrap();
+        std::fs::write(release.join("SHA256SUMS-packages"), format!("{sha}  {file}\n")).unwrap();
+        let base = format!("file://{}", release.display());
+        let out = super::install_with(tag, &base, &home, &data).expect("install from local release");
+        assert!(out.contains("sha256") && out.contains("OK"), "{out}");
+        assert!(home.join("versions").join(tag).join("rubhysant").is_file());
+        assert!(home.join("versions").join(tag).join("web/index.html").is_file());
+        let (active, dir) = super::read_current_in(&home).expect("current pointer");
+        assert_eq!(active, tag);
+        assert_eq!(dir, home.join("versions").join(tag));
+        assert!(!data.exists(), "install must not create or touch the data dir");
+
+        // A tampered archive must fail before anything is written.
+        let home2 = root.join("home2");
+        std::fs::write(release.join("SHA256SUMS-packages"), format!("{}  {file}\n", "0".repeat(64))).unwrap();
+        let err = super::install_with(tag, &base, &home2, &data).expect_err("checksum mismatch must abort");
+        assert!(err.contains("sha256 tidak cocok"), "{err}");
+        assert!(!home2.join("versions").join(tag).exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
