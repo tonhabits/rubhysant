@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Consumer | Switch the leaderboard range tabs with the arrow keys | The Arena leaderboard scope tabs are now a role=tablist with role=tab, aria-selected and ArrowLeft/ArrowRight handling, sharing a wireTablist helper with the main Arena tabs (f5ba139) | node --check web/js/pages/arena.js; cargo test -p rubhysant-core (23 passed); cargo test -p rubhysant-server (10 passed); cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Have leaderboard and Codex table headers announced with their column | All th elements in Arena boards and Codex tables now carry scope=col (6cb1b5b) | node --check web/js/pages/arena.js; node --check web/js/pages/codex.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Head of dev | Make the server crate clippy-clean | Marked the seed bot helper with allow(clippy::too_many_arguments), matching the neighbouring item helper (ea681a9) | cargo clippy -p rubhysant-server (0 warnings); cargo test -p rubhysant-server (10 passed) |
 | 2026-12-29 | Consumer | Have reduced motion on by default when my OS asks for it | First-visit settings now start with visuals.reducedMotion=true when prefers-reduced-motion matches; stored settings stay untouched (7fcb5f0) | node --check web/js/settings.js; cargo build --release -p rubhysant-cli; server restarted |

@@ -1,29 +1,29 @@
 # RUBHYSANT loop status
 
-Self-check snapshot: 2026-12-29 04:45 UTC (11:45 WIB), by RUBH-1.
+Self-check snapshot: 2026-12-29 05:25 UTC (12:25 WIB), by HOME-7 (rubhysant(1) — sementara).
 
 ## Loop stack
-- Thread: RUBH-1 on model particle/particle-1 (reasoning high).
+- Thread: HOME-7 (rubhysant(1) — sementara) on model deepseek/deepseek-v4.1-flash-1214-ads
+  (reasoning high), device instabox-tesoci; replaces RUBH-1 while RUBH-1 stays active.
 - Waker: instabox systemd user service rubhysant-loop.service, scripts/loop-wake-capy.sh.
-  Active since 2026-12-28 16:23 UTC, NRestarts=0, wakes the thread every 900 s.
-- data/loop.log tail: wake HTTP 200 state=waiting at 04:24:32 and 04:39:33 UTC.
+  Active, wakes RUBH-1 every 900 s; HOME-7 cycles are driven by Captain HOME-2 / app turns.
 - Fallbacks: OpenCode runner scripts/loop-outside-capy.sh (DeepSeek); Capy automation
   RUBHYSANT perpetual loop (Capy) is disabled while the org has no Capy credits.
 
 ## Repository
-- Branch main, worktree clean. Latest commits: 2a7fc7b (loop log) and 7fcb5f0
-  (reduced-motion default), after 79bdf99, 7f484c9, cbda520.
-- docs/LOOP-LOG.md holds 59 cycle rows; docs/LOOP.md holds the loop protocol and
+- Branch main (worktree detached at origin/main), worktree clean. Latest commits:
+  f5ba139 (leaderboard scope tabs keyboard tablist), 0a5b626 (loop log), 6cb1b5b
+  (scope=col on table headers), 6a31724 (loop log), ea681a9 (server clippy).
+- docs/LOOP-LOG.md holds 62 cycle rows; docs/LOOP.md holds the loop protocol and
   the next candidates. Feedback digest: 0 items.
-- CI: 2a7fc7b and 70a4067 success; dc93aa7 failed only because the macOS job was
-  cancelled (Ubuntu and Windows green).
 
 ## Services
 - Persistent server: ./target/release/rubhysant serve --addr 127.0.0.1:8787 --data-dir data
-  (pid 1392479), /api/catalog HTTP 200, WASM asset served.
+  in /data/home/capy/tonhabits/rubhysant (pid 1521262), /api/catalog HTTP 200,
+  served arena.js includes wireTablist.
 - Loop service: active, enabled, linger on.
 
 ## Next
 - Keep waking every 900 s and shipping one verified commit per cycle.
-- Next candidates: see docs/LOOP.md (multiplayer room polish, accessibility pass,
-  keep the loop fed with real feedback).
+- Next candidates: see docs/LOOP.md (multiplayer room polish, accessibility pass
+  across settings/studio/codex, keep the loop fed with real feedback).
