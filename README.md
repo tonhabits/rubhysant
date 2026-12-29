@@ -212,11 +212,15 @@ See [docs/FEEDBACK.md](docs/FEEDBACK.md) for the full workflow, status meanings,
 ## Verification
 
 ```bash
-# Rust engine tests (22 tests: permutations, notation, scramblers, solvers, catalog)
+# Rust engine tests (23 tests: permutations, notation, scramblers, solvers, catalog)
 cargo test -p rubhysant-core
 
-# Server smoke test: auth → session → solver → complete → leaderboard → market → community → daily → rooms → feedback inbox
+# Server smoke test (13 tests): auth → session → solver → complete → leaderboard → market → community → daily → rooms → feedback inbox
 cargo test -p rubhysant-server
+
+# Headless-browser UI smoke over the ten main routes plus a live room flow
+cargo build --release -p rubhysant-cli
+node scripts/smoke-ui.mjs
 
 # Build the WASM core (also run in CI)
 bash scripts/build-wasm.sh
@@ -233,6 +237,25 @@ The JS engine and the WASM core must reproduce the exact FNV-1a state hash, cycl
 
 ---
 
+## Releases
+
+The first tagged release is **v0.1.0** — see [docs/RELEASE-v0.1.0.md](docs/RELEASE-v0.1.0.md) for highlights, verification and usage. GitHub Release assets:
+
+- `rubhysant-linux-x86_64` — release binary with the desktop feature (`serve`, `desktop`, `catalog`, `scramble`, `solve`, `bench`, `export-fixtures`).
+- `rubhysant_core.wasm` — pinned WASM engine core.
+- `rubhysant-web-v0.1.0.tar.gz` — complete web client bundle.
+- `SHA256SUMS` — checksums for the three assets above.
+
+Verify and run:
+
+```bash
+sha256sum -c SHA256SUMS
+chmod +x rubhysant-linux-x86_64
+./rubhysant-linux-x86_64 serve --addr 127.0.0.1:8787 --data-dir data
+```
+
+---
+
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — crates, data model, request flows, persistence, WebSocket protocol, security.
@@ -243,6 +266,7 @@ The JS engine and the WASM core must reproduce the exact FNV-1a state hash, cycl
 - [docs/FEEDBACK.md](docs/FEEDBACK.md) — the community feedback → owner inbox → development loop.
 - [docs/LOOP.md](docs/LOOP.md) — the perpetual consumer ↔ developer loop protocol, automation contract and instabox runbook.
 - [docs/LOOP-LOG.md](docs/LOOP-LOG.md) — shipped loop cycles with commits and verification.
+- [docs/RELEASE-v0.1.0.md](docs/RELEASE-v0.1.0.md) — first release notes, assets, checksums and verification.
 
 ---
 
