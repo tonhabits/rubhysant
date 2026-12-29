@@ -1878,6 +1878,47 @@ pub async fn notifications_read(State(state): State<AppState>, headers: HeaderMa
 
 // ── live rooms ──────────────────────────────────────────────────────────
 
+/// A lobby or result room is dropped from the Arena after this much quiet.
+pub const ROOM_IDLE_TTL: i64 = 2 * 60 * 60;
+/// A race still open after this long was abandoned; nobody can win it fairly.
+pub const ROOM_RACING_TTL: i64 = 6 * 60 * 60;
+
+fn room_last_activity(r: &Room) -> i64 {
+    let mut last = r.created_at.max(r.started_at);
+    if let Some(m) = r.chat.last() {
+        last = last.max(m.at);
+    }
+    last
+}
+
+/// Drop rooms nobody can play any more so the Arena list (and universe.json)
+/// does not grow clickable ghosts: a room with no human member left, a lobby
+/// or result older than ROOM_IDLE_TTL, or a race abandoned past
+/// ROOM_RACING_TTL. Returns how many rooms were removed.
+pub fn prune_stale_rooms(st: &mut UniverseState, at: i64) -> usize {
+    let ids: Vec<String> = st
+        .rooms
+        .iter()
+        .filter(|(_, r)| {
+            if !r.members.iter().any(|m| !m.simulated) {
+                return true;
+            }
+            let idle = at - room_last_activity(r);
+            if r.status == "racing" {
+                at - r.started_at > ROOM_RACING_TTL && idle > ROOM_IDLE_TTL
+            } else {
+                idle > ROOM_IDLE_TTL
+            }
+        })
+        .map(|(id, _)| id.clone())
+        .collect();
+    let n = ids.len();
+    for id in ids {
+        st.rooms.remove(&id);
+    }
+    n
+}
+
 pub fn rooms_payload(st: &UniverseState) -> Value {
     let mut rooms: Vec<&Room> = st.rooms.values().collect();
     rooms.sort_by_key(|r| std::cmp::Reverse(r.created_at));
@@ -1925,6 +1966,7 @@ pub async fn rooms_list(State(state): State<AppState>) -> Json<Value> {
                 refresh_room(r, at);
             }
         }
+        prune_stale_rooms(st, at);
         rooms_payload(st)
     });
     Json(v)
@@ -1941,6 +1983,7 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
     let simulated = body.get("simulated").and_then(|v| v.as_bool()).unwrap_or(true);
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
+        prune_stale_rooms(st, at);
         let id = st.next_id("room");
         let code = format!("{:04X}", seed_from(&["room-code", &id, &at.to_string()]) & 0xffff);
         let seed = seed_from(&["room", &id, &at.to_string()]);
@@ -1981,6 +2024,7 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
 }
 
 fn join_room_inner(st: &mut UniverseState, id: &str, u: &User, at: i64) -> Result<Value, ApiError> {
+    prune_stale_rooms(st, at);
     let room = st.rooms.get_mut(id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
     refresh_room(room, at);
     if room.status == "finished" {
@@ -2016,6 +2060,7 @@ pub async fn room_join_code(State(state): State<AppState>, headers: HeaderMap, J
     }
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
+        prune_stale_rooms(st, at);
         let id = st
             .rooms
             .iter()
@@ -2178,6 +2223,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
     let puzzle_id = s_val(&body, "puzzle_id");
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
+        prune_stale_rooms(st, at);
         let mut chosen: Option<String> = None;
         let mut best = 0usize;
         for (id, r) in st.rooms.iter() {

@@ -4,6 +4,30 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **Ghost rooms in the Arena**: rooms nobody can play any more are now pruned
+  from the live list and from `universe.json` instead of piling up forever.
+  `prune_stale_rooms` drops (a) a room with no human member left (a lobby whose
+  host walked out, leaving only simulated Archivists, or a race abandoned
+  mid-run), (b) a waiting or finished room idle past `ROOM_IDLE_TTL` (2 h, quiet
+  measured from creation, race start and last chat message) and (c) a race
+  abandoned past `ROOM_RACING_TTL` (6 h). Pruning runs on `GET /api/rooms`,
+  room creation, quick match, joining by id and joining by code, so a stale
+  lobby can no longer swallow a quick match or a code join.
+- Verified on the live universe: the 30-hour-old `room_daily` lobby that had
+  been listed in the Arena since yesterday was removed on the first listing and
+  gone from `universe.json`. Added `stale_and_ghost_rooms_are_pruned_from_arena`
+  and `room_with_only_simulated_members_is_pruned`.
+
+### Verification
+
+- `cargo test -p rubhysant-server` (21 tests), `cargo test -p rubhysant-core`
+  (23 tests), release build, `scripts/smoke-ui.mjs` 11 routes against a server
+  loaded with the live `universe.json`.
+
 ## [0.2.1] — 2026-12-30
 
 ### Fixed

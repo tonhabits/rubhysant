@@ -1331,6 +1331,63 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn stale_and_ghost_rooms_are_pruned_from_arena() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "prune_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Rusak", "simulated": true}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let old_sim = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Lama", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let old_plain = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-3", "name": "Baru", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let fresh = v["room"]["id"].as_str().unwrap().to_string();
+
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["rooms"].as_array().unwrap().len(), 3);
+
+        let old = now() - api::ROOM_IDLE_TTL - 60;
+        state.write(|st| {
+            for id in [&old_sim, &old_plain] {
+                if let Some(r) = st.rooms.get_mut(id) {
+                    r.created_at = old;
+                }
+            }
+        });
+
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let ids: Vec<String> = v["rooms"].as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap().to_string()).collect();
+        assert_eq!(ids, vec![fresh]);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", old_plain), Some(&token), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn room_with_only_simulated_members_is_pruned() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "ghost_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Hantu", "simulated": true}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/leave", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(v["rooms"].as_array().unwrap().iter().all(|r| r["id"] != rid.as_str()));
+        assert!(state.read(|st| !st.rooms.contains_key(&rid)));
+    }
+
+    #[tokio::test]
     async fn room_race_integrity_rejects_early_repeat_and_nonmember_results() {
         let state = AppState::new(None, true);
         let app = build_router(state.clone());

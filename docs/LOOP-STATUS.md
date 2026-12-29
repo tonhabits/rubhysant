@@ -1,6 +1,6 @@
 # RUBHYSANT loop status
 
-Self-check snapshot: 2026-12-29 18:05 UTC (01:05 WIB, 30 Dec), by rubhysant(1) (HOME-7).
+Self-check snapshot: 2026-12-29 18:30 UTC (01:30 WIB, 30 Dec), by rubhysant(1) (HOME-7).
 
 ## Release
 - **v0.2.1** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.2.1
@@ -34,6 +34,9 @@ Self-check snapshot: 2026-12-29 18:05 UTC (01:05 WIB, 30 Dec), by rubhysant(1) (
 - Branch main, worktree clean. Latest commits: 9e13765 (v0.2.1 fixes) + manifest/log
   update in this commit; docs/LOOP-LOG.md holds 89 cycle rows.
 - CHANGELOG.md, docs/MANAGER.md, docs/RELEASE-v0.2.1.md, docs/RELEASE-v0.2.0.md.
+- Unreleased fix: stale/ghost rooms are pruned from the Arena list and
+  universe.json (`ROOM_IDLE_TTL` 2 h, `ROOM_RACING_TTL` 6 h, no-human rooms
+  immediately); the live 30-hour-old `room_daily` lobby was removed.
 
 ## Services
 - Persistent server: /data/home/capy/tonhabits/rubhysant/target/release/rubhysant
@@ -41,5 +44,6 @@ Self-check snapshot: 2026-12-29 18:05 UTC (01:05 WIB, 30 Dec), by rubhysant(1) (
 
 ## Next
 - Cover two-user room ready/join/leave and chat in smoke, audit room result edges.
+- Prune also on a timer (server-wide sweep) once rooms carry a last-activity field.
 - More manager polish (in-app install status, data-dir picker).
 - Keep the loop fed with real consumer feedback.
