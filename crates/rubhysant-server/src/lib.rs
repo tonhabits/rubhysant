@@ -36,6 +36,7 @@ use std::{
 use tokio::sync::broadcast;
 
 static WEB: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../web");
+pub static DOCS: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../docs");
 
 pub const DEFAULT_PALETTE: [&str; 20] = [
     "#ff8a3d", "#ff3b5c", "#ffd23f", "#f4f7ff", "#2f7bff", "#35e07a", "#22d3ee", "#ff4fd8", "#a78bfa", "#c6ff4a",
@@ -512,6 +513,22 @@ fn record_feedback_delivery(
     }
 }
 
+/// Bring an older universe.json up to the current schema. The existing file is
+/// copied to `universe.json.bak-v<old>` before any write so a downgrade or
+/// interrupted upgrade never loses user data.
+pub fn migrate_state(st: &mut UniverseState, data_dir: Option<&PathBuf>) {
+    let old = if st.schema_version == 0 { 1 } else { st.schema_version };
+    if old < model::SCHEMA_VERSION {
+        if let Some(dir) = data_dir {
+            let src = dir.join("universe.json");
+            if src.exists() {
+                let _ = std::fs::copy(&src, dir.join(format!("universe.json.bak-v{old}")));
+            }
+        }
+        st.schema_version = model::SCHEMA_VERSION;
+    }
+}
+
 impl AppState {
     pub fn new(data_dir: Option<PathBuf>, seed_if_empty: bool) -> Self {
         let at = now();
@@ -524,6 +541,7 @@ impl AppState {
             _ if seed_if_empty => seed::seed_state(at),
             _ => UniverseState { created_at: at, ..Default::default() },
         };
+        migrate_state(&mut st, data_dir.as_ref());
         ensure_owner(&mut st);
         let (hub, _) = broadcast::channel(512);
         let web_dir = std::env::var("RUBHYSANT_WEB_DIR").ok().map(PathBuf::from).filter(|p| p.exists());
@@ -1118,6 +1136,47 @@ mod tests {
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"moves": 4, "time_ms": 9000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert!(v["room"]["members"].as_array().unwrap().iter().any(|m| m["time_ms"] == 1000), "time should be clamped to elapsed: {}", v);
+    }
+
+    #[tokio::test]
+    async fn version_and_docs_endpoints_are_public_and_stable() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "GET", "/api/version", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["api_version"], "1");
+        assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(v["schema_version"].as_u64().unwrap() as u32, crate::model::SCHEMA_VERSION);
+        let (s, v) = call(&app, "GET", "/api/docs", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let names: Vec<&str> = v["docs"].as_array().unwrap().iter().filter_map(|d| d["name"].as_str()).collect();
+        assert!(names.contains(&"README.md"));
+        assert!(names.contains(&"CHANGELOG.md"));
+        assert!(names.contains(&"docs/LOOP.md"));
+        let (s, v) = call(&app, "GET", "/api/docs/README.md", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(v["content"].as_str().unwrap().contains("RUBHYSANT"));
+        let (s, v) = call(&app, "GET", "/api/docs/docs/PLAYING.md", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(!v["content"].as_str().unwrap().is_empty());
+        let (s, _) = call(&app, "GET", "/api/docs/docs/nope.md", None, None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        let (s, _) = call(&app, "GET", "/api/docs/docs/..%2FCargo.toml", None, None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn legacy_universe_is_backed_up_and_migrated() {
+        let dir = std::env::temp_dir().join(format!("rubhysant-mig-{}", now()));
+        let _ = std::fs::create_dir_all(&dir);
+        let legacy = json!({"users": {}, "usernames": {}, "tokens": {}});
+        std::fs::write(dir.join("universe.json"), legacy.to_string()).unwrap();
+        let mut st: UniverseState = serde_json::from_str(&legacy.to_string()).unwrap();
+        assert_eq!(st.schema_version, 0);
+        migrate_state(&mut st, Some(&dir));
+        assert_eq!(st.schema_version, crate::model::SCHEMA_VERSION);
+        assert!(dir.join("universe.json.bak-v1").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

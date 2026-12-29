@@ -11,10 +11,13 @@ use rubhysant_core::{
     basic_moves, catalog, find_puzzle, is_solved, metrics, parse_token, scramble_defs, scramble_tokens, solve_tokens,
     solver_available, state_hash, Puzzle, PuzzleKind,
 };
+use sha2::{Digest, Sha256};
 use std::{
+    fs,
     io::Write,
     net::{TcpListener, TcpStream},
-    path::PathBuf,
+    path::{Path, PathBuf},
+    process::Command,
     time::{Duration, Instant},
 };
 
@@ -52,8 +55,8 @@ enum Cmd {
         /// Address to bind, e.g. 127.0.0.1:8787
         #[arg(long, default_value = "127.0.0.1:8787")]
         addr: String,
-        /// Directory for universe.json persistence
-        #[arg(long, default_value = "data")]
+        /// Directory for universe.json persistence (defaults to the stable per-user data dir)
+        #[arg(long, default_value_os_t = default_data_dir())]
         data_dir: PathBuf,
         /// Start with an empty universe instead of seeding Archivists and content
         #[arg(long)]
@@ -66,10 +69,15 @@ enum Cmd {
     Desktop {
         #[arg(long, default_value = "127.0.0.1:8787")]
         addr: String,
-        #[arg(long, default_value = "data")]
+        #[arg(long, default_value_os_t = default_data_dir())]
         data_dir: PathBuf,
         #[arg(long)]
         no_seed: bool,
+    },
+    /// Manage installed RUBHYSANT versions (upgrade / downgrade / switch)
+    Manager {
+        #[command(subcommand)]
+        cmd: ManagerCmd,
     },
     /// List the puzzle catalog
     Catalog {
@@ -108,6 +116,52 @@ enum Cmd {
     },
 }
 
+#[derive(Subcommand)]
+enum ManagerCmd {
+    /// Show the active version, data directory and installed versions
+    Status,
+    /// List release versions from the bundled manifest and installed copies
+    Versions,
+    /// Download, verify (sha256) and install a release version
+    Install { tag: String },
+    /// Switch the active version to an installed release
+    Use { tag: String },
+}
+
+fn data_home() -> PathBuf {
+    if let Ok(v) = std::env::var("RUBHYSANT_HOME") {
+        if !v.trim().is_empty() {
+            return PathBuf::from(v);
+        }
+    }
+    #[cfg(target_os = "windows")]
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        if !appdata.trim().is_empty() {
+            return PathBuf::from(appdata).join("rubhysant");
+        }
+    }
+    if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+        if !xdg.trim().is_empty() {
+            return PathBuf::from(xdg).join("rubhysant");
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        if !home.trim().is_empty() {
+            return PathBuf::from(home).join(".local/share/rubhysant");
+        }
+    }
+    PathBuf::from("rubhysant-home")
+}
+
+fn default_data_dir() -> PathBuf {
+    if let Ok(v) = std::env::var("RUBHYSANT_DATA_DIR") {
+        if !v.trim().is_empty() {
+            return PathBuf::from(v);
+        }
+    }
+    data_home().join("data")
+}
+
 fn main() {
     let cli = Cli::parse();
     let code = match cli.cmd {
@@ -124,6 +178,7 @@ fn main() {
         Cmd::Solve { puzzle, seed, len, moves } => cmd_solve(&puzzle, seed, len, moves),
         Cmd::Bench { iters } => cmd_bench(iters),
         Cmd::ExportFixtures { out } => cmd_export_fixtures(&out),
+        Cmd::Manager { cmd } => cmd_manager(cmd),
     };
     if code != 0 {
         std::process::exit(code);
@@ -360,6 +415,291 @@ fn cmd_bench(iters: usize) -> i32 {
         std::hint::black_box(sink);
     }
     0
+}
+
+const RELEASES_MANIFEST: &str = include_str!("../../../web/releases.json");
+
+fn current_file() -> PathBuf {
+    data_home().join("current.json")
+}
+
+fn versions_root() -> PathBuf {
+    data_home().join("versions")
+}
+
+fn read_current() -> Option<(String, PathBuf)> {
+    let raw = fs::read_to_string(current_file()).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let tag = v.get("tag")?.as_str()?.to_string();
+    let dir = v
+        .get("dir")
+        .and_then(|d| d.as_str())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| versions_root().join(&tag));
+    Some((tag, dir))
+}
+
+fn write_current(tag: &str, dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(data_home()).map_err(|e| e.to_string())?;
+    let doc = serde_json::json!({ "tag": tag, "dir": dir.display().to_string(), "updated_at": rubhysant_server::now() });
+    let tmp = current_file().with_extension("json.tmp");
+    fs::write(&tmp, serde_json::to_string_pretty(&doc).unwrap()).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, current_file()).map_err(|e| e.to_string())
+}
+
+fn platform_slug() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "windows-x86_64"
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        "linux-x86_64"
+    }
+}
+
+fn archive_name(tag: &str, slug: &str) -> String {
+    if slug.starts_with("windows") {
+        format!("rubhysant-{tag}-{slug}.zip")
+    } else {
+        format!("rubhysant-{tag}-{slug}.tar.gz")
+    }
+}
+
+fn release_base(tag: &str) -> String {
+    std::env::var("RUBHYSANT_RELEASE_BASE")
+        .unwrap_or_else(|_| format!("https://github.com/tonhabits/rubhysant/releases/download/{tag}"))
+        .trim_end_matches('/')
+        .to_string()
+}
+
+fn download(url: &str, dest: &Path) -> Result<(), String> {
+    let status = Command::new("curl")
+        .args(["-fsSL", "-o"])
+        .arg(dest)
+        .arg(url)
+        .status()
+        .map_err(|e| format!("curl tidak dapat dijalankan: {e}"))?;
+    if !status.success() {
+        return Err(format!("gagal mengunduh {url}"));
+    }
+    Ok(())
+}
+
+fn sha256_file(path: &Path) -> Result<String, String> {
+    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    let mut h = Sha256::new();
+    h.update(&bytes);
+    Ok(hex::encode(h.finalize()))
+}
+
+fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
+    fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    for entry in fs::read_dir(src).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let ty = entry.file_type().map_err(|e| e.to_string())?;
+        let to = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_all(&entry.path(), &to)?;
+        } else {
+            fs::copy(entry.path(), &to).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn installed_versions() -> Vec<String> {
+    let mut tags: Vec<String> = fs::read_dir(versions_root())
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+                .filter_map(|e| e.file_name().into_string().ok())
+                .filter(|n| !n.starts_with('.'))
+                .collect()
+        })
+        .unwrap_or_default();
+    tags.sort();
+    tags
+}
+
+fn cmd_manager(cmd: ManagerCmd) -> i32 {
+    let home = data_home();
+    let data = default_data_dir();
+    match cmd {
+        ManagerCmd::Status => {
+            outln!("RUBHYSANT manager");
+            outln!("  versi aplikasi : {}", env!("CARGO_PKG_VERSION"));
+            outln!("  home           : {}", home.display());
+            outln!("  data pengguna  : {} (tidak disentuh saat ganti versi)", data.display());
+            match read_current() {
+                Some((tag, dir)) => outln!("  versi aktif    : {} -> {}", tag, dir.display()),
+                None => outln!("  versi aktif    : (belum ada; pakai `rubhysant manager install <tag>`)"),
+            }
+            let installed = installed_versions();
+            if installed.is_empty() {
+                outln!("  terpasang      : -");
+            } else {
+                outln!("  terpasang      : {}", installed.join(", "));
+            }
+            0
+        }
+        ManagerCmd::Versions => {
+            let installed = installed_versions();
+            let active = read_current().map(|(t, _)| t);
+            outln!("{:<10} {:<12} {:<16} {}", "VERSI", "TANGGAL", "STATUS", "ARSIP");
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(RELEASES_MANIFEST) {
+                if let Some(list) = v.get("versions").and_then(|x| x.as_array()) {
+                    for item in list {
+                        let tag = item.get("tag").and_then(|x| x.as_str()).unwrap_or("?");
+                        let date = item.get("date").and_then(|x| x.as_str()).unwrap_or("-");
+                        let status = if active.as_deref() == Some(tag) {
+                            "aktif"
+                        } else if installed.iter().any(|t| t == tag) {
+                            "terpasang"
+                        } else {
+                            "tersedia"
+                        };
+                        let linux = item.pointer("/assets/linux-x86_64/sha256").and_then(|x| x.as_str()).unwrap_or("-");
+                        outln!("{:<10} {:<12} {:<16} linux {}", tag, date, status, &linux[..linux.len().min(16)]);
+                    }
+                }
+            }
+            if !installed.is_empty() {
+                outln!("terpasang lokal: {}", installed.join(", "));
+            }
+            0
+        }
+        ManagerCmd::Install { tag } => match manager_install(&tag) {
+            Ok(msg) => {
+                outln!("{}", msg);
+                0
+            }
+            Err(e) => {
+                eprintln!("manager install gagal: {e}");
+                1
+            }
+        },
+        ManagerCmd::Use { tag } => {
+            let dest = versions_root().join(&tag);
+            if !dest.exists() {
+                eprintln!("versi {tag} belum terpasang di {} - jalankan `rubhysant manager install {tag}`", dest.display());
+                return 1;
+            }
+            match write_current(&tag, &dest) {
+                Ok(()) => {
+                    outln!("Versi aktif sekarang: {tag} ({})", dest.display());
+                    outln!("Data pengguna tetap di {} dan tidak disentuh.", data.display());
+                    0
+                }
+                Err(e) => {
+                    eprintln!("manager use gagal: {e}");
+                    1
+                }
+            }
+        }
+    }
+}
+
+fn manager_install(tag: &str) -> Result<String, String> {
+    if tag.is_empty() || !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_') {
+        return Err(format!("tag rilis tidak valid: {tag}"));
+    }
+    let slug = platform_slug();
+    let file = archive_name(tag, slug);
+    let base = release_base(tag);
+    let work = std::env::temp_dir().join(format!("rubhysant-install-{}-{}", tag, rubhysant_server::now()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let cleanup = |work: &Path| {
+        let _ = fs::remove_dir_all(work);
+    };
+    if let Err(e) = download(&format!("{base}/SHA256SUMS-packages"), &work.join("SHA256SUMS-packages")) {
+        cleanup(&work);
+        return Err(e);
+    }
+    let archive = work.join(&file);
+    if let Err(e) = download(&format!("{base}/{file}"), &archive) {
+        cleanup(&work);
+        return Err(e);
+    }
+    let sums = match fs::read_to_string(work.join("SHA256SUMS-packages")) {
+        Ok(s) => s,
+        Err(e) => {
+            cleanup(&work);
+            return Err(e.to_string());
+        }
+    };
+    let expected = sums.lines().find_map(|line| {
+        let mut it = line.split_whitespace();
+        let hash = it.next()?;
+        let name = it.next()?.trim_start_matches('*');
+        (name == file).then(|| hash.to_string())
+    });
+    let Some(expected) = expected else {
+        cleanup(&work);
+        return Err(format!("checksum untuk {file} tidak ada di SHA256SUMS-packages"));
+    };
+    let actual = match sha256_file(&archive) {
+        Ok(h) => h,
+        Err(e) => {
+            cleanup(&work);
+            return Err(e);
+        }
+    };
+    if !actual.eq_ignore_ascii_case(&expected) {
+        cleanup(&work);
+        return Err(format!("sha256 tidak cocok untuk {file}: dapat {actual}, harap {expected}"));
+    }
+    let extract_dir = work.join("extract");
+    fs::create_dir_all(&extract_dir).map_err(|e| e.to_string())?;
+    let mut tar = Command::new("tar");
+    if file.ends_with(".zip") {
+        tar.arg("-xf");
+    } else {
+        tar.arg("-xzf");
+    }
+    let status = tar
+        .arg(&archive)
+        .arg("-C")
+        .arg(&extract_dir)
+        .status()
+        .map_err(|e| format!("tar tidak dapat dijalankan: {e}"))?;
+    if !status.success() {
+        cleanup(&work);
+        return Err(format!("gagal mengekstrak {file}"));
+    }
+    let target_name = format!("rubhysant-{tag}-{slug}");
+    let mut extracted = extract_dir.join(&target_name);
+    if !extracted.is_dir() {
+        extracted = fs::read_dir(&extract_dir)
+            .map_err(|e| e.to_string())?
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .find(|p| p.is_dir())
+            .ok_or_else(|| "arsip tidak berisi direktori aplikasi".to_string())?;
+    }
+    fs::create_dir_all(versions_root()).map_err(|e| e.to_string())?;
+    let dest = versions_root().join(tag);
+    let staging = versions_root().join(format!(".{tag}.new"));
+    let _ = fs::remove_dir_all(&staging);
+    copy_dir_all(&extracted, &staging)?;
+    if dest.exists() {
+        let old = versions_root().join(format!(".{tag}.old"));
+        let _ = fs::remove_dir_all(&old);
+        fs::rename(&dest, &old).map_err(|e| e.to_string())?;
+        fs::rename(&staging, &dest).map_err(|e| e.to_string())?;
+        let _ = fs::remove_dir_all(&old);
+    } else {
+        fs::rename(&staging, &dest).map_err(|e| e.to_string())?;
+    }
+    write_current(tag, &dest)?;
+    cleanup(&work);
+    Ok(format!(
+        "Terpasang {tag} (sha256 {actual} OK) -> {}\nVersi aktif: {tag}. Data pengguna tetap di {} dan tidak disentuh.\nJalankan versi aktif dari: {}",
+        dest.display(),
+        default_data_dir().display(),
+        dest.join(if cfg!(target_os = "windows") { "rubhysant.exe" } else { "rubhysant" }).display()
+    ))
 }
 
 fn cmd_export_fixtures(out: &PathBuf) -> i32 {

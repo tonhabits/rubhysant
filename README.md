@@ -80,11 +80,25 @@ On a headless Linux machine without webkit2gtk, build the server/CLI without the
 cargo run --release -p rubhysant-cli --no-default-features -- serve --addr 0.0.0.0:8787 --data-dir data
 ```
 
+### Manager / launcher
+
+One application manages its own releases. Open **Manager** in the app rail (`#/manager`) to pick a version, verify its sha256, preview every route in WebGL2 and read the full documentation in-app. From the CLI:
+
+```bash
+rubhysant manager status
+rubhysant manager versions
+rubhysant manager install v0.2.0   # download, verify sha256, install, activate
+rubhysant manager use v0.1.0       # switch between installed versions
+```
+
+User data lives in a stable per-user data directory (`~/.local/share/rubhysant/data` on Linux, `%APPDATA%\rubhysant\data` on Windows, or `RUBHYSANT_DATA_DIR`), separate from version binaries; installing or switching versions never touches it. Older `universe.json` files are backed up and migrated automatically. See [docs/MANAGER.md](docs/MANAGER.md).
+
 ### CLI
 
 ```bash
-rubhysant serve    [--addr 127.0.0.1:8787] [--data-dir data] [--no-seed] [--web-dir web]
-rubhysant desktop  [--addr 127.0.0.1:8787] [--data-dir data] [--no-seed]
+rubhysant serve    [--addr 127.0.0.1:8787] [--data-dir <stable data dir>] [--no-seed] [--web-dir web]
+rubhysant desktop  [--addr 127.0.0.1:8787] [--data-dir <stable data dir>] [--no-seed]
+rubhysant manager  status | versions | install <tag> | use <tag>
 rubhysant catalog  [--json]
 rubhysant scramble cube-3 --len 20 --seed 42
 rubhysant solve    cube-3 --seed 42
@@ -215,10 +229,10 @@ See [docs/FEEDBACK.md](docs/FEEDBACK.md) for the full workflow, status meanings,
 # Rust engine tests (23 tests: permutations, notation, scramblers, solvers, catalog)
 cargo test -p rubhysant-core
 
-# Server smoke test (13 tests): auth → session → solver → complete → leaderboard → market → community → daily → rooms → feedback inbox
+# Server smoke test (15 tests): auth → session → solver → complete → leaderboard → market → community → daily → rooms → feedback inbox, plus /api/version, /api/docs and schema migration
 cargo test -p rubhysant-server
 
-# Headless-browser UI smoke over the ten main routes plus a live room flow
+# Headless-browser UI smoke over the eleven main routes (including Manager) plus a live room flow
 cargo build --release -p rubhysant-cli
 node scripts/smoke-ui.mjs
 
@@ -239,13 +253,15 @@ The JS engine and the WASM core must reproduce the exact FNV-1a state hash, cycl
 
 ## Releases
 
-The first tagged release is **v0.1.0** — see [docs/RELEASE-v0.1.0.md](docs/RELEASE-v0.1.0.md) for highlights, verification and usage. GitHub Release assets:
+Current release: **v0.2.0** — see [docs/RELEASE-v0.2.0.md](docs/RELEASE-v0.2.0.md) (manager/launcher, version switching, data safety, in-app docs) and [docs/RELEASE-v0.1.0.md](docs/RELEASE-v0.1.0.md) for the first release. GitHub Release assets:
 
-- `rubhysant-linux-x86_64` — release binary with the desktop feature (`serve`, `desktop`, `catalog`, `scramble`, `solve`, `bench`, `export-fixtures`).
+- `rubhysant-v0.2.0-linux-x86_64.tar.gz` and `rubhysant-v0.2.0-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`.
+- `rubhysant-linux-x86_64` — release binary with the desktop feature (`serve`, `desktop`, `manager`, `catalog`, `scramble`, `solve`, `bench`, `export-fixtures`).
 - `rubhysant_core.wasm` — pinned WASM engine core.
-- `rubhysant-web-v0.1.0.tar.gz` — complete web client bundle.
-- `rubhysant-v0.1.0-linux-x86_64.tar.gz` and `rubhysant-v0.1.0-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`.
+- `rubhysant-web-v0.2.0.tar.gz` — complete web client bundle.
 - `SHA256SUMS` and `SHA256SUMS-packages` — checksums for the binary/WASM/web assets and for the Linux/Windows archives.
+
+Release history: **v0.2.0** (Manager & launcher), **v0.1.0** (first release).
 
 Verify and run:
 
@@ -266,8 +282,11 @@ chmod +x rubhysant-linux-x86_64
 - [docs/PLAYING.md](docs/PLAYING.md) — controls, shortcuts, settings, multiplayer, feedback, notation cheat sheet, solver etiquette, progression.
 - [docs/FEEDBACK.md](docs/FEEDBACK.md) — the community feedback → owner inbox → development loop.
 - [docs/LOOP.md](docs/LOOP.md) — the perpetual consumer ↔ developer loop protocol, automation contract and instabox runbook.
+- [docs/MANAGER.md](docs/MANAGER.md) — release manager/launcher: version picker, sha256 verification, stable data dir, server compatibility, in-app preview and docs.
+- [CHANGELOG.md](CHANGELOG.md) — release history.
 - [docs/LOOP-LOG.md](docs/LOOP-LOG.md) — shipped loop cycles with commits and verification.
 - [docs/RELEASE-v0.1.0.md](docs/RELEASE-v0.1.0.md) — first release notes, assets, checksums and verification.
+- [docs/RELEASE-v0.2.0.md](docs/RELEASE-v0.2.0.md) — Manager & launcher release notes.
 
 ---
 

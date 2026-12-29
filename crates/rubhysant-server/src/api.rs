@@ -29,6 +29,9 @@ use std::collections::{HashMap, HashSet};
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/health", get(health))
+        .route("/version", get(version_info))
+        .route("/docs", get(docs_list))
+        .route("/docs/{*name}", get(docs_get))
         .route("/universe", get(universe))
         .route("/catalog", get(catalog_handler))
         .route("/puzzles/{id}", get(puzzle_detail))
@@ -313,6 +316,63 @@ fn event_view(st: &UniverseState, ev: &Event, u: Option<&User>) -> Value {
 
 pub async fn health() -> Json<Value> {
     Json(json!({"ok": true, "name": "RUBHYSANT", "version": env!("CARGO_PKG_VERSION"), "time": now(), "iso": iso(now())}))
+}
+
+/// Stable compatibility handshake for clients and the release manager.
+pub async fn version_info(State(state): State<AppState>) -> Json<Value> {
+    let (schema_version, data_dir) = state.read(|st| (st.schema_version, state.inner.data_dir.as_ref().map(|p| p.display().to_string())));
+    Json(json!({
+        "ok": true,
+        "name": "RUBHYSANT",
+        "version": env!("CARGO_PKG_VERSION"),
+        "api_version": "1",
+        "protocol": "rubhysant-http-v1+ws-v1",
+        "min_client": "0.1.0",
+        "schema_version": schema_version,
+        "data_dir": data_dir,
+        "features": ["rooms", "feedback", "docs", "manager", "events", "market", "studio"],
+        "time": now(),
+    }))
+}
+
+const README_DOC: &str = include_str!("../../../README.md");
+const CHANGELOG_DOC: &str = include_str!("../../../CHANGELOG.md");
+
+pub async fn docs_list() -> Json<Value> {
+    let mut items = vec![
+        json!({"name": "README.md", "title": "README"}),
+        json!({"name": "CHANGELOG.md", "title": "CHANGELOG"}),
+    ];
+    let mut names: Vec<String> = crate::DOCS
+        .files()
+        .filter_map(|f| f.path().file_name().and_then(|n| n.to_str()).map(|n| n.to_string()))
+        .filter(|n| n.ends_with(".md"))
+        .collect();
+    names.sort();
+    for n in names {
+        items.push(json!({"name": format!("docs/{n}"), "title": n.trim_end_matches(".md")}));
+    }
+    Json(json!({"docs": items}))
+}
+
+pub async fn docs_get(Path(name): Path<String>) -> Result<Json<Value>, ApiError> {
+    let content: Option<&'static str> = if name == "README.md" {
+        Some(README_DOC)
+    } else if name == "CHANGELOG.md" {
+        Some(CHANGELOG_DOC)
+    } else if let Some(file) = name.strip_prefix("docs/") {
+        if file.contains('/') || file.contains("..") {
+            None
+        } else {
+            crate::DOCS.get_file(file).and_then(|f| f.contents_utf8())
+        }
+    } else {
+        None
+    };
+    match content {
+        Some(c) => Ok(Json(json!({"name": name, "content": c}))),
+        None => Err(ApiError::not_found("Dokumen tidak ditemukan.")),
+    }
 }
 
 pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {

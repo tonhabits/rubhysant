@@ -466,8 +466,14 @@ pub struct ChatMessage {
     pub simulated: bool,
 }
 
+/// Current on-disk universe schema version. Older files are migrated on load
+/// after a backup copy is written next to them.
+pub const SCHEMA_VERSION: u32 = 2;
+
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct UniverseState {
+    #[serde(default)]
+    pub schema_version: u32,
     pub users: HashMap<String, User>,
     pub usernames: HashMap<String, String>,
     pub tokens: HashMap<String, String>,

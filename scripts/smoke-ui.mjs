@@ -26,10 +26,11 @@ function arg(name, fallback = null) {
 
 const baseArg = arg('url');
 const runRoomFlow = process.argv.includes('--room-flow') || !baseArg;
-const routes = (arg('routes', 'observatory,play,ladder,arena,bazaar,commons,studio,codex,profile,feedback')).split(',').map((r) => r.trim()).filter(Boolean);
+const routes = (arg('routes', 'observatory,play,ladder,arena,bazaar,commons,studio,codex,profile,feedback,manager')).split(',').map((r) => r.trim()).filter(Boolean);
 const ROUTE_MARKERS = {
   observatory: '.hero', play: 'canvas', ladder: '.ladder-hero', arena: '.tabs', bazaar: '.card',
   commons: '.card', studio: '.tabs', codex: '.codex-layout', profile: '.profile-grid', feedback: '.tabs',
+  manager: '.manager-grid',
 };
 const chromeBin = process.env.CHROME_BIN || [
   '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome',

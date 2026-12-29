@@ -16,6 +16,37 @@ Base URL: `http://<host>:<port>` (default `http://127.0.0.1:8787`).
 { "ok": true, "name": "RUBHYSANT", "version": "0.1.0", "time": 1766900000, "iso": "2026-12-28T03:00:00Z" }
 ```
 
+### `GET /api/version`
+
+Stable compatibility handshake used by clients and the release manager. Returns:
+
+```json
+{
+  "ok": true,
+  "name": "RUBHYSANT",
+  "version": "0.2.0",
+  "api_version": "1",
+  "protocol": "rubhysant-http-v1+ws-v1",
+  "min_client": "0.1.0",
+  "schema_version": 2,
+  "data_dir": "/home/user/.local/share/rubhysant/data",
+  "features": ["rooms", "feedback", "docs", "manager", "events", "market", "studio"]
+}
+```
+
+`api_version` and `protocol` are bumped only on breaking changes; older
+clients keep connecting while `version` advances.
+
+### `GET /api/docs`
+
+Lists the documentation embedded in the server binary: `README.md`,
+`CHANGELOG.md` and every `docs/*.md` file. Used by the in-app Manager page.
+
+### `GET /api/docs/{name}`
+
+Returns `{ "name": ..., "content": "<markdown>" }` for an embedded document
+(for example `/api/docs/docs/PLAYING.md`). Unknown names return `404`.
+
 ### `GET /api/universe`
 
 Dashboard payload (auth optional; when authenticated includes season progress).

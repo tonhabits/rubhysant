@@ -18,11 +18,12 @@ import { renderStudio } from './pages/studio.js';
 import { renderCodex } from './pages/codex.js';
 import { renderProfile } from './pages/profile.js';
 import { renderFeedback, openFeedbackModal } from './pages/feedback.js';
+import { renderManager } from './pages/manager.js';
 
 const PAGES = {
   observatory: renderObservatory, play: renderPlay, ladder: renderLadder, arena: renderArena,
   bazaar: renderBazaar, commons: renderCommons, studio: renderStudio, codex: renderCodex, profile: renderProfile,
-  feedback: renderFeedback,
+  feedback: renderFeedback, manager: renderManager,
 };
 const ROUTE_META = {
   observatory: ['tb.observatory', 'h.observatory', 'orbit'],
@@ -35,6 +36,7 @@ const ROUTE_META = {
   codex: ['tb.codex', 'h.codex', 'book'],
   profile: ['tb.profile', 'h.profile', 'user'],
   feedback: ['tb.feedback', 'h.feedback', 'flag'],
+  manager: ['tb.manager', 'h.manager', 'download'],
 };
 
 let authTab = 'login';
