@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A room race is drawn at the start gun, not in the lobby**: the room's
+  scramble and seed were generated when the room was created, so `GET /api/rooms`
+  (and a lobby-mode session) published the board while the room was still
+  `waiting`. A racer could pre-compute the solution, wait for the host to press
+  Start and post a ~1 ms finish — a bigger hole than the fabricated-claim one
+  the proof check closed, because the move list was a real solution. `POST
+  /api/rooms/{id}/start` now draws a fresh seed and scramble from the start
+  timestamp, `RoomView.scramble` is empty while a room is `waiting`, and the
+  round's solver mark is cleared at the gun (a lobby solver call answered a board
+  the race will never use, so it neither helps nor taints the racer). Verification:
+  new server test `room_scramble_is_drawn_at_the_start_gun` plus updated round and
+  race-integrity tests; live release probe: waiting `scramble` length 0, race
+  board differs from the lobby board, `solver_used: false` after the gun, a
+  pre-solve finish refused with `422`, a post-gun solve still completes.
 - **A room race finish now has to prove the solve**: `POST /api/rooms/{id}/finish`
   accepted `{ "moves": 1, "time_ms": 1 }` and marked the member finished, so
   any racer could take rank #1 a couple of hundred milliseconds after the race
@@ -20,10 +34,10 @@ application archives plus the pinned WASM core and web bundle.
   asked the server solver, left the room and joined again mid-race got a fresh
   member record with `solver_used: false` and could then finish as a clean run.
   The mark now lives on the room (`Room.round_solver`) and the per-member
-  `solver_used` flag is derived from it, so leave + rejoin keeps it; a lobby
-  session solved before the start still taints that round (same scramble), and
-  only a rematch — a new scramble — clears it. `POST /api/rooms/{id}/finish` also
-  stops overwriting the mark with the client's `assisted` flag.
+  `solver_used` flag is derived from it, so leave + rejoin keeps it; only a
+  rematch — or the start gun's fresh scramble — clears it. `POST
+  /api/rooms/{id}/finish` also stops overwriting the mark with the client's
+  `assisted` flag.
 - **A solver-assisted run no longer writes a personal record**: the fairness
   rule kept assisted runs off the leaderboards, but they still wrote
   `stats.best`, upgraded the trial record (stars, best time, best moves) and

@@ -196,7 +196,7 @@ Body: `{ "moves": ["R", "U'"] }` — moves already applied by the player after t
 
 Response: `{ "solution": [{ "token", "label", "moves" }], "solver": true, "count": 18, "assisted": true }`. Returns `422` when no solver exists for the puzzle.
 
-Asking the solver is what makes a run assisted, so the server records the use itself: the session is marked `solver_used` (and, for a room session, the round: `Room.round_solver` holds the user ids that asked for help on that scramble), and the completion path then stores `assisted: true` on the run, quarters the rewards and keeps it off every leaderboard even when the client sends `assisted: false`. Because the mark belongs to the round rather than to a membership row, leaving the room and joining again mid-race does not clear it, and a lobby session solved before the start still taints that round (it shares the scramble). Only a rematch — a new scramble — clears the mark.
+Asking the solver is what makes a run assisted, so the server records the use itself: the session is marked `solver_used` (and, for a room session, the round: `Room.round_solver` holds the user ids that asked for help on that scramble), and the completion path then stores `assisted: true` on the run, quarters the rewards and keeps it off every leaderboard even when the client sends `assisted: false`. Because the mark belongs to the round rather than to a membership row, leaving the room and joining again mid-race does not clear it. The race board is drawn at the start gun, so a solver call on a lobby session answers a board the race will never use; the mark is cleared at the gun (along with a rematch's new scramble). Only a rematch — a new scramble — or the start gun clears the mark.
 
 ### `POST /api/sessions/{id}/complete`
 
@@ -368,7 +368,7 @@ Rooms are real-time race lobbies. Up to 8 explorers (real or simulated Archivist
 
 `RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms, assisted, solver_used}], created_at, started_at, started_at_ms, simulated, puzzle_name, accent, size_label, difficulty, member_count, ranking [user_id], scramble [tokens], chat [ChatMessage], round`.
 
-`ranking` is the podium order: finishers first, solver-assisted finishes (`assisted: true`) behind every clean finish, then the fastest time, then live progress. Assisted runs never count on a leaderboard, so a room race never crowns one either; the client renders this list instead of sorting on its own. A rematch and a race start clear both `finished` and `assisted`. The room `scramble` uses the puzzle's catalog `scramble_len` and is the same move sequence returned by a room-mode session.
+`ranking` is the podium order: finishers first, solver-assisted finishes (`assisted: true`) behind every clean finish, then the fastest time, then live progress. Assisted runs never count on a leaderboard, so a room race never crowns one either; the client renders this list instead of sorting on its own. A rematch and a race start clear both `finished` and `assisted`. The room `scramble` uses the puzzle's catalog `scramble_len` and is the same move sequence returned by a room-mode session created after the start; while the room is `waiting` it is empty, because the board is drawn at the start gun (`POST /api/rooms/{id}/start` re-seeds the room from the start timestamp), so a lobby cannot be pre-solved.
 
 ### `GET /api/rooms`
 

@@ -1618,7 +1618,8 @@ mod tests {
         let host_row = room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == host_id.as_str()).cloned().unwrap();
         assert_eq!(host_row["finished"], true);
         assert_eq!(host_row["time_ms"], 9000);
-        assert_eq!(host_row["moves"], host_solution.len() as u64);
+        let race_proof_len = room_proof(&state, &rid).len() as u64;
+        assert_eq!(host_row["moves"], race_proof_len, "the recorded move count comes from the race proof, not the lobby board: {:?}", host_row);
 
         // A second completion path for an already-finished member is rejected without rewards.
         let (s, v) = call(&app, "GET", "/api/me", Some(&host), None).await;
@@ -2012,38 +2013,52 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn lobby_solver_use_taints_the_round_after_the_start() {
+    async fn room_scramble_is_drawn_at_the_start_gun() {
         let state = AppState::new(None, true);
         let app = build_router(state.clone());
-        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "lobby_helper", "password": "rahasia123"}))).await;
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "gun_racer", "password": "rahasia123"}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let token = v["token"].as_str().unwrap().to_string();
-        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Lobi", "simulated": false}))).await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Garis", "simulated": false}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let rid = v["room"]["id"].as_str().unwrap().to_string();
+        assert_eq!(v["room"]["scramble"].as_array().unwrap().len(), 0, "a waiting room must not publish its scramble: {:?}", v["room"]["scramble"]);
 
-        // A lobby session shares the round's scramble, so asking the solver before the
-        // gun is asking for the answer to the race itself.
+        // A lobby session answers the lobby board, and a solver call on it before the
+        // gun buys an answer to a puzzle the race will not use.
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let lobby_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let lobby_scramble: Vec<String> = v["session"]["scramble"].as_array().unwrap().iter().map(|x| x["token"].as_str().unwrap().to_string()).collect();
+        assert!(!lobby_scramble.is_empty(), "the lobby board is still playable: {:?}", v["session"]["scramble"]);
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", lobby_sid), Some(&token), Some(json!({"moves": []}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
-        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
-        assert_eq!(s, StatusCode::OK);
-        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
-        assert_eq!(s, StatusCode::OK);
-        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
-        let rows = room["members"].as_array().unwrap();
-        assert_eq!(rows[0]["solver_used"], true, "the lobby solve still marks the racing round: {:?}", rows);
 
+        // The gun draws a fresh board, and the pre-start solver mark does not carry.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let race_scramble: Vec<String> = v["room"]["scramble"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        let expected_len = rubhysant_core::find_puzzle("cube-2").unwrap().scramble_len as usize;
+        assert_eq!(race_scramble.len(), expected_len, "the race publishes a full scramble: {:?}", v["room"]["scramble"]);
+        assert_ne!(race_scramble, lobby_scramble, "the race board must not be the one handed out in the lobby");
+        let rows = v["room"]["members"].as_array().unwrap();
+        assert_eq!(rows[0]["solver_used"], false, "a solver call on the dead lobby board must not taint the race: {:?}", rows);
+
+        // The old answer is worthless once the gun has fired.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"tokens": solution, "time_ms": 1}))).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "a lobby pre-solve must not finish the race: {:?}", v);
+
+        // A session created after the gun races the fresh board and finishes clean.
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let race_sid = v["session"]["id"].as_str().unwrap().to_string();
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", race_sid), Some(&token), Some(json!({"moves": solution, "elapsed_ms": 1200, "assisted": false}))).await;
+        let sess_scramble: Vec<String> = v["session"]["scramble"].as_array().unwrap().iter().map(|x| x["token"].as_str().unwrap().to_string()).collect();
+        assert_eq!(sess_scramble, race_scramble, "a race session shares the race board");
+        let proof = room_proof(&state, &rid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", race_sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 2500, "assisted": false}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
-        assert_eq!(v["run"]["assisted"], true, "a lobby pre-solve is still an assisted finish: {:?}", v);
+        assert_eq!(v["run"]["assisted"], false, "the race board is clean: {:?}", v);
     }
 
     #[tokio::test]
@@ -2061,24 +2076,25 @@ mod tests {
             scramble.as_array().unwrap().iter().map(|x| x["token"].as_str().map(str::to_string).or_else(|| x.as_str().map(str::to_string)).unwrap()).collect()
         };
         let expected_len = rubhysant_core::find_puzzle("cube-2").unwrap().scramble_len as usize;
-        let round0_scramble = tokens(&v["room"]["scramble"]);
-        assert_eq!(round0_scramble.len(), expected_len);
+        assert_eq!(tokens(&v["room"]["scramble"]).len(), 0, "a waiting room publishes no scramble: {:?}", v["room"]["scramble"]);
 
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let old_sid = v["session"]["id"].as_str().unwrap().to_string();
-        assert_eq!(tokens(&v["session"]["scramble"]), round0_scramble);
+        let lobby_scramble = tokens(&v["session"]["scramble"]);
+        assert_eq!(lobby_scramble.len(), expected_len, "the lobby board is the pre-start scramble");
 
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&token), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["room"]["round"], 1);
-        let round1_scramble = tokens(&v["room"]["scramble"]);
-        assert_eq!(round1_scramble.len(), expected_len);
-        assert_ne!(round1_scramble, round0_scramble);
+        assert_eq!(tokens(&v["room"]["scramble"]).len(), 0, "a rematched waiting room still hides its board");
 
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["room"]["status"], "racing");
+        let round1_scramble = tokens(&v["room"]["scramble"]);
+        assert_eq!(round1_scramble.len(), expected_len, "the race board is drawn at the gun");
+        assert_ne!(round1_scramble, lobby_scramble, "the race board differs from the lobby one");
 
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", old_sid), Some(&token), Some(json!({"moves": []}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);

@@ -54,23 +54,28 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
   serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.3.0 build.
 
 ## Next
-- Add a server-side session-start signal/nonce for solo runs (a pre-solved
-  scramble can still claim a tiny time; the millisecond `started_at_ms` clamp is
-  shipped).
+- Result-card review of an assisted finish (who used the solver, on which
+  round).
+- Server-verified pacing for solo runs: the `started_at_ms` clamp bounds a time
+  by real seconds since session creation, but the board is client-side.
 - More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
 
 ## Room race proof (unreleased, after v0.3.0)
 - `POST /api/rooms/{id}/finish` requires a proof: `tokens` replays against the
-  room scramble and an empty/wrong list is refused with `422`.
+  room scramble and an empty/wrong list is refused with `422` (9de6afa).
 - The solver mark lives on the round (`Room.round_solver`), `solver_used` per
-  member is derived from it, and leave + rejoin or a lobby pre-solve cannot
-  clear it; only a rematch does.
+  member is derived from it, and leave + rejoin cannot clear it; a rematch or
+  the start gun's fresh board clears it.
+- The race board is drawn at the gun: `POST /api/rooms/{id}/start` re-seeds the
+  room and regenerates the scramble, and `RoomView.scramble` is empty while the
+  room is `waiting`, so the lobby cannot be pre-solved.
 - Server tests: 33 passed (incl. `room_finish_requires_a_proven_solve`,
   `solver_mark_survives_leaving_and_rejoining_the_room`,
-  `lobby_solver_use_taints_the_round_after_the_start`); core 23 passed; release
-  build; smoke-ui 11 routes + room flow + new two-user `room-duo` step; live
-  release run confirmed the `422` refusals and the surviving mark.
+  `room_scramble_is_drawn_at_the_start_gun`); core 23 passed; release build;
+  smoke-ui manager route + room-flow + two-user `room-duo` step; live release
+  probe: waiting scramble empty, race board differs from the lobby board,
+  `solver_used: false` after the gun, pre-solve finish `422`.
 
 ## Room fairness (unreleased, after v0.3.0)
 - `RoomMember.assisted` + `RoomView.ranking`: a solver-assisted room finish is

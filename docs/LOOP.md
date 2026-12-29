@@ -152,10 +152,12 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Add a server-side start signal/nonce for solo sessions: the millisecond
-  `started_at_ms` clamp is in place, but a client that pre-solves a scramble and
-  submits a small `elapsed_ms` still writes a record, because the client timer
-  starts on the first move.
+- Server-verified pacing for solo runs: the millisecond `started_at_ms` clamp
+  bounds a solo time by real time since session creation, but the board is
+  client-side, so a script can solve a deterministic board (daily/trial) as fast
+  as it likes. A per-move submission path would be the only real fix.
+- Result-card review of an assisted finish (who used the solver, on which
+  round) instead of only a `solver` tag.
 - Let an assisted finish be reviewed from the result card (who used the solver,
   on which round) instead of only being tagged.
 - More manager polish (in-app install button, data-dir picker).
@@ -345,3 +347,40 @@ against the host's 28 XP and ranked behind the host.
 Next: the same proof idea for solo sessions (a session-start signal so a
 pre-solved scramble cannot claim 1 ms), and the remaining session-start nonce.
 The loop still needs real consumer feedback to keep choosing items from.
+
+### v0.3.0+6 cycle note (2026-12-30)
+
+The previous cycle (the room-proof work, committed this cycle as 9de6afa since
+it was left uncommitted in the worktree) made a room finish prove the solve, but
+nobody had checked *when* the room's board exists. Evidence from `room_create`,
+`room_quick` and `room_view`: the scramble and seed were generated when the room
+was created and published in `GET /api/rooms` (and handed to a lobby-mode
+session) while the room was still `waiting`. A racer could read the board, solve
+it before the host pressed Start and post that real solution as a finish — the
+proof check would accept it and the race clock would cap the claim at ~1 ms. The
+lobby pre-solve that the previous cycle only *marked as assisted* was in fact a
+straight win for a clean racer.
+
+This cycle draws the race board at the gun: `POST /api/rooms/{id}/start`
+re-seeds the room from the start timestamp (id, round, second and millisecond)
+and regenerates the scramble, `RoomView.scramble` is empty while a room is
+`waiting`, and the round's solver mark is cleared at the gun, because a solver
+call on the lobby board answers a board the race will never use — it neither
+helps nor punishes the racer. Rematch and post-start sessions are unchanged: a
+session created after the gun still shares the race board, and the session
+completion path stays the one that pays rewards.
+
+Verification: 33 server tests (new `room_scramble_is_drawn_at_the_start_gun`:
+waiting scramble empty, lobby board differs from the race board, `solver_used`
+false after the gun, the pre-start solution refused with `422`, a post-gun
+session shares the race board and finishes clean; updated
+`room_sessions_track_current_round_scramble` and the host move count in
+`room_race_integrity_rejects_early_repeat_and_nonmember_results`), 23 core tests,
+release build, `node --check scripts/smoke-ui.mjs`, smoke-ui manager route +
+room-flow + room-duo, and a live release-server probe: waiting `scramble` length
+0, race board 11 tokens different from the lobby board, `solver_used: false`
+after the start, pre-solve finish `422`, post-gun session shares the race board
+and its completion returned `assisted: true`, 200.
+
+Next: a result-card review of an assisted finish, and the solo timing question
+(client-side solving has no real pacing today).

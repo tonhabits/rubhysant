@@ -2065,7 +2065,12 @@ fn room_view(_st: &UniverseState, r: &Room) -> Value {
             m["solver_used"] = json!(r.round_solver.iter().any(|x| x == &uid));
         }
     }
-    let scramble = if !r.scramble.is_empty() {
+    // A waiting room has no race yet: its scramble is drawn at the start gun and
+    // publishing it (or a derived fallback) would let a racer solve the board
+    // before the host presses Start.
+    let scramble = if r.status == "waiting" {
+        Vec::new()
+    } else if !r.scramble.is_empty() {
         r.scramble.clone()
     } else {
         let (kind, scramble_len) = find_puzzle(&r.puzzle_id)
@@ -2259,14 +2264,24 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
         room.status = "racing".into();
         room.started_at = at;
         room.started_at_ms = now_ms();
-        if room.scramble.is_empty() {
-            let (kind, scramble_len) = find_puzzle(&room.puzzle_id)
-                .map(|d| (d.kind, d.scramble_len as usize))
-                .unwrap_or((rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }, 20));
-            if let Ok(puzzle) = Puzzle::new(kind) {
-                room.scramble = scramble_tokens(&puzzle, scramble_len, room.seed);
-            }
-        }
+        // The race board is drawn at the gun, never before. A scramble that already
+        // exists while the room waits is readable from GET /api/rooms and from a
+        // lobby session, so it can be solved ahead of the start and posted as a
+        // ~1 ms finish. Re-seeding here also makes any lobby solver use worthless
+        // (it answered a board that is gone), so the round starts clean.
+        let (kind, scramble_len) = find_puzzle(&room.puzzle_id)
+            .map(|d| (d.kind, d.scramble_len as usize))
+            .unwrap_or((rubhysant_core::PuzzleKind::Hypercube { dims: vec![3, 3, 3] }, 20));
+        let puzzle = Puzzle::new(kind).map_err(ApiError::bad)?;
+        room.seed = seed_from(&[
+            "room-start",
+            &room.id,
+            &room.round.to_string(),
+            &at.to_string(),
+            &room.started_at_ms.to_string(),
+        ]);
+        room.scramble = scramble_tokens(&puzzle, scramble_len, room.seed);
+        room.round_solver.clear();
         let base = 16_000 + (room.seed % 22_000);
         for (i, m) in room.members.iter_mut().enumerate() {
             m.progress = 0;
@@ -2278,9 +2293,6 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
                 m.target_ms = base + i as u64 * 5_000 + (room.seed.wrapping_mul(i as u64 + 7) % 9_000);
             }
         }
-        // `round_solver` deliberately survives the start: a lobby session shares the
-        // round's scramble, so asking the solver before the gun still means the
-        // runner knows the answer. Only a rematch (a new scramble) clears it.
         let rc = room.clone();
         let rv = room_view(st, &rc);
         Ok(json!({"room": rv}))
