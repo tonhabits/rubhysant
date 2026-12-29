@@ -1026,7 +1026,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 let tid = sess.trial_id.clone().or_else(|| sess.ref_id.clone()).unwrap_or_default();
                 let t = find_trial(&tid).ok_or_else(|| ApiError::not_found("Ujian tidak ditemukan"))?;
                 let first = !user.progress.contains_key(&t.id);
-                stars = if move_count <= t.par_moves && elapsed_ms <= t.par_time_ms as u64 {
+                let earned = if move_count <= t.par_moves && elapsed_ms <= t.par_time_ms as u64 {
                     3
                 } else if move_count <= t.par_moves * 3 / 2 || elapsed_ms <= t.par_time_ms as u64 * 3 / 2 {
                     2
@@ -1041,33 +1041,56 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     xp = (t.reward_xp as u64) / 10;
                     credits = 0;
                 }
-                let e = user.progress.entry(t.id.clone()).or_insert(TrialProgress { stars: 0, best_time_ms: u64::MAX, best_moves: u32::MAX, cleared_at: at });
-                if first {
-                    e.cleared_at = at;
+                if assisted {
+                    // A solver-assisted clear still pays out (a quarter), but it is not a
+                    // personal record: no stars, no best time/moves, and the trial stays
+                    // uncleared so it cannot unlock a trial-backed achievement either.
+                    stars = 0;
+                    let cur = user.progress.get(&t.id);
+                    trial_progress_out = Some(json!({
+                        "trial_id": t.id,
+                        "assisted": true,
+                        "counted": false,
+                        "stars": cur.map(|e| e.stars).unwrap_or(0),
+                        "best_time_ms": cur.map(|e| e.best_time_ms).unwrap_or(u64::MAX),
+                        "best_moves": cur.map(|e| e.best_moves).unwrap_or(u32::MAX),
+                        "first_clear": false,
+                    }));
+                } else {
+                    stars = earned;
+                    let e = user.progress.entry(t.id.clone()).or_insert(TrialProgress { stars: 0, best_time_ms: u64::MAX, best_moves: u32::MAX, cleared_at: at });
+                    if first {
+                        e.cleared_at = at;
+                    }
+                    if stars > e.stars {
+                        e.stars = stars;
+                    }
+                    if elapsed_ms < e.best_time_ms {
+                        e.best_time_ms = elapsed_ms;
+                    }
+                    if move_count < e.best_moves {
+                        e.best_moves = move_count;
+                    }
+                    trial_progress_out = Some(json!({"trial_id": t.id, "counted": true, "stars": e.stars, "best_time_ms": e.best_time_ms, "best_moves": e.best_moves, "first_clear": first}));
                 }
-                if stars > e.stars {
-                    e.stars = stars;
-                }
-                if elapsed_ms < e.best_time_ms {
-                    e.best_time_ms = elapsed_ms;
-                }
-                if move_count < e.best_moves {
-                    e.best_moves = move_count;
-                }
-                trial_progress_out = Some(json!({"trial_id": t.id, "stars": e.stars, "best_time_ms": e.best_time_ms, "best_moves": e.best_moves, "first_clear": first}));
             }
             "daily" => {
                 let date = sess.ref_id.clone().unwrap_or_else(|| today_utc(at));
                 xp = 25 + diff * 4;
                 credits = 15 + diff * 3;
-                let e = user.daily.entry(date.clone()).or_insert(DailyAttempt { best_time_ms: u64::MAX, best_moves: u32::MAX });
-                if elapsed_ms < e.best_time_ms {
-                    e.best_time_ms = elapsed_ms;
+                if assisted {
+                    // Assisted daily runs must not rewrite the day's personal best.
+                    notes.push(("daily".into(), "Tantangan Harian selesai (dibantu solver)".into(), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
+                } else {
+                    let e = user.daily.entry(date.clone()).or_insert(DailyAttempt { best_time_ms: u64::MAX, best_moves: u32::MAX });
+                    if elapsed_ms < e.best_time_ms {
+                        e.best_time_ms = elapsed_ms;
+                    }
+                    if move_count < e.best_moves {
+                        e.best_moves = move_count;
+                    }
+                    notes.push(("daily".into(), "Tantangan Harian selesai".into(), format!("Waktu {} — {} langkah.", fmt_time(elapsed_ms), move_count)));
                 }
-                if move_count < e.best_moves {
-                    e.best_moves = move_count;
-                }
-                notes.push(("daily".into(), "Tantangan Harian selesai".into(), format!("Waktu {} — {} langkah.", fmt_time(elapsed_ms), move_count)));
             }
             "event" => {
                 let eid = sess.ref_id.clone().unwrap_or_default();
@@ -1144,9 +1167,13 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         user.stats.solves += 1;
         user.stats.total_moves += move_count as u64;
         user.stats.total_time_ms += elapsed_ms;
-        let best = user.stats.best.entry(sess.puzzle_id.clone()).or_insert(u64::MAX);
-        if elapsed_ms < *best {
-            *best = elapsed_ms;
+        // `stats.best` is the personal record and the key that unlocks most
+        // achievements, so a solver-assisted run never writes it.
+        if !assisted {
+            let best = user.stats.best.entry(sess.puzzle_id.clone()).or_insert(u64::MAX);
+            if elapsed_ms < *best {
+                *best = elapsed_ms;
+            }
         }
         let level_after = level_for(user.xp);
         let mut level_up = false;

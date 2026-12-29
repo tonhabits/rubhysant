@@ -8,6 +8,18 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A solver-assisted run no longer writes a personal record**: the fairness
+  rule kept assisted runs off the leaderboards, but they still wrote
+  `stats.best`, upgraded the trial record (stars, best time, best moves) and
+  overwrote `user.daily.best_time_ms`. Because most achievements are derived
+  from `stats.best` and from cleared trials, a player who pressed Solver could
+  still unlock a speed achievement or a record card. A run whose session or
+  room member carries the solver mark is now recorded as a completion only:
+  `stats.best`, the daily best and the trial record are left untouched (the
+  trial stays uncleared, `stars` is 0 and the response reports
+  `trial_progress.counted: false`), while a clean run on the same board still
+  records normally. The Play result card shows a "Tidak masuk rekor" /
+  "Not counted as a record" chip for those runs.
 - **The Solver button can no longer launder a leaderboard place**: the
   `assisted` flag was only ever a client claim, so a player who pressed Solver
   (`POST /api/sessions/{id}/solve`) and then submitted `assisted: false` kept

@@ -153,11 +153,10 @@ The OpenCode DeepSeek runner stays available as another fallback:
 ## Current next candidates
 
 - Cover two-user room ready/join/leave and chat in smoke.
-- Keep assisted runs out of personal records: `stats.best`, the trial stars and
-  `user.daily.best_time_ms` still take a solver-assisted solve, so an assisted
-  run can unlock a speed achievement or show a "Rekor pribadi baru!" card.
 - Add a server-side nonce/start check for solo sessions too (millisecond start is
   now in place; a nonce bound to the session start is still open).
+- Make the room-finish path keep the same personal-record promise as the
+  session path, and let an assisted finish be reviewed from the result card.
 - Keep the loop fed with real consumer feedback.
 
 ### v0.2.1 cycle note (2026-12-30)
@@ -267,3 +266,38 @@ Next: the same leak one level down - an assisted run still writes
 `stats.best`, trial stars and the daily best time, so it can unlock a speed
 achievement and the personal-record toast. Also still open: two-user room
 ready/join/leave and chat in smoke, and a session-start nonce for solo runs.
+
+### v0.3.0+4 cycle note (2026-12-30)
+
+The previous cycle made the *server* the source of truth for the assisted flag,
+but nobody had checked what the flag gated. It gated leaderboards only. Evidence
+from `session_complete`: `stats.best` was written for every completion,
+`user.progress` (trial stars, best time, best moves, the clear mark) was written
+with `if stars > e.stars` regardless of `assisted`, and `user.daily` overwrote
+`best_time_ms` the same way. Since `evaluate_achievements` reads `stats.best`
+and the trial progress map, a Solver-assisted run could still earn
+`speed-of-thought`, `mosaic-master`, `cube-cartographer`, the dimension
+achievements and, by clearing trials it never solved, the `dawn-passed` /
+`gate-opened` ladder achievements.
+
+This cycle makes the quarter-reward rule mean what the docs say. When the
+session (or, in a room, the member) carries the solver mark, the completion
+still pays a quarter of the XP and credits, is stored as a run and counts as a
+solve, but it no longer writes `stats.best`, no longer touches the daily record
+and no longer creates or upgrades a trial record: the trial stays uncleared and
+the response says so (`trial_progress.counted: false`, `stars: 0`). A clean run
+on the same board still records as before, which the new test checks side by
+side.
+
+Verification: 30 server tests (new `assisted_clear_never_writes_personal_records`,
+which drives an assisted free run, an assisted trial clear, an assisted daily
+clear and then the same boards played clean by a second account), 23 core tests,
+release build, `node --check` on `web/js/i18n.js` and `web/js/pages/play.js`,
+smoke-ui 11 routes + room flow, and a live release server run: a cube-2 session
+solved through `/solve` and submitted as `assisted: false` came back
+`assisted: true` with 5 XP, left `stats.best` empty and unlocked only
+`first-light`.
+
+Next: two-user room ready/join/leave and chat in smoke, then a session-start
+nonce for solo runs. The loop still needs real consumer feedback to keep
+choosing items from.

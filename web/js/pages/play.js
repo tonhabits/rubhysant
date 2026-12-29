@@ -853,6 +853,7 @@ export async function renderPlay(view, param, query) {
       '<span class="chip">' + history.length + ' ' + t('common.moves') + '</span>' +
       (assisted ? '<span class="chip amber">' + t('play.assisted') + '</span>' : '') +
       (tp ? '<span class="stars" style="font-size:16px">' + starsHtml(tp.stars) + '</span>' : '') +
+      (tp && tp.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       '</div>');
     parts.push('<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">' +
       '<div class="stat-card"><b>+' + (rw.xp || 0) + '</b><small>XP</small></div>' +

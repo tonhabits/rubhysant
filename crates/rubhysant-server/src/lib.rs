@@ -1738,6 +1738,116 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn assisted_clear_never_writes_personal_records() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let reg = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                v["token"].as_str().unwrap().to_string()
+            }
+        };
+        let tokens = reg("record_leak").await;
+        let clean_token = reg("record_clean").await;
+
+        // The deterministic trial and daily scrambles let a second, honest account
+        // play the exact same board without ever touching the Solver endpoint. The
+        // cube-2 trial is the one board the automated solver can always solve.
+        let trial = rubhysant_core::trials_ref().iter().find(|t| t.puzzle_id == "cube-2").cloned().expect("cube-2 trial");
+        let tid = trial.id.clone();
+        state.write(|st| {
+            for u in st.users.values_mut() {
+                for req in &trial.requires {
+                    u.progress.entry(req.clone()).or_insert(TrialProgress { stars: 1, best_time_ms: 60_000, best_moves: 40, cleared_at: 0 });
+                }
+            }
+        });
+        let solve = |tok: String, body: Value| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/sessions", Some(&tok), Some(body)).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                let sid = v["session"]["id"].as_str().unwrap().to_string();
+                let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&tok), Some(json!({"moves": []}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                let solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+                (sid, solution)
+            }
+        };
+
+        // 1. A free run solved with the Solver and submitted as if it were clean.
+        let (sid, solution) = solve(tokens.clone(), json!({"puzzle_id": "cube-2", "mode": "free"})).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&tokens), Some(json!({"moves": solution.clone(), "elapsed_ms": 1200, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], true, "{:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&tokens), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_none(), "an assisted clear must not set stats.best: {:?}", me["user"]["stats"]["best"]);
+        assert!(me["user"]["achievements"].as_array().unwrap().iter().all(|a| a != "mosaic-master" && a != "speed-of-thought"), "record achievements must stay locked: {:?}", me["user"]["achievements"]);
+
+        // 2. An assisted trial clear pays a quarter but earns no stars and no clear.
+        let (sid, solution) = solve(tokens.clone(), json!({"mode": "trial", "trial_id": tid.clone()})).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&tokens), Some(json!({"moves": solution.clone(), "elapsed_ms": 1200, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["trial_progress"]["counted"], false, "the trial record must refuse an assisted clear: {:?}", v["trial_progress"]);
+        assert_eq!(v["trial_progress"]["stars"], 0, "{:?}", v["trial_progress"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&tokens), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["progress"].get(&tid).is_none(), "an assisted clear must not create a trial record: {:?}", me["user"]["progress"]);
+
+        // 3. The same trial board played without the Solver still records normally.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&clean_token), Some(json!({"mode": "trial", "trial_id": tid.clone()}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let clean_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", clean_sid), Some(&clean_token), Some(json!({"moves": solution.clone(), "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], false, "{:?}", v);
+        assert!(v["trial_progress"]["stars"].as_u64().unwrap() >= 1, "a clean trial clear still earns stars: {:?}", v["trial_progress"]);
+        assert_eq!(v["trial_progress"]["counted"], json!(true), "{:?}", v["trial_progress"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&clean_token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["progress"].get(&tid).is_some(), "a clean clear still writes the trial record: {:?}", me["user"]["progress"]);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_some(), "a clean clear still writes stats.best: {:?}", me["user"]["stats"]["best"]);
+
+        // 4. An assisted daily run leaves the day's personal best alone. Today's
+        // daily board has no automated solver, so the solver mark is set the way the
+        // solve endpoint sets it and the board is finished from a solved state.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&tokens), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let daily_sid = v["session"]["id"].as_str().unwrap().to_string();
+        state.write(|st| {
+            if let Some(sess) = st.sessions.get_mut(&daily_sid) {
+                sess.scramble.clear();
+                sess.solver_used = true;
+            }
+        });
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", daily_sid), Some(&tokens), Some(json!({"moves": [], "elapsed_ms": 1200, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], true, "{:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&tokens), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["daily"].as_object().unwrap().is_empty(), "an assisted daily must not write a personal best: {:?}", me["user"]["daily"]);
+
+        // 5. The same daily board played without the solver still records the best.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&clean_token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let clean_sid = v["session"]["id"].as_str().unwrap().to_string();
+        state.write(|st| {
+            if let Some(sess) = st.sessions.get_mut(&clean_sid) {
+                sess.scramble.clear();
+            }
+        });
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", clean_sid), Some(&clean_token), Some(json!({"moves": [], "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], false, "{:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&clean_token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(!me["user"]["daily"].as_object().unwrap().is_empty(), "a clean daily still writes its best: {:?}", me["user"]["daily"]);
+    }
+
+    #[tokio::test]
     async fn room_member_solver_use_sticks_across_sessions_in_the_round() {
         let state = AppState::new(None, true);
         let app = build_router(state.clone());
