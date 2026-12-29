@@ -69,6 +69,17 @@ jobs:
         run: |
           for f in $(git ls-files 'web/js/*.js' 'web/js/**/*.js' 'scripts/*.mjs'); do node --check "$f"; done
 
+      - name: Headless UI smoke (Linux, when Chromium is present)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME_BIN" ]; then
+            echo "No Chromium available; skipping UI smoke"
+            exit 0
+          fi
+          CHROME_BIN="$CHROME_BIN" RUBHYSANT_BIN=target/debug/rubhysant node scripts/smoke-ui.mjs
+
       - name: Cross-check browser JS + WASM engine against Rust fixtures
         run: node scripts/verify-engine.mjs fixtures.json
 

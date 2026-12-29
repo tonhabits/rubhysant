@@ -148,6 +148,6 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Run scripts/smoke-ui.mjs in CI where Chromium is available, and add route-specific assertions beyond shell + text.
+- Add route-specific content assertions to scripts/smoke-ui.mjs and cover the room flow end to end.
 - Multiplayer room polish: lobby copy, rematch flow and live chat feedback.
 - Keep the Particle-1 loop fed with real consumer feedback.
