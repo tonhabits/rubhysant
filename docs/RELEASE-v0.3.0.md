@@ -37,7 +37,9 @@ picks it up like any other release.
   data untouched.
 - `stale_and_ghost_rooms_are_pruned_from_arena` and
   `room_with_only_simulated_members_is_pruned`.
-- Full server suite: 22 passed; core: 23 passed; `scripts/smoke-ui.mjs` 11
+- `manager::tests::tag_must_be_a_safe_path_component` — `.`, `..`, separators,
+  blank and over-long tags are rejected.
+- Full server suite: 23 passed; core: 23 passed; `scripts/smoke-ui.mjs` 11
   routes plus the room flow (including the Manager route with live manager
   status).
 

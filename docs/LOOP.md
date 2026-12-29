@@ -188,4 +188,4 @@ one source of truth for the manager home. Verification: 23 server tests (incl.
 `manager_endpoints_report_state_and_guard_switches`,
 `manager::tests::tag_must_be_a_safe_path_component`), 23 core tests, release
 build, `node --check web/js/pages/manager.js`, smoke-ui 11 routes + room flow.
-Next: a v0.3.0 manifest entry with archive sha256, and two-user room smoke.
+Next: two-user room smoke, room result edge audit, and Manager polish.

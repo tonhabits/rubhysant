@@ -3,20 +3,25 @@
 Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (HOME-7).
 
 ## Release
+- **v0.3.0** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.3.0
+  (tag v0.3.0 → 7f0c0ed). 7 assets: Linux .tar.gz + Windows .zip archives,
+  standalone binary, pinned WASM core, web bundle, SHA256SUMS, SHA256SUMS-packages.
+  Workflow run 52593585774 green; archives verified with sha256sum -c and
+  `rubhysant manager install v0.3.0` verified sha256 against the live release.
 - **v0.2.1** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.2.1
   (tag v0.2.1 → 9e13765). 7 assets: Linux .tar.gz + Windows .zip archives,
   standalone binary, pinned WASM core, web bundle, SHA256SUMS, SHA256SUMS-packages.
   Workflow run 52580218884 green; archives verified with sha256sum -c.
-- **v0.2.0** (Manager & launcher) and **v0.1.0** still available; web/releases.json
-  lists all three versions with archive sha256.
+- **v0.2.1**, **v0.2.0** (Manager & launcher) and **v0.1.0** still available;
+  web/releases.json lists all four versions with archive sha256.
 - Fixes in v0.2.1: room chat requires membership (unknown room still 404); room
   session finish and every solo completion clamp elapsed_ms to server time.
 - Note: a second RUBHYSANT loop committed 9e13765 concurrently (author RUBHYSANT
   Loop) on top of HOME-7's working changes; verified 19 server + 23 core tests pass
   and released from that commit.
-- **v0.3.0 pending**: version bumped in Cargo.toml/web/index.html, notes in
-  docs/RELEASE-v0.3.0.md; needs a web/releases.json manifest entry (archive
-  sha256) and a tag once CI builds the archives.
+- v0.3.0 archive sha256 (manifest): linux
+  34360f9fbce9f54ad92b837d47301f0cfce042b7e48356219279805e9611eb88, windows
+  299c29a5615e897b41ea0dc79f8da9177f71fe74fd391213f5a40650646579d9.
 
 ## Manager / launcher (v0.2.0+)
 - In-app page #/manager: version picker (manifest + GitHub API), sha256, copyable
@@ -46,10 +51,9 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
 
 ## Services
 - Persistent server: /data/home/capy/tonhabits/rubhysant/target/release/rubhysant
-  serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.2.1 build.
+  serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.3.0 build.
 
 ## Next
-- Publish the v0.3.0 manifest entry (archive sha256) and tag the release.
 - Cover two-user room ready/join/leave and chat in smoke, audit room result edges.
 - More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
