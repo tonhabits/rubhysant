@@ -64,6 +64,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check web JavaScript syntax
+        shell: bash
+        run: |
+          for f in $(git ls-files 'web/js/*.js' 'web/js/**/*.js' 'scripts/*.mjs'); do node --check "$f"; done
+
       - name: Cross-check browser JS + WASM engine against Rust fixtures
         run: node scripts/verify-engine.mjs fixtures.json
 
