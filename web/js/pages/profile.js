@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app, puzzleById } from '../store.js';
 import { t, L, getLang, toggleLang } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc, confirmDialog } from '../ui.js';
 import { sound } from '../audio.js';
 
 const KIND_LABEL = { skin: 'Skin', skyline: 'Langit', soundscape: 'Suara', pack: 'Paket', template: 'Template' };
@@ -49,7 +49,7 @@ export async function renderProfile(view) {
     h('div', { class: 'col', style: { alignItems: 'flex-end' } },
       h('button', { class: 'btn btn-sm', onClick: openEdit }, `${icon('edit')}<span>${t('profile.edit')}</span>`),
       h('button', { class: 'btn btn-sm btn-ghost', onClick: () => { sound.click(); app.go('#/bazaar'); } }, `${icon('bag')}<span>Bazaar</span>`),
-      h('button', { class: 'btn btn-sm btn-danger', onClick: logout }, `${icon('logout')}<span>${t('profile.logout')}</span>`),
+      h('button', { class: 'btn btn-sm btn-danger', onClick: async () => { const ok = await confirmDialog('Keluar dari akun?', 'Kamu perlu masuk lagi untuk melanjutkan progres.', 'Keluar', true); if (ok) logout(); } }, `${icon('logout')}<span>${t('profile.logout')}</span>`),
     ),
   );
 
