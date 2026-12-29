@@ -625,8 +625,20 @@ own-event session is now `custom_board: true`, and the event branch pays only a
 tenth of the XP, no credits, no completion, no event clock and no bonus, with
 `event_progress.own_event: true` and `counted: false`; a visitor clearing the
 same challenge still earns the full prize and bonus. Verification: 41 server
-tests (new `event_author_cannot_claim_their_own_event_reward`), 23 core tests,
-docs/API.md and docs/PLAYING.md updated.
+tests (new `event_author_cannot_claim_their_own_event_reward`, plus the older
+pace test now publishes its event from a second account so the pace is the only
+thing it measures), 23 core tests, `cargo build --release -p rubhysant-cli`,
+`node --check web/js/pages/play.js`, `scripts/smoke-ui.mjs` (11 routes +
+room-flow + room-duo), docs/API.md and docs/PLAYING.md updated.
+
+A live release-server probe (separate data dir, event published by
+`probe_author`, board solved through the server solver on a throwaway session so
+the measured session stayed clean) reproduced the hole before the fix and closed
+it after: the author's clean paced clear of their own challenge came back
+`7 XP, 0 credits, recorded: false, own_event: true, counted: false, completed:
+[], bonus_claimed: false, total_time_ms: 0`, while `probe_visitor` clearing the
+same challenge got `216 XP, 148 credits, counted: true` and was alone on the
+event board (rank #1).
 
 Next: the uncapped consolation XP on repeated event/expedition/trial attempts,
 then per-move submission as the real answer to client-side solving, then a
