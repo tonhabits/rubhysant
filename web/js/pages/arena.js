@@ -87,7 +87,7 @@ export async function renderArena(view, param, query) {
     }
     const filters = h('div', { class: 'row wrap', style: { marginBottom: '12px' } }, scopeTabs);
     if (boardScope === 'alltime' || boardScope === 'weekly') {
-      const sel = h('select', { style: { width: '220px' }, onChange: () => { boardPuzzle = sel.value; loadBoards(); } },
+      const sel = h('select', { style: { width: '220px' }, 'aria-label': 'Filter puzzle papan peringkat', onChange: () => { boardPuzzle = sel.value; loadBoards(); } },
         h('option', { value: '' }, 'Semua puzzle'),
         ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === boardPuzzle }, p.dim + 'D · ' + L(p, 'name'))),
       );
@@ -304,10 +304,10 @@ export async function renderArena(view, param, query) {
     const rooms = roomsData?.rooms || [];
     const me = app.user?.id;
 
-    const puzzleSel = h('select', { style: { width: '190px' } }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, p.dim + 'D · ' + L(p, 'name'))));
-    const nameIn = h('input', { type: 'text', placeholder: 'Nama room', maxlength: '40', style: { width: '170px' } });
+    const puzzleSel = h('select', { style: { width: '190px' }, 'aria-label': 'Puzzle room' }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, p.dim + 'D · ' + L(p, 'name'))));
+    const nameIn = h('input', { type: 'text', placeholder: 'Nama room', 'aria-label': 'Nama room', maxlength: '40', style: { width: '170px' } });
     const simChk = h('input', { type: 'checkbox', checked: true, style: { width: '16px', height: '16px' } });
-    const codeIn = h('input', { type: 'text', placeholder: 'Kode room', maxlength: '8', style: { width: '110px', textTransform: 'uppercase' } });
+    const codeIn = h('input', { type: 'text', placeholder: 'Kode room', 'aria-label': 'Kode room untuk bergabung', maxlength: '8', style: { width: '110px', textTransform: 'uppercase' } });
     const quickBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: async () => {
       try {
         const res = await api.post('/rooms/quick', { puzzle_id: puzzleSel.value });
