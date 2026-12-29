@@ -95,7 +95,7 @@ export async function renderArena(view, param, query) {
       card.appendChild(h('div', { class: 'empty', style: { margin: '14px' } }, h('b', {}, 'Belum ada run'), 'Jadilah yang pertama menaklukkan papan ini.'));
     } else if (boardScope === 'xp') {
       const table = h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Penjelajah'), h('th', {}, 'Gelar'), h('th', {}, 'Level'), h('th', {}, 'XP'), h('th', {}, 'Penaklukan'))),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, 'Penjelajah'), h('th', { scope: 'col' }, 'Gelar'), h('th', { scope: 'col' }, 'Level'), h('th', { scope: 'col' }, 'XP'), h('th', { scope: 'col' }, 'Penaklukan'))),
         h('tbody', {}, ...rows.map((r) => h('tr', { class: (r.rank <= 3 ? 'top' + r.rank : '') + ' ' + (r.user_id === app.user?.id ? 'me' : '') },
           h('td', { class: 'rank' }, '#' + r.rank),
           h('td', {}, h('div', { class: 'row' }, h('span', { class: 'sigil sm', html: sigil(r.user_id) }), h('b', {}, r.name), r.simulated ? h('span', { class: 'tag' }, 'arsiparis') : null)),
@@ -108,7 +108,7 @@ export async function renderArena(view, param, query) {
       card.appendChild(table);
     } else {
       const table = h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Penjelajah'), h('th', {}, 'Puzzle'), h('th', {}, t('common.time')), h('th', {}, t('common.moves')), h('th', {}, 'Mode'), h('th', {}, ''))),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, 'Penjelajah'), h('th', { scope: 'col' }, 'Puzzle'), h('th', { scope: 'col' }, t('common.time')), h('th', { scope: 'col' }, t('common.moves')), h('th', { scope: 'col' }, 'Mode'), h('th', { scope: 'col' }, ''))),
         h('tbody', {}, ...rows.map((r) => h('tr', { class: (r.rank <= 3 ? 'top' + r.rank : '') + ' ' + (r.user_id === app.user?.id ? 'me' : '') },
           h('td', { class: 'rank' }, '#' + r.rank),
           h('td', {}, h('div', { class: 'row' }, h('span', { class: 'sigil sm', html: sigil(r.user_id) }), h('div', {}, h('b', { style: { display: 'block', fontSize: '13px' } }, r.name), h('small', { class: 'muted' }, r.title || '')), r.simulated ? h('span', { class: 'tag' }, 'arsiparis') : null)),

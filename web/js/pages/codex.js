@@ -38,7 +38,7 @@ export async function renderCodex(view, param, query) {
   body.appendChild(h('h2', { id: 'angka' }, '1 · Berapa Banyak Rubik di Dunia?'));
   body.appendChild(h('p', {}, 'Rubik 3×3 bukan sekadar mainan: ia adalah grup permutasi raksasa. Setiap posisi yang bisa dicapai adalah satu elemen dari grup Rubik, dan jumlahnya melebihi jumlah butir pasir di Bumi.'));
   body.appendChild(h('table', { class: 'codex-table' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Puzzle'), h('th', {}, 'Stiker'), h('th', {}, 'Posisi yang mungkin'), h('th', {}, 'Catatan'))),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Puzzle'), h('th', { scope: 'col' }, 'Stiker'), h('th', { scope: 'col' }, 'Posisi yang mungkin'), h('th', { scope: 'col' }, 'Catatan'))),
     h('tbody', {},
       h('tr', {}, h('td', {}, '2×2×2'), h('td', {}, '24'), h('td', { class: 'mono' }, '3.674.160'), h('td', {}, 'God\'s number 11 langkah')),
       h('tr', {}, h('td', {}, '3×3×3'), h('td', {}, '54'), h('td', { class: 'mono' }, '4,3 × 10¹⁹'), h('td', {}, 'God\'s number 20 langkah (HTM)')),
@@ -73,7 +73,7 @@ export async function renderCodex(view, param, query) {
   body.appendChild(h('h2', { id: 'notasi' }, '3 · Notasi Gerakan'));
   body.appendChild(h('p', {}, 'Setiap gerakan memiliki token kanonik yang tidak ambigu, plus label ramah untuk manusia. Server selalu memverifikasi token kanonik; UI menampilkan label ramah.'));
   body.appendChild(h('table', { class: 'codex-table' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Bentuk'), h('th', {}, 'Contoh'), h('th', {}, 'Arti'))),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Bentuk'), h('th', { scope: 'col' }, 'Contoh'), h('th', { scope: 'col' }, 'Arti'))),
     h('tbody', {},
       h('tr', {}, h('td', {}, 'Kanonik slice'), h('td', { class: 'mono' }, 'XY@Z=2-'), h('td', {}, 'Putar bidang XY pada lapisan Z=2 searah -')),
       h('tr', {}, h('td', {}, 'Kanonik blok'), h('td', { class: 'mono' }, 'B(0,1)+'), h('td', {}, 'Putar blok 2×2 di (0,1) searah +')),
@@ -91,7 +91,7 @@ export async function renderCodex(view, param, query) {
     const list = puzzles.filter((p) => p.act === act.number);
     body.appendChild(h('h3', { style: { color: act.accent } }, `Akta ${act.number} — ${L(act, 'title')}`));
     body.appendChild(h('table', { class: 'codex-table' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Puzzle'), h('th', {}, 'Dimensi'), h('th', {}, 'Ukuran'), h('th', {}, 'Stiker'), h('th', {}, 'Render'), h('th', {}, 'Solver'))),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Puzzle'), h('th', { scope: 'col' }, 'Dimensi'), h('th', { scope: 'col' }, 'Ukuran'), h('th', { scope: 'col' }, 'Stiker'), h('th', { scope: 'col' }, 'Render'), h('th', { scope: 'col' }, 'Solver'))),
       h('tbody', {}, ...list.map((p) => h('tr', {},
         h('td', {}, L(p, 'name')),
         h('td', { class: 'mono' }, `${p.dim}D`),
@@ -107,7 +107,7 @@ export async function renderCodex(view, param, query) {
   body.appendChild(h('h2', { id: 'arsitektur' }, '5 · Arsitektur Semesta'));
   body.appendChild(h('p', {}, 'RUBHYSANT adalah workspace Rust dengan empat crate yang berbagi satu mesin:'));
   body.appendChild(h('table', { class: 'codex-table' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Crate'), h('th', {}, 'Peran'))),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Crate'), h('th', { scope: 'col' }, 'Peran'))),
     h('tbody', {},
       h('tr', {}, h('td', { class: 'mono' }, 'rubhysant-core'), h('td', {}, 'Model puzzle N-dimensi, notasi, scrambler deterministik, solver (mosaik 3×3 BFS + kubus 2×2/3×3 dua-fase), katalog, RNG.')),
       h('tr', {}, h('td', { class: 'mono' }, 'rubhysant-server'), h('td', {}, 'Server universe Axum: akun Argon2, sesi, leaderboard, event, musim, Bazaar, Commons, kru, ekspedisi, Studio, room langsung, WebSocket, persistensi universe.json, dan klien web tertanam.')),
@@ -148,7 +148,7 @@ export async function renderCodex(view, param, query) {
   body.appendChild(h('h2', { id: 'api' }, '7 · API Universe'));
   body.appendChild(h('p', {}, 'Server mengekspos REST JSON di /api dan WebSocket di /ws. Semua endpoint publik dapat dipanggil dari klien web, CLI, atau integrasi lain.'));
   body.appendChild(h('table', { class: 'codex-table' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Endpoint'), h('th', {}, 'Fungsi'))),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Endpoint'), h('th', { scope: 'col' }, 'Fungsi'))),
     h('tbody', {},
       h('tr', {}, h('td', { class: 'mono' }, 'GET /api/universe'), h('td', {}, 'Statistik semesta, musim, puzzle unggulan, harian, aktivitas, online')),
       h('tr', {}, h('td', { class: 'mono' }, 'GET /api/catalog'), h('td', {}, '34 puzzle, akta, ujian, pencapaian')),
