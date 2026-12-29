@@ -152,7 +152,7 @@ export function openFeedbackModal(opts = {}) {
   const page = currentRoute();
   const puzzleId = currentPuzzleId();
   const kindRow = h('div', { class: 'fb-kind-row' });
-  const titleIn = h('input', { type: 'text', placeholder: 'mis. Tambahkan mode latihan buta / perbaiki gerakan lebar 4D', maxlength: '120', value: opts.title || '' });
+  const titleIn = h('input', { type: 'text', placeholder: 'mis. Tambahkan mode latihan buta / perbaiki gerakan lebar 4D', 'aria-label': 'Judul masukan', maxlength: '120', value: opts.title || '' });
   const suggestEl = h('div', { class: 'fb-suggest' });
   let existing = [];
   let modal = null;
@@ -169,9 +169,9 @@ export function openFeedbackModal(opts = {}) {
     }
   };
   titleIn.addEventListener('input', renderSuggestions);
-  const bodyIn = h('textarea', { placeholder: 'Ceritakan fitur yang kamu inginkan, langkah mereproduksi bug, atau ide yang membuat semesta ini lebih hidup…', maxlength: '4000', rows: '6' });
+  const bodyIn = h('textarea', { placeholder: 'Ceritakan fitur yang kamu inginkan, langkah mereproduksi bug, atau ide yang membuat semesta ini lebih hidup…', 'aria-label': 'Isi masukan', maxlength: '4000', rows: '6' });
   if (opts.body) bodyIn.value = opts.body;
-  const contactIn = h('input', { type: 'text', placeholder: 'Username, email, atau Discord (opsional)', maxlength: '120', value: app.user?.username || '' });
+  const contactIn = h('input', { type: 'text', placeholder: 'Username, email, atau Discord (opsional)', 'aria-label': 'Kontak (opsional)', maxlength: '120', value: app.user?.username || '' });
   const techChk = h('input', { type: 'checkbox', checked: true, style: { width: '16px', height: '16px' } });
   const ghBtn = h('button', { class: 'btn btn-sm btn-ghost', type: 'button' }, h('span', { html: icon('globe') }), 'Buka di GitHub');
   const renderKinds = () => {
@@ -260,9 +260,9 @@ export function openFeedbackModal(opts = {}) {
 // ── Owner manage modal ──────────────────────────────────────────────────
 
 function openManageModal(item, onSaved) {
-  const statusSel = h('select', {}, ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === item.status }, getLang() === 'en' ? m.en : m.label)));
-  const prioSel = h('select', {}, ...Object.entries(FEEDBACK_PRIORITY).map(([k, m]) => h('option', { value: k, selected: k === item.priority }, getLang() === 'en' ? m.en : m.label)));
-  const noteIn = h('textarea', { rows: '4', maxlength: '1000', placeholder: 'Catatan untuk pengirim (akan muncul di papan & notifikasi)…' });
+  const statusSel = h('select', { 'aria-label': 'Status masukan' }, ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === item.status }, getLang() === 'en' ? m.en : m.label)));
+  const prioSel = h('select', { 'aria-label': 'Prioritas masukan' }, ...Object.entries(FEEDBACK_PRIORITY).map(([k, m]) => h('option', { value: k, selected: k === item.priority }, getLang() === 'en' ? m.en : m.label)));
+  const noteIn = h('textarea', { rows: '4', maxlength: '1000', 'aria-label': 'Catatan pemilik', placeholder: 'Catatan untuk pengirim (akan muncul di papan & notifikasi)…' });
   noteIn.value = item.owner_note || '';
   const body = h('div', { class: 'fb-manage' },
     h('div', { class: 'fb-manage-head' },

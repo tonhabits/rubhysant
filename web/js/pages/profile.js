@@ -200,9 +200,9 @@ export async function renderProfile(view) {
   }
 
   function openEdit() {
-    const nameIn = h('input', { type: 'text', value: user.display_name, maxlength: '24' });
-    const titleIn = h('input', { type: 'text', value: user.title, maxlength: '40' });
-    const bioIn = h('textarea', { maxlength: '240' });
+    const nameIn = h('input', { type: 'text', value: user.display_name, 'aria-label': 'Nama tampilan', maxlength: '24' });
+    const titleIn = h('input', { type: 'text', value: user.title, 'aria-label': 'Gelar', maxlength: '40' });
+    const bioIn = h('textarea', { 'aria-label': 'Bio', maxlength: '240' });
     bioIn.value = user.bio || '';
     openModal({
       title: t('profile.edit'),
