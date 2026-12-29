@@ -163,6 +163,7 @@ export async function renderCodex(view, param, query) {
       h('tr', {}, h('td', { class: 'mono' }, 'GET/POST /api/crews · /api/expeditions'), h('td', {}, 'Kru & ekspedisi komunitas')),
       h('tr', {}, h('td', { class: 'mono' }, 'GET/POST /api/studio/blueprints'), h('td', {}, 'Blueprint pribadi')),
       h('tr', {}, h('td', { class: 'mono' }, 'GET/POST /api/rooms…'), h('td', {}, 'Room balapan langsung')),
+      h('tr', {}, h('td', { class: 'mono' }, 'GET/POST /api/feedback…'), h('td', {}, 'Papan Masukan, inbox pemilik, triase massal, arsip, retry webhook')),
       h('tr', {}, h('td', { class: 'mono' }, 'WS /ws?token='), h('td', {}, 'Presence, chat global, siaran room & aktivitas')),
     ),
   ));
