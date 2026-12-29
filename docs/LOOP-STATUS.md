@@ -55,8 +55,9 @@ Self-check snapshot: 2026-12-29 19:00 UTC (02:00 WIB, 30 Dec), by rubhysant(1) (
 
 ## Next
 - Cover two-user room ready/join/leave and chat in smoke.
-- Add a server-side nonce/start check for solo sessions (the session clock is
-  second-granular, so a fast legit solve is stored rounded down).
+- Add a server-side session-start nonce (millisecond `started_at_ms` clamp is
+  now shipped).
+- Cover two-user room ready/join/leave and chat in smoke.
 - More manager polish (in-app install button, data-dir picker).
 - Keep the loop fed with real consumer feedback.
 

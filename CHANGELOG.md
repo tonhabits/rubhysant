@@ -8,6 +8,14 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **Fast legit solves are no longer rounded down to 1 ms**: the server clamp for
+  `POST /api/sessions/{id}/complete` and `POST /api/rooms/{id}/finish` compared
+  client-claimed time against a second-granular `started_at`, so a solve inside
+  the same wall-clock second was stored as 1 ms and a 1.6 s solve as 1.0 s.
+  Sessions and rooms now record a millisecond `started_at_ms` (with a legacy
+  fallback to the old seconds field) and `elapsed_since_ms` clamps against that
+  clock, so a fast clean solve keeps its real time while a bogus claim is still
+  capped. Sessions expose `started_at_ms` in `POST /api/sessions`.
 - **A room race no longer crowns a solver win**: solver-assisted runs are
   excluded from every leaderboard in the product, but the room podium ignored
   that. `RoomMember` now carries `assisted`, which the room-session completion

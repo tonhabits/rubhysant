@@ -48,6 +48,23 @@ pub fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
+/// Millisecond wall clock used for sub-second elapsed clamps on sessions and rooms.
+pub fn now_ms() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+/// Server-observed elapsed time in milliseconds. Prefers the millisecond start
+/// when present and falls back to the legacy second timestamp for old state.
+pub fn elapsed_since_ms(started_at: i64, started_at_ms: i64, at: i64) -> u64 {
+    let sec_ms = ((at - started_at).max(0) as u64) * 1000;
+    if started_at_ms > 0 {
+        let ms = (now_ms() - started_at_ms).max(0) as u64;
+        sec_ms.max(ms)
+    } else {
+        sec_ms
+    }
+}
+
 pub fn today_utc(ts: i64) -> String {
     let dt = time::OffsetDateTime::from_unix_timestamp(ts).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
     format!("{:04}-{:02}-{:02}", dt.year(), u8::from(dt.month()), dt.day())
@@ -1104,6 +1121,7 @@ mod tests {
         let mut room = Room {
             status: "racing".into(),
             started_at: 1_000,
+            started_at_ms: 0,
             members: vec![RoomMember { user_id: "bot".into(), name: "Arsiparis".into(), simulated: true, target_ms: 16_000, ..Default::default() }],
             ..Default::default()
         };
@@ -1210,6 +1228,62 @@ mod tests {
         let t = v["run"]["time_ms"].as_u64().unwrap();
         assert!(t >= 9_000, "run time_ms {t} was not clamped to server elapsed");
         assert!(t <= 20_000, "run time_ms {t} unexpectedly large");
+    }
+
+    #[tokio::test]
+    async fn solo_fast_solve_keeps_subsecond_server_time() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "solo_fast", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        // Created 400ms ago in the same wall-clock second: the clamp must not round
+        // a fast solve down to the whole-second floor (or to 1ms).
+        let created_ms = now_ms() - 400;
+        let created_s = created_ms / 1000;
+        state.write(|st| {
+            if let Some(s) = st.sessions.get_mut(&sid) {
+                s.started_at = created_s;
+                s.started_at_ms = created_ms;
+            }
+        });
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let moves: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": moves, "elapsed_ms": 999_999}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let t = v["run"]["time_ms"].as_u64().unwrap();
+        assert!(t >= 400, "sub-second elapsed was rounded down: {t}ms");
+        assert!(t <= 2_000, "unexpectedly large clamp: {t}ms");
+    }
+
+    #[tokio::test]
+    async fn room_race_fast_finish_keeps_subsecond_start() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "room_fast", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Cepat", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let started_ms = now_ms() - 300;
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at = started_ms / 1000;
+                r.started_at_ms = started_ms;
+            }
+        });
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"moves": 3, "time_ms": 9000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let t = v["room"]["members"].as_array().unwrap().iter().find(|m| m["finished"] == true).unwrap()["time_ms"].as_u64().unwrap();
+        assert!(t >= 300, "room finish time was rounded down: {t}ms");
+        assert!(t <= 2_000, "unexpectedly large clamp: {t}ms");
     }
 
     #[tokio::test]

@@ -178,7 +178,7 @@ Response:
 {
   "session": { "id": "ses_00001", "puzzle_id": "cube-3", "mode": "free", "seed": 123456789,
                "ref_id": null, "challenge_id": null, "trial_id": null, "started_at": 1766900000,
-               "room_round": null, "room_started_at": null,
+               "started_at_ms": 1766900000123, "room_round": null, "room_started_at": null,
                "scramble": [{ "token": "R", "label": "R", "moves": [{ "kind": "slice", "plane": [1,2], "dir": -1, "fixed": [[0,2]] }] }] },
   "puzzle": PuzzleDef,
   "generators": [MoveDef...],
@@ -364,7 +364,7 @@ Marks all notifications read → `{ "user": User }`.
 
 Rooms are real-time race lobbies. Up to 8 explorers (real or simulated Archivists) share a puzzle, scramble, live progress, chat and rematch rounds. Every room mutation broadcasts `{"type":"room","room":RoomView}` and a refreshed `{"type":"rooms","rooms":[RoomView]}` summary to all WebSocket clients.
 
-`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms, assisted}], created_at, started_at, simulated, puzzle_name, accent, size_label, difficulty, member_count, ranking [user_id], scramble [tokens], chat [ChatMessage], round`.
+`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms, assisted}], created_at, started_at, started_at_ms, simulated, puzzle_name, accent, size_label, difficulty, member_count, ranking [user_id], scramble [tokens], chat [ChatMessage], round`.
 
 `ranking` is the podium order: finishers first, solver-assisted finishes (`assisted: true`) behind every clean finish, then the fastest time, then live progress. Assisted runs never count on a leaderboard, so a room race never crowns one either; the client renders this list instead of sorting on its own. A rematch and a race start clear both `finished` and `assisted`. The room `scramble` uses the puzzle's catalog `scramble_len` and is the same move sequence returned by a room-mode session.
 
@@ -406,7 +406,7 @@ Body: `{ "progress": 0–100, "moves": 12 }` → `{ "room": RoomView, "changed":
 
 ### `POST /api/rooms/{id}/finish`
 
-Body: `{ "moves": 30, "time_ms": 22000, "assisted"?: false }` → `{ "room": RoomView }`. `assisted: true` marks the finish as solver-assisted (the session path passes the same flag through `/api/sessions/{id}/complete`), which puts it behind every clean finish in `ranking`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. The reported `time_ms` is capped at the wall-clock time elapsed since the race started (at least 1 ms), so a client cannot claim a finish faster than the race has run. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards; a session created before a rematch is rejected with `409` because it no longer matches the room's current seed, and a session created while the room was still `waiting` is rejected with `409` because it was not bound to the running race's `started_at`.
+Body: `{ "moves": 30, "time_ms": 22000, "assisted"?: false }` → `{ "room": RoomView }`. `assisted: true` marks the finish as solver-assisted (the session path passes the same flag through `/api/sessions/{id}/complete`), which puts it behind every clean finish in `ranking`. Requires a `racing` room and membership, and rejects a member who already finished (`409`) so results cannot be rewritten. The reported `time_ms` is capped at the wall-clock time elapsed since the race started (at least 1 ms, measured to millisecond precision), so a client cannot claim a finish faster than the race has run. Completing a room session via `/api/sessions/{id}/complete` also marks the member finished under the same race/membership guards; a session created before a rematch is rejected with `409` because it no longer matches the room's current seed, and a session created while the room was still `waiting` is rejected with `409` because it was not bound to the running race's `started_at`.
 
 ### `POST /api/rooms/{id}/rematch`
 

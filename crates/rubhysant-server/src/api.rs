@@ -2,8 +2,9 @@
 
 use crate::model::*;
 use crate::{
-    add_notification, auth, auth_opt, daily_puzzle, deliver_feedback_webhook, enrich_puzzle, evaluate_achievements,
-    feedback_webhook_url, iso, level_for, now, online_counts, palette_for, public_user, rank_for, refresh_room,
+    add_notification, auth, auth_opt, daily_puzzle, deliver_feedback_webhook, elapsed_since_ms, enrich_puzzle,
+    evaluate_achievements, feedback_webhook_url, iso, level_for, now, now_ms, online_counts, palette_for, public_user,
+    rank_for, refresh_room,
     today_utc, ApiError, AppState,
 };
 use argon2::{
@@ -734,6 +735,7 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
     let u = auth(&state, &headers)?;
     let mode = s_val(&body, "mode").unwrap_or_else(|| "free".into());
     let at = now();
+    let at_ms = now_ms();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let defs = catalog();
         let mut puzzle_id = s_val(&body, "puzzle_id").unwrap_or_default();
@@ -848,6 +850,7 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
             seed,
             scramble: scramble.clone(),
             started_at: at,
+            started_at_ms: at_ms,
             created_at: at,
             completed: false,
             trial_id: trial_id.clone(),
@@ -869,6 +872,7 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 "challenge_id": challenge_id,
                 "trial_id": trial_id,
                 "started_at": at,
+                "started_at_ms": at_ms,
                 "scramble": scramble_views,
                 "room_round": room_round,
                 "room_started_at": room_started_at,
@@ -971,7 +975,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     // Report window: nobody may claim more time than the server has seen since the
     // session was created. Room mode clamps tighter, against the race start, inside
     // the match below, so it keeps its own value.
-    let server_elapsed_ms = ((at - sess.started_at).max(0) as u64) * 1000;
+    let server_elapsed_ms = elapsed_since_ms(sess.started_at, sess.started_at_ms, at);
     let elapsed_ms = if sess.mode == "room" { elapsed_ms } else { elapsed_ms.min(server_elapsed_ms.max(1)) };
     let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
     let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
@@ -1094,7 +1098,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 if m.finished {
                     return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
                 }
-                let room_elapsed_ms = ((at - room.started_at).max(0) as u64) * 1000;
+                let room_elapsed_ms = elapsed_since_ms(room.started_at, room.started_at_ms, at);
                 m.finished = true;
                 m.time_ms = elapsed_ms.min(room_elapsed_ms.max(1));
                 m.moves = move_count;
@@ -2070,6 +2074,7 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
             members,
             created_at: at,
             started_at: 0,
+            started_at_ms: 0,
             simulated,
             chat: vec![],
             scramble,
@@ -2194,6 +2199,7 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
         }
         room.status = "racing".into();
         room.started_at = at;
+        room.started_at_ms = now_ms();
         if room.scramble.is_empty() {
             let (kind, scramble_len) = find_puzzle(&room.puzzle_id)
                 .map(|d| (d.kind, d.scramble_len as usize))
@@ -2262,7 +2268,7 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         if room.status != "racing" {
             return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
         }
-        let elapsed_ms = ((at - room.started_at).max(0) as u64) * 1000;
+        let elapsed_ms = elapsed_since_ms(room.started_at, room.started_at_ms, at);
         let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
         if m.finished {
             return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
@@ -2333,6 +2339,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                     members: vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false }],
                     created_at: at,
                     started_at: 0,
+                    started_at_ms: 0,
                     simulated: false,
                     chat: vec![],
                     scramble,
@@ -2382,6 +2389,7 @@ pub async fn room_rematch(State(state): State<AppState>, headers: HeaderMap, Pat
         room.scramble = scramble_tokens(&puzzle, scramble_len, room.seed);
         room.status = "waiting".into();
         room.started_at = 0;
+        room.started_at_ms = 0;
         for m in room.members.iter_mut() {
             m.progress = 0;
             m.finished = false;

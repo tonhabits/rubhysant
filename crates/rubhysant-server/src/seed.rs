@@ -545,6 +545,7 @@ pub fn seed_state(now: i64) -> UniverseState {
         ],
         created_at: now - 1_800,
         started_at: 0,
+        started_at_ms: 0,
         simulated: true,
         chat: Vec::new(),
         scramble: Vec::new(),

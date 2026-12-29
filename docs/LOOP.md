@@ -156,8 +156,9 @@ The OpenCode DeepSeek runner stays available as another fallback:
   workflow assets.
 - Cover two-user room ready/join/leave and chat in smoke, and audit room result
   edge cases for real bugs.
-- Add a server-side nonce/start check for solo sessions too: today the session
-  clock is second-granular, so a fast legit solve is stored rounded down.
+- Cover two-user room ready/join/leave and chat in smoke.
+- Add a server-side nonce/start check for solo sessions too (millisecond start is
+  now in place; a nonce bound to the session start is still open).
 - Keep the loop fed with real consumer feedback.
 
 ### v0.2.1 cycle note (2026-12-30)
@@ -216,3 +217,20 @@ build, `node --check` on ui.js / play.js / arena.js, smoke-ui 11 routes + room
 flow, and a live server run where the solver finish came back `assisted: true`
 and ranked behind the slower clean finish. Next: cover two-user room
 ready/join/leave and chat in smoke, and the solo-session nonce/start check.
+
+### v0.3.0+2 cycle note (2026-12-30)
+
+The previous cycle left the solo-session timing gap: the server clamp compared
+the reported `elapsed_ms` against a second-granular `started_at`, so a solve
+completed within the same wall-clock second was clamped to 1 ms and a 1.6 s
+solve to 1.0 s — fast clean runs got silently rewritten. This cycle adds
+`now_ms()` and `elapsed_since_ms()`, stores `started_at_ms` on `Session` and
+`Room` (serde-default, legacy seconds fallback for old state), exposes
+`started_at_ms` in `POST /api/sessions`, and uses the millisecond clock for the
+solo, room-session and room-finish clamps. New tests
+`solo_fast_solve_keeps_subsecond_server_time` and
+`room_race_fast_finish_keeps_subsecond_start` lock in that a 300-400 ms window
+keeps its time instead of rounding down, while the existing over-claim tests
+still cap a 999_999 ms claim. Verification: 27 server tests, 23 core tests,
+release build, smoke-ui manager route + room-flow. Next: two-user room
+ready/join/leave and chat in smoke, then a session-start nonce.

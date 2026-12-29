@@ -312,6 +312,9 @@ pub struct Session {
     pub seed: u64,
     pub scramble: Vec<String>,
     pub started_at: i64,
+    /// Millisecond creation clock so fast solves are not rounded down to whole seconds.
+    #[serde(default)]
+    pub started_at_ms: i64,
     pub created_at: i64,
     #[serde(default)]
     pub completed: bool,
@@ -363,6 +366,9 @@ pub struct Room {
     pub created_at: i64,
     #[serde(default)]
     pub started_at: i64,
+    /// Millisecond race-start clock so fast finishes keep sub-second precision.
+    #[serde(default)]
+    pub started_at_ms: i64,
     #[serde(default)]
     pub simulated: bool,
     #[serde(default)]
