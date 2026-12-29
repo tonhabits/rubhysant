@@ -434,7 +434,7 @@ export async function renderFeedback(view, param, query) {
           h('span', { class: `chip ${sm.chip}` }, statusLabel(item.status)),
           item.priority !== 'normal' ? h('span', { class: `chip ${pm.chip}` }, `Prioritas ${pm.label}`) : null,
           item.source === 'repo' ? h('span', { class: 'chip' }, 'GitHub') : null,
-          item.archived ? h('span', { class: 'chip' }, 'Arsip') : null,
+          item.archived ? h('span', { class: 'chip' }, getLang() === 'en' ? 'Archived' : 'Arsip') : null,
           ownerView && item.delivery && item.delivery.status && item.delivery.status !== 'skipped'
             ? h('span', { class: `chip ${item.delivery.status === 'delivered' ? 'green' : item.delivery.status === 'failed' ? 'red' : 'amber'}`, title: deliveryDetail(item.delivery) }, 'Webhook ' + deliveryLabel(item.delivery))
             : null,
@@ -486,7 +486,7 @@ export async function renderFeedback(view, param, query) {
     if (tab === 'inbox') {
       const stats = [
         [counts.new || 0, 'Baru', 'cyan'], [counts.unread || 0, 'Belum dibaca', 'amber'],
-        [counts.open || 0, 'Terbuka', 'violet'], [counts.total || 0, 'Total', ''], [counts.archived || 0, 'Arsip', ''],
+        [counts.open || 0, 'Terbuka', 'violet'], [counts.total || 0, 'Total', ''], [counts.archived || 0, getLang() === 'en' ? 'Archived' : 'Arsip', ''],
       ];
       contentEl.appendChild(h('div', { class: 'fb-stats' }, ...stats.map(([v, l, c]) => h('div', { class: `fb-stat ${c}` }, h('b', {}, fmtNum(v)), h('small', {}, l)))));
       contentEl.appendChild(h('div', { class: 'row wrap', style: { justifyContent: 'space-between', marginBottom: '10px', gap: '8px' } },
@@ -496,7 +496,7 @@ export async function renderFeedback(view, param, query) {
           h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown(items)); toast(ok ? 'Disalin' : 'Gagal', ok ? (items.length + ' masukan disalin sebagai Markdown.') : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Salin Semua Markdown'),
           h('label', { class: 'row small muted', style: { gap: '6px' } },
             h('input', { type: 'checkbox', class: 'fb-select', checked: showArchived, 'aria-label': 'Tampilkan masukan yang diarsipkan', onChange: (e) => { showArchived = e.target.checked; load(); } }),
-            'Tampilkan arsip'),
+            getLang() === 'en' ? 'Show archived' : 'Tampilkan arsip'),
         ),
       ));
       contentEl.appendChild(buildFilters(false));
@@ -526,9 +526,9 @@ export async function renderFeedback(view, param, query) {
           'aria-label': 'Catatan pemilik untuk masukan terpilih',
         });
         const bulkArchiveSel = h('select', { 'aria-label': 'Arsip untuk masukan terpilih' },
-          h('option', { value: '' }, 'Arsip: tidak diubah'),
-          h('option', { value: 'archive' }, 'Arsipkan'),
-          h('option', { value: 'restore' }, 'Pulihkan'));
+          h('option', { value: '' }, getLang() === 'en' ? 'Archive: unchanged' : 'Arsip: tidak diubah'),
+          h('option', { value: 'archive' }, getLang() === 'en' ? 'Archive' : 'Arsipkan'),
+          h('option', { value: 'restore' }, getLang() === 'en' ? 'Restore' : 'Pulihkan'));
         const bulkCountEl = h('span', { class: 'small muted fb-bulk-count' }, '');
         const bulkApplyBtn = h('button', { class: 'btn btn-sm btn-primary', disabled: selected.size === 0, onClick: applyBulk }, h('span', { html: icon('check') }), 'Terapkan');
         const bulkClearBtn = h('button', { class: 'btn btn-sm btn-ghost', disabled: selected.size === 0, onClick: () => { selected.clear(); render(); } }, 'Batal');
@@ -542,7 +542,7 @@ export async function renderFeedback(view, param, query) {
           if (bulkArchiveSel.value === 'archive') payload.archived = true;
           if (bulkArchiveSel.value === 'restore') payload.archived = false;
           if (!payload.status && !payload.priority && !payload.owner_note && typeof payload.archived !== 'boolean') {
-            toast('Pilih perubahan', 'Tentukan status, prioritas, catatan pemilik, atau arsip untuk masukan terpilih.', 'error');
+            toast('Pilih perubahan', getLang() === 'en' ? 'Pick a status, priority, owner note or archive action for the selected items.' : 'Tentukan status, prioritas, catatan pemilik, atau arsip untuk masukan terpilih.', 'error');
             return;
           }
           bulkApplyBtn.disabled = true;
