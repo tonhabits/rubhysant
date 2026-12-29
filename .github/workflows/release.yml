@@ -23,8 +23,10 @@ jobs:
         include:
           - os: ubuntu-latest
             slug: linux-x86_64
+            ext: tar.gz
           - os: windows-latest
             slug: windows-x86_64
+            ext: zip
     runs-on: ${{ matrix.os }}
     steps:
       - name: Resolve release tag
@@ -100,7 +102,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rubhysant-${{ matrix.slug }}
-          path: dist/rubhysant-*
+          path: dist/rubhysant-*.${{ matrix.ext }}
           if-no-files-found: error
 
   attach:
@@ -131,8 +133,9 @@ jobs:
         run: |
           TAG="${{ steps.tag.outputs.tag }}"
           mkdir -p out
-          cp packages/rubhysant-* out/
-          (cd out && sha256sum rubhysant-* > SHA256SUMS-packages)
+          find packages -maxdepth 1 -type f \( -name 'rubhysant-*.tar.gz' -o -name 'rubhysant-*.zip' \) -exec cp {} out/ \;
+          ls -lh out
+          (cd out && sha256sum rubhysant-*.tar.gz rubhysant-*.zip > SHA256SUMS-packages)
           ls -lh out
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "RUBHYSANT $TAG" --notes "Release assets built by the release workflow."
