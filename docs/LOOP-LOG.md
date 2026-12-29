@@ -5,6 +5,7 @@ Newest entries first.
 
 | Date | Role | Request | Shipped | Proof |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | Head of dev | Stop room finishes from claiming a time faster than the race has run | room_finish caps time_ms at the wall-clock elapsed since started_at; added room_finish_time_clamped_to_elapsed and backdated the integrity test race (2e5a674) | cargo test -p rubhysant-server (12 passed, incl. clamp test); cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Hear which Arena event field a screen reader is on | Create-event modal labels now use for/id for title, description, puzzle, duration and challenge inputs (4e4715b) | node --check web/js/pages/arena.js; cargo test -p rubhysant-core (23 passed); cargo test -p rubhysant-server (11 passed); cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Know which field each Masukan dialog and profile edit input is | Added aria-label to the feedback modal (title, body, contact, status, priority, owner note) and profile edit inputs (display name, title, bio) (e685794) | node --check web/js/pages/feedback.js; node --check web/js/pages/profile.js; cargo build --release -p rubhysant-cli; server restarted |
 | 2026-12-29 | Consumer | Know which field each Bazaar publish input is | Bazaar publish form inputs and selects now carry aria-label (kind, name, description, price, tags, sound, template, pack) (5d7dbc0) | node --check web/js/pages/bazaar.js; cargo build --release -p rubhysant-cli; server restarted |
