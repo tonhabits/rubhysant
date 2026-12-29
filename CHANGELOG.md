@@ -8,6 +8,25 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **An impossible pace cannot win a room race**: the solo pacing rule stopped an
+  instant solve from becoming a personal record, but the room podium still sorted
+  on time alone. A racer could read the race board, solve it offline and post the
+  proven solution at the gun: `POST /api/rooms/{id}/finish` accepted it, the race
+  clock capped the stored time at ~1 ms and `RoomView.ranking` crowned it #1 over
+  everyone who actually played. `RoomMember.paced` now records whether the stored
+  race time covers the moves at `MIN_MS_PER_MOVE` (80 ms) — set by the finish
+  endpoint, by the room session completion that already re-checks the pace, and
+  reset by a start and a rematch — and `room_ranking` places an unpaced finish
+  behind every paced finish, exactly like a solver-assisted one. The live room
+  list and the result card tag it with the `Waktu tidak wajar` chip. Legacy
+  membership rows and older state files default to paced. Verification: new
+  server tests `impossible_pace_cannot_win_a_room_race` (a 1 ms proven finish
+  ranks behind an honest 8 s finish, and a rematch clears the mark) and
+  `room_ranking_puts_paced_finishes_before_impossible_paces`, 37 server + 23 core
+  tests, release build, `node --check web/js/pages/play.js`,
+  `scripts/smoke-ui.mjs` (11 routes + room-flow + room-duo), and a live release
+  probe: the guest's 1 ms proven finish came back `paced: false` and ranked
+  behind the host's 3 s finish.
 - **A personal record needs a pace a player could hold**: the moves of a solo run
   only arrive with `POST /api/sessions/{id}/complete`, so the server never saw
   them land. A script could open a session, solve the server-drawn catalogue

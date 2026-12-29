@@ -1171,6 +1171,19 @@ mod tests {
         assert_eq!(api::room_ranking(&room), vec!["fast", "slow", "solver", "racing", "waiting"]);
     }
 
+    #[test]
+    fn room_ranking_puts_paced_finishes_before_impossible_paces() {
+        let room = Room {
+            members: vec![
+                RoomMember { user_id: "bot".into(), finished: true, time_ms: 1, moves: 19, paced: false, ..Default::default() },
+                RoomMember { user_id: "honest".into(), finished: true, time_ms: 30_000, moves: 19, ..Default::default() },
+                RoomMember { user_id: "racing".into(), progress: 90, ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        assert_eq!(api::room_ranking(&room), vec!["honest", "bot", "racing"]);
+    }
+
     #[tokio::test]
     async fn room_finish_time_clamped_to_elapsed() {
         let state = AppState::new(None, true);
@@ -2138,6 +2151,54 @@ mod tests {
         let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == uid.as_str()).cloned().unwrap();
         assert_eq!(row["finished"], true);
         assert_eq!(row["moves"], proof.len() as u64, "the recorded move count comes from the proof: {:?}", row);
+    }
+
+    #[tokio::test]
+    async fn impossible_pace_cannot_win_a_room_race() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, host_id) = register("pace_host").await;
+        let (guest, guest_id) = register("pace_guest").await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Pacu", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        // Ten seconds into the race, so the race clock is not the limit here: the
+        // claim itself is what has to be believable.
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at -= 10;
+            }
+        });
+        let proof = room_proof(&state, &rid);
+        // The guest posts the real solution with a 1 ms claim: proven, but faster
+        // than the moves can be played.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"tokens": proof, "time_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().unwrap();
+        assert_eq!(row["finished"], true, "{:?}", row);
+        assert_eq!(row["paced"], false, "a 1 ms claim for {} moves is not a pace: {:?}", proof.len(), row);
+        // The host finishes slower but honestly.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": proof, "time_ms": 8_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let ranking: Vec<String> = v["room"]["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "an honest finisher outranks an impossible pace: {:?}", ranking);
+        // The impossible-pace finish is still a finish, and a rematch clears it.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().unwrap();
+        assert_eq!(row["paced"], true, "a rematch resets the pace mark: {:?}", row);
     }
 
     #[tokio::test]

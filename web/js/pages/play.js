@@ -509,8 +509,8 @@ export async function renderPlay(view, param, query) {
     clear(roomLiveEl);
     const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
     for (const m of members) {
-      roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? 'Diselesaikan dengan bantuan solver' : '' },
-        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? ' (kamu)' : '') + (m.simulated ? ' · arsiparis' : '') + (m.assisted ? ' · solver' : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
+      roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : ''), title: m.assisted ? 'Diselesaikan dengan bantuan solver' : (m.paced === false ? 'Waktu tidak wajar untuk jumlah langkahnya' : '') },
+        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? ' (kamu)' : '') + (m.simulated ? ' · arsiparis' : '') + (m.assisted ? ' · solver' : '') + (m.paced === false ? ' · ' + t('play.notPaced') : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
         h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
         h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
     }
@@ -868,7 +868,7 @@ export async function renderPlay(view, param, query) {
     if (mode === 'room' && latestRoom) {
       const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
       parts.push('<div class="eyebrow" style="margin:12px 0 6px">KLASEMEN ROOM</div><div class="room-results">' +
-        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
+        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + (m.paced === false ? ' <span class="rr-tag">' + esc(t('play.notPaced')) + '</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
         '</div>');
     }
     const actions = [];

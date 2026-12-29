@@ -350,7 +350,7 @@ pub struct Session {
     pub custom_board: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RoomMember {
     pub user_id: String,
     pub name: String,
@@ -373,6 +373,34 @@ pub struct RoomMember {
     /// every clean finish instead of crowning them.
     #[serde(default)]
     pub assisted: bool,
+    /// False when the stored race time is shorter than `moves * MIN_MS_PER_MOVE`,
+    /// i.e. the moves could not have been played on the board at that pace. A
+    /// finish like that is still a finish, but it is ranked behind every paced
+    /// one, exactly like a solver-assisted finish. Legacy rows default to paced.
+    #[serde(default = "paced_default")]
+    pub paced: bool,
+}
+
+fn paced_default() -> bool {
+    true
+}
+
+impl Default for RoomMember {
+    fn default() -> Self {
+        RoomMember {
+            user_id: String::new(),
+            name: String::new(),
+            ready: false,
+            progress: 0,
+            finished: false,
+            time_ms: 0,
+            moves: 0,
+            simulated: false,
+            target_ms: 0,
+            assisted: false,
+            paced: true,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
