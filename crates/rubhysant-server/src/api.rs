@@ -810,6 +810,10 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 seed = ex.seed;
                 scramble_len = ex.scramble_len as usize;
                 ref_id = Some(ex.id.clone());
+                // An expedition board is drawn by its author (they pick the seed and
+                // the scramble length), so playing your own expedition is playing a
+                // board you drew: it can never become your personal record.
+                custom_board = ex.author_id == u.id;
                 expedition_obj = Some(ex.clone());
             }
             "room" => {
@@ -1046,6 +1050,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         let mut notes: Vec<(String, String, String)> = Vec::new();
         let mut trial_progress_out: Option<Value> = None;
         let mut event_progress_out: Option<Value> = None;
+        let mut expedition_progress_out: Option<Value> = None;
         match sess.mode.as_str() {
             "trial" => {
                 let tid = sess.trial_id.clone().or_else(|| sess.ref_id.clone()).unwrap_or_default();
@@ -1156,11 +1161,48 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             }
             "expedition" => {
                 let xid = sess.ref_id.clone().unwrap_or_default();
-                xp = 15 + diff * 3;
-                credits = 8 + diff * 2;
-                if let Some(ex) = st.expeditions.iter_mut().find(|e| e.id == xid) {
-                    ex.completions += 1;
+                let ex = st.expeditions.iter().find(|e| e.id == xid).cloned();
+                let full = 15 + diff * 3;
+                // An expedition is a community board: its author picked the seed and
+                // the scramble length, so the same rule as every other record applies
+                // here. Only the first clean, paced clear of *someone else's*
+                // expedition pays the full reward and counts as a completion; a repeat
+                // clear - or a run on a board you published yourself - is a practice
+                // lap that pays a tenth and no credits. Without this a brand-new
+                // account could publish a one-move board and farm it forever (39 XP
+                // and 24 credits per click on a 7x7).
+                let own = ex.as_ref().map(|e| e.author_id == user.id).unwrap_or(false);
+                let first = ex.is_some() && !user.expeditions_cleared.iter().any(|x| x == &xid);
+                let counted = ex.is_some() && !own && first && !assisted && paced;
+                if counted {
+                    xp = full;
+                    credits = 8 + diff * 2;
+                    let title = ex.as_ref().map(|e| e.title.clone()).unwrap_or_default();
+                    user.expeditions_cleared.push(xid.clone());
+                    if let Some(e) = st.expeditions.iter_mut().find(|e| e.id == xid) {
+                        e.completions += 1;
+                    }
+                    notes.push(("expedition".into(), format!("Ekspedisi ditaklukkan: {}", title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                } else {
+                    let why = if own {
+                        "papan buatanmu sendiri"
+                    } else if assisted {
+                        "dibantu solver"
+                    } else if !paced {
+                        "waktu tidak wajar"
+                    } else {
+                        "sudah pernah ditaklukkan"
+                    };
+                    xp = full / 10;
+                    notes.push(("expedition".into(), format!("Ekspedisi latihan ({})", why), format!("{} langkah dalam {} — hadiah penuh hanya untuk penaklukan pertama ekspedisi penjelajah lain.", move_count, fmt_time(elapsed_ms))));
                 }
+                expedition_progress_out = Some(json!({
+                    "expedition_id": xid,
+                    "counted": counted,
+                    "own_board": own,
+                    "first_clear": counted,
+                    "completions": st.expeditions.iter().find(|e| e.id == xid).map(|e| e.completions).unwrap_or(0),
+                }));
             }
             "room" => {
                 xp = 20 + diff * 4;
@@ -1272,6 +1314,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "achievements": new_ach,
             "trial_progress": trial_progress_out,
             "event_progress": event_progress_out,
+            "expedition_progress": expedition_progress_out,
             "user": public_user(&user),
             "season": season_view(st, Some(&user)),
         }))

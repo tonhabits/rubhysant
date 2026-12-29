@@ -158,6 +158,7 @@ The server stores and verifies canonical tokens: `XY@Z=2-` (plane XY, fixed axis
 - **Ladder** — 34 trials across five acts. Each trial requires the previous one; stars depend on par moves/time.
 - **Season** — seasonal XP unlocks tier rewards (credits, exclusive skins, titles) claimable in Profile.
 - **Achievements** — 18 badges for milestones: first solve, 4D/5D/7D solves, Klein & torus solves, cuboid king, marathon, curator, architect, voice, seasoned, collector, act completions and more.
+- **Expeditions** — community boards from the Studio. Only your first clean, paced clear of another explorer's expedition pays the full reward; a repeat clear, or a run on an expedition you published yourself (you picked that seed and scramble length), is a practice lap that pays a tenth of the XP and no credits, and does not count as a completion.
 - **Daily & events** — separate leaderboards; event challenges can be replayed to improve your best time, and completing every challenge grants a bonus. A challenge only counts when the clear is clean (no Solver) and paced (at least 80 ms per move) — an assisted or impossibly fast clear pays a small consolation and leaves the challenge open.
 
 ## Solver etiquette

@@ -2130,6 +2130,80 @@ mod tests {
         assert_eq!(row["total_time_ms"], json!(30_000), "{:?}", row);
     }
 
+    /// Play one session of an expedition to the finish with a real proof and a
+    /// plausible pace, and return the completion response.
+    async fn play_expedition(app: &Router, state: &AppState, token: &str, xid: &str) -> serde_json::Value {
+        let (s, v) = call(app, "POST", "/api/sessions", Some(token), Some(json!({"mode": "expedition", "expedition_id": xid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(state, &sid);
+        backdate_session(state, &sid, 600_000);
+        let (s, v) = call(app, "POST", &format!("/api/sessions/{}/complete", sid), Some(token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        v
+    }
+
+    #[tokio::test]
+    async fn expedition_own_board_or_repeat_clear_pays_a_consolation() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "exp_author", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let author = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "exp_visitor", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let visitor = v["token"].as_str().unwrap().to_string();
+
+        // The author publishes a one-move cube-2 board. It is a board they drew.
+        let (s, v) = call(&app, "POST", "/api/expeditions", Some(&author), Some(json!({"title": "Papan Sepele", "puzzle_id": "cube-2", "scramble_len": 1, "par_moves": 4, "par_time_ms": 60_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let xid = v["expedition"]["id"].as_str().unwrap().to_string();
+        // cube-2 difficulty 2: the full expedition reward is 21 XP and 12 credits.
+        assert_eq!(15 + 3 * 2, 21);
+
+        // 1. The author farming their own board earns a tenth, no credits, and no
+        // completion - no matter how many times they clear it.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&author), Some(json!({"mode": "expedition", "expedition_id": xid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["session"]["custom_board"], json!(true), "an author's own expedition is a board they drew: {:?}", v["session"]);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&author), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(2), "an own-board clear pays a tenth: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "an own-board clear pays no credits: {:?}", v["rewards"]);
+        assert_eq!(v["expedition_progress"]["counted"], json!(false), "{:?}", v["expedition_progress"]);
+        assert_eq!(v["expedition_progress"]["own_board"], json!(true), "{:?}", v["expedition_progress"]);
+        assert_eq!(v["expedition_progress"]["completions"], json!(0), "the author cannot inflate the expedition's completions: {:?}", v["expedition_progress"]);
+        let v = play_expedition(&app, &state, &author, &xid).await;
+        assert_eq!(v["rewards"]["credits"], json!(0), "a second own-board clear pays no credits either: {:?}", v["rewards"]);
+        assert_eq!(v["expedition_progress"]["completions"], json!(0), "{:?}", v["expedition_progress"]);
+
+        // 2. A different explorer's first clear of that board is the real thing:
+        // full reward, one completion, and it counts.
+        let (s, me_before) = call(&app, "GET", "/api/me", Some(&visitor), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let credits_before = me_before["user"]["credits"].as_u64().unwrap();
+        let v = play_expedition(&app, &state, &visitor, &xid).await;
+        assert_eq!(v["rewards"]["xp"], json!(21), "a first clear of someone else's expedition pays in full: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(12), "{:?}", v["rewards"]);
+        assert_eq!(v["expedition_progress"]["counted"], json!(true), "{:?}", v["expedition_progress"]);
+        assert_eq!(v["expedition_progress"]["first_clear"], json!(true), "{:?}", v["expedition_progress"]);
+        assert_eq!(v["expedition_progress"]["completions"], json!(1), "{:?}", v["expedition_progress"]);
+        let (s, me_after) = call(&app, "GET", "/api/me", Some(&visitor), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(me_after["user"]["credits"].as_u64().unwrap(), credits_before + 12, "a real first clear does move the credit balance");
+
+        // 3. The same explorer clearing it again is a practice lap: a tenth, no
+        // credits, and the completion count stays where it was.
+        let v = play_expedition(&app, &state, &visitor, &xid).await;
+        assert_eq!(v["rewards"]["xp"], json!(2), "a repeat clear pays a tenth: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "a repeat clear pays no credits: {:?}", v["rewards"]);
+        assert_eq!(v["expedition_progress"]["counted"], json!(false), "{:?}", v["expedition_progress"]);
+        assert_eq!(v["expedition_progress"]["completions"], json!(1), "a repeat clear must not inflate completions: {:?}", v["expedition_progress"]);
+    }
+
     #[tokio::test]
     async fn room_member_solver_use_sticks_across_sessions_in_the_round() {
         let state = AppState::new(None, true);

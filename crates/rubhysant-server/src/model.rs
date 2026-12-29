@@ -105,6 +105,11 @@ pub struct User {
     pub season_claimed: Vec<u32>,
     #[serde(default)]
     pub event_progress: HashMap<String, EventProgress>,
+    /// Expeditions this user has already cleared once. An expedition is a
+    /// community board, and only its first clear pays the full reward: a repeat
+    /// clear is a practice lap, exactly like a repeat event clear.
+    #[serde(default)]
+    pub expeditions_cleared: Vec<String>,
     #[serde(default)]
     pub daily: HashMap<String, DailyAttempt>,
     #[serde(default)]

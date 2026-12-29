@@ -150,7 +150,7 @@ Response:
   "achievement_defs": [AchievementDef], "server_time": 1766900000 }
 ```
 
-`User` fields: `id, username, display_name, title, bio, is_guest, simulated, is_owner, xp, level, rank, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, title, body, created_at, read}]`. `is_owner` is true for the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
+`User` fields: `id, username, display_name, title, bio, is_guest, simulated, is_owner, xp, level, rank, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, expeditions_cleared [expedition_id], daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, title, body, created_at, read}]`. `is_owner` is true for the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
 
 ### `PATCH /api/me`
 
@@ -205,6 +205,8 @@ Body: `{ "moves": ["R", "U'", ...], "elapsed_ms": 12345, "assisted": false }`. T
 
 The response carries `recorded` and `paced`: a personal record needs a board the player did not draw, played at a pace a player could hold. A run is `recorded: true` only when it is clean (`assisted: false`), the session's board is server-drawn (`custom_board: false`, i.e. no `seed`/`scramble_len` override), the scramble is at least the puzzle's catalog `scramble_len` (a user-built expedition may be shorter) **and** `paced` is true. Only a recorded run writes `stats.best` (the key that unlocks the record achievements); every other run still pays its XP and credits but stays off the personal records and the leaderboards.
 
+An expedition is a community board: its author picked the seed and the scramble length. Only the first clean, paced clear of *someone else's* expedition pays the full reward and counts as a completion; a repeat clear — or a run on an expedition you published yourself (`session.custom_board: true`) — is a practice lap that pays a tenth of the reward, no credits, and does not increment `Expedition.completions`. `expedition_progress` reports `{"expedition_id", "counted", "own_board", "first_clear", "completions"}`.
+
 The moves only arrive with the finish, so the server never watches them land; the one pacing fact it can check is whether the reported span could have been played on the board. `paced` is `elapsed_ms >= moves * 80 ms` (12.5 moves per second, well past a human on the click/tap board and far slower than a script that solves the scramble offline). A room finish is re-checked against the time actually stored, which is clamped to the race clock. An unpaced run is treated exactly like an assisted one for personal records: no `stats.best`, no daily best, no trial stars and no leaderboard place (`trial_progress` reports `paced: false` and `counted: false`), while the XP and credits still land.
 
 The server replays `scramble + moves` on the Rust engine. If not solved → `422 { "error": "Puzzle belum terpecahkan.", "solved": false, "in_place": 51, "stickers": 54 }`.
@@ -223,12 +225,13 @@ Response:
   "achievements": [AchievementDef...],
   "trial_progress": { "trial_id", "stars", "best_time_ms", "best_moves", "first_clear", "counted", "paced" },
   "event_progress": { "event_id", "completed": [...], "total_time_ms", "bonus_claimed", "counted" },
+  "expedition_progress": { "expedition_id", "counted", "own_board", "first_clear", "completions" },
   "user": User,
   "season": SeasonView
 }
 ```
 
-Rewards: free `10 + 5·difficulty` XP / `5 + 2·difficulty` credits; trial first clear `reward_xp` / `reward_credits` (10% XP on repeats); daily `25 + 4·difficulty` / `15 + 3·difficulty`; event challenge rewards + full-event bonus; expedition `15 + 3·difficulty` / `8 + 2·difficulty`; room `20 + 4·difficulty` / `10 + 3·difficulty`. Assisted runs earn ¼. Level-ups grant `25 × level` bonus credits.
+Rewards: free `10 + 5·difficulty` XP / `5 + 2·difficulty` credits; trial first clear `reward_xp` / `reward_credits` (10% XP on repeats); daily `25 + 4·difficulty` / `15 + 3·difficulty`; event challenge rewards + full-event bonus; expedition `15 + 3·difficulty` / `8 + 2·difficulty` on the first clear of another explorer's board (10% XP and no credits on a repeat or on your own board); room `20 + 4·difficulty` / `10 + 3·difficulty`. Assisted runs earn ¼. Level-ups grant `25 × level` bonus credits.
 
 ### `GET /api/leaderboards`
 

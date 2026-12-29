@@ -8,6 +8,32 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A community expedition cannot be farmed for infinite rewards**: every other
+  board in the universe had been taught the record rule, but the expedition arm
+  of `POST /api/sessions/{id}/complete` still paid its full reward on every
+  clear and bumped `Expedition.completions` each time, and nothing marked a
+  player's own expedition as a board they drew. Live release probe: a brand-new
+  account published a one-token `cube-7` expedition (`scramble_len: 1`), solved
+  it by inverting the single token and earned 39 XP **and** 24 credits per click,
+  forever — a credit faucet into the Bazaar and a season-XP pump, with the
+  expedition's completion counter inflated to match. An expedition is now a
+  community board with the same rule as the rest of the universe: only the
+  **first** clean, paced clear of *someone else's* expedition pays `15 + 3·diff`
+  XP and `8 + 2·diff` credits and counts as a completion (`User.expeditions_cleared`
+  records the clear); a repeat clear, an assisted or impossibly paced clear, or a
+  run on an expedition you published yourself (marked `custom_board: true`, so it
+  also can never write a personal record) pays a tenth of the XP, no credits and
+  no completion. The completion response reports
+  `expedition_progress: {expedition_id, counted, own_board, first_clear, completions}`
+  and the result card shows the `Tidak masuk rekor` chip. Verification: new server
+  test `expedition_own_board_or_repeat_clear_pays_a_consolation` (author's own
+  board: 2 XP, 0 credits, 0 completions twice; a visitor's first clear: 21 XP,
+  12 credits, 1 completion; the same visitor again: 2 XP, 0 credits, still 1
+  completion), 39 server + 23 core tests, release build, `node --check
+  web/js/pages/play.js`, `scripts/smoke-ui.mjs` (11 routes + room-flow + room-duo)
+  and a live release run: the farmer's three clears paid 3 XP each with 0 credits
+  and `completions: 0`, while a second account's first clear of that board paid
+  39 XP + 24 credits and its repeat 3 XP + 0 credits.
 - **An impossible pace cannot claim an event challenge**: the pacing rule covered
   personal records and the room podium, but the event branch of
   `POST /api/sessions/{id}/complete` still pushed the challenge id into

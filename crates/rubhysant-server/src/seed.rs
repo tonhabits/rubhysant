@@ -42,6 +42,7 @@ fn bot(
         stats: UserStats::default(),
         season_claimed: Vec::new(),
         event_progress: HashMap::new(),
+        expeditions_cleared: Vec::new(),
         daily: HashMap::new(),
         notifications: Vec::new(),
     }
