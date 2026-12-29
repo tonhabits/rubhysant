@@ -923,6 +923,11 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         }
         Ok(s)
     })?;
+    // Report window: nobody may claim more time than the server has seen since the
+    // session was created. Room mode clamps tighter, against the race start, inside
+    // the match below, so it keeps its own value.
+    let server_elapsed_ms = ((at - sess.started_at).max(0) as u64) * 1000;
+    let elapsed_ms = if sess.mode == "room" { elapsed_ms } else { elapsed_ms.min(server_elapsed_ms.max(1)) };
     let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
     let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
     let state_arr = replay_state(&puzzle, &sess.scramble, &moves)?;
@@ -1044,8 +1049,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 if m.finished {
                     return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
                 }
+                let room_elapsed_ms = ((at - room.started_at).max(0) as u64) * 1000;
                 m.finished = true;
-                m.time_ms = elapsed_ms;
+                m.time_ms = elapsed_ms.min(room_elapsed_ms.max(1));
                 m.moves = move_count;
                 m.progress = 100;
                 refresh_room(room, at);
@@ -2292,6 +2298,9 @@ pub async fn room_chat(State(state): State<AppState>, headers: HeaderMap, Path(i
     let msg = state.write(|st| -> Result<ChatMessage, ApiError> {
         let mid = st.next_id("rchat");
         let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        if !room.members.iter().any(|m| m.user_id == u.id) {
+            return Err(ApiError::forbidden("Kamu bukan anggota room ini."));
+        }
         let m = ChatMessage {
             id: mid,
             user_id: u.id.clone(),

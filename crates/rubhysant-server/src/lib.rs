@@ -1139,6 +1139,101 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn room_chat_requires_membership() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "chat_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let host = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "chat_outsider", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let outsider = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Obrolan", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/chat", rid), Some(&outsider), Some(json!({"body": "nyelonong"}))).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/chat", rid), Some(&host), Some(json!({"body": "halo room"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["message"]["body"], "halo room");
+    }
+
+    #[tokio::test]
+    async fn room_chat_unknown_room_is_not_found() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "chat_ghost", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms/room-tidak-ada/chat", Some(&token), Some(json!({"body": "halo?"}))).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{:?}", v);
+    }
+
+    #[tokio::test]
+    async fn session_complete_clamps_solo_time_to_server_elapsed() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "solo_clamp", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let past = now() - 10;
+        state.write(|st| {
+            if let Some(s) = st.sessions.get_mut(&sid) {
+                s.started_at = past;
+            }
+        });
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let moves: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": moves, "elapsed_ms": 999_999}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["accepted"], true);
+        let t = v["run"]["time_ms"].as_u64().unwrap();
+        assert!(t >= 9_000, "run time_ms {t} was not clamped to server elapsed");
+        assert!(t <= 20_000, "run time_ms {t} unexpectedly large");
+    }
+
+    #[tokio::test]
+    async fn room_session_complete_clamps_time_to_server_elapsed() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "clamp_host", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-2", "name": "Clamp", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let past = now() - 10;
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at = past;
+            }
+        });
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let moves: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": moves, "elapsed_ms": 999_999}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["accepted"], true);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        let row = room["members"].as_array().unwrap().iter().find(|m| m["user_id"] == uid.as_str()).cloned().unwrap();
+        let t = row["time_ms"].as_u64().unwrap();
+        assert!(t >= 9_000, "time_ms {t} was not clamped to server elapsed");
+        assert!(t <= 20_000, "time_ms {t} unexpectedly large");
+    }
+
+    #[tokio::test]
     async fn version_and_docs_endpoints_are_public_and_stable() {
         let state = AppState::new(None, true);
         let app = build_router(state);

@@ -152,6 +152,22 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Publish the v0.2.0 manifest entry (sha256 archives) and verify the release workflow assets.
-- Cover two-user room ready/join/leave and chat in smoke, and audit room result edge cases for real bugs.
+- Publish the v0.2.1 manifest entry (sha256 archives) and verify the release
+  workflow assets.
+- Cover two-user room ready/join/leave and chat in smoke, and audit room result
+  edge cases for real bugs.
+- Add a server-side nonce/start check for solo sessions too: today the session
+  clock is second-granular, so a fast legit solve is stored rounded down.
 - Keep the loop fed with real consumer feedback.
+
+### v0.2.1 cycle note (2026-12-30)
+
+The previous cycle left the v0.2.1 room-trust patch uncommitted in the worktree.
+Reviewing it found two real gaps, both fixed in this cycle: the new chat
+membership guard was placed before the room lookup, which turned an unknown
+room's `404` into `403`, and the server-clock rule covered only room races, so
+`POST /api/sessions/{id}/complete` still accepted a client-claimed `elapsed_ms`
+of 1 ms for free/daily/trial/event runs and wrote it into `stats.best`, trial
+records and the leaderboard. Non-room completions are now capped at the seconds
+the server has seen since the session was created (room keeps the tighter
+race-start cap).
