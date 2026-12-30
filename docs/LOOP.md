@@ -2140,6 +2140,8 @@ chars · id 332 chars). The step was proved against the tree with
 run failed with `an English archived chat line still shows Indonesian text:
 "Selamat pagi"` and passed again once restored.
 
+Shipped as 422a491.
+
 Next: the Archivists' role titles are still Indonesian data on the simulated
 users (`Penjaga Fajar`, `Kurir Prisma`, `Penenun Mosaik` … show on the Arena
 standings and in a chat line's `title`), then insight cycle #3 from
