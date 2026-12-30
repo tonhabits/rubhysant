@@ -1797,3 +1797,73 @@ Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 server-provided activity/community text (which stays Indonesian in English
 mode) is the only language gap left. The owner inbox is at 0 open items again
 this cycle — this worktree has no data/universe.json.
+
+### v0.4.5+9 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `v0.4.5+8` moved the last three
+pages (Ladder, Observatory, Commons) into the dictionaries and said the only
+language gap left was server-provided activity/community text. Auditing that
+claim against the rendered English app found the gap was wider and closer to
+the player: the entire chrome around the pages was still Indonesian. `index.html`
+hard-coded the whole auth gate (tagline, headline, lead, three feature cards,
+four stat labels, `Kirim masukan / lapor bug`, the 4D canvas aria and caption,
+the Masuk/Daftar/Tamu tabs, all field labels and placeholders, the
+`Tesseract 3⁴ sedang berputar…` line), every sidebar route label (`Observatorium`,
+`Ruang Main`, `Tangga Dimensi`, `Masukan`), the `MUSIM AKTIF` season label, the
+`Cari apa saja…` command button, the pill tooltips, the icon-button title/aria
+labels and the footer; `web/js/main.js` hard-coded the auth notes and fallback
+error, every command-palette row/sub/placeholder/aria/empty state, the
+notifications modal title and `Belum ada notifikasi.`, the race/feedback/
+level-up/achievement/sound toasts and `Gagal memuat halaman`; and
+`web/js/settings-ui.js` was 100% Indonesian (the settings modal with four tabs,
+all labels, hints, option labels, reset confirm and toasts, plus the entire
+keyboard-shortcuts modal). `setLang` only emitted to page listeners, so static
+DOM never re-translated at all.
+
+This cycle makes the shell and shared modals follow the language toggle end to
+end. `index.html` carries `data-i18n`, `data-i18n-ph`, `data-i18n-aria`,
+`data-i18n-title` and `data-i18n-content` markers on every static string;
+`applyI18nDom()` in `web/js/i18n.js` applies them (document title and meta
+description included) and `setLang()` calls it before notifying listeners, so a
+live toggle re-translates the chrome without a reload. The dynamic chrome in
+`main.js` (auth notes/error, toasts, notifications modal, command palette,
+page-load error, season/day strings) and both modals in `settings-ui.js`
+(settings + shortcuts, with the shortcuts table holding key names translated
+at render time) go through new `shell.*`, `auth.*`, `settings.*`, `shortcuts.*`,
+`palette.*`, `notif.*` and `toast.*` keys: 949 → 1124 keys per language.
+
+The verification is the point of the cycle, not the strings.
+`scripts/smoke-ui.mjs` has a new `shell-lang` step that loads the English
+shell, checks sidebar/topbar tooltips/footer/document title, toggles the
+language live without a reload (`Observatorium` → `Observatory`), opens the
+settings modal (all four tab names + a control label), the keyboard-shortcuts
+modal (opened with `?`), the notifications modal and the command palette (where
+the first 40 slots are routes + puzzles, so it types `feedback`, `settings`,
+`keyboard`, `language` and `sign out` to reach the action rows), then drops the
+token and reads the auth gate and its Register tab (display-name label and
+placeholder, note, submit label) before restoring the session. It was proved
+against the tree with `RUBHYSANT_WEB_DIR=web`: hard-coding `'Pengaturan
+Pengalaman'` back into the settings modal title and the Indonesian footer string
+into the `en` dictionary made the run fail with `the English footer is "RUBHYSANT
+v0.4.5 — semesta twisty yang hidup.", the English settings modal still shows
+Indonesian text: "Pengaturan Pengalaman", the English settings modal is missing
+"experience settings"`; restoring both made it pass.
+
+Verification: `node scripts/check-i18n.mjs` (1124 keys in id and 1124 in en, 914
+literal `t()` keys all resolve), `node --check` on `web/js/i18n.js`,
+`web/js/main.js`, `web/js/settings-ui.js` and `scripts/smoke-ui.mjs`, `cargo
+test -p rubhysant-core` 23 passed, `cargo test -p rubhysant-server` 52 passed,
+`cargo build --release -p rubhysant-cli`, and `node scripts/smoke-ui.mjs
+--room-flow`: 11 routes + room-flow + room-duo + solo-witness (11 moves, 11
+accepted flushes) + play-a11y + codex-lang + manager-lang + feedback-lang +
+arena-lang + studio-lang + bazaar-lang + profile-lang + ladder-lang +
+observatory-lang + commons-lang + `shell-lang` (chrome · settings 648 chars ·
+shortcuts 835 chars · notif 314 chars · palette 1013 chars · auth 915 chars).
+
+Next: the server-provided strings are now the honest remaining language gap —
+notification titles/bodies, the live activity feed (`X menaklukkan Y dalam Z
+detik`), rank titles and API error messages are written server-side in
+Indonesian and need structured payloads (kind + params) or language-aware
+formatting; then insight cycle #3 from `docs/INSIGHTS.md` (WCA event formats or
+LiveOps calendar), and the Manager data-dir picker. The owner inbox is still at
+0 open items in this worktree.

@@ -86,11 +86,7 @@ function setAuthTab(tab) {
   document.getElementById('auth-error')?.classList.add('hidden');
   const note = document.getElementById('auth-note');
   if (note) {
-    note.textContent = tab === 'guest'
-      ? 'Tamu bisa menjelajah bebas tanpa mendaftar. Progres tersimpan di server ini selama sesi tamu berlaku.'
-      : tab === 'register'
-        ? 'Akun tersimpan di server universe ini. Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka.'
-        : 'Akun tersimpan di server universe ini. Tamu bisa menjelajah bebas tanpa mendaftar.';
+    note.textContent = t('auth.note.' + tab);
   }
 }
 
@@ -114,7 +110,7 @@ async function onAuthSubmit(e) {
     sound.click();
     await afterAuth();
   } catch (err) {
-    errEl.textContent = err.message || 'Gagal masuk.';
+    errEl.textContent = err.message || t('auth.failed');
     errEl.classList.remove('hidden');
     sound.error();
   } finally {
@@ -223,7 +219,7 @@ function updateChrome() {
   const season = app.me?.season;
   if (season) {
     const days = document.getElementById('rs-days');
-    if (days) days.textContent = season.days_left + ' hari';
+    if (days) days.textContent = t('shell.daysShort', { n: season.days_left });
     const title = document.getElementById('rs-title');
     if (title) title.textContent = L(season, 'title').replace(/^Musim [IVX]+ — /, '').replace(/^Season [IVX]+ — /, '');
     const tiers = season.tiers || [];
@@ -235,11 +231,11 @@ function updateChrome() {
     const bar = document.getElementById('rs-progress');
     if (bar) bar.style.width = pct + '%';
     const xp = document.getElementById('rs-xp');
-    if (xp) xp.textContent = fmtNum(season.xp) + ' XP musim';
+    if (xp) xp.textContent = t('shell.seasonXp', { xp: fmtNum(season.xp) });
     const tier = document.getElementById('rs-tier');
     if (tier) tier.textContent = 'Tier ' + unlocked + '/' + tiers.length;
     const top = document.getElementById('top-season-text');
-    if (top) top.textContent = (getLang() === 'en' ? 'Season ' : 'Musim ') + season.number + ' · ' + season.days_left + (getLang() === 'en' ? ' days' : ' hari');
+    if (top) top.textContent = t('shell.seasonTop', { number: season.number, days: season.days_left });
   }
   updateOnlinePill();
   const unread = (u.notifications || []).some((n) => !n.read);
@@ -298,7 +294,7 @@ function connectRealtime() {
         const isMember = (r.members || []).some((m) => m.user_id === me);
         const onThisRoom = location.hash.startsWith('#/play/') && location.hash.includes('room=' + r.id);
         if (r.status === 'racing' && isMember && !onThisRoom && !location.hash.startsWith('#/play/')) {
-          toast('Balapan dimulai!', r.name + ' — bersiaplah!', 'info', 2600);
+          toast(t('toast.raceStarted'), t('toast.raceStartedBody', { name: r.name }), 'info', 2600);
           app.go('#/play/' + r.puzzle_id + '?mode=room&room=' + r.id);
         }
         break;
@@ -309,7 +305,7 @@ function connectRealtime() {
       case 'feedback':
         app.emit('feedback', ev.feedback);
         if (ev.owner && app.me?.is_owner) {
-          toast('Masukan baru', ev.feedback?.title || 'Ada masukan komunitas baru di inbox.', 'info', 5200);
+          toast(t('toast.newFeedback'), ev.feedback?.title || t('toast.newFeedbackBody'), 'info', 5200);
           app.refreshMe().catch(() => {});
         }
         break;
@@ -334,15 +330,15 @@ app.toastRewards = (res) => {
     toast(t('toast.reward'), '+' + rw.xp + ' XP · +' + rw.credits + ' ' + t('common.credits'), 'reward');
     sound.reward();
   }
-  if (rw?.level_up) toast('Level ' + rw.level + '!', 'Gelar: ' + rw.rank, 'success', 5200);
-  for (const a of res.achievements || []) toast('Pencapaian: ' + L(a, 'name'), L(a, 'desc') + ' (+' + a.xp + ' XP)', 'reward', 6200);
+  if (rw?.level_up) toast(t('toast.levelUp', { level: rw.level }), t('toast.levelUpBody', { rank: rw.rank }), 'success', 5200);
+  for (const a of res.achievements || []) toast(t('toast.achievement', { name: L(a, 'name') }), L(a, 'desc') + ' (+' + a.xp + ' XP)', 'reward', 6200);
 };
 
 async function openNotifications() {
   const u = app.user;
   if (!u) return;
-  const list = (u.notifications || []).map((n) => '<div class="notif-item ' + (n.read ? '' : 'unread') + '"><b>' + esc(n.title) + '</b><small>' + esc(n.body) + '</small><time>' + timeAgo(n.created_at) + '</time></div>').join('') || '<div class="empty">Belum ada notifikasi.</div>';
-  openModal({ title: 'Notifikasi', body: '<div class="notif-list">' + list + '</div>' });
+  const list = (u.notifications || []).map((n) => '<div class="notif-item ' + (n.read ? '' : 'unread') + '"><b>' + esc(n.title) + '</b><small>' + esc(n.body) + '</small><time>' + timeAgo(n.created_at) + '</time></div>').join('') || '<div class="empty">' + esc(t('notif.empty')) + '</div>';
+  openModal({ title: t('notif.title'), body: '<div class="notif-list">' + list + '</div>' });
   if ((u.notifications || []).some((n) => !n.read)) {
     try {
       const res = await api.post('/notifications/read');
@@ -358,23 +354,24 @@ function openPalette() {
   const root = document.getElementById('palette-root');
   if (root.firstChild) { clear(root); return; }
   const items = [];
+  const actionWord = t('palette.action');
   for (const [route, meta] of Object.entries(ROUTE_META)) {
-    items.push({ label: t(meta[1]), sub: 'Halaman', ico: meta[2], run: () => app.go('#/' + route) });
+    items.push({ label: t(meta[1]), sub: t('palette.page'), ico: meta[2], run: () => app.go('#/' + route) });
   }
   for (const p of app.catalog?.puzzles || []) {
-    items.push({ label: 'Mainkan ' + L(p, 'name'), sub: p.dim + 'D · ' + p.size_label, ico: p.family === 'mosaic' ? 'grid' : p.family === 'torus' ? 'torus' : 'cube', run: () => app.go('#/play/' + p.id) });
+    items.push({ label: t('palette.play', { name: L(p, 'name') }), sub: p.dim + 'D · ' + p.size_label, ico: p.family === 'mosaic' ? 'grid' : p.family === 'torus' ? 'torus' : 'cube', run: () => app.go('#/play/' + p.id) });
   }
-  items.push({ label: 'Kirim Masukan ke Pemilik', sub: 'Aksi', ico: 'send', run: () => openFeedbackModal() });
-  if (app.me?.is_owner) items.push({ label: 'Buka Inbox Pemilik', sub: 'Aksi', ico: 'inbox', run: () => app.go('#/feedback?tab=inbox') });
-  items.push({ label: 'Pengaturan Pengalaman', sub: 'Aksi', ico: 'settings', run: () => openSettingsModal() });
-  items.push({ label: 'Pintasan Keyboard', sub: 'Aksi', ico: 'keyboard', run: () => openShortcutsModal() });
-  items.push({ label: 'Ganti bahasa (ID / EN)', sub: 'Aksi', ico: 'globe', run: () => toggleLang() });
-  items.push({ label: sound.enabled ? 'Matikan suara' : 'Nyalakan suara', sub: 'Aksi', ico: 'volume', run: () => { sound.setEnabled(!sound.enabled); toast('Suara', sound.enabled ? 'Dinyalakan' : 'Dimatikan', 'info'); } });
-  items.push({ label: 'Buka Repositori GitHub', sub: 'Aksi', ico: 'globe', run: () => { try { window.open('https://github.com/tonhabits/rubhysant', '_blank', 'noopener,noreferrer'); } catch { /* ignore */ } } });
-  items.push({ label: 'Keluar dari akun', sub: 'Aksi', ico: 'logout', run: () => logout() });
+  items.push({ label: t('palette.feedback'), sub: actionWord, ico: 'send', run: () => openFeedbackModal() });
+  if (app.me?.is_owner) items.push({ label: t('palette.inbox'), sub: actionWord, ico: 'inbox', run: () => app.go('#/feedback?tab=inbox') });
+  items.push({ label: t('palette.settings'), sub: actionWord, ico: 'settings', run: () => openSettingsModal() });
+  items.push({ label: t('palette.shortcuts'), sub: actionWord, ico: 'keyboard', run: () => openShortcutsModal() });
+  items.push({ label: t('palette.language'), sub: actionWord, ico: 'globe', run: () => toggleLang() });
+  items.push({ label: sound.enabled ? t('palette.soundOff') : t('palette.soundOn'), sub: actionWord, ico: 'volume', run: () => { sound.setEnabled(!sound.enabled); toast(t('palette.soundTitle'), sound.enabled ? t('palette.soundOnToast') : t('palette.soundOffToast'), 'info'); } });
+  items.push({ label: t('palette.github'), sub: actionWord, ico: 'globe', run: () => { try { window.open('https://github.com/tonhabits/rubhysant', '_blank', 'noopener,noreferrer'); } catch { /* ignore */ } } });
+  items.push({ label: t('palette.logout'), sub: actionWord, ico: 'logout', run: () => logout() });
 
-  const input = h('input', { type: 'text', placeholder: 'Cari halaman, puzzle, atau aksi…', 'aria-label': 'Cari perintah', autocomplete: 'off' });
-  const listEl = h('div', { class: 'palette-list', role: 'listbox', 'aria-label': 'Hasil perintah' });
+  const input = h('input', { type: 'text', placeholder: t('palette.placeholder'), 'aria-label': t('palette.inputAria'), autocomplete: 'off' });
+  const listEl = h('div', { class: 'palette-list', role: 'listbox', 'aria-label': t('palette.resultsAria') });
   const box = h('div', { class: 'palette-box' }, h('div', { class: 'palette-input' }, h('span', { html: icon('search') }), input), listEl);
   const wrap = h('div', { class: 'palette', onMousedown: (e) => { if (e.target === wrap) close(); } }, box);
   let filtered = items;
@@ -387,7 +384,7 @@ function openPalette() {
         h('span', { class: 'pi-ico', html: icon(it.ico) }), h('span', {}, it.label), h('small', {}, it.sub));
       listEl.appendChild(row);
     });
-    if (!filtered.length) listEl.appendChild(h('div', { class: 'empty', style: { margin: '8px' } }, 'Tidak ada hasil.'));
+    if (!filtered.length) listEl.appendChild(h('div', { class: 'empty', style: { margin: '8px' } }, t('palette.empty')));
   };
   const onKey = (e) => {
     if (e.key === 'Escape') { close(); }
@@ -438,7 +435,7 @@ async function renderRoute() {
   } catch (e) {
     console.error(e);
     clear(view);
-    view.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Gagal memuat halaman'), e?.message || String(e)));
+    view.appendChild(h('div', { class: 'empty' }, h('b', {}, t('shell.pageError')), e?.message || String(e)));
   }
   try { window.scrollTo(0, 0); } catch { /* noop */ }
 }

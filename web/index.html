@@ -4,21 +4,21 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#04050c" />
-  <meta name="description" content="RUBHYSANT — semesta hidup untuk segala teka-teki twisty: dari Mosaik 2D hingga Dekeract 10D, dengan Bazaar, Commons, Studio, Arena, dan Ladder." />
-  <title>RUBHYSANT — Semesta Rubik yang Hidup</title>
+  <meta name="description" content="RUBHYSANT — semesta hidup untuk segala teka-teki twisty: dari Mosaik 2D hingga Dekeract 10D, dengan Bazaar, Commons, Studio, Arena, dan Ladder." data-i18n-content="shell.metaDesc" />
+  <title data-i18n="shell.docTitle">RUBHYSANT — Semesta Rubik yang Hidup</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="/assets/fonts/Unbounded-800.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/assets/fonts/SpaceGrotesk-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/app.css" />
 </head>
 <body>
-  <a class="skip-link" href="#view" onclick="event.preventDefault(); document.getElementById('view').focus();">Langsung ke konten utama</a>
+  <a class="skip-link" href="#view" onclick="event.preventDefault(); document.getElementById('view').focus();" data-i18n="shell.skip">Langsung ke konten utama</a>
   <canvas id="cosmos" aria-hidden="true"></canvas>
   <div class="grain" aria-hidden="true"></div>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
   <!-- ── AUTH GATE ─────────────────────────────────────────────────── -->
-  <section id="auth-gate" class="auth-gate hidden" aria-label="Gerbang masuk">
+  <section id="auth-gate" class="auth-gate hidden" aria-label="Gerbang masuk" data-i18n-aria="auth.gateAria">
     <div class="auth-left">
       <div class="brand-lockup">
         <div class="brand-mark" aria-hidden="true">
@@ -26,51 +26,51 @@
         </div>
         <div>
           <div class="wordmark">RUBHYSANT</div>
-          <div class="wordmark-sub">SEMESTA RUBIK YANG HIDUP</div>
+          <div class="wordmark-sub" data-i18n="auth.tagline">SEMESTA RUBIK YANG HIDUP</div>
         </div>
       </div>
-      <h1 class="auth-title">Setiap kubus adalah dunia.<br/><span class="grad-text">Setiap dimensi adalah tujuan.</span></h1>
-      <p class="auth-lead">Masuki semesta teka-teki twisty yang tumbuh bersama penjelajahnya: 34 dunia simulasi dari Mosaik 2D hingga Dekeract 10D, torus tanpa tepi, botol Klein satu sisi, Bazaar karya, Commons, Studio, Arena, dan Ladder yang tak pernah selesai.</p>
+      <h1 class="auth-title"><span data-i18n="auth.title1">Setiap kubus adalah dunia.</span><br/><span class="grad-text" data-i18n="auth.title2">Setiap dimensi adalah tujuan.</span></h1>
+      <p class="auth-lead" data-i18n="auth.lead">Masuki semesta teka-teki twisty yang tumbuh bersama penjelajahnya: 34 dunia simulasi dari Mosaik 2D hingga Dekeract 10D, torus tanpa tepi, botol Klein satu sisi, Bazaar karya, Commons, Studio, Arena, dan Ladder yang tak pernah selesai.</p>
       <div class="auth-features">
-        <div class="auth-feature"><span class="af-ico">◈</span><div><b>10 Dimensi Nyata</b><small>Proyeksi 4D–10D interaktif dengan lensa rotasi real-time.</small></div></div>
-        <div class="auth-feature"><span class="af-ico">✦</span><div><b>Semesta Hidup</b><small>Arsiparis, room balapan, event musiman, dan papan peringkat yang bergerak.</small></div></div>
-        <div class="auth-feature"><span class="af-ico">⬡</span><div><b>Karya &amp; Komunitas</b><small>Terbitkan skin, ekspedisi, dan event-mu sendiri di Bazaar &amp; Studio.</small></div></div>
+        <div class="auth-feature"><span class="af-ico">◈</span><div><b data-i18n="auth.f1.title">10 Dimensi Nyata</b><small data-i18n="auth.f1.desc">Proyeksi 4D–10D interaktif dengan lensa rotasi real-time.</small></div></div>
+        <div class="auth-feature"><span class="af-ico">✦</span><div><b data-i18n="auth.f2.title">Semesta Hidup</b><small data-i18n="auth.f2.desc">Arsiparis, room balapan, event musiman, dan papan peringkat yang bergerak.</small></div></div>
+        <div class="auth-feature"><span class="af-ico">⬡</span><div><b data-i18n="auth.f3.title">Karya &amp; Komunitas</b><small data-i18n="auth.f3.desc">Terbitkan skin, ekspedisi, dan event-mu sendiri di Bazaar &amp; Studio.</small></div></div>
       </div>
       <div class="auth-stats" id="auth-stats">
-        <div><b id="as-puzzles">34</b><small>dunia</small></div>
-        <div><b>10</b><small>dimensi</small></div>
-        <div><b id="as-assets">24</b><small>karya</small></div>
-        <div><b id="as-solves">—</b><small>penaklukan</small></div>
+        <div><b id="as-puzzles">34</b><small data-i18n="auth.stat.worlds">dunia</small></div>
+        <div><b>10</b><small data-i18n="auth.stat.dims">dimensi</small></div>
+        <div><b id="as-assets">24</b><small data-i18n="auth.stat.works">karya</small></div>
+        <div><b id="as-solves">—</b><small data-i18n="auth.stat.solves">penaklukan</small></div>
       </div>
-      <div class="auth-foot">Rust · WebGL · WASM · Cross-platform desktop · Self-hosted universe<br><a href="https://github.com/tonhabits/rubhysant/issues/new/choose" target="_blank" rel="noopener" style="color:var(--cyan)">Kirim masukan / lapor bug</a></div>
+      <div class="auth-foot">Rust · WebGL · WASM · Cross-platform desktop · Self-hosted universe<br><a href="https://github.com/tonhabits/rubhysant/issues/new/choose" target="_blank" rel="noopener" style="color:var(--cyan)" data-i18n="auth.reportLink">Kirim masukan / lapor bug</a></div>
     </div>
     <div class="auth-right">
       <div class="auth-visual">
-        <canvas id="auth-canvas" aria-label="Pratinjau kubus 4D"></canvas>
-        <div class="auth-visual-caption"><span class="live-dot"></span> Tesseract 3⁴ sedang berputar di Observatorium</div>
+        <canvas id="auth-canvas" aria-label="Pratinjau kubus 4D" data-i18n-aria="auth.canvasAria"></canvas>
+        <div class="auth-visual-caption"><span class="live-dot"></span> <span data-i18n="auth.visualCaption">Tesseract 3⁴ sedang berputar di Observatorium</span></div>
       </div>
       <div class="auth-card card">
         <div class="auth-tabs" role="tablist">
-          <button class="auth-tab active" data-auth-tab="login" role="tab">Masuk</button>
-          <button class="auth-tab" data-auth-tab="register" role="tab">Daftar</button>
-          <button class="auth-tab" data-auth-tab="guest" role="tab">Tamu</button>
+          <button class="auth-tab active" data-auth-tab="login" role="tab" data-i18n="auth.login">Masuk</button>
+          <button class="auth-tab" data-auth-tab="register" role="tab" data-i18n="auth.register">Daftar</button>
+          <button class="auth-tab" data-auth-tab="guest" role="tab" data-i18n="auth.guest">Tamu</button>
         </div>
         <form id="auth-form" autocomplete="off">
           <div class="field" data-auth-field="login register">
-            <label for="auth-username">Username</label>
-            <input id="auth-username" name="username" type="text" placeholder="mis. penjelajah_01" maxlength="20" autocomplete="username" />
+            <label for="auth-username" data-i18n="auth.username">Username</label>
+            <input id="auth-username" name="username" type="text" placeholder="mis. penjelajah_01" data-i18n-ph="auth.usernamePh" maxlength="20" autocomplete="username" />
           </div>
           <div class="field hidden" data-auth-field="register">
-            <label for="auth-display">Nama tampilan</label>
-            <input id="auth-display" name="display_name" type="text" placeholder="Nama yang dilihat semesta" maxlength="24" />
+            <label for="auth-display" data-i18n="auth.displayName">Nama tampilan</label>
+            <input id="auth-display" name="display_name" type="text" placeholder="Nama yang dilihat semesta" data-i18n-ph="auth.displayNamePh" maxlength="24" />
           </div>
           <div class="field" data-auth-field="login register">
-            <label for="auth-password">Kata sandi</label>
-            <input id="auth-password" name="password" type="password" placeholder="Minimal 4 karakter" autocomplete="current-password" />
+            <label for="auth-password" data-i18n="auth.password">Kata sandi</label>
+            <input id="auth-password" name="password" type="password" placeholder="Minimal 4 karakter" data-i18n-ph="auth.passwordPh" autocomplete="current-password" />
           </div>
           <div class="field hidden" data-auth-field="guest">
-            <label for="auth-guest-name">Nama tamu <small>(opsional)</small></label>
-            <input id="auth-guest-name" name="guest_name" type="text" placeholder="Biarkan kosong untuk nama acak" maxlength="24" />
+            <label for="auth-guest-name"><span data-i18n="auth.guestName">Nama tamu</span> <small data-i18n="auth.optional">(opsional)</small></label>
+            <input id="auth-guest-name" name="guest_name" type="text" placeholder="Biarkan kosong untuk nama acak" data-i18n-ph="auth.guestNamePh" maxlength="24" />
           </div>
           <div id="auth-error" class="form-error hidden"></div>
           <button id="auth-submit" class="btn btn-primary btn-block" type="submit"><span>Masuk ke Semesta</span><span class="btn-arrow">→</span></button>
@@ -89,20 +89,20 @@
         </div>
         <div><b>RUBHYSANT</b><small>UNIVERSE OS</small></div>
       </a>
-      <nav class="rail-nav" id="rail-nav" aria-label="Navigasi utama">
-        <a href="#/observatory" data-route="observatory"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-28 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(32 12 12)"/></svg><span>Observatorium</span></a>
-        <a href="#/play" data-route="play"><svg viewBox="0 0 24 24"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9L12 2.5Z"/><path d="M12 12 21 7.5M12 12 3 7.5M12 12v9.5"/></svg><span>Ruang Main</span></a>
-        <a href="#/ladder" data-route="ladder"><svg viewBox="0 0 24 24"><path d="M4 20h4v-5h4v-5h4V5h4"/><path d="M4 20v-3M8 15v-3M12 10V7M16 5V3"/></svg><span>Tangga Dimensi</span></a>
-        <a href="#/arena" data-route="arena"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg><span>Arena</span></a>
-        <a href="#/bazaar" data-route="bazaar"><svg viewBox="0 0 24 24"><path d="M6 8h12l1.5 12h-15L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="m12 12 1 2 2 .3-1.5 1.5.4 2.2-1.9-1-1.9 1 .4-2.2L9 14.3l2-.3 1-2Z"/></svg><span>Bazaar</span></a>
-        <a href="#/commons" data-route="commons"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 21l1.6-5.3A8.5 8.5 0 1 1 21 12Z"/><path d="M8 11h8M8 14.5h5"/></svg><span>Commons</span></a>
-        <a href="#/studio" data-route="studio"><svg viewBox="0 0 24 24"><path d="m14.5 4.5 5 5L8 21H3v-5L14.5 4.5Z"/><path d="m12 7 5 5M3 21l4-1"/><path d="M19 3v3M17.5 4.5h3"/></svg><span>Studio</span></a>
-        <a href="#/codex" data-route="codex"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path d="M4 19a2.5 2.5 0 0 1 2.5-2.5H20M8 7.5h8M8 11h6"/></svg><span>Codex</span></a>
-        <a href="#/feedback" data-route="feedback"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg><span>Masukan</span><span class="nav-badge hidden" id="nav-feedback-badge">0</span></a>
+      <nav class="rail-nav" id="rail-nav" aria-label="Navigasi utama" data-i18n-aria="shell.navAria">
+        <a href="#/observatory" data-route="observatory"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-28 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(32 12 12)"/></svg><span data-i18n="nav.observatory">Observatorium</span></a>
+        <a href="#/play" data-route="play"><svg viewBox="0 0 24 24"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9L12 2.5Z"/><path d="M12 12 21 7.5M12 12 3 7.5M12 12v9.5"/></svg><span data-i18n="nav.play">Ruang Main</span></a>
+        <a href="#/ladder" data-route="ladder"><svg viewBox="0 0 24 24"><path d="M4 20h4v-5h4v-5h4V5h4"/><path d="M4 20v-3M8 15v-3M12 10V7M16 5V3"/></svg><span data-i18n="nav.ladder">Tangga Dimensi</span></a>
+        <a href="#/arena" data-route="arena"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg><span data-i18n="nav.arena">Arena</span></a>
+        <a href="#/bazaar" data-route="bazaar"><svg viewBox="0 0 24 24"><path d="M6 8h12l1.5 12h-15L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="m12 12 1 2 2 .3-1.5 1.5.4 2.2-1.9-1-1.9 1 .4-2.2L9 14.3l2-.3 1-2Z"/></svg><span data-i18n="nav.bazaar">Bazaar</span></a>
+        <a href="#/commons" data-route="commons"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 21l1.6-5.3A8.5 8.5 0 1 1 21 12Z"/><path d="M8 11h8M8 14.5h5"/></svg><span data-i18n="nav.commons">Commons</span></a>
+        <a href="#/studio" data-route="studio"><svg viewBox="0 0 24 24"><path d="m14.5 4.5 5 5L8 21H3v-5L14.5 4.5Z"/><path d="m12 7 5 5M3 21l4-1"/><path d="M19 3v3M17.5 4.5h3"/></svg><span data-i18n="nav.studio">Studio</span></a>
+        <a href="#/codex" data-route="codex"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path d="M4 19a2.5 2.5 0 0 1 2.5-2.5H20M8 7.5h8M8 11h6"/></svg><span data-i18n="nav.codex">Codex</span></a>
+        <a href="#/feedback" data-route="feedback"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg><span data-i18n="nav.feedback">Masukan</span><span class="nav-badge hidden" id="nav-feedback-badge">0</span></a>
         <a href="#/manager" data-route="manager"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Manager</span></a>
       </nav>
       <div class="rail-season" id="rail-season">
-        <div class="rs-top"><span class="rs-label">MUSIM AKTIF</span><span class="rs-days" id="rs-days">—</span></div>
+        <div class="rs-top"><span class="rs-label" data-i18n="shell.seasonActive">MUSIM AKTIF</span><span class="rs-days" id="rs-days">—</span></div>
         <div class="rs-title" id="rs-title">Fajar Dimensi Kelima</div>
         <div class="progress thin"><i id="rs-progress" style="width:0%"></i></div>
         <div class="rs-xp"><span id="rs-xp">0 XP musim</span><span id="rs-tier">Tier 0/8</span></div>
@@ -121,19 +121,19 @@
           <h2 id="tb-heading">Semesta</h2>
         </div>
         <div class="tb-actions">
-          <button class="cmd-btn" id="cmd-open" title="Command palette (Ctrl+K)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Cari apa saja…</span><kbd>Ctrl K</kbd></button>
-          <div class="pill season-pill" id="top-season" title="Musim aktif"><span class="pill-dot"></span><span id="top-season-text">Musim I</span></div>
-          <div class="pill online-pill" id="top-online" title="Penjelajah online"><span class="live-dot"></span><span id="top-online-text">— online</span></div>
-          <button class="icon-btn" id="fb-open" title="Kirim masukan ke pemilik" aria-label="Kirim masukan"><svg viewBox="0 0 24 24"><path d="m3 11 18-6v14L3 13v-2ZM7 13v5a2 2 0 0 0 4 0v-4"/></svg><span class="notif-dot hidden" id="inbox-badge">0</span></button>
-          <button class="icon-btn" id="settings-btn" title="Pengaturan" aria-label="Pengaturan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
-          <button class="icon-btn" id="notif-btn" title="Notifikasi" aria-label="Notifikasi"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span class="notif-dot hidden" id="notif-dot"></span></button>
-          <button class="icon-btn" id="lang-btn" title="Bahasa / Language" aria-label="Bahasa"><span id="lang-label">ID</span></button>
+          <button class="cmd-btn" id="cmd-open" title="Command palette (Ctrl+K)" data-i18n-title="shell.cmdTitle"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span data-i18n="shell.cmdPh">Cari apa saja…</span><kbd>Ctrl K</kbd></button>
+          <div class="pill season-pill" id="top-season" title="Musim aktif" data-i18n-title="shell.seasonPill"><span class="pill-dot"></span><span id="top-season-text" data-i18n="shell.seasonInitial">Musim I</span></div>
+          <div class="pill online-pill" id="top-online" title="Penjelajah online" data-i18n-title="shell.onlinePill"><span class="live-dot"></span><span id="top-online-text">— online</span></div>
+          <button class="icon-btn" id="fb-open" title="Kirim masukan ke pemilik" aria-label="Kirim masukan" data-i18n-title="shell.feedbackTitle" data-i18n-aria="shell.feedbackAria"><svg viewBox="0 0 24 24"><path d="m3 11 18-6v14L3 13v-2ZM7 13v5a2 2 0 0 0 4 0v-4"/></svg><span class="notif-dot hidden" id="inbox-badge">0</span></button>
+          <button class="icon-btn" id="settings-btn" title="Pengaturan" aria-label="Pengaturan" data-i18n-title="shell.settings" data-i18n-aria="shell.settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+          <button class="icon-btn" id="notif-btn" title="Notifikasi" aria-label="Notifikasi" data-i18n-title="shell.notifications" data-i18n-aria="shell.notifications"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span class="notif-dot hidden" id="notif-dot"></span></button>
+          <button class="icon-btn" id="lang-btn" title="Bahasa / Language" aria-label="Bahasa" data-i18n-title="shell.language" data-i18n-aria="shell.languageAria"><span id="lang-label">ID</span></button>
         </div>
       </header>
       <main id="view" class="view" tabindex="-1"></main>
       <footer class="footer">
-        <span>RUBHYSANT v0.4.5 — semesta twisty yang hidup.</span>
-        <span class="foot-links"><a href="#/feedback">Masukan</a><span>·</span><a href="https://github.com/tonhabits/rubhysant/issues/new/choose" target="_blank" rel="noopener">GitHub Issues</a><span>·</span><a href="#/codex">Codex</a><span>·</span><span id="foot-server">server —</span></span>
+        <span data-i18n="shell.footer">RUBHYSANT v0.4.5 — semesta twisty yang hidup.</span>
+        <span class="foot-links"><a href="#/feedback" data-i18n="nav.feedback">Masukan</a><span>·</span><a href="https://github.com/tonhabits/rubhysant/issues/new/choose" target="_blank" rel="noopener">GitHub Issues</a><span>·</span><a href="#/codex" data-i18n="nav.codex">Codex</a><span>·</span><span id="foot-server" data-i18n="shell.server">server —</span></span>
       </footer>
     </div>
   </div>

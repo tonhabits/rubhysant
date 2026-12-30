@@ -232,7 +232,7 @@ async function main() {
       // page can ship with a heading that literally reads "studio.replay". These
       // prefixes are the i18n namespaces in web/js/i18n.js; a dotted token from
       // one of them in rendered text means a key was never defined or translated.
-      const rawKey = (state.text.match(/\b(?:nav|tb|h|play|room|arena|bazaar|commons|studio|codex|profile|obs|ladder|common|toast|auth)\.[a-zA-Z][A-Za-z0-9_.]*/) || [])[0];
+      const rawKey = (state.text.match(/\b(?:nav|tb|h|play|room|arena|bazaar|commons|studio|codex|profile|obs|ladder|common|toast|auth|shell|settings|notif|palette|shortcuts)\.[a-zA-Z][A-Za-z0-9_.]*/) || [])[0];
       if (rawKey) problems.push('rendered an undefined i18n key: ' + rawKey);
       const marker = ROUTE_MARKERS[route];
       if (marker && !(await evaluate(cdp, '!!document.querySelector(' + JSON.stringify(marker) + ')'))) {
@@ -1028,6 +1028,205 @@ async function main() {
       results.push({ route: check.name, heading: notes.join(' · ') || check.route + ' follows the language toggle', ok: problems.length === 0, problems });
       if (problems.length) failures.push(check.name + ': ' + problems.join(', '));
     }
+  }
+
+  // The app shell follows the language toggle end to end: the static index.html
+  // chrome (rail, topbar tooltips, footer, auth gate) plus the modal chrome that
+  // lives in main.js and settings-ui.js (settings, keyboard shortcuts,
+  // notifications, command palette, toasts) used to stay Indonesian in English
+  // mode even after every page was translated.
+  if (runRoomFlow && routes.includes('observatory')) {
+    const shellProblems = [];
+    const shellNotes = [];
+    const openModalText = async () => {
+      const end = Date.now() + 5000;
+      while (Date.now() < end) {
+        const txt = await evaluate(cdp, `document.querySelector('#modal-root .modal[role="dialog"]')?.innerText || ''`);
+        if (txt.length > 20) return txt;
+        await sleep(120);
+      }
+      return '';
+    };
+    const closeModal = async () => {
+      await evaluate(cdp, `(() => { const b = document.querySelector('#modal-root .modal-close'); if (b) b.click(); })()`);
+      await sleep(120);
+    };
+    const waitFor = async (expr, timeoutMs = 5000) => {
+      const end = Date.now() + timeoutMs;
+      while (Date.now() < end) {
+        if (await evaluate(cdp, expr)) return true;
+        await sleep(120);
+      }
+      return false;
+    };
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const loadedShell = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=shell#/observatory' });
+      await loadedShell;
+      await waitFor(`!!document.querySelector('#shell:not(.hidden) .rail-nav')`, 9000);
+      const shell = await evaluate(cdp, `(() => {
+        const nav = [...document.querySelectorAll('#rail-nav a span[data-i18n]')].map((s) => s.textContent.trim());
+        return {
+          nav,
+          heading: (document.getElementById('tb-heading')?.textContent || '').trim(),
+          cmd: (document.querySelector('#cmd-open span')?.textContent || '').trim(),
+          cmdTitle: document.getElementById('cmd-open')?.getAttribute('title') || '',
+          settingsTitle: document.getElementById('settings-btn')?.getAttribute('title') || '',
+          notifTitle: document.getElementById('notif-btn')?.getAttribute('title') || '',
+          seasonLabel: (document.querySelector('.rs-label')?.textContent || '').trim(),
+          footer: (document.querySelector('.footer span')?.textContent || '').trim(),
+          docTitle: document.title,
+        };
+      })()`);
+      if (!shell.nav.includes('Observatory') || !shell.nav.includes('Play Lab') || !shell.nav.includes('Dimensional Ladder') || !shell.nav.includes('Feedback')) {
+        shellProblems.push('the English sidebar labels are wrong: ' + JSON.stringify(shell.nav));
+      }
+      if (shell.nav.some((x) => /Observatorium|Ruang Main|Tangga Dimensi|Masukan/.test(x))) {
+        shellProblems.push('the English sidebar still shows Indonesian: ' + JSON.stringify(shell.nav));
+      }
+      if (!/Universe/i.test(shell.heading)) shellProblems.push('the English topbar heading is ' + JSON.stringify(shell.heading));
+      if (!/Search anything/i.test(shell.cmd)) shellProblems.push('the English command button is ' + JSON.stringify(shell.cmd));
+      if (!/Notifications/.test(shell.notifTitle)) shellProblems.push('the notification tooltip is ' + JSON.stringify(shell.notifTitle));
+      if (!/Settings/.test(shell.settingsTitle)) shellProblems.push('the settings tooltip is ' + JSON.stringify(shell.settingsTitle));
+      if (!/ACTIVE SEASON/i.test(shell.seasonLabel)) shellProblems.push('the season label is ' + JSON.stringify(shell.seasonLabel));
+      if (!/living twisty universe/i.test(shell.footer)) shellProblems.push('the English footer is ' + JSON.stringify(shell.footer));
+      if (!/A Living Rubik Universe/i.test(shell.docTitle)) shellProblems.push('the document title is ' + JSON.stringify(shell.docTitle));
+      shellNotes.push('chrome');
+
+      // Live toggle without a reload: the static DOM must re-translate too.
+      await evaluate(cdp, `document.getElementById('lang-btn').click()`);
+      const toggledId = await waitFor(`(document.querySelector('#rail-nav a span[data-i18n]')?.textContent || '').trim() === 'Observatorium'`, 4000);
+      await evaluate(cdp, `document.getElementById('lang-btn').click()`);
+      const toggledEn = await waitFor(`(document.querySelector('#rail-nav a span[data-i18n]')?.textContent || '').trim() === 'Observatory'`, 4000);
+      if (!toggledId || !toggledEn) shellProblems.push('the sidebar did not follow a live language toggle (id=' + toggledId + ', en=' + toggledEn + ')');
+
+      // Settings modal
+      await evaluate(cdp, `document.getElementById('settings-btn').click()`);
+      let text = await openModalText();
+      if (!text) shellProblems.push('the settings modal did not open');
+      else {
+        const left = text.match(/(Pengaturan Pengalaman|Fisika & Gerak|Visual & Dimensi|Durasi animasi gerakan|Kurva gerak|Kurangi gerakan|Reset ke Bawaan|Perubahan langsung|Kontrol|Suara & Aksesibilitas)/i);
+        if (left) shellProblems.push('the English settings modal still shows Indonesian text: ' + JSON.stringify(left[0]));
+        for (const w of ['experience settings', 'physics & motion', 'visuals & dimensions', 'controls', 'audio & accessibility', 'move animation duration', 'reset to defaults']) {
+          if (!text.toLowerCase().includes(w)) shellProblems.push('the English settings modal is missing ' + JSON.stringify(w));
+        }
+        shellNotes.push('settings ' + text.length + ' chars');
+      }
+      await closeModal();
+
+      // Keyboard shortcuts modal (opened with ? like a player would)
+      await evaluate(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }))`);
+      text = await openModalText();
+      if (!text) shellProblems.push('the shortcuts modal did not open');
+      else {
+        const left = text.match(/(Pintasan Keyboard|Gerakan wajah|Navigasi & kamera|Aksi cepat|Putar wajah searah|Batalkan langkah|Kocok ulang)/i);
+        if (left) shellProblems.push('the English shortcuts modal still shows Indonesian text: ' + JSON.stringify(left[0]));
+        for (const w of ['keyboard shortcuts', 'face moves', 'navigation & camera', 'quick actions', 'turn a face clockwise', 'undo the last move']) {
+          if (!text.toLowerCase().includes(w)) shellProblems.push('the English shortcuts modal is missing ' + JSON.stringify(w));
+        }
+        shellNotes.push('shortcuts ' + text.length + ' chars');
+      }
+      await closeModal();
+
+      // Notifications modal chrome
+      await evaluate(cdp, `document.getElementById('notif-btn').click()`);
+      text = await openModalText();
+      if (!text) shellProblems.push('the notifications modal did not open');
+      else {
+        if (/\bNotifikasi\b/.test(text)) shellProblems.push('the English notifications modal title still reads Notifikasi');
+        if (!text.toLowerCase().includes('notifications')) shellProblems.push('the English notifications modal is missing "Notifications"');
+        shellNotes.push('notif ' + text.length + ' chars');
+      }
+      await closeModal();
+
+      // Command palette
+      await evaluate(cdp, `document.getElementById('cmd-open').click()`);
+      const paletteReady = await waitFor(`!!document.querySelector('.palette-box')`, 4000);
+      if (!paletteReady) shellProblems.push('the command palette did not open');
+      else {
+        const palette = await evaluate(cdp, `(() => ({
+          text: document.querySelector('.palette-box')?.innerText || '',
+          ph: document.querySelector('.palette-box input')?.getAttribute('placeholder') || '',
+          aria: document.querySelector('.palette-box input')?.getAttribute('aria-label') || '',
+        }))()`);
+        const left = palette.text.match(/(Kirim Masukan ke Pemilik|Pengaturan Pengalaman|Pintasan Keyboard|Ganti bahasa|Keluar dari akun|Nyalakan suara|Matikan suara|Buka Repositori GitHub|\bHalaman\b|\bAksi\b)/i);
+        if (left) shellProblems.push('the English command palette still shows Indonesian text: ' + JSON.stringify(left[0]));
+        if (!palette.text.toLowerCase().includes('page')) shellProblems.push('the English command palette is missing "page"');
+        if (!/search a page, puzzle, or action/i.test(palette.ph)) shellProblems.push('the palette placeholder is ' + JSON.stringify(palette.ph));
+        if (!/search commands/i.test(palette.aria)) shellProblems.push('the palette aria label is ' + JSON.stringify(palette.aria));
+        // The palette renders the first 40 matches (routes + puzzles), so the
+        // action rows are reached by typing a query like a player does.
+        const queries = [
+          ['feedback', ['send feedback to owner', 'page', 'action']],
+          ['settings', ['experience settings']],
+          ['keyboard', ['keyboard shortcuts']],
+          ['language', ['toggle language']],
+          ['sign out', ['sign out of the account']],
+        ];
+        for (const [q, wants] of queries) {
+          const listText = await evaluate(cdp, `(() => {
+            const inp = document.querySelector('.palette-box input');
+            inp.value = ${JSON.stringify(q)};
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            return document.querySelector('.palette-list')?.innerText || '';
+          })()`);
+          const qLeft = listText.match(/(Kirim Masukan ke Pemilik|Pengaturan Pengalaman|Pintasan Keyboard|Ganti bahasa|Keluar dari akun|\bHalaman\b|\bAksi\b)/i);
+          if (qLeft) shellProblems.push('the English command palette (' + q + ') still shows Indonesian text: ' + JSON.stringify(qLeft[0]));
+          for (const w of wants) {
+            if (!listText.toLowerCase().includes(w)) shellProblems.push('the English command palette (' + q + ') is missing ' + JSON.stringify(w));
+          }
+        }
+        shellNotes.push('palette ' + palette.text.length + ' chars');
+        await evaluate(cdp, `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+        await sleep(120);
+      }
+
+      // Auth gate in English (drop the token, reload, then restore it)
+      const keepToken = await evaluate(cdp, `localStorage.getItem('rubhysant_token')`);
+      await evaluate(cdp, `localStorage.removeItem('rubhysant_token')`);
+      const loadedAuth = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=shell-auth' });
+      await loadedAuth;
+      await waitFor(`!!document.querySelector('#auth-gate:not(.hidden)')`, 9000);
+      const auth = await evaluate(cdp, `(() => ({
+        text: document.getElementById('auth-gate')?.innerText || '',
+        aria: document.getElementById('auth-gate')?.getAttribute('aria-label') || '',
+        userPh: document.getElementById('auth-username')?.getAttribute('placeholder') || '',
+        passPh: document.getElementById('auth-password')?.getAttribute('placeholder') || '',
+        guestPh: document.getElementById('auth-guest-name')?.getAttribute('placeholder') || '',
+        note: document.getElementById('auth-note')?.textContent || '',
+      }))()`);
+      const authLeft = auth.text.match(/(Setiap kubus|Setiap dimensi|Masuki semesta|10 Dimensi Nyata|Semesta Hidup|Karya & Komunitas|Kirim masukan|sedang berputar|Gerbang masuk|Masuk ke Semesta|Daftar|Tamu)/i);
+      if (authLeft) shellProblems.push('the English auth gate still shows Indonesian text: ' + JSON.stringify(authLeft[0]));
+      for (const w of ['every cube is a world', 'every dimension is a destination', '10 real dimensions', 'a living universe', 'works & community', 'enter the universe']) {
+        if (!auth.text.toLowerCase().includes(w)) shellProblems.push('the English auth gate is missing ' + JSON.stringify(w));
+      }
+      if (!/sign-in gate/i.test(auth.aria)) shellProblems.push('the auth gate aria label is ' + JSON.stringify(auth.aria));
+      if (!/e\.g\. explorer_01/i.test(auth.userPh)) shellProblems.push('the username placeholder is ' + JSON.stringify(auth.userPh));
+      if (!/at least 4 characters/i.test(auth.passPh)) shellProblems.push('the password placeholder is ' + JSON.stringify(auth.passPh));
+      if (!/leave blank for a random name/i.test(auth.guestPh)) shellProblems.push('the guest placeholder is ' + JSON.stringify(auth.guestPh));
+      if (!/stored on this universe server/i.test(auth.note)) shellProblems.push('the auth note is ' + JSON.stringify(auth.note));
+      // Register tab reveals the display-name field and swaps the note.
+      await evaluate(cdp, `[...document.querySelectorAll('.auth-tab')].find((b) => b.dataset.authTab === 'register').click()`);
+      const reg = await evaluate(cdp, `(() => ({
+        label: document.querySelector('label[for="auth-display"]')?.textContent.trim() || '',
+        ph: document.getElementById('auth-display')?.getAttribute('placeholder') || '',
+        note: document.getElementById('auth-note')?.textContent || '',
+        submit: document.querySelector('#auth-submit span')?.textContent || '',
+      }))()`);
+      if (reg.label !== 'Display name') shellProblems.push('the register display-name label is ' + JSON.stringify(reg.label));
+      if (!/the name the universe sees/i.test(reg.ph)) shellProblems.push('the display-name placeholder is ' + JSON.stringify(reg.ph));
+      if (!/150 prism credits/i.test(reg.note)) shellProblems.push('the register note is ' + JSON.stringify(reg.note));
+      if (!/create explorer account/i.test(reg.submit)) shellProblems.push('the register submit label is ' + JSON.stringify(reg.submit));
+      shellNotes.push('auth ' + auth.text.length + ' chars');
+      // restore the session and the default language for any later check
+      await evaluate(cdp, `localStorage.setItem('rubhysant_token', ${JSON.stringify(keepToken)}); localStorage.setItem('rubhysant_lang', 'id');`);
+    } catch (err) {
+      shellProblems.push('shell language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'shell-lang', heading: shellNotes.join(' · ') || 'Shell follows the language toggle', ok: shellProblems.length === 0, problems: shellProblems });
+    if (shellProblems.length) failures.push('shell-lang: ' + shellProblems.join(', '));
   }
 
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));

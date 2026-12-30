@@ -8,6 +8,31 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The app shell, auth gate and shared modals follow the language toggle too**:
+  the i18n sweep had reached every page, but the chrome around them was still
+  Indonesian in English mode — `index.html` hard-coded the whole auth gate
+  (tagline, headline, features, stat labels, tab labels, field labels and
+  placeholders, note, canvas aria), the whole sidebar (all ten route labels,
+  the season label), the topbar command button, pill tooltips, icon-button
+  titles/aria and the footer; `web/js/main.js` hard-coded the auth notes and
+  fallback error, the command-palette rows, placeholder, aria labels and empty
+  state, the notifications modal title and empty state, the race/feedback/
+  level-up/achievement/sound toasts and the page-load error; and
+  `web/js/settings-ui.js` was entirely Indonesian (settings modal title, four
+  tabs, every control label, hint, option, reset confirm and toast, the whole
+  keyboard-shortcuts modal). `setLang` only re-rendered the current page and
+  never touched the static DOM. Now `index.html` carries `data-i18n`,
+  `data-i18n-ph`, `data-i18n-aria`, `data-i18n-title` and `data-i18n-content`
+  markers, `applyI18nDom()` in `web/js/i18n.js` applies them (document title and
+  meta description included) and `setLang` calls it on every toggle, while the
+  modal chrome and toasts go through new `shell.*`, `auth.*`, `settings.*`,
+  `shortcuts.*`, `palette.*`, `notif.*` and `toast.*` keys (1124 keys in each
+  language, 914 literal `t()` keys resolve). The shortcuts table now holds key
+  names translated at render time. A new `shell-lang` smoke step loads the
+  English shell, toggles the language live without a reload, opens the
+  settings, shortcuts, notifications and command-palette surfaces (typing
+  queries into the palette to reach the action rows), and drops the token to
+  read the auth gate and its register tab; it then restores the session.
 - **The last three pages follow the language toggle**: the Dimensional Ladder,
   the Observatory dashboard and the Commons hub still rendered Indonesian
   literals in English mode — the ladder's eyebrow, `Akta` column, `UJIAN 01 ·
