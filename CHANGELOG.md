@@ -4,6 +4,28 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **Idle time is not a pace**: the watched span behind `witnessed` / `paced` was
+  measured from the session start (or the room race gun) to the last streamed
+  move, so opening a session, waiting out `moves * 80 ms`, and then posting the
+  whole solution as one burst looked paced. `watched_span_ms` now measures from
+  the first stamped move to the last, `paced_span_ok` requires the `moves - 1`
+  gaps to average at least 80 ms, and both solo completion and room finishes
+  (`room_witness_ms`) use that span. Verification: the pace tests stream moves
+  one flush at a time with a simulated human gap between them, plus a burst
+  test proving a wait-then-post solution is `witnessed` but not `paced` and
+  cannot record or win a paced race.
+- **Browser smoke covers the move stream**: `scripts/smoke-ui.mjs` gained a
+  `solo-witness` step. It opens `#/play/cube-2` in the headless browser, solves
+  the board the page was dealt (a scramble's inverse is a solution) one move at
+  a time, and asserts the streamed flushes were accepted and the completion came
+  back `witnessed: true, paced: true, recorded: true`. Nothing in the suite
+  exercised the Play page's `/move` streaming against the server before, so a
+  silent client regression would have cost every honest player their records.
+
 ## [0.4.1] — 2026-12-30
 
 ### Added

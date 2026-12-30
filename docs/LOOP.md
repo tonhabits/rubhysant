@@ -936,3 +936,65 @@ reads, so a bot that streams the solve it computed offline one token at a time
 at 80 ms per move still looks human - per-move move validation (the stream's
 board state must advance) is the remaining answer, then the Manager and the
 consumer inbox (0 open items again this cycle).
+
+### v0.4.1+2 cycle note (2026-12-30)
+
+The previous cycle made a race finish need a pace the server watched and left a
+note that per-move validation was the remaining answer. Auditing the witness
+itself with a live release probe found the hole was not in the *tokens* but in
+the *clock*: `logged_ms` measured `last_move_at_ms - started_at_ms` (and the room
+witness `last_move_at_ms - room.started_at_ms`), so the span the server watched
+included every idle second before the first move. The probe drove the real Play
+page through `#/play/cube-2` in a headless browser, solved the board offline, and
+dumped all 11 moves in one instant: the completion came back `witnessed: true,
+paced: true, recorded: true`, `time_ms: 203`, 20 XP + 9 credits and a
+`stats.best` entry - 18 ms per move, a world record, from a player who never
+touched the board. Sitting still was the whole exploit: a page left open, or a
+script that finished thinking and then posted, was "paced" by wall-clock
+procrastination alone.
+
+This cycle measures the play, not the wait. `watched_span_ms(log)` is
+`last.at_ms - first.at_ms` and `paced_span_ok(moves, span)` requires the
+`moves - 1` gaps between the stamped moves to average `MIN_MS_PER_MOVE` (80 ms);
+`session_complete`, `session_move`'s reported `witnessed_ms`, both room pace
+sites and `room_witness_ms` now use them. Idle time before the first move buys
+nothing, and a solution posted in one burst is `witnessed: false`-style honest
+about what happened: it landed on the server, but it was not played, so it pays
+its consolation and cannot record or win a paced race. The test helper
+`stream_moves` now streams one flush at a time with a simulated human gap (the
+old helper posted the whole list at once, which is exactly the exploit), and a
+new `stream_moves_burst` helper locks the burst case in for both the solo board
+and the race board.
+
+The same cycle closes the verification gap the last two cycles left: nothing
+exercised the Play page's `/move` streaming against a real server, so a silent
+client regression would have cost every honest player their records without a
+single test going red. `scripts/smoke-ui.mjs` now has a `solo-witness` step that
+opens `#/play/cube-2` in the headless browser, solves the board the page was
+dealt (a scramble's inverse is a solution - no server solver, so the session
+stays clean) one move at a time, and asserts the flushes were accepted and the
+completion returned `witnessed: true, paced: true, recorded: true`.
+
+Verification: 49 server tests (`cargo test -p rubhysant-server`, incl. the burst
+assertions in `a_pace_the_server_watched_is_what_makes_a_record` and
+`an_offline_solve_cannot_be_a_witnessed_race_win`), 23 core tests, release build
+0.4.1, `node --check scripts/smoke-ui.mjs`, `node scripts/smoke-ui.mjs` (11
+routes + room-flow + room-duo + the new `solo-witness`: 11 moves, 11 accepted
+flushes, recorded), and the live release probe of the exact exploit: the same
+instant 11-move burst that recorded 20 XP + 9 credits as `time_ms: 203` now
+returns `witnessed: true, paced: false, recorded: false`, 2 XP, 0 credits and no
+`stats.best`, while the browser's honest paced solve still records.
+
+Note: another thread had edited CHANGELOG, docs/API.md, docs/PLAYING.md and the
+burst assertions in the same worktree while this cycle was running. The work was
+the same change, so this cycle kept it, fixed the burst test's missing round
+close (the host's finish is what lets the rematch run), corrected the room
+paragraph in docs/API.md (it still quoted the race-gun span) and committed it as
+one coherent change.
+
+Next: the witness is now a played pace, but the solver button's help and the
+board's scramble are still published before the first move, so an offline solve
+streamed at 80 ms/move remains indistinguishable from a fast human - per-move
+board-state validation, or a cost attached to asking, are the remaining answers.
+Also still open: the manager's data-dir picker and the consumer inbox (0 open
+items again this cycle).

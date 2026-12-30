@@ -33,6 +33,25 @@ use std::collections::{HashMap, HashSet};
 /// reported span is shorter than `moves * MIN_MS_PER_MOVE` was not played.
 pub const MIN_MS_PER_MOVE: u64 = 80;
 
+/// The span the server watched the player *move*: the arrival clock of the last
+/// streamed token minus the arrival clock of the first one. Measuring from the
+/// session start (or the race gun) was not a pace at all - a page that simply sat
+/// there, or a script that solved the board offline, looked slow and then posted
+/// the whole solution in one instant. The gaps between the moves are the play.
+pub fn watched_span_ms(log: &[MoveStamp]) -> u64 {
+    match (log.first(), log.last()) {
+        (Some(f), Some(l)) => (l.at_ms - f.at_ms).max(0) as u64,
+        _ => 0,
+    }
+}
+
+/// `n` moves spend `n - 1` gaps between them; a watched span is a human pace when
+/// those gaps average at least `MIN_MS_PER_MOVE`. A one-move board has no gap to
+/// judge, and cannot be a record anyway (a catalogue board is never one move).
+pub fn paced_span_ok(moves: u32, span_ms: u64) -> bool {
+    span_ms >= moves.saturating_sub(1) as u64 * MIN_MS_PER_MOVE
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/health", get(health))
@@ -1071,12 +1090,12 @@ pub async fn session_move(State(state): State<AppState>, headers: HeaderMap, Pat
     }
     let at_ms = now_ms();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let (puzzle_id, completed, started_at_ms) = {
+        let (puzzle_id, completed) = {
             let s = st.sessions.get(&id).ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
             if s.user_id != u.id {
                 return Err(ApiError::forbidden("Sesi ini milik penjelajah lain."));
             }
-            (s.puzzle_id.clone(), s.completed, s.started_at_ms)
+            (s.puzzle_id.clone(), s.completed)
         };
         if completed {
             return Err(ApiError::conflict("Sesi ini sudah diselesaikan."));
@@ -1095,7 +1114,7 @@ pub async fn session_move(State(state): State<AppState>, headers: HeaderMap, Pat
         }
         let first_ms = s.move_log.first().map(|m| m.at_ms).unwrap_or(at_ms);
         let last_ms = s.move_log.last().map(|m| m.at_ms).unwrap_or(at_ms);
-        let witnessed_ms = (last_ms - started_at_ms.max(1)).max(0) as u64;
+        let witnessed_ms = watched_span_ms(&s.move_log);
         Ok(json!({
             "accepted": true,
             "puzzle_id": puzzle_id,
@@ -1161,12 +1180,17 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     // that disagrees with the submission is not a paced run at all. A run that
     // streamed nothing keeps the claim-based check and its (bounded) prize, but it
     // can never become a record - the server has no idea when those moves landed.
-    let logged_ms = sess.move_log.last().map(|m| (m.at_ms - sess.started_at_ms.max(1)).max(0) as u64).unwrap_or(0);
+    //
+    // The watched span runs from the first stamped move to the last, not from the
+    // session start: idle time is not play. A page left open - or a script that
+    // solved the board offline - would otherwise look slow and then post the whole
+    // solution in one instant with a perfectly calm clock.
+    let logged_ms = watched_span_ms(&sess.move_log);
     let streamed = !sess.move_log.is_empty();
     let logged_matches = streamed && sess.move_log.len() == move_count as usize && sess.move_log.iter().zip(moves.iter()).all(|(m, t)| &m.token == t);
     let witnessed = logged_matches;
     let mut paced = if streamed {
-        logged_matches && logged_ms >= move_count as u64 * MIN_MS_PER_MOVE
+        logged_matches && paced_span_ok(move_count, logged_ms)
     } else {
         elapsed_ms >= move_count as u64 * MIN_MS_PER_MOVE
     };
@@ -1431,11 +1455,11 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 m.finished = true;
                 m.time_ms = elapsed_ms.min(room_elapsed_ms.max(1));
                 // The pace comes from the stream the server watched, measured from
-                // the start gun: a race board is public to the room, so a claim on
-                // its own can always be a solution solved offline and posted after
-                // waiting out `moves * 80 ms`.
+                // the first move to the last: a race board is public to the room, so
+                // a claim on its own can always be a solution solved offline and
+                // posted after waiting out `moves * 80 ms`.
                 m.witnessed = watched_ms.is_some();
-                paced = matches!(watched_ms, Some(ms) if ms >= move_count as u64 * MIN_MS_PER_MOVE);
+                paced = matches!(watched_ms, Some(ms) if paced_span_ok(move_count, ms));
                 m.paced = paced;
                 m.moves = move_count;
                 m.progress = 100;
@@ -2421,13 +2445,15 @@ pub fn prune_stale_rooms(st: &mut UniverseState, at: i64) -> usize {
 /// take at a human pace behind every paced finish, then the fastest time, then
 /// live progress. Shared by the server view and the client so a room board and a
 /// result card cannot disagree.
-/// The span the server watched a racer's moves land, in milliseconds from the
-/// start gun. `Some(ms)` only when one of that player's sessions in this round
-/// streamed a move log that matches the submitted tokens token-for-token: the
-/// race board is public to the room, so without this a racer could read it,
-/// solve it offline and post the proven solution after waiting out
-/// `moves * MIN_MS_PER_MOVE` for a paced-looking win. No stream, or a stream
-/// that disagrees with the submission, leaves the finish without a witness.
+/// The span the server watched a racer's moves land, in milliseconds between the
+/// first stamped token and the last. `Some(ms)` only when one of that player's
+/// sessions in this round streamed a move log that matches the submitted tokens
+/// token-for-token: the race board is public to the room, so without this a racer
+/// could read it, solve it offline and post the proven solution after waiting out
+/// `moves * MIN_MS_PER_MOVE` for a paced-looking win. No stream, or a stream that
+/// disagrees with the submission, leaves the finish without a witness. The span
+/// starts at the first move, not at the gun: sitting still is not playing, so a
+/// solution posted in one instant after the wait is not a paced win either.
 pub fn room_witness_ms(st: &UniverseState, room: &Room, user_id: &str, tokens: &[String]) -> Option<u64> {
     if tokens.is_empty() || room.started_at_ms <= 0 {
         return None;
@@ -2443,8 +2469,9 @@ pub fn room_witness_ms(st: &UniverseState, room: &Room, user_id: &str, tokens: &
         if s.move_log.len() != tokens.len() || !s.move_log.iter().zip(tokens.iter()).all(|(m, t)| &m.token == t) {
             continue;
         }
+        let first = s.move_log.first().map(|m| m.at_ms).unwrap_or(0);
         let last = s.move_log.last().map(|m| m.at_ms).unwrap_or(0);
-        let ms = (last - room.started_at_ms).max(0) as u64;
+        let ms = (last - first).max(0) as u64;
         if best.map_or(true, |b| ms > b) {
             best = Some(ms);
         }
@@ -2823,7 +2850,7 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         // out `moves * 80 ms` and then posting the solution is not a paced win
         // either - it has no witness at all.
         m.witnessed = watched_ms.is_some();
-        m.paced = matches!(watched_ms, Some(ms) if ms >= move_count as u64 * MIN_MS_PER_MOVE);
+        m.paced = matches!(watched_ms, Some(ms) if paced_span_ok(move_count, ms));
         m.assisted = claimed_assisted || round_solver;
         refresh_room(room, at);
         let rc = room.clone();

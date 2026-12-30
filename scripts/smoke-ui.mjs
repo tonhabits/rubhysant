@@ -394,6 +394,100 @@ async function main() {
     if (duoProblems.length) failures.push('room-duo: ' + duoProblems.join(', '));
   }
 
+  // Solo witness (browser): the Play page streams the moves it plays to
+  // POST /api/sessions/{id}/move, and only a run the server watched at a human pace
+  // may become a personal record. This drives the real page: it solves the board it
+  // was dealt (a scramble's inverse is a solution) one move at a time, the way a
+  // player plays, and checks that the server recorded the run.
+  if (runRoomFlow) {
+    const soloProblems = [];
+    const soloNotes = [];
+    const watch = { session: null, complete: null, moves: [] };
+    const soloReqs = new Map();
+    await cdp.send('Network.enable');
+    cdp.on('Network.requestWillBeSent', (p) => {
+      if (!/\/api\/sessions(\/[^/]+\/(move|complete))?$/.test(p.request.url)) return;
+      const row = { url: p.request.url, method: p.request.method, post: p.request.postData || '' };
+      soloReqs.set(p.requestId, row);
+    });
+    cdp.on('Network.responseReceived', (p) => {
+      const row = soloReqs.get(p.requestId);
+      if (row) row.status = p.response.status;
+    });
+    cdp.on('Network.loadingFinished', async (p) => {
+      const row = soloReqs.get(p.requestId);
+      if (!row || row.body !== undefined) return;
+      try {
+        const b = await cdp.send('Network.getResponseBody', { requestId: p.requestId });
+        row.body = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body;
+      } catch (err) { row.body = ''; }
+      if (row.url.endsWith('/move')) watch.moves.push(row);
+      else if (row.url.endsWith('/complete')) watch.complete = row;
+      else if (row.method === 'POST') watch.session = row;
+    });
+    const waitForSolo = async (expr, timeoutMs = 12000) => {
+      const end = Date.now() + timeoutMs;
+      while (Date.now() < end) {
+        if (await evaluate(cdp, expr)) return true;
+        await sleep(200);
+      }
+      return false;
+    };
+    try {
+      loaded = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=solo#/play/cube-2' });
+      await loaded;
+      const board = await waitForSolo(`document.querySelectorAll('.move-btn').length > 0`);
+      if (!board) {
+        const diag = await evaluate(cdp, `(document.getElementById('view')?.innerText || '').slice(0, 160)`);
+        if (/WebGL2 tidak tersedia/.test(diag)) soloNotes.push('play page renderer unavailable (no WebGL2) - solo witness step skipped');
+        else soloProblems.push('move grid never appeared: ' + JSON.stringify(diag));
+      } else {
+        const end = Date.now() + 6000;
+        while (!watch.session?.body && Date.now() < end) await sleep(100);
+        const opened = watch.session?.body ? JSON.parse(watch.session.body) : null;
+        const scramble = (opened?.session?.scramble || []).map((mv) => (typeof mv === 'string' ? mv : mv.token)).filter(Boolean);
+        if (!scramble.length) soloProblems.push('session response carried no scramble');
+        else {
+          // A scramble's inverse solves the board, so the smoke never asks the server
+          // solver (which would mark the session assisted).
+          const invert = (tok) => (/^[A-Za-z0-9]+'$/.test(tok) ? tok.slice(0, -1)
+            : /\+$/.test(tok) ? tok.slice(0, -1) + '-'
+              : /-$/.test(tok) ? tok.slice(0, -1) + '+'
+                : tok + "'");
+          const tokens = scramble.slice().reverse().map(invert);
+          for (const tok of tokens) {
+            await evaluate(cdp, `(() => {
+              const inp = document.querySelector('.move-console input');
+              if (!inp) return false;
+              inp.value = ${JSON.stringify(tok)};
+              inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+              return true;
+            })()`);
+            await sleep(220);
+          }
+          const endc = Date.now() + 8000;
+          while (!watch.complete && Date.now() < endc) await sleep(150);
+          const streamed = watch.moves.filter((m) => m.status === 200 && /"logged":[1-9]/.test(m.body || '')).length;
+          if (!streamed) soloProblems.push('the browser streamed no accepted move');
+          if (!watch.complete) soloProblems.push('the page never posted the completion');
+          else {
+            const c = JSON.parse(watch.complete.body || '{}');
+            if (!c.accepted) soloProblems.push('completion was not accepted');
+            else if (!c.witnessed) soloProblems.push('streamed moves were not the submitted ones: ' + JSON.stringify(c.run?.moves));
+            else if (!c.paced) soloProblems.push('a human-paced browser solve was judged unpaced');
+            else if (!c.recorded) soloProblems.push('a clean, paced, witnessed browser solve did not count as a record');
+          }
+          soloNotes.push(tokens.length + ' moves · ' + streamed + ' accepted flushes');
+        }
+      }
+    } catch (err) {
+      soloProblems.push('solo witness flow failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'solo-witness', heading: soloNotes.join(' · ') || 'play page streams a record', ok: soloProblems.length === 0, problems: soloProblems });
+    if (soloProblems.length) failures.push('solo-witness: ' + soloProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);
