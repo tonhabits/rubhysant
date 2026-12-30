@@ -1173,3 +1173,20 @@ routes + room-flow + room-duo + solo-witness + play-a11y.
 
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.
+
+### v0.4.4 release note (2026-12-30)
+
+Owner directive: every fix on an official release must ship directly in the
+release artifacts (new version, updated assets + .sha256, smoke test from the
+downloaded archive). The watched-prize fix (`adf799f`) was on main but the
+v0.4.3 archive predated it, so v0.4.4 re-cuts the release from a tree that
+contains it: version 0.4.4 in Cargo.toml/Cargo.lock/web/index.html, CHANGELOG
+`[0.4.4]`, docs/RELEASE-v0.4.4.md, README current release and bundled manifest
+updated after CI publishes the real hashes. Verification: cargo test core 23 +
+server 52 passed, release build `rubhysant 0.4.4`, `node --check` and
+`smoke-ui --room-flow` green, plus the release workflow Linux desktop smoke and
+Windows archive check before upload; downloaded assets re-checked with
+`scripts/smoke-desktop.sh` after publication.
+
+Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
+source #6 LiveOps calendar), and the Manager data-dir picker remains open.

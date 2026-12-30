@@ -4,39 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [0.4.3] — 2026-12-30
-
-### Added
-
-- **In-app fairness rules card**: `GET /api/rules` publishes the constants the
-  completion code actually branches on (`min_ms_per_move`, daily consolation
-  and room-prize allowances, free prize cadence, UTC reset hour, and the list of
-  conditions a record requires); `/api/version` advertises the `rules` feature
-  and the Observatory renders an **Aturan & Keadilan** / **Rules & Fair Play**
-  card from that endpoint, so a player who hits a prize cap can read why instead
-  of guessing. Verification: new server test
-  `rules_endpoint_publishes_the_enforced_numbers`, smoke UI observatory check
-  (80 ms, 10, 8 shown, no undefined/NaN).
-
-### Fixed
-
-- **Desktop app opens on a no-argument launch and never exits silently**: the
-  release binary required a subcommand, so double-clicking it printed clap help
-  and exited with code 2 ("opens then auto-closes"); a headless `desktop` launch
-  also panicked inside GTK init (exit 134) with only raw stderr. `rubhysant`
-  with no subcommand now opens the desktop app, missing `DISPLAY`/`WAYLAND_DISPLAY`
-  is reported cleanly before GTK starts (exit 1, clear message), every start
-  appends to `<data-dir>/desktop.log`, GTK/WebKit/WebView2 errors are caught
-  with install hints, an error dialog is shown when a display exists, and the
-  embedded server falls back to the default browser while staying alive.
-- **Release-archive desktop smoke**: `scripts/smoke-desktop.sh` extracts the
-  Linux archive, verifies binary + `web/` assets, runs both no-arg and `desktop`
-  launches under `xvfb-run` (window present in the X tree, alive ≥ 8 s, internal
-  `/api/version` ok and `/` 200) and checks the loud headless failure path; the
-  release workflow runs it before upload, verifies Windows archive contents and
-  emits per-archive `.sha256` files.
-
-## [Unreleased]
+## [0.4.4] — 2026-12-30
 
 ### Fixed
 
@@ -145,6 +113,58 @@ application archives plus the pinned WASM core and web bundle.
   used to win a race came back `witnessed: false, paced: false, xp: 3, credits:
   0` while the streamed racer took `witnessed: true, paced: true, 32 XP + 19
   credits` and rank #1.
+
+## [0.4.3] — 2026-12-30
+
+### Added
+
+- **Learn mode on the Play Lab**: a **Belajar** / **Learn** button asks the
+  solver once and opens a step-by-step coach panel instead of auto-playing the
+  whole answer. It shows `Langkah i dari N` and the next move; **Terapkan
+  langkah berikutnya** applies exactly one move and advances the count, with
+  the live region announcing each applied step and the next move. The session
+  is still marked solver-assisted (no record), and any manual move, undo, redo
+  or reset exits Learn mode. Driven by `docs/INSIGHTS.md` source #3 (TwistyCube
+  and cube-coach apps). Verification: smoke UI `play-a11y` now opens Learn
+  mode, applies one step, checks the move count and next-step text, and closes
+  it.
+- **Screen-reader play on the Play Lab**: the WebGL board is not readable, so
+  Play now keeps a polite live region (`role="status" aria-live="polite"`) that
+  announces every played move with a board summary (moves, stickers in place,
+  cycles, order, parity), plus undo, redo, reset and the solved result. A
+  **Baca papan** / **Read board** button in the telemetry panel reads the current
+  board state aloud on demand. The console, keyboard shortcuts and move palette
+  already work without a mouse. Driven by `docs/INSIGHTS.md` source #1/#2
+  (screen-reader-first daily puzzles, WCAG 2.2 AA keyboard/spoken patterns).
+
+- **In-app fairness rules card**: `GET /api/rules` publishes the constants the
+  completion code actually branches on (`min_ms_per_move`, daily consolation
+  and room-prize allowances, free prize cadence, UTC reset hour, and the list of
+  conditions a record requires); `/api/version` advertises the `rules` feature
+  and the Observatory renders an **Aturan & Keadilan** / **Rules & Fair Play**
+  card from that endpoint, so a player who hits a prize cap can read why instead
+  of guessing. Verification: new server test
+  `rules_endpoint_publishes_the_enforced_numbers`, smoke UI observatory check
+  (80 ms, 10, 8 shown, no undefined/NaN).
+
+### Fixed
+
+- **Desktop app opens on a no-argument launch and never exits silently**: the
+  release binary required a subcommand, so double-clicking it printed clap help
+  and exited with code 2 ("opens then auto-closes"); a headless `desktop` launch
+  also panicked inside GTK init (exit 134) with only raw stderr. `rubhysant`
+  with no subcommand now opens the desktop app, missing `DISPLAY`/`WAYLAND_DISPLAY`
+  is reported cleanly before GTK starts (exit 1, clear message), every start
+  appends to `<data-dir>/desktop.log`, GTK/WebKit/WebView2 errors are caught
+  with install hints, an error dialog is shown when a display exists, and the
+  embedded server falls back to the default browser while staying alive.
+- **Release-archive desktop smoke**: `scripts/smoke-desktop.sh` extracts the
+  Linux archive, verifies binary + `web/` assets, runs both no-arg and `desktop`
+  launches under `xvfb-run` (window present in the X tree, alive ≥ 8 s, internal
+  `/api/version` ok and `/` 200) and checks the loud headless failure path; the
+  release workflow runs it before upload, verifies Windows archive contents and
+  emits per-archive `.sha256` files.
+
 
 ## [0.4.1] — 2026-12-30
 
