@@ -2345,3 +2345,60 @@ downloaded official Linux binary passed 11 routes + all language steps.
 
 Next: the Manager data-dir picker and Observatory weekly history are staged in
 the parallel loop; ship them in the next release once committed.
+
+### v0.4.10+1 cycle note (2026-12-30)
+
+Critique of the previous cycles with evidence: v0.4.9 and v0.4.10 shipped the
+LiveOps *client* (the schedule card, the ended-event row, the `liveops.js`
+tick), while the two pieces this worktree had been carrying since v0.4.8 — the
+Manager **user data directory** and the **last week's board** line — were still
+uncommitted, mid-rebase on a v0.4.8 base and four commits behind `main`. A
+customer on v0.4.10 therefore still had no way to move their data folder from
+the Manager page, and the Observatory still dropped a weekly board the moment it
+closed. Both are now committed on top of `main`:
+
+- `f0bc3a2` — `POST /api/manager/data-dir` (owner-only) + `rubhysant manager
+  data-dir` store a validated, write-probed data folder in
+  `<home>/data-dir.json`, which `serve`/`desktop` read on the next launch;
+  `GET /api/manager` reports `data_dir_custom` and `running_data_dir` so the page
+  does not claim the running process already moved. The Manager gained a **User
+  data directory** block, the Arena's event card a real `papan mingguan` /
+  `weekly board` chip, and `GET /api/universe` publishes `weekly_last` (the last
+  closed weekly board plus its champion) which the Observatory prints as
+  `Minggu lalu: <board> — juara <name>`.
+
+Reviewing that carried work found two real gaps, both fixed in `0a04ae7`:
+
+1. The weekly rollover only ran on `GET /api/events`. `weekly_last` and the
+   weekly chip are published by `GET /api/universe`, so a server that sat
+   through a Monday 00:00 UTC boundary kept serving *no* current weekly board
+   and *no* history line until somebody happened to open the Arena's Events tab.
+   `universe` now rolls the week over as well.
+2. Rolling over was an unconditional `state.write(...)`, and `AppState::write`
+   marks the state dirty — so every open client polling `/api/universe` or
+   `/api/events` (both are polled) made the persist thread rewrite the whole
+   `universe.json` every 600 ms for a board that was already there. The new
+   `ensure_weekly_board` reads first and only takes the write lock when the UTC
+   week is really missing (once a week), and `AppState::is_dirty()` lets
+   `polling_the_boards_does_not_rewrite_the_state_file` fail if that regresses —
+   verified by reverting the guard: the test fails with "polling the dashboard
+   and the events list must not dirty the state file".
+3. While there: `validate_data_dir` accepted the manager home itself as a data
+   directory, which would have parked `universe.json` next to `current.json` and
+   `versions/`; it is now refused with `err.manager.data_dir_manager_home`
+   (both dictionaries, 1331 keys each).
+
+Verification: `cargo test -p rubhysant-server` 63 passed, `cargo test -p
+rubhysant-core` 23 passed, `cargo build --release -p rubhysant-cli` 0.4.10,
+`node scripts/check-i18n.mjs` (1331 id/en keys, every literal and server key
+resolves), `node --check` on the changed JS, `node scripts/smoke-ui.mjs
+--room-flow` (11 routes + room-flow + room-duo + solo-witness + play-a11y + every
+language step, `smoke-ui: 11 routes ok`), and a live release-server probe on a
+fresh data dir: `GET /api/universe` listed `evt-weekly-2973` (`kind: weekly`),
+`POST /api/manager/data-dir` with `~/.local/share/rubhysant` returned `400
+err.manager.data_dir_manager_home` while a relative path returned `400
+err.manager.data_dir_absolute`, and ten polls of `/api/universe` + `/api/events`
+left `universe.json`'s mtime untouched (22:40:24 before and after).
+
+Next: `docs/CHANGELOG.md` Unreleased now holds both pieces for the next release
+cut, and per-move submission stays the real answer to client-side solving.
