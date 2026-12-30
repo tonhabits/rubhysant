@@ -2402,3 +2402,16 @@ left `universe.json`'s mtime untouched (22:40:24 before and after).
 
 Next: `docs/CHANGELOG.md` Unreleased now holds both pieces for the next release
 cut, and per-move submission stays the real answer to client-side solving.
+
+### v0.4.11 release note (2026-12-30)
+
+The Manager data-directory picker, Observatory weekly history line and
+poll-write fix from the parallel loop (`f0bc3a2`, `0a04ae7`) landed on main
+after v0.4.10. Per the owner directive they ship directly in release artifacts:
+version 0.4.11 in Cargo.toml/Cargo.lock/web/index.html, CHANGELOG `[0.4.11]`,
+docs/RELEASE-v0.4.11.md, README, release workflow tag v0.4.11, then downloaded
+assets verified against `SHA256SUMS-packages`/per-archive `.sha256` and
+re-run through `scripts/smoke-desktop.sh`.
+
+Next: per-move submission as the real answer to client-side solving, and the
+next insight cycle from docs/INSIGHTS.md.
