@@ -108,6 +108,9 @@ const errKeys = new Map();
 // `chat.seed.*` is the same idea for an archived chat line: the server sends
 // the Indonesian `body` plus a `key` in chat.seed.*, rendered by chatText().
 const chatKeys = new Map();
+// `bot.title.*` is the same idea for an Archivist's role title: the server
+// sends the Indonesian `title` plus a `title_key`, rendered by titleText().
+const botTitleKeys = new Map();
 for (const file of rsFiles) {
   const text = fs.readFileSync(file, 'utf8');
   for (const m of text.matchAll(/"(notif\.[A-Za-z0-9_.]+)"/g)) {
@@ -130,6 +133,10 @@ for (const file of rsFiles) {
     const key = m[1];
     if (!chatKeys.has(key)) chatKeys.set(key, path.relative(root, file));
   }
+  for (const m of text.matchAll(/"(bot\.title\.[A-Za-z0-9_.]+)"/g)) {
+    const key = m[1];
+    if (!botTitleKeys.has(key)) botTitleKeys.set(key, path.relative(root, file));
+  }
 }
 for (const [key, file] of errKeys) {
   for (const lang of ['id', 'en']) {
@@ -139,6 +146,11 @@ for (const [key, file] of errKeys) {
 for (const [key, file] of chatKeys) {
   for (const lang of ['id', 'en']) {
     if (!dicts[lang].has(key)) problems.push(`missing ${lang} string for archived chat '${key}' used in ${file}`);
+  }
+}
+for (const [key, file] of botTitleKeys) {
+  for (const lang of ['id', 'en']) {
+    if (!dicts[lang].has(key)) problems.push(`missing ${lang} string for Archivist title '${key}' used in ${file}`);
   }
 }
 for (const [key, file] of rankKeys) {
@@ -172,4 +184,4 @@ if (problems.length) {
   console.error(`i18n check failed: ${problems.length} problem(s)`);
   process.exit(1);
 }
-console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys, ${actKeys.size} activity keys, ${rankKeys.size} rank keys, ${chatKeys.size} archived chat keys and ${errKeys.size} API error keys resolve`);
+console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys, ${actKeys.size} activity keys, ${rankKeys.size} rank keys, ${chatKeys.size} archived chat keys, ${botTitleKeys.size} Archivist title keys and ${errKeys.size} API error keys resolve`);

@@ -1438,6 +1438,62 @@ async function main() {
     if (chatProblems.length) failures.push('chat-lang: ' + chatProblems.join(', '));
   }
 
+  // The Archivists' role titles were the last server-written strings a player
+  // read in Indonesian: `Penjaga Fajar`, `Kurir Prisma`, `Penenun Mosaik` were
+  // stored on the simulated users as bare sentences. The server now sends a
+  // `bot.title.*` key beside the title and the pages render it through
+  // titleText(), so the XP ranking prints English titles in English mode and
+  // Indonesian again after switching back.
+  if (runRoomFlow && routes.includes('arena')) {
+    const titleProblems = [];
+    const titleNotes = [];
+    const ID_TITLES = /(Penjaga Sumbu-X|Arsitek Tesseract|Kurir Prisma|Kartografer Dimensi|Penjahit Simpul Klein|Ilusionis Torus|Juru Tulis Commons|Penjaga Fajar|Angin Irisan|Filsuf Dekeract|Penenun Mosaik|Perampok Bazaar)/i;
+    const readTitles = async (tag, lang) => {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
+      const loadedTitles = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=title-' + tag + '#/arena' });
+      await loadedTitles;
+      for (let i = 0; i < 60; i++) {
+        const clicked = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('[role=tab]')].find((x) => /^(XP Ranking|Peringkat XP)$/i.test(x.textContent.trim())); if (!b) return false; b.click(); return true; })()`);
+        if (clicked) break;
+        await sleep(120);
+      }
+
+      // Wait for the XP board itself: its third column is the role title, while
+      // the daily/weekly board prints the puzzle name there.
+      let txt = '';
+      for (let i = 0; i < 90; i++) {
+        const head = await evaluate(cdp, `document.querySelector('table thead')?.innerText || ''`);
+        txt = await evaluate(cdp, `[...document.querySelectorAll('tbody tr')].map((tr) => (tr.children[2]?.innerText || '').trim()).join(' | ')`);
+        if (/(Gelar|Title)/.test(head) && txt.replace(/[|\s-]/g, '').length > 10) break;
+        await sleep(120);
+      }
+      return txt.trim();
+    };
+    try {
+      const enTitles = await readTitles('en', 'en');
+      if (!enTitles) {
+        titleProblems.push('the XP ranking rendered no titles');
+      } else {
+        const left = enTitles.match(ID_TITLES);
+        if (left) titleProblems.push('an English Archivist title still shows Indonesian text: ' + JSON.stringify(left[0]));
+        if (!/Keeper of the X-Axis|Tesseract Architect|Dawn Keeper|Mosaic Weaver/.test(enTitles)) {
+          titleProblems.push('the English Archivist titles are missing (got ' + JSON.stringify(enTitles.slice(0, 120)) + ')');
+        }
+        titleNotes.push('en ' + enTitles.length + ' chars');
+      }
+      const idTitles = await readTitles('id', 'id');
+      if (!/Penjaga Fajar|Penjaga Sumbu-X|Penenun Mosaik/.test(idTitles)) {
+        titleProblems.push('the Indonesian Archivist titles are missing (got ' + JSON.stringify(idTitles.slice(0, 120)) + ')');
+      }
+      titleNotes.push('id ' + idTitles.length + ' chars');
+    } catch (err) {
+      titleProblems.push('title language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'title-lang', heading: titleNotes.join(' · ') || 'Archivist titles follow the language toggle', ok: titleProblems.length === 0, problems: titleProblems });
+    if (titleProblems.length) failures.push('title-lang: ' + titleProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

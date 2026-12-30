@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { app } from '../store.js';
-import { t, L, getLang } from '../i18n.js';
+import { t, L, getLang, titleText } from '../i18n.js';
 import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers } from '../ui.js';
 import { sound } from '../audio.js';
 
@@ -105,7 +105,7 @@ export async function renderArena(view, param, query) {
         h('tbody', {}, ...rows.map((r) => h('tr', { class: (r.rank <= 3 ? 'top' + r.rank : '') + ' ' + (r.user_id === app.user?.id ? 'me' : '') },
           h('td', { class: 'rank' }, '#' + r.rank),
           h('td', {}, h('div', { class: 'row' }, h('span', { class: 'sigil sm', html: sigil(r.user_id) }), h('b', {}, r.name), r.simulated ? h('span', { class: 'tag' }, 'arsiparis') : null)),
-          h('td', {}, r.title || '—'),
+          h('td', {}, titleText(r) || '—'),
           h('td', { class: 'mono' }, 'Lv ' + r.level),
           h('td', { class: 'mono', style: { color: 'var(--amber)' } }, fmtNum(r.xp)),
           h('td', { class: 'mono' }, fmtNum(r.solves)),
@@ -117,7 +117,7 @@ export async function renderArena(view, param, query) {
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, t('arena.col.explorer')), h('th', { scope: 'col' }, t('arena.col.puzzle')), h('th', { scope: 'col' }, t('common.time')), h('th', { scope: 'col' }, t('common.moves')), h('th', { scope: 'col' }, t('arena.col.mode')), h('th', { scope: 'col' }, ''))),
         h('tbody', {}, ...rows.map((r) => h('tr', { class: (r.rank <= 3 ? 'top' + r.rank : '') + ' ' + (r.user_id === app.user?.id ? 'me' : '') },
           h('td', { class: 'rank' }, '#' + r.rank),
-          h('td', {}, h('div', { class: 'row' }, h('span', { class: 'sigil sm', html: sigil(r.user_id) }), h('div', {}, h('b', { style: { display: 'block', fontSize: '13px' } }, r.name), h('small', { class: 'muted' }, r.title || '')), r.simulated ? h('span', { class: 'tag' }, 'arsiparis') : null)),
+          h('td', {}, h('div', { class: 'row' }, h('span', { class: 'sigil sm', html: sigil(r.user_id) }), h('div', {}, h('b', { style: { display: 'block', fontSize: '13px' } }, r.name), h('small', { class: 'muted' }, titleText(r) || '')), r.simulated ? h('span', { class: 'tag' }, 'arsiparis') : null)),
           h('td', {}, r.puzzle_name),
           h('td', { class: 'mono', style: { color: 'var(--cyan)' } }, fmtTime(r.time_ms)),
           h('td', { class: 'mono' }, String(r.moves)),

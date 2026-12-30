@@ -89,6 +89,11 @@ pub struct User {
     pub bio: String,
     #[serde(default)]
     pub title: String,
+    /// Language-neutral key for an Archivist's role title (`bot.title.*`): the
+    /// client renders it in the current language and `title` stays as the
+    /// Indonesian fallback. Empty for a title a player typed themselves.
+    #[serde(default)]
+    pub title_key: String,
     #[serde(default)]
     pub xp: u64,
     #[serde(default)]
@@ -590,6 +595,10 @@ pub struct ChatMessage {
     pub user_id: String,
     pub name: String,
     pub title: String,
+    /// The `bot.title.*` key behind `title` when the line was written by an
+    /// Archivist, so the name's role follows the language toggle too.
+    #[serde(default)]
+    pub title_key: String,
     pub body: String,
     /// Language-neutral key for the archived seed lines ("chat.seed.*"): the
     /// client renders `t(key)` with `vars`, so the Archivists' chat follows the

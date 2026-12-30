@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { app } from '../store.js';
-import { t, L, chatText } from '../i18n.js';
+import { t, L, chatText, titleText } from '../i18n.js';
 import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc } from '../ui.js';
 import { sound } from '../audio.js';
 
@@ -106,7 +106,7 @@ export async function renderCommons(view, param, query) {
       const card = h('article', { class: 'card post-card' },
         h('div', { class: 'post-head' },
           h('span', { class: 'sigil', html: sigil(p.author_id) }),
-          h('div', { class: 'post-author' }, h('b', {}, p.author_name), h('small', {}, p.author_title || t('commons.explorer'))),
+          h('div', { class: 'post-author' }, h('b', {}, p.author_name), h('small', {}, titleText(p, 'author_title') || t('commons.explorer'))),
           h('span', { class: 'chip', style: { marginLeft: 'auto' } }, channelLabel(p.channel)),
           h('span', { class: 'post-time' }, timeAgo(p.created_at)),
         ),

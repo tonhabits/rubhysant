@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { app, DEFAULT_PALETTE } from '../store.js';
-import { t, L, activityText } from '../i18n.js';
+import { t, L, activityText, titleText } from '../i18n.js';
 import { h, icon, toast, fmtTime, fmtNum, timeAgo, sigil, clear, diffHtml } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
@@ -109,7 +109,7 @@ export async function renderObservatory(view) {
     clear(onlineStrip);
     const list = app.online.explorers || [];
     for (const u of list) {
-      onlineStrip.appendChild(h('span', { class: 'online-chip', title: u.title },
+      onlineStrip.appendChild(h('span', { class: 'online-chip', title: titleText(u) },
         h('span', { class: 'sigil', html: sigil(u.id || u.name) }),
         h('span', {}, u.name),
         u.simulated ? h('span', { class: 'tag' }, t('arena.room.archivist')) : null,

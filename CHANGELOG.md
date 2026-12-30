@@ -8,6 +8,22 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Archivists' role titles follow the language toggle**: `Penjaga Fajar`,
+  `Kurir Prisma`, `Penenun Mosaik` and the other nine simulated residents'
+  titles were stored as bare Indonesian strings, so an English-mode player read
+  them in the Arena XP board, the stand­ings, the online chips, the crew lists,
+  a transmission by an Archivist and their own profile card. `User.title_key`
+  now carries a `bot.title.*` key beside the title, every shape that reports a
+  user's title (leaderboard rows, the XP board, the online list, crew members,
+  the WebSocket presence/hello payloads, `author_title` on a transmission or an
+  expedition) sends the key too, `titleText()` in `web/js/i18n.js` renders it in
+  the current language with the stored title as the fallback (a title a player
+  typed has no key and is shown as written), and `migrate_state` backfills the
+  keys into a `universe.json` written before them. `bot.title.*` joins both
+  dictionaries (1306 keys each) and `scripts/check-i18n.mjs` gates the 12 keys;
+  a new server test `archivists_titles_carry_a_translatable_key` locks the
+  seeded keys, the backfill and that a player-typed title is never claimed, and
+  a new `title-lang` smoke step reads the XP ranking in English then Indonesian.
 - **The Archivists' chat follows the language toggle**: the five seeded lines
   in the Commons live chat (`Selamat pagi, semesta. Prisma bersinar terang hari
   ini.`, `Ada yang mau balapan di room Sprint Harian? …`) were stored as bare

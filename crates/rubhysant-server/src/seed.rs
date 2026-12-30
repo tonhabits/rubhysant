@@ -30,6 +30,7 @@ fn bot(
         salt: String::new(),
         bio: bio.into(),
         title: title.into(),
+        title_key: seed_title_key(title).unwrap_or("").to_string(),
         xp,
         season_xp: xp / 3,
         credits,
@@ -93,6 +94,32 @@ fn comment(id: &str, author_id: &str, author_name: &str, body: &str, at: i64) ->
     Comment { id: id.into(), author_id: author_id.into(), author_name: author_name.into(), body: body.into(), created_at: at }
 }
 
+/// The Archivists' role titles: `(key, Indonesian title)`. The key is what the
+/// client renders through `titleText()` in the current language; the stored
+/// title stays as the fallback for an older client. A title a player typed has
+/// no key and is shown exactly as written.
+pub const TITLE_SEED: [(&str, &str); 12] = [
+    ("bot.title.vespera", "Penjaga Sumbu-X"),
+    ("bot.title.kael", "Arsitek Tesseract"),
+    ("bot.title.nyx", "Kurir Prisma"),
+    ("bot.title.orin", "Kartografer Dimensi"),
+    ("bot.title.sable", "Penjahit Simpul Klein"),
+    ("bot.title.mirage", "Ilusionis Torus"),
+    ("bot.title.quill", "Juru Tulis Commons"),
+    ("bot.title.halcyon", "Penjaga Fajar"),
+    ("bot.title.zephyr", "Angin Irisan"),
+    ("bot.title.axiom", "Filsuf Dekeract"),
+    ("bot.title.lumen", "Penenun Mosaik"),
+    ("bot.title.dross", "Perampok Bazaar"),
+];
+
+/// The `bot.title.*` key for an Archivist's role title, matched on the stored
+/// Indonesian string. Used by the seed and by `migrate_state` when it backfills
+/// a universe.json written before the keys existed.
+pub fn seed_title_key(title: &str) -> Option<&'static str> {
+    TITLE_SEED.iter().find(|(_, text)| *text == title).map(|(key, _)| *key)
+}
+
 /// The five archived chat lines from the Archivists: `(key, Indonesian body)`.
 /// The key is what the client renders through `chatText()` in the current
 /// language; the body stays as the fallback for an older client.
@@ -118,6 +145,7 @@ fn seed_chat(id: &str, user_id: &str, name: &str, title: &str, seed: (&str, &str
         user_id: user_id.into(),
         name: name.into(),
         title: title.into(),
+        title_key: seed_title_key(title).unwrap_or("").to_string(),
         body: body.into(),
         key: key.into(),
         vars: serde_json::Value::Null,

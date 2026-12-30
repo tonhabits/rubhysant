@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { app, puzzleById } from '../store.js';
-import { t, L, getLang, toggleLang, rankText } from '../i18n.js';
+import { t, L, getLang, toggleLang, rankText, titleText } from '../i18n.js';
 import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc, confirmDialog } from '../ui.js';
 import { sound } from '../audio.js';
 
@@ -32,7 +32,7 @@ export async function renderProfile(view) {
         user.is_guest ? h('span', { class: 'chip amber' }, t('profile.guest')) : null,
         h('span', { class: 'chip cyan' }, `Lv ${user.level}`),
       ),
-      h('div', { class: 'profile-title' }, `${user.title} · ${rankText(user)}`),
+      h('div', { class: 'profile-title' }, `${titleText(user)} · ${rankText(user)}`),
       h('p', { class: 'profile-bio' }, user.bio || '—'),
       h('div', { class: 'row wrap', style: { marginTop: '10px' } },
         h('span', { class: 'chip amber', html: `${icon('gem')} ${fmtNum(user.credits)} ${t('common.credits')}` }),

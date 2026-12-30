@@ -367,6 +367,14 @@ const DICT = {
     'chat.seed.skin': 'Skin Bioluminescence baru saja terbit di Bazaar, cek deh!',
     'chat.seed.tip': 'Tips hari ini: di 4D, putar lensa XW sebelum menyentuh sel R. Percaya aku.',
     'chat.seed.event': 'Event Simpul Klein tinggal dua hari lagi. Jangan lupa ambil hadiahnya.',
+    // The Archivists' role titles, rendered by titleText() from the server's
+    // `title_key` so a simulated resident's title follows the language toggle.
+    'bot.title.vespera': 'Penjaga Sumbu-X', 'bot.title.kael': 'Arsitek Tesseract',
+    'bot.title.nyx': 'Kurir Prisma', 'bot.title.orin': 'Kartografer Dimensi',
+    'bot.title.sable': 'Penjahit Simpul Klein', 'bot.title.mirage': 'Ilusionis Torus',
+    'bot.title.quill': 'Juru Tulis Commons', 'bot.title.halcyon': 'Penjaga Fajar',
+    'bot.title.zephyr': 'Angin Irisan', 'bot.title.axiom': 'Filsuf Dekeract',
+    'bot.title.lumen': 'Penenun Mosaik', 'bot.title.dross': 'Perampok Bazaar',
     'commons.empty.title': 'Belum ada transmisi', 'commons.empty.body': 'Mulai percakapan pertama di kanal ini.',
     'commons.comments.count': '{n} komentar', 'commons.comments.none': 'Belum ada komentar.', 'commons.comments.placeholder': 'Tulis komentar…',
     'commons.comments.send': 'Kirim pesan', 'commons.explorer': 'Penjelajah',
@@ -917,6 +925,14 @@ const DICT = {
     'chat.seed.skin': 'The Bioluminescence skin just landed in the Bazaar, go take a look!',
     'chat.seed.tip': 'Tip of the day: in 4D, turn the XW lens before touching the R cell. Trust me.',
     'chat.seed.event': 'The Simpul Klein event has two days left. Do not forget to claim its prize.',
+    // The Archivists' role titles, rendered by titleText() from the server's
+    // `title_key` so a simulated resident's title follows the language toggle.
+    'bot.title.vespera': 'Keeper of the X-Axis', 'bot.title.kael': 'Tesseract Architect',
+    'bot.title.nyx': 'Prism Courier', 'bot.title.orin': 'Dimensional Cartographer',
+    'bot.title.sable': 'Klein-Knot Tailor', 'bot.title.mirage': 'Torus Illusionist',
+    'bot.title.quill': 'Scribe of the Commons', 'bot.title.halcyon': 'Dawn Keeper',
+    'bot.title.zephyr': 'Slicing Wind', 'bot.title.axiom': 'Decaract Philosopher',
+    'bot.title.lumen': 'Mosaic Weaver', 'bot.title.dross': 'Bazaar Plunderer',
     'commons.empty.title': 'No transmissions yet', 'commons.empty.body': 'Start the first conversation on this channel.',
     'commons.comments.count': '{n} comments', 'commons.comments.none': 'No comments yet.', 'commons.comments.placeholder': 'Write a comment…',
     'commons.comments.send': 'Send message', 'commons.explorer': 'Explorer',
@@ -1168,6 +1184,18 @@ export function rankText(u) {
 export function errorText(data) {
   const fallback = (data && data.error) || '';
   const key = data && data.error_key;
+  if (!key) return fallback;
+  if (DICT[lang]?.[key] === undefined && DICT.id[key] === undefined) return fallback;
+  return t(key);
+}
+
+// An Archivist's role title is written by the server as a language-neutral key
+// next to the Indonesian string (`title` / `title_key`, or `author_title` /
+// `author_title_key` on a transmission). Render the key in the current language
+// and fall back to the stored title when it is missing, exactly like rankText().
+export function titleText(o, field = 'title') {
+  const fallback = (o && o[field]) || '';
+  const key = o && o[`${field}_key`];
   if (!key) return fallback;
   if (DICT[lang]?.[key] === undefined && DICT.id[key] === undefined) return fallback;
   return t(key);

@@ -228,6 +228,7 @@ fn leaderboard_rows(st: &UniverseState, runs: Vec<&Run>, limit: usize) -> Vec<Va
                 "user_id": r.user_id,
                 "name": u.map(|u| u.display_name.clone()).unwrap_or_else(|| r.user_name.clone()),
                 "title": u.map(|u| u.title.clone()).unwrap_or_default(),
+                "title_key": u.map(|u| u.title_key.clone()).unwrap_or_default(),
                 "simulated": u.map(|u| u.simulated).unwrap_or(r.simulated),
                 "time_ms": r.time_ms,
                 "moves": r.moves,
@@ -290,6 +291,7 @@ fn event_leaderboard(st: &UniverseState, ev: &Event) -> Vec<Value> {
                 "user_id": uid,
                 "name": u.map(|u| u.display_name.clone()).unwrap_or_default(),
                 "title": u.map(|u| u.title.clone()).unwrap_or_default(),
+                "title_key": u.map(|u| u.title_key.clone()).unwrap_or_default(),
                 "simulated": u.map(|u| u.simulated).unwrap_or(false),
                 "completed": completed,
                 "total_time_ms": total,
@@ -541,10 +543,10 @@ pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json
             .iter()
             .filter(|(uid, &ts)| at - ts <= 180 && st.users.get(*uid).map(|u| !u.simulated).unwrap_or(false))
             .filter_map(|(uid, _)| st.users.get(uid))
-            .map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title, "simulated": false}))
+            .map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title, "title_key": u.title_key, "simulated": false}))
             .collect();
         for b in st.users.values().filter(|u| u.simulated).take(4) {
-            online_list.push(json!({"id": b.id, "name": b.display_name, "title": b.title, "simulated": true}));
+            online_list.push(json!({"id": b.id, "name": b.display_name, "title": b.title, "title_key": b.title_key, "simulated": true}));
         }
         let active_events: Vec<Value> = st
             .events
@@ -1776,6 +1778,7 @@ pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap
                         "user_id": u.id,
                         "name": u.display_name,
                         "title": u.title,
+                        "title_key": u.title_key,
                         "simulated": u.simulated,
                         "xp": u.xp,
                         "level": level_for(u.xp),
@@ -2194,8 +2197,11 @@ pub async fn market_equip(State(state): State<AppState>, headers: HeaderMap, Pat
 
 const CHANNELS: [&str; 6] = ["pengumuman", "strategi", "karya", "tanya", "lore", "temuan"];
 
-fn post_view(p: &Post, me: Option<&User>) -> Value {
+fn post_view(st: &UniverseState, p: &Post, me: Option<&User>) -> Value {
     let mut v = serde_json::to_value(p).unwrap_or(Value::Null);
+    // The author's role title follows the language toggle too: the Archivists
+    // wrote their posts with a `bot.title.*` key beside the Indonesian string.
+    v["author_title_key"] = json!(st.users.get(&p.author_id).map(|u| u.title_key.clone()).unwrap_or_default());
     v["like_count"] = json!(p.likes.len());
     v["comment_count"] = json!(p.comments.len());
     v["liked"] = json!(me.map(|u| p.likes.contains(&u.id)).unwrap_or(false));
@@ -2208,7 +2214,7 @@ pub async fn posts_list(State(state): State<AppState>, headers: HeaderMap, Query
     let v = state.read(|st| {
         let mut posts: Vec<&Post> = st.posts.iter().filter(|p| channel.is_empty() || channel == "all" || p.channel == channel).collect();
         posts.sort_by_key(|p| std::cmp::Reverse(p.created_at));
-        let rows: Vec<Value> = posts.into_iter().map(|p| post_view(p, me.as_ref())).collect();
+        let rows: Vec<Value> = posts.into_iter().map(|p| post_view(st, p, me.as_ref())).collect();
         json!({"posts": rows, "channels": CHANNELS})
     });
     Json(v)
@@ -2249,7 +2255,7 @@ pub async fn post_create(State(state): State<AppState>, headers: HeaderMap, Json
         let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
         let new_ach = evaluate_achievements(st, &mut user, at);
         st.users.insert(user.id.clone(), user.clone());
-        Ok(json!({"post": post_view(&post, Some(&user)), "achievements": new_ach}))
+        Ok(json!({"post": post_view(st, &post, Some(&user)), "achievements": new_ach}))
     })?;
     Ok(Json(out))
 }
@@ -2263,7 +2269,8 @@ pub async fn post_like(State(state): State<AppState>, headers: HeaderMap, Path(i
         } else {
             post.likes.push(u.id.clone());
         }
-        Ok(json!({"post": post_view(post, Some(&u))}))
+        let snapshot = post.clone();
+        Ok(json!({"post": post_view(st, &snapshot, Some(&u))}))
     })?;
     Ok(Json(out))
 }
@@ -2279,7 +2286,8 @@ pub async fn post_comment(State(state): State<AppState>, headers: HeaderMap, Pat
         let post = st.posts.iter_mut().find(|p| p.id == id).ok_or_else(|| ApiError::not_found("Transmisi tidak ditemukan").keyed("err.transmission.not_found"))?;
         let cid = format!("c_{}_{}", at, post.comments.len());
         post.comments.push(Comment { id: cid, author_id: u.id.clone(), author_name: u.display_name.clone(), body: text, created_at: at });
-        Ok(json!({"post": post_view(post, Some(&u))}))
+        let snapshot = post.clone();
+        Ok(json!({"post": post_view(st, &snapshot, Some(&u))}))
     })?;
     Ok(Json(out))
 }
@@ -2291,7 +2299,7 @@ fn crew_view(st: &UniverseState, c: &Crew, me: Option<&User>) -> Value {
         .members
         .iter()
         .filter_map(|id| st.users.get(id))
-        .map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title, "xp": u.xp, "level": level_for(u.xp), "simulated": u.simulated}))
+        .map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title, "title_key": u.title_key, "xp": u.xp, "level": level_for(u.xp), "simulated": u.simulated}))
         .collect();
     let xp: u64 = c.members.iter().filter_map(|id| st.users.get(id)).map(|u| u.xp).sum();
     json!({
@@ -2379,6 +2387,7 @@ fn expedition_view(st: &UniverseState, e: &Expedition, me: Option<&User>) -> Val
         v["size_label"] = json!(d.size_label);
     }
     v["author_title"] = json!(st.users.get(&e.author_id).map(|u| u.title.clone()).unwrap_or_default());
+    v["author_title_key"] = json!(st.users.get(&e.author_id).map(|u| u.title_key.clone()).unwrap_or_default());
     v["mine"] = json!(me.map(|u| u.id == e.author_id).unwrap_or(false));
     v
 }
@@ -3113,6 +3122,7 @@ pub async fn room_chat(State(state): State<AppState>, headers: HeaderMap, Path(i
             user_id: u.id.clone(),
             name: u.display_name.clone(),
             title: u.title.clone(),
+            title_key: u.title_key.clone(),
             body: text.clone(),
             key: String::new(),
             vars: serde_json::Value::Null,

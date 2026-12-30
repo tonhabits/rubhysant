@@ -198,6 +198,7 @@ pub fn public_user(u: &User) -> Value {
         "username": u.username,
         "display_name": u.display_name,
         "title": u.title,
+        "title_key": u.title_key,
         "bio": u.bio,
         "is_guest": u.is_guest,
         "simulated": u.simulated,
@@ -618,6 +619,22 @@ pub fn migrate_state(st: &mut UniverseState, data_dir: Option<&PathBuf>) {
         if m.key.is_empty() {
             if let Some(key) = seed::seed_chat_key(&m.body) {
                 m.key = key.to_string();
+            }
+        }
+        if m.title_key.is_empty() {
+            if let Some(key) = seed::seed_title_key(&m.title) {
+                m.title_key = key.to_string();
+            }
+        }
+    }
+    // The Archivists' role titles were stored as bare Indonesian strings, so a
+    // universe.json written before this cycle still shows them in Indonesian in
+    // English mode. Give the simulated residents their `bot.title.*` key; a
+    // title a player typed keeps `title_key: ""` and is shown as written.
+    for u in st.users.values_mut() {
+        if u.simulated && u.title_key.is_empty() {
+            if let Some(key) = seed::seed_title_key(&u.title) {
+                u.title_key = key.to_string();
             }
         }
     }
@@ -1590,6 +1607,40 @@ mod tests {
         migrate_state(&mut legacy, None);
         assert_eq!(legacy.chat[0].key, "chat.seed.welcome");
         assert!(legacy.chat[1].key.is_empty(), "a player-written line must not be claimed by a seed key");
+    }
+
+    #[test]
+    fn archivists_titles_carry_a_translatable_key() {
+        // Every Archivist's role title the seed writes names a `bot.title.*` key
+        // so the client can render it in the current language, and keeps the
+        // Indonesian string as the fallback.
+        let st = seed::seed_state(now());
+        let bots: Vec<&User> = st.users.values().filter(|u| u.simulated).collect();
+        assert_eq!(bots.len(), seed::TITLE_SEED.len());
+        for b in &bots {
+            assert!(b.title_key.starts_with("bot.title."), "Archivist has no title key: {:?}", b);
+            assert!(!b.title.is_empty(), "Archivist has no title fallback: {:?}", b);
+            assert_eq!(seed::seed_title_key(&b.title), Some(b.title_key.as_str()), "title key and string disagree: {:?}", b);
+        }
+        // The archived chat lines written by Archivists carry the same key.
+        for m in &st.chat {
+            assert!(m.title_key.starts_with("bot.title."), "seeded chat line has no title key: {:?}", m);
+        }
+
+        // A universe.json written before the keys existed gets them backfilled
+        // on load, while a title a player typed keeps no key at all.
+        let mut legacy: UniverseState = serde_json::from_value(json!({
+            "users": {
+                "u_halcyon": {"id": "u_halcyon", "username": "halcyon", "display_name": "Halcyon", "simulated": true, "title": "Penjaga Fajar"},
+                "u_1": {"id": "u_1", "username": "andi", "display_name": "Andi", "title": "Penjaga Fajar"}
+            },
+            "usernames": {}, "tokens": {}, "chat": []
+        }))
+        .unwrap();
+        assert!(legacy.users["u_halcyon"].title_key.is_empty());
+        migrate_state(&mut legacy, None);
+        assert_eq!(legacy.users["u_halcyon"].title_key, "bot.title.halcyon");
+        assert!(legacy.users["u_1"].title_key.is_empty(), "a title a player typed must not be claimed by a seed key");
     }
 
     #[tokio::test]

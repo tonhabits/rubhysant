@@ -38,7 +38,7 @@ fn presence_payload(state: &AppState) -> Value {
             .iter()
             .filter(|(uid, &ts)| at - ts <= 180 && st.users.get(*uid).map(|u| !u.simulated).unwrap_or(false))
             .filter_map(|(uid, _)| st.users.get(uid))
-            .map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title}))
+            .map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title, "title_key": u.title_key}))
             .collect();
         json!({"type": "presence", "online": real + arch, "online_real": real, "online_archivists": arch, "explorers": explorers})
     })
@@ -67,7 +67,7 @@ async fn handle_socket(socket: WebSocket, state: AppState, user: Option<User>) {
         }
         let rooms = rooms_payload(st)["rooms"].clone();
         let chat: Vec<&ChatMessage> = st.chat.iter().rev().take(30).collect::<Vec<_>>().into_iter().rev().collect();
-        json!({"type": "hello", "server_time": at, "rooms": rooms, "chat": chat, "you": user.as_ref().map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title}))})
+        json!({"type": "hello", "server_time": at, "rooms": rooms, "chat": chat, "you": user.as_ref().map(|u| json!({"id": u.id, "name": u.display_name, "title": u.title, "title_key": u.title_key}))})
     });
     if sender.send(Message::Text(hello.to_string().into())).await.is_err() {
         return;
@@ -103,7 +103,7 @@ async fn handle_socket(socket: WebSocket, state: AppState, user: Option<User>) {
                                 let at = now();
                                 let msg = state.write(|st| {
                                     let id = st.next_id("chat");
-                                    let m = ChatMessage { id, user_id: u.id.clone(), name: u.display_name.clone(), title: u.title.clone(), body, key: String::new(), vars: serde_json::Value::Null, at, simulated: false };
+                                    let m = ChatMessage { id, user_id: u.id.clone(), name: u.display_name.clone(), title: u.title.clone(), title_key: u.title_key.clone(), body, key: String::new(), vars: serde_json::Value::Null, at, simulated: false };
                                     st.chat.push(m.clone());
                                     if st.chat.len() > 120 {
                                         let excess = st.chat.len() - 120;
