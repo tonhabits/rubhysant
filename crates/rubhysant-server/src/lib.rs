@@ -2684,6 +2684,60 @@ mod tests {
         assert_eq!(row["paced"], true, "a rematch resets the pace mark: {:?}", row);
     }
 
+    /// The result card names who asked the solver for help in the race round, so
+    /// an assisted finish is reviewable (who, and which round) instead of only
+    /// tagged. The names come from the round mark, so they survive leave + rejoin
+    /// and are cleared by a rematch.
+    #[tokio::test]
+    async fn room_view_lists_who_used_the_solver_this_round() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, _host_id) = register("audit_host").await;
+        let (guest, guest_id) = register("audit_guest").await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Audit", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, rooms) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = rooms["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().expect("room listed");
+        assert_eq!(room["round_solver_names"], json!([]), "a fresh round has no solver audit: {:?}", room["round_solver_names"]);
+        assert_eq!(room["round"], json!(0), "the first race is round 0: {:?}", room["round"]);
+
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&guest), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, rooms) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = rooms["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().expect("room listed");
+        assert_eq!(room["round_solver"], json!([guest_id.clone()]), "the round keeps the user id: {:?}", room["round_solver"]);
+        assert_eq!(room["round_solver_names"], json!(["audit_guest"]), "the result card can name who used the solver: {:?}", room["round_solver_names"]);
+
+        // Finish the race, then the host rematches: the audit belongs to the round.
+        let proof = room_proof(&state, &rid);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"tokens": proof, "time_ms": 8_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": proof, "time_ms": 9_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["round_solver_names"], json!([]), "a rematch clears the audit: {:?}", v["room"]["round_solver_names"]);
+        assert_eq!(v["room"]["round"], json!(1), "a rematch opens round 1: {:?}", v["room"]["round"]);
+    }
+
     #[tokio::test]
     async fn solver_mark_survives_leaving_and_rejoining_the_room() {
         let state = AppState::new(None, true);

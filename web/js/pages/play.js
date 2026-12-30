@@ -881,6 +881,12 @@ export async function renderPlay(view, param, query) {
       parts.push('<div class="eyebrow" style="margin:12px 0 6px">KLASEMEN ROOM</div><div class="room-results">' +
         members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + (m.paced === false ? ' <span class="rr-tag">' + esc(t('play.notPaced')) + '</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
         '</div>');
+      const solverNames = (latestRoom.round_solver_names?.length
+        ? latestRoom.round_solver_names
+        : (latestRoom.round_solver || []).map((id) => (latestRoom.members || []).find((m) => m.user_id === id)?.name || id));
+      if (solverNames.length) {
+        parts.push('<div class="small muted" style="margin:6px 0 0">' + t('play.solverAudit') + ': ' + esc(solverNames.join(', ')) + ' · ' + t('play.round') + ' ' + (latestRoom.round || 1) + '</div>');
+      }
     }
     const actions = [];
     if (mode === 'room' && room) {

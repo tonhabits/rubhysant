@@ -2379,6 +2379,12 @@ fn room_view(_st: &UniverseState, r: &Room) -> Value {
     }
     v["member_count"] = json!(r.members.len());
     v["ranking"] = json!(room_ranking(r));
+    // The result card can name who asked the solver for help this round.
+    v["round_solver_names"] = json!(r
+        .round_solver
+        .iter()
+        .filter_map(|id| r.members.iter().find(|m| &m.user_id == id).map(|m| m.name.clone()))
+        .collect::<Vec<_>>());
     // The solver mark belongs to the race round, not to a membership row, so the
     // per-member flag is derived here and cannot be cleared by leaving the room.
     if let Some(arr) = v["members"].as_array_mut() {

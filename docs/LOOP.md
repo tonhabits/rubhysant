@@ -760,19 +760,6 @@ with no limit; a one-time courtesy per board is the honest fix. Per-move
 submission remains the real answer to client-side solving. The owner inbox is at
 0 open items.
 
-### v0.4.0+4 cycle note (2026-12-30)
-
-The concurrent cycle shipped `cd2e3f8` (a server-drawn free board pays its prize
-once per puzzle per UTC day), so this cycle took the Manager polish item: the
-page showed release rows and status chips but never told the user where the
-launcher, installed versions or user data actually live. A new **Lokasi &
-Data** card reads `GET /api/manager` and shows the active manager version,
-manager home, versions folder, stable user data directory, active version
-folder (each copyable) and a copyable launch command for the active build,
-refreshing after install/switch. Verification: `node --input-type=module
---check web/js/pages/manager.js`, smoke-ui 11 routes + room-flow + room-duo with
-no page errors, 44 server + 23 core tests on the combined tree.
-
 ### v0.4.0+5 cycle note (2026-12-30)
 
 The previous note left the uncapped consolation count open: every practice lap
@@ -854,3 +841,20 @@ would have allowed.
 Next: per-move submission is still the real answer to client-side solving, then
 a result-card review of an assisted finish. Also worth a tidy: docs/LOOP.md
 carries the v0.4.0+4 note twice.
+
+### v0.4.0+7 cycle note (2026-12-30)
+
+The previous cycle capped the room race prize and left "a result-card review of
+an assisted finish" open. The room result card could only tag an assisted
+finisher `solver`; it could not say who asked for help or on which round, even
+though the server already keeps `Room.round_solver` per round. This cycle adds
+`RoomView.round_solver_names` (the display names behind the round mark, so they
+survive leave + rejoin and are cleared by a rematch) and renders
+`Solver dipakai oleh: <names> · Ronde <round>` under the room standings. It also
+removes the duplicated v0.4.0+4 note in this file. Verification: 47 server tests
+(new `room_view_lists_who_used_the_solver_this_round`: empty before help, guest
+name after `/solve`, cleared after finish + rematch), 23 core tests, release
+build, `node --input-type=module --check` on i18n.js and play.js, smoke-ui 11
+routes + room-flow + room-duo.
+
+Next: per-move submission as the real answer to client-side solving.

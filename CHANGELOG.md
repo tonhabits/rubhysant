@@ -6,6 +6,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Added
+
+- **Solver audit on the room result card**: `RoomView.round_solver_names` now
+  carries the display names behind the round's solver mark, and the result card
+  lists `Solver dipakai oleh: <names> · Ronde <round>` under the room standings,
+  so an assisted finish is reviewable (who asked for help, in which round)
+  instead of only tagged `solver`. The names follow the round mark: they survive
+  leave + rejoin and are cleared by a rematch. Verification: new server test
+  `room_view_lists_who_used_the_solver_this_round` (empty before help, guest
+  name after `/solve`, cleared after finish + rematch), 47 server + 23 core
+  tests, release build, `node --input-type=module --check` on i18n.js and
+  play.js, `scripts/smoke-ui.mjs` 11 routes + room-flow + room-duo.
+
 ### Fixed
 
 - **The time clamp reads one clock**: `elapsed_since_ms` mixed its two readings —
