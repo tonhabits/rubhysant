@@ -2089,6 +2089,8 @@ step was proved against the tree with `RUBHYSANT_WEB_DIR=web` by making
 `errorText` ignore the key — the run failed with `the English API error is not
 translated` and passed again once restored.
 
+Shipped as 5d11f5d.
+
 Next: the seeded Archivists' chat in the Commons channel (five Indonesian
 messages plus their titles, `seed.rs`), then insight cycle #3 from
 `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar), and the
