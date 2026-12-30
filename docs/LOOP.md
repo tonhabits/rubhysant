@@ -1978,3 +1978,19 @@ Next: the remaining server-written text — rank titles (`rank_for`), API error
 messages and the seeded Archivists' chat — then insight cycle #3 from
 `docs/INSIGHTS.md` (WCA event formats or LiveOps calendar), and the Manager
 data-dir picker. The owner inbox is still at 0 open items in this worktree.
+
+### v0.4.6 release note (2026-12-30)
+
+Thirteen i18n commits (`359366a`..`3f15623`) landed on main after the v0.4.5
+tag: every page, the app shell/auth gate/shared modals, server notifications
+and the live activity feed now follow the language toggle. Per the owner
+directive every fix on an official release ships directly in release
+artifacts, so v0.4.6 re-cuts from main: version 0.4.6 in
+Cargo.toml/Cargo.lock/web/index.html, CHANGELOG `[0.4.6]`,
+docs/RELEASE-v0.4.6.md, README current release, release workflow tag v0.4.6
+(Linux desktop smoke + Windows archive check), then downloaded assets verified
+against `SHA256SUMS-packages`/per-archive `.sha256` and re-run through
+`scripts/smoke-desktop.sh`.
+
+Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
+source #6 LiveOps calendar), and the Manager data-dir picker remains open.
