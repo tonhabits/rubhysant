@@ -6,6 +6,7 @@ Base URL: `http://<host>:<port>` (default `http://127.0.0.1:8787`).
 - JSON request bodies use `Content-Type: application/json`.
 - Authenticated endpoints expect `Authorization: Bearer <token>`.
 - Errors return `{ "error": "message", ...extra }` with an appropriate HTTP status (`400`, `401`, `402`, `403`, `404`, `409`, `422`, `502`).
+- A message the server writes itself also carries `error_key` (an `err.*` key, e.g. `err.room.full`); the web client renders that key in the player's language and keeps `error` as the fallback. Messages built from a runtime value (a download failure, an invalid move token) have no key, so the client shows the sentence.
 - The WebSocket endpoint is `/ws?token=<token>` (token optional for read-only presence/chat).
 
 ## Public

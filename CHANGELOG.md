@@ -8,6 +8,25 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **API errors follow the language toggle**: every server message a player saw
+  as a toast (`Puzzle tidak ditemukan`, `Room sudah penuh (maksimal 8
+  penjelajah).`, `Kredit Prisma tidak cukup.`, the `Sesi tidak valid. Silakan
+  masuk kembali.` sentinel and ~95 more) was written and shown in Indonesian
+  whatever language the app was in. `ApiError` now carries the Indonesian
+  sentence in `error` plus a language-neutral `err.*` key in `error_key` (159
+  call sites across the API, one shared helper), `web/js/api.js` renders the key
+  through the new `errorText()` in `i18n.js` and keeps the sentence as the
+  fallback for messages built from a runtime value (a failed download, an
+  invalid move token) or an older server, and the 101 `err.*` strings live in
+  both dictionaries (1289 keys each). `scripts/check-i18n.mjs` now scans the
+  Rust server for every `err.*` key and fails when either dictionary is missing
+  one (proved by renaming `err.room.full` in `en`: `missing en string for API
+  error 'err.room.full'`), a new server test
+  `api_errors_carry_a_translatable_key` locks the shape (key + sentence on a
+  fixed message, the `err.auth.session_invalid` sentinel, no key on a dynamic
+  message), and a new `err-lang` smoke step reads the same wrong-password 401
+  in English and then Indonesian (proved by making `errorText` ignore the key:
+  `the English API error is not translated`).
 - **Rank titles follow the language toggle**: the rank a level unlocks
   (`Pengembara` → `Penjelajah` → `Arsitek Dimensi` → `Penjaga Prisma` →
   `Arsiparis` → `Legenda Semesta`) was server-written text with no key, so an

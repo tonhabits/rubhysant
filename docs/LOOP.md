@@ -2045,3 +2045,52 @@ strings the client shows in toasts) and the seeded Archivists' chat in the
 Commons channel — then insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA
 event formats or #6 LiveOps calendar), and the Manager data-dir picker. The
 owner inbox is still at 0 open items in this worktree.
+
+### v0.4.6+4 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `5287d81` gave the rank title a
+key and its own note named what was left — "API error messages (`ApiError`
+strings the client shows in toasts) and the seeded Archivists' chat". Reading
+`web/js/api.js` confirmed the size of it: `throw new ApiError(res.status,
+data?.error || \`Kesalahan ${res.status}\`, data)`, one choke point that every
+page's `toast(t('toast.error'), e.message)` prints verbatim. So an English-mode
+player who typed a taken username, tried to buy a skin without credits, opened a
+full room or lost their session read `Username sudah dipakai penjelajah lain.`,
+`Kredit Prisma tidak cukup.`, `Room sudah penuh (maksimal 8 penjelajah).` and
+`Sesi tidak valid. Silakan masuk kembali.` — 99 distinct fixed messages, 159
+call sites, and `Kesalahan 401` for the fallback.
+
+This cycle gives the API error a key, exactly like the notification, activity
+row and rank title before it. `ApiError` holds `key: Option<String>` with a
+`keyed("err.*")` builder, `IntoResponse` emits `error_key` next to `error` (the
+Indonesian sentence stays as the fallback), `ApiError::unauthorized()` carries
+`err.auth.session_invalid`, and every fixed-string construction in
+`crates/rubhysant-server/src/api.rs` now names its key. `web/js/i18n.js` gains
+`errorText(data)` and `web/js/api.js` renders a failure through it (the
+connection failure and the status fallback use `err.net.offline` /
+`err.http.status` too). `err.*` joins both dictionaries (1289 keys each).
+`scripts/check-i18n.mjs` scans the Rust server for `err.*` and fails when either
+dictionary is missing one; a new server test
+`api_errors_carry_a_translatable_key` locks the shape and that a message built
+from a runtime value (an invalid move token) carries no key at all; a new
+`err-lang` smoke step reads the same wrong-password 401 in English then
+Indonesian.
+
+Verification: `cargo test -p rubhysant-server` 56 passed, `cargo test -p
+rubhysant-core` 23 passed, `cargo build --release -p rubhysant-cli`,
+`node scripts/check-i18n.mjs` (1289 keys id/en, 916 literal `t()` keys, 31
+notification, 5 activity, 6 rank and 99 API error keys resolve; the gate failed
+as expected when `err.room.full` was renamed in `en`), `node --check` on
+`web/js/i18n.js`, `web/js/api.js` and `scripts/smoke-ui.mjs`, and `node
+scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
+solo-witness + play-a11y + every page language step + `err-lang`
+(en "Wrong username or password." · id "Username atau kata sandi salah."). The
+step was proved against the tree with `RUBHYSANT_WEB_DIR=web` by making
+`errorText` ignore the key — the run failed with `the English API error is not
+translated` and passed again once restored.
+
+Next: the seeded Archivists' chat in the Commons channel (five Indonesian
+messages plus their titles, `seed.rs`), then insight cycle #3 from
+`docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar), and the
+Manager data-dir picker. The owner inbox is still at 0 open items in this
+worktree.

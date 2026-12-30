@@ -1344,6 +1344,55 @@ async function main() {
     if (actProblems.length) failures.push('act-lang: ' + actProblems.join(', '));
   }
 
+  // Server-written API errors were the last text a player read in Indonesian:
+  // the client toast printed the raw `error` sentence. The server now sends an
+  // `err.*` key beside it (`error_key`) and api.js renders that key through
+  // errorText(), so the same 401 reads English in English mode and Indonesian
+  // again after switching back.
+  if (runRoomFlow) {
+    const errProblems = [];
+    const errNotes = [];
+    const readErr = async (tag, lang) => {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
+      const loadedErr = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=err-' + tag + '#/' });
+      await loadedErr;
+      let msg = '';
+      for (let i = 0; i < 40; i++) {
+        msg = await evaluate(cdp, `(async () => {
+          const { api } = await import('/js/api.js');
+          try { await api.post('/auth/login', { username: 'smoke_no_such_explorer', password: 'wrong-password' }); return 'no error'; }
+          catch (e) { return e.message; }
+        })()`);
+        if (msg && msg !== 'Failed to fetch module' && msg !== 'no error') break;
+        await sleep(150);
+      }
+      return msg || '';
+    };
+    try {
+      const enErr = await readErr('en', 'en');
+      if (!/wrong username or password/i.test(enErr)) {
+        errProblems.push('the English API error is not translated (got ' + JSON.stringify(enErr.slice(0, 120)) + ')');
+      }
+      if (/salah/i.test(enErr)) errProblems.push('an English API error still shows the Indonesian sentence');
+      errNotes.push('en ' + JSON.stringify(enErr.slice(0, 44)));
+      const idErr = await readErr('id', 'id');
+      if (!/kata sandi salah/i.test(idErr)) {
+        errProblems.push('the Indonesian API error is missing (got ' + JSON.stringify(idErr.slice(0, 120)) + ')');
+      }
+      errNotes.push('id ' + JSON.stringify(idErr.slice(0, 44)));
+    } catch (err) {
+      errProblems.push('API error language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    // The probe is a deliberate 401, which the browser logs as a failed request:
+    // that one console line is the only page error this step is allowed to make.
+    for (let i = pageErrors.length - 1; i >= 0; i--) {
+      if (/401 \(Unauthorized\)/.test(pageErrors[i]) && /\/api\/auth\/login/.test(pageErrors[i])) pageErrors.splice(i, 1);
+    }
+    results.push({ route: 'err-lang', heading: errNotes.join(' · ') || 'API errors follow the language toggle', ok: errProblems.length === 0, problems: errProblems });
+    if (errProblems.length) failures.push('err-lang: ' + errProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

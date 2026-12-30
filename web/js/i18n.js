@@ -490,6 +490,59 @@ const DICT = {
     'shortcuts.keys.wLetter': 'W lalu huruf', 'shortcuts.keys.drag': 'Seret',
     'shortcuts.keys.shiftDrag': 'Shift + seret / klik kanan', 'shortcuts.keys.wheel': 'Roda mouse',
     'shortcuts.keys.arrows': 'Panah', 'shortcuts.keys.space': 'Spasi', 'shortcuts.keys.help': '? atau H',
+    // Server API errors, rendered by errorText() from the response `error_key`
+    // so an error toast follows the language toggle.
+    'err.auth.bad_login': 'Username atau kata sandi salah.', 'err.auth.password_min': 'Kata sandi minimal 4 karakter.',
+    'err.auth.session_invalid': 'Sesi tidak valid. Silakan masuk kembali.', 'err.auth.username_charset': 'Username harus 3–20 karakter: huruf, angka, atau garis bawah.',
+    'err.auth.username_taken': 'Username sudah dipakai penjelajah lain.', 'err.bazaar.credits': 'Kredit Prisma tidak cukup.',
+    'err.bazaar.skin_colors': 'Skin memerlukan minimal 4 warna di payload.colors.', 'err.blueprint.name_len': 'Nama blueprint harus 2–50 karakter.',
+    'err.blueprint.name_required': 'Nama blueprint diperlukan.', 'err.blueprint.not_found': 'Blueprint tidak ditemukan.',
+    'err.challenge.not_found': 'Tantangan tidak ditemukan', 'err.channel.unknown': 'Kanal tidak dikenal.',
+    'err.comment.empty': 'Komentar tidak boleh kosong.', 'err.comment.max': 'Komentar maksimal 1000 karakter.',
+    'err.crew.name_len': 'Nama kru harus 3–32 karakter.', 'err.crew.name_required': 'Nama kru diperlukan.',
+    'err.crew.name_taken': 'Nama kru sudah dipakai.', 'err.crew.not_found': 'Kru tidak ditemukan.',
+    'err.desc.max300': 'Deskripsi maksimal 300 karakter.', 'err.desc.max400': 'Deskripsi maksimal 400 karakter.',
+    'err.doc.not_found': 'Dokumen tidak ditemukan.', 'err.event.desc_max': 'Deskripsi event maksimal 400 karakter.',
+    'err.event.ended': 'Event ini sudah berakhir.', 'err.event.inactive': 'Event ini sedang tidak aktif.',
+    'err.event.not_found': 'Event tidak ditemukan', 'err.event.title_len': 'Judul event harus 3–60 karakter.',
+    'err.event.title_required': 'Judul event diperlukan.', 'err.expedition.not_found': 'Ekspedisi tidak ditemukan',
+    'err.expedition.title_len': 'Judul ekspedisi harus 3–60 karakter.', 'err.expedition.title_required': 'Judul ekspedisi diperlukan.',
+    'err.feedback.desc_min': 'Deskripsi masukan minimal 5 karakter.', 'err.feedback.not_found': 'Masukan tidak ditemukan.',
+    'err.feedback.nothing_to_change': 'Pilih status, prioritas, catatan, atau arsip yang ingin diubah.', 'err.feedback.priority_unknown': 'Prioritas masukan tidak dikenal.',
+    'err.feedback.select_one': 'Pilih minimal satu masukan.', 'err.feedback.status_unknown': 'Status masukan tidak dikenal.',
+    'err.feedback.title_min': 'Judul masukan minimal 3 karakter.', 'err.http.status': 'Kesalahan {status}',
+    'err.item.kind_invalid': 'Jenis item tidak valid.', 'err.item.name_len': 'Nama item harus 3–40 karakter.',
+    'err.item.name_required': 'Nama item diperlukan.', 'err.item.not_equippable': 'Item jenis ini tidak dapat dipasang.',
+    'err.item.not_found': 'Item tidak ditemukan', 'err.item.not_owned': 'Kamu belum memiliki item ini.',
+    'err.manager.not_installed': 'Versi belum terpasang di mesin ini. Pasang lewat `rubhysant manager install <tag>`.', 'err.manager.owner_only_install': 'Hanya owner mesin ini yang dapat memasang versi baru.',
+    'err.manager.owner_only_use': 'Hanya owner mesin ini yang dapat mengganti versi aktif.', 'err.manager.tag_invalid': 'Tag versi tidak valid.',
+    'err.manager.tag_required': 'Tag versi wajib diisi.', 'err.message.empty': 'Pesan tidak boleh kosong.',
+    'err.moves.too_many': 'Terlalu banyak gerakan untuk satu papan.', 'err.net.offline': 'Tidak dapat terhubung ke server universe.',
+    'err.owner.inbox_mark': 'Hanya pemilik semesta yang dapat menandai kotak masuk.', 'err.owner.inbox_only': 'Hanya pemilik semesta yang dapat membuka kotak masuk.',
+    'err.owner.status_only': 'Hanya pemilik semesta yang dapat mengubah status masukan.', 'err.owner.webhook_in_flight': 'Webhook untuk masukan ini sedang dikirim.',
+    'err.owner.webhook_missing': 'Webhook belum dikonfigurasi (RUBHYSANT_FEEDBACK_WEBHOOK kosong).', 'err.owner.webhook_resend': 'Hanya pemilik semesta yang dapat mengirim ulang webhook.',
+    'err.payload.object': 'Payload harus berupa objek JSON.', 'err.profile.display_name_max': 'Nama tampilan maksimal 24 karakter.',
+    'err.profile.motto_max': 'Motto maksimal 80 karakter.', 'err.puzzle.not_found': 'Puzzle tidak ditemukan',
+    'err.puzzle.not_solved': 'Puzzle belum terpecahkan.', 'err.puzzle.required': 'Puzzle diperlukan.',
+    'err.race.already_finished': 'Kamu sudah menyelesaikan balapan ini.', 'err.race.not_running': 'Balapan tidak sedang berlangsung.',
+    'err.race.running': 'Balapan masih berlangsung.', 'err.race.started_or_finished': 'Balapan sudah dimulai atau selesai.',
+    'err.req.challenge_id': 'challenge_id diperlukan', 'err.req.event_id': 'event_id diperlukan',
+    'err.req.expedition_id': 'expedition_id diperlukan', 'err.req.room_id': 'room_id diperlukan',
+    'err.req.trial_id': 'trial_id diperlukan', 'err.room.code_not_found': 'Room dengan kode itu tidak ditemukan.',
+    'err.room.code_required': 'Kode room diperlukan.', 'err.room.finished': 'Room ini sudah selesai. Buat room baru atau minta rematch.',
+    'err.room.full': 'Room sudah penuh (maksimal 8 penjelajah).', 'err.room.host_only_rematch': 'Hanya host yang dapat memulai rematch.',
+    'err.room.host_only_start': 'Hanya host yang dapat memulai balapan.', 'err.room.name_max': 'Nama room maksimal 40 karakter.',
+    'err.room.not_found': 'Room tidak ditemukan', 'err.room.not_member': 'Kamu bukan anggota room ini.',
+    'err.room.unavailable': 'Room sudah tidak tersedia.', 'err.run.not_found': 'Run tidak ditemukan',
+    'err.season.tier_claimed': 'Hadiah tier ini sudah diklaim.', 'err.season.tier_not_found': 'Tier tidak ditemukan',
+    'err.season.tier_required': 'Nomor tier diperlukan.', 'err.season.xp_short': 'XP musim belum cukup untuk mengklaim tier ini.',
+    'err.session.before_start': 'Sesi room ini dibuat sebelum balapan dimulai. Mulai ulang balapan.', 'err.session.finished': 'Sesi ini sudah diselesaikan.',
+    'err.session.not_found': 'Sesi tidak ditemukan', 'err.session.not_owner': 'Sesi ini milik penjelajah lain.',
+    'err.session.old_round': 'Sesi room ini berasal dari ronde sebelumnya. Mulai ulang balapan.', 'err.solve.not_solved': 'Langkah ini belum menyelesaikan puzzle.',
+    'err.title.len': 'Judul harus 3–80 karakter.', 'err.transmission.body_max': 'Isi transmisi maksimal 4000 karakter.',
+    'err.transmission.body_required': 'Isi transmisi diperlukan.', 'err.transmission.not_found': 'Transmisi tidak ditemukan',
+    'err.transmission.title_required': 'Judul transmisi diperlukan.', 'err.trial.locked': 'Ujian ini masih terkunci. Selesaikan ujian prasyaratnya lebih dulu.',
+    'err.trial.not_found': 'Ujian tidak ditemukan',
   },
   en: {
     'nav.observatory': 'Observatory', 'nav.play': 'Play Lab', 'nav.ladder': 'Dimensional Ladder', 'nav.arena': 'Arena',
@@ -980,6 +1033,58 @@ const DICT = {
     'shortcuts.keys.wLetter': 'W then letter', 'shortcuts.keys.drag': 'Drag',
     'shortcuts.keys.shiftDrag': 'Shift + drag / right click', 'shortcuts.keys.wheel': 'Mouse wheel',
     'shortcuts.keys.arrows': 'Arrows', 'shortcuts.keys.space': 'Space', 'shortcuts.keys.help': '? or H',
+    // Server API errors, rendered by errorText() from the response `error_key`.
+    'err.auth.bad_login': 'Wrong username or password.', 'err.auth.password_min': 'A password needs at least 4 characters.',
+    'err.auth.session_invalid': 'Your session is not valid. Please sign in again.', 'err.auth.username_charset': 'A username is 3–20 characters: letters, digits or underscore.',
+    'err.auth.username_taken': 'That username is already taken.', 'err.bazaar.credits': 'Not enough Prism Credits.',
+    'err.bazaar.skin_colors': 'A skin needs at least 4 colours in payload.colors.', 'err.blueprint.name_len': 'A blueprint name is 2–50 characters.',
+    'err.blueprint.name_required': 'A blueprint name is required.', 'err.blueprint.not_found': 'Blueprint not found.',
+    'err.challenge.not_found': 'Challenge not found.', 'err.channel.unknown': 'Unknown channel.',
+    'err.comment.empty': 'A comment cannot be empty.', 'err.comment.max': 'A comment is at most 1000 characters.',
+    'err.crew.name_len': 'A crew name is 3–32 characters.', 'err.crew.name_required': 'A crew name is required.',
+    'err.crew.name_taken': 'That crew name is taken.', 'err.crew.not_found': 'Crew not found.',
+    'err.desc.max300': 'The description is at most 300 characters.', 'err.desc.max400': 'The description is at most 400 characters.',
+    'err.doc.not_found': 'Document not found.', 'err.event.desc_max': 'An event description is at most 400 characters.',
+    'err.event.ended': 'This event has ended.', 'err.event.inactive': 'This event is not active.',
+    'err.event.not_found': 'Event not found.', 'err.event.title_len': 'An event title is 3–60 characters.',
+    'err.event.title_required': 'An event title is required.', 'err.expedition.not_found': 'Expedition not found.',
+    'err.expedition.title_len': 'An expedition title is 3–60 characters.', 'err.expedition.title_required': 'An expedition title is required.',
+    'err.feedback.desc_min': 'Feedback needs a description of at least 5 characters.', 'err.feedback.not_found': 'Feedback not found.',
+    'err.feedback.nothing_to_change': 'Choose a status, priority, note or archive to change.', 'err.feedback.priority_unknown': 'Unknown feedback priority.',
+    'err.feedback.select_one': 'Pick at least one feedback item.', 'err.feedback.status_unknown': 'Unknown feedback status.',
+    'err.feedback.title_min': 'A feedback title needs at least 3 characters.', 'err.http.status': 'Error {status}',
+    'err.item.kind_invalid': 'Unknown item kind.', 'err.item.name_len': 'An item name is 3–40 characters.',
+    'err.item.name_required': 'An item name is required.', 'err.item.not_equippable': 'This kind of item cannot be equipped.',
+    'err.item.not_found': 'Item not found.', 'err.item.not_owned': 'You do not own this item yet.',
+    'err.manager.not_installed': 'That version is not installed on this machine. Install it with `rubhysant manager install <tag>`.', 'err.manager.owner_only_install': 'Only the owner of this machine can install a new version.',
+    'err.manager.owner_only_use': 'Only the owner of this machine can switch the active version.', 'err.manager.tag_invalid': 'That version tag is not valid.',
+    'err.manager.tag_required': 'A version tag is required.', 'err.message.empty': 'A message cannot be empty.',
+    'err.moves.too_many': 'Too many moves for one board.', 'err.net.offline': 'Cannot reach the universe server.',
+    'err.owner.inbox_mark': 'Only the owner of the universe can mark the inbox.', 'err.owner.inbox_only': 'Only the owner of the universe can open the inbox.',
+    'err.owner.status_only': 'Only the owner of the universe can change the feedback status.', 'err.owner.webhook_in_flight': 'The webhook for this feedback is already being sent.',
+    'err.owner.webhook_missing': 'No webhook is configured (RUBHYSANT_FEEDBACK_WEBHOOK is empty).', 'err.owner.webhook_resend': 'Only the owner of the universe can resend the webhook.',
+    'err.payload.object': 'The payload must be a JSON object.', 'err.profile.display_name_max': 'A display name is at most 24 characters.',
+    'err.profile.motto_max': 'A motto is at most 80 characters.', 'err.puzzle.not_found': 'Puzzle not found.',
+    'err.puzzle.not_solved': 'The puzzle is not solved yet.', 'err.puzzle.required': 'A puzzle is required.',
+    'err.race.already_finished': 'You have already finished this race.', 'err.race.not_running': 'No race is running.',
+    'err.race.running': 'The race is still running.', 'err.race.started_or_finished': 'The race has already started or finished.',
+    'err.req.challenge_id': 'challenge_id is required.', 'err.req.event_id': 'event_id is required.',
+    'err.req.expedition_id': 'expedition_id is required.', 'err.req.room_id': 'room_id is required.',
+    'err.req.trial_id': 'trial_id is required.', 'err.room.code_not_found': 'No room with that code.',
+    'err.room.code_required': 'A room code is required.', 'err.room.finished': 'This room is finished. Create a new room or ask for a rematch.',
+    'err.room.full': 'The room is full (8 explorers at most).', 'err.room.host_only_rematch': 'Only the host can start a rematch.',
+    'err.room.host_only_start': 'Only the host can start the race.', 'err.room.name_max': 'A room name is at most 40 characters.',
+    'err.room.not_found': 'Room not found.', 'err.room.not_member': 'You are not a member of this room.',
+    'err.room.unavailable': 'This room is no longer available.', 'err.run.not_found': 'Run not found.',
+    'err.season.tier_claimed': 'This tier’s reward has already been claimed.', 'err.season.tier_not_found': 'Tier not found.',
+    'err.season.tier_required': 'A tier number is required.', 'err.season.xp_short': 'Not enough season XP to claim this tier.',
+    'err.session.before_start': 'This room session was created before the race started. Start the race again.', 'err.session.finished': 'This session is already finished.',
+    'err.session.not_found': 'Session not found.', 'err.session.not_owner': 'This session belongs to another explorer.',
+    'err.session.old_round': 'This room session is from the previous round. Start the race again.', 'err.solve.not_solved': 'These moves do not solve the puzzle yet.',
+    'err.title.len': 'The title is 3–80 characters.', 'err.transmission.body_max': 'A transmission is at most 4000 characters.',
+    'err.transmission.body_required': 'A transmission body is required.', 'err.transmission.not_found': 'Transmission not found.',
+    'err.transmission.title_required': 'A transmission title is required.', 'err.trial.locked': 'This trial is still locked. Clear the prerequisite trial first.',
+    'err.trial.not_found': 'Trial not found.',
   },
 };
 
@@ -1039,6 +1144,19 @@ export function rankText(u) {
   const key = u && (u.rank_key || u.rank_title_key);
   if (key && (DICT[lang]?.[key] !== undefined || DICT.id[key] !== undefined)) return t(key);
   return (u && (u.rank || u.rank_title)) || '';
+}
+
+// A server API error carries the Indonesian sentence in `error` and, for every
+// message the server writes itself, the `err.*` key the client translates from.
+// Render the key in the current language and keep the sentence as the fallback
+// for a message built from a runtime value (a download failure, a solver error)
+// or for an older server that sends no key.
+export function errorText(data) {
+  const fallback = (data && data.error) || '';
+  const key = data && data.error_key;
+  if (!key) return fallback;
+  if (DICT[lang]?.[key] === undefined && DICT.id[key] === undefined) return fallback;
+  return t(key);
 }
 
 // A live-activity row carries a language-neutral key and the values the

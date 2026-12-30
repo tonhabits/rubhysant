@@ -690,18 +690,29 @@ impl AppState {
 pub struct ApiError {
     pub status: StatusCode,
     pub message: String,
+    /// Language-neutral key for the message: the client renders `error_key`
+    /// with t(key) so an error toast follows the language toggle, while
+    /// `error` stays the Indonesian sentence and the fallback for a client that
+    /// does not know the key. `None` on the messages that are built from a
+    /// runtime value (a download failure, a solver error), which stay as sent.
+    pub key: Option<String>,
     pub extra: Option<Value>,
 }
 
 impl ApiError {
     pub fn new(status: StatusCode, msg: impl Into<String>) -> Self {
-        Self { status, message: msg.into(), extra: None }
+        Self { status, message: msg.into(), key: None, extra: None }
+    }
+    /// Attach the `err.*` key the client translates this message from.
+    pub fn keyed(mut self, key: &str) -> Self {
+        self.key = Some(key.to_string());
+        self
     }
     pub fn bad(msg: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, msg)
     }
     pub fn unauthorized() -> Self {
-        Self::new(StatusCode::UNAUTHORIZED, "Sesi tidak valid. Silakan masuk kembali.")
+        Self::new(StatusCode::UNAUTHORIZED, "Sesi tidak valid. Silakan masuk kembali.").keyed("err.auth.session_invalid")
     }
     pub fn forbidden(msg: impl Into<String>) -> Self {
         Self::new(StatusCode::FORBIDDEN, msg)
@@ -727,6 +738,11 @@ impl ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let mut body = json!({ "error": self.message });
+        if let Some(key) = &self.key {
+            if let Some(obj) = body.as_object_mut() {
+                obj.insert("error_key".into(), Value::String(key.clone()));
+            }
+        }
         if let Some(Value::Object(map)) = self.extra {
             if let Some(obj) = body.as_object_mut() {
                 for (k, v) in map {
@@ -2423,6 +2439,47 @@ mod tests {
         let row = v["rows"].as_array().unwrap().iter().find(|r| r["user_id"] == json!(uid)).expect("the player on the xp ladder").clone();
         assert_eq!(row["rank_title"], json!("Penjelajah"), "{:?}", row);
         assert_eq!(row["rank_title_key"], json!("rank.explorer"), "{:?}", row);
+    }
+
+    /// The last server-written text a player still saw in Indonesian was the API
+    /// error itself: every toast in the client printed the raw `error` sentence,
+    /// so an English-mode player reported a bug and read `Papan tidak ditemukan`.
+    /// Every message the server writes itself now carries an `err.*` key next to
+    /// the sentence (rendered by errorText() in the client), while a message built
+    /// from a runtime value keeps the sentence alone - the client falls back to it.
+    #[tokio::test]
+    async fn api_errors_carry_a_translatable_key() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "err_lang", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // A message the server writes itself comes with its key.
+        let (s, v) = call(&app, "GET", "/api/puzzles/nope", Some(&token), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{:?}", v);
+        assert_eq!(v["error"], json!("Puzzle tidak ditemukan"), "the sentence stays as the fallback: {:?}", v);
+        assert_eq!(v["error_key"], json!("err.puzzle.not_found"), "{:?}", v);
+
+        // The same for a guard clause and the invalid-session sentinel.
+        let (s, v) = call(&app, "GET", "/api/me", None, None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "{:?}", v);
+        assert_eq!(v["error_key"], json!("err.auth.session_invalid"), "{:?}", v);
+        assert_eq!(v["error"], json!("Sesi tidak valid. Silakan masuk kembali."), "{:?}", v);
+
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "err_lang", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::CONFLICT, "{:?}", v);
+        assert_eq!(v["error_key"], json!("err.auth.username_taken"), "{:?}", v);
+
+        // A message built from a runtime value carries no key: the client shows
+        // the sentence, because there is nothing stable to translate from.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": ["ZZZZZZ"], "elapsed_ms": 5000}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{:?}", v);
+        assert!(v["error"].as_str().unwrap().contains("Gerakan tidak valid"), "{:?}", v);
+        assert!(v.get("error_key").is_none(), "a dynamic message carries no key: {:?}", v);
     }
 
     /// The free board is drawn server-side, but the moves only arrive with the

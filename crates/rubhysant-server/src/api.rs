@@ -415,15 +415,15 @@ pub async fn manager_status() -> Json<Value> {
 pub async fn manager_use(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     if !u.is_owner {
-        return Err(ApiError::forbidden("Hanya owner mesin ini yang dapat mengganti versi aktif."));
+        return Err(ApiError::forbidden("Hanya owner mesin ini yang dapat mengganti versi aktif.").keyed("err.manager.owner_only_use"));
     }
-    let tag = s_val(&body, "tag").ok_or_else(|| ApiError::bad("Tag versi wajib diisi."))?;
+    let tag = s_val(&body, "tag").ok_or_else(|| ApiError::bad("Tag versi wajib diisi.").keyed("err.manager.tag_required"))?;
     if !crate::manager::valid_tag(&tag) {
-        return Err(ApiError::bad("Tag versi tidak valid."));
+        return Err(ApiError::bad("Tag versi tidak valid.").keyed("err.manager.tag_invalid"));
     }
     let dir = crate::manager::versions_root().join(&tag);
     if !dir.is_dir() {
-        return Err(ApiError::not_found("Versi belum terpasang di mesin ini. Pasang lewat `rubhysant manager install <tag>`."));
+        return Err(ApiError::not_found("Versi belum terpasang di mesin ini. Pasang lewat `rubhysant manager install <tag>`.").keyed("err.manager.not_installed"));
     }
     crate::manager::write_current(&tag, &dir).map_err(ApiError::bad)?;
     Ok(Json(json!({
@@ -442,11 +442,11 @@ pub async fn manager_use(State(state): State<AppState>, headers: HeaderMap, Json
 pub async fn manager_install(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     if !u.is_owner {
-        return Err(ApiError::forbidden("Hanya owner mesin ini yang dapat memasang versi baru."));
+        return Err(ApiError::forbidden("Hanya owner mesin ini yang dapat memasang versi baru.").keyed("err.manager.owner_only_install"));
     }
-    let tag = s_val(&body, "tag").ok_or_else(|| ApiError::bad("Tag versi wajib diisi."))?;
+    let tag = s_val(&body, "tag").ok_or_else(|| ApiError::bad("Tag versi wajib diisi.").keyed("err.manager.tag_required"))?;
     if !crate::manager::valid_tag(&tag) {
-        return Err(ApiError::bad("Tag versi tidak valid."));
+        return Err(ApiError::bad("Tag versi tidak valid.").keyed("err.manager.tag_invalid"));
     }
     let t = tag.clone();
     let output = tokio::task::spawn_blocking(move || crate::manager::install(&t))
@@ -500,7 +500,7 @@ pub async fn docs_get(Path(name): Path<String>) -> Result<Json<Value>, ApiError>
     };
     match content {
         Some(c) => Ok(Json(json!({"name": name, "content": c}))),
-        None => Err(ApiError::not_found("Dokumen tidak ditemukan.")),
+        None => Err(ApiError::not_found("Dokumen tidak ditemukan.").keyed("err.doc.not_found")),
     }
 }
 
@@ -615,7 +615,7 @@ pub async fn catalog_handler(State(state): State<AppState>) -> Response {
 }
 
 pub async fn puzzle_detail(State(state): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
-    let def = find_puzzle(&id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+    let def = find_puzzle(&id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
     let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
     let gens: Vec<MoveDef> = basic_moves(&puzzle);
     let trial = trial_for_puzzle(&id).map(|t| trial_view(&t, &catalog()));
@@ -654,18 +654,18 @@ pub async fn register(State(state): State<AppState>, Json(body): Json<Value>) ->
     let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let display_name = s_val(&body, "display_name").unwrap_or_else(|| username.clone());
     if !(3..=20).contains(&username.len()) || !username.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return Err(ApiError::bad("Username harus 3–20 karakter: huruf, angka, atau garis bawah."));
+        return Err(ApiError::bad("Username harus 3–20 karakter: huruf, angka, atau garis bawah.").keyed("err.auth.username_charset"));
     }
     if password.len() < 4 {
-        return Err(ApiError::bad("Kata sandi minimal 4 karakter."));
+        return Err(ApiError::bad("Kata sandi minimal 4 karakter.").keyed("err.auth.password_min"));
     }
     if display_name.chars().count() > 24 {
-        return Err(ApiError::bad("Nama tampilan maksimal 24 karakter."));
+        return Err(ApiError::bad("Nama tampilan maksimal 24 karakter.").keyed("err.profile.display_name_max"));
     }
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
         if st.usernames.contains_key(&username) {
-            return Err(ApiError::conflict("Username sudah dipakai penjelajah lain."));
+            return Err(ApiError::conflict("Username sudah dipakai penjelajah lain.").keyed("err.auth.username_taken"));
         }
         let id = st.next_id("u");
         let salt_seed = seed_from(&["salt", &id, &username, &at.to_string()]);
@@ -714,10 +714,10 @@ pub async fn login(State(state): State<AppState>, Json(body): Json<Value>) -> Re
     let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let uid = st.usernames.get(&username).cloned().ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah."))?;
-        let u = st.users.get(&uid).cloned().ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah."))?;
+        let uid = st.usernames.get(&username).cloned().ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah.").keyed("err.auth.bad_login"))?;
+        let u = st.users.get(&uid).cloned().ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah.").keyed("err.auth.bad_login"))?;
         if u.simulated || u.password_hash.is_empty() || !verify_password(&password, &u.password_hash) {
-            return Err(ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah."));
+            return Err(ApiError::new(StatusCode::UNAUTHORIZED, "Username atau kata sandi salah.").keyed("err.auth.bad_login"));
         }
         let token = new_token(st, &uid);
         st.tokens.insert(token.clone(), uid.clone());
@@ -801,7 +801,7 @@ pub async fn me_patch(State(state): State<AppState>, headers: HeaderMap, Json(bo
         let uu = st.users.get_mut(&u.id).ok_or_else(ApiError::unauthorized)?;
         if let Some(n) = s_val(&body, "display_name") {
             if n.chars().count() > 24 {
-                return Err(ApiError::bad("Nama tampilan maksimal 24 karakter."));
+                return Err(ApiError::bad("Nama tampilan maksimal 24 karakter.").keyed("err.profile.display_name_max"));
             }
             uu.display_name = n;
         }
@@ -841,17 +841,17 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
         let mut room_obj: Option<Room> = None;
         match mode.as_str() {
             "trial" => {
-                let tid = s_val(&body, "trial_id").or_else(|| trial_for_puzzle(&puzzle_id).map(|t| t.id)).ok_or_else(|| ApiError::bad("trial_id diperlukan"))?;
-                let t = find_trial(&tid).ok_or_else(|| ApiError::not_found("Ujian tidak ditemukan"))?;
+                let tid = s_val(&body, "trial_id").or_else(|| trial_for_puzzle(&puzzle_id).map(|t| t.id)).ok_or_else(|| ApiError::bad("trial_id diperlukan").keyed("err.req.trial_id"))?;
+                let t = find_trial(&tid).ok_or_else(|| ApiError::not_found("Ujian tidak ditemukan").keyed("err.trial.not_found"))?;
                 let user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
                 for req in &t.requires {
                     if !user.progress.contains_key(req) {
-                        return Err(ApiError::forbidden("Ujian ini masih terkunci. Selesaikan ujian prasyaratnya lebih dulu.").with_extra(json!({"requires": t.requires})));
+                        return Err(ApiError::forbidden("Ujian ini masih terkunci. Selesaikan ujian prasyaratnya lebih dulu.").keyed("err.trial.locked").with_extra(json!({"requires": t.requires})));
                     }
                 }
                 puzzle_id = t.puzzle_id.clone();
                 seed = t.seed;
-                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
                 scramble_len = d.scramble_len as usize;
                 ref_id = Some(t.id.clone());
                 trial_id = Some(t.id.clone());
@@ -866,16 +866,16 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 ref_id = Some(date);
             }
             "event" => {
-                let eid = s_val(&body, "event_id").ok_or_else(|| ApiError::bad("event_id diperlukan"))?;
-                let cid = s_val(&body, "challenge_id").ok_or_else(|| ApiError::bad("challenge_id diperlukan"))?;
-                let ev = st.events.iter().find(|e| e.id == eid).cloned().ok_or_else(|| ApiError::not_found("Event tidak ditemukan"))?;
+                let eid = s_val(&body, "event_id").ok_or_else(|| ApiError::bad("event_id diperlukan").keyed("err.req.event_id"))?;
+                let cid = s_val(&body, "challenge_id").ok_or_else(|| ApiError::bad("challenge_id diperlukan").keyed("err.req.challenge_id"))?;
+                let ev = st.events.iter().find(|e| e.id == eid).cloned().ok_or_else(|| ApiError::not_found("Event tidak ditemukan").keyed("err.event.not_found"))?;
                 if at < ev.starts_at || at >= ev.ends_at {
-                    return Err(ApiError::forbidden("Event ini sedang tidak aktif."));
+                    return Err(ApiError::forbidden("Event ini sedang tidak aktif.").keyed("err.event.inactive"));
                 }
-                let ch = ev.challenges.iter().find(|c| c.id == cid).cloned().ok_or_else(|| ApiError::not_found("Tantangan tidak ditemukan"))?;
+                let ch = ev.challenges.iter().find(|c| c.id == cid).cloned().ok_or_else(|| ApiError::not_found("Tantangan tidak ditemukan").keyed("err.challenge.not_found"))?;
                 puzzle_id = ch.puzzle_id.clone();
                 seed = ch.seed;
-                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
                 scramble_len = d.scramble_len as usize;
                 ref_id = Some(ev.id.clone());
                 challenge_id = Some(ch.id.clone());
@@ -886,8 +886,8 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 event_obj = Some(ev);
             }
             "expedition" => {
-                let xid = s_val(&body, "expedition_id").ok_or_else(|| ApiError::bad("expedition_id diperlukan"))?;
-                let ex = st.expeditions.iter_mut().find(|e| e.id == xid).ok_or_else(|| ApiError::not_found("Ekspedisi tidak ditemukan"))?;
+                let xid = s_val(&body, "expedition_id").ok_or_else(|| ApiError::bad("expedition_id diperlukan").keyed("err.req.expedition_id"))?;
+                let ex = st.expeditions.iter_mut().find(|e| e.id == xid).ok_or_else(|| ApiError::not_found("Ekspedisi tidak ditemukan").keyed("err.expedition.not_found"))?;
                 ex.plays += 1;
                 puzzle_id = ex.puzzle_id.clone();
                 seed = ex.seed;
@@ -900,23 +900,23 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
                 expedition_obj = Some(ex.clone());
             }
             "room" => {
-                let rid = s_val(&body, "room_id").ok_or_else(|| ApiError::bad("room_id diperlukan"))?;
-                let room = st.rooms.get(&rid).cloned().ok_or_else(|| ApiError::not_found("Room tidak ditemukan"))?;
+                let rid = s_val(&body, "room_id").ok_or_else(|| ApiError::bad("room_id diperlukan").keyed("err.req.room_id"))?;
+                let room = st.rooms.get(&rid).cloned().ok_or_else(|| ApiError::not_found("Room tidak ditemukan").keyed("err.room.not_found"))?;
                 puzzle_id = room.puzzle_id.clone();
                 seed = room.seed;
-                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                let d = defs.iter().find(|d| d.id == puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
                 scramble_len = d.scramble_len as usize;
                 ref_id = Some(room.id.clone());
                 room_obj = Some(room);
             }
             _ => {
-                let d = defs.iter().find(|d| d.id == puzzle_id).cloned().ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+                let d = defs.iter().find(|d| d.id == puzzle_id).cloned().ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
                 custom_board = body.get("seed").and_then(|v| v.as_u64()).is_some() || body.get("scramble_len").and_then(|v| v.as_u64()).is_some();
                 seed = u_val(&body, "seed").unwrap_or_else(|| seed_from(&["free", &u.id, &d.id, &at.to_string(), &st.counter.to_string()]));
                 scramble_len = u_val(&body, "scramble_len").map(|x| x as usize).unwrap_or(d.scramble_len as usize).clamp(1, 200);
             }
         }
-        let def = defs.iter().find(|d| d.id == puzzle_id).cloned().ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+        let def = defs.iter().find(|d| d.id == puzzle_id).cloned().ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
         let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
         let (scramble, scramble_views) = match &room_obj {
             Some(room) if !room.scramble.is_empty() => {
@@ -1017,13 +1017,13 @@ pub async fn session_solve(State(state): State<AppState>, headers: HeaderMap, Pa
     let u = auth(&state, &headers)?;
     let moves = str_list(&body, "moves");
     let sess = state.read(|st| {
-        let s = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+        let s = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan").keyed("err.session.not_found"))?;
         if s.user_id != u.id {
-            return Err(ApiError::forbidden("Sesi ini milik penjelajah lain."));
+            return Err(ApiError::forbidden("Sesi ini milik penjelajah lain.").keyed("err.session.not_owner"));
         }
         Ok(s)
     })?;
-    let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+    let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
     let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
     let state_arr = replay_state(&puzzle, &sess.scramble, &moves)?;
     let cache_key = format!("{}:{}", sess.puzzle_id, state_hash(&state_arr));
@@ -1128,27 +1128,27 @@ pub async fn session_move(State(state): State<AppState>, headers: HeaderMap, Pat
     let u = auth(&state, &headers)?;
     let moves = str_list(&body, "moves");
     if moves.len() > 4_000 {
-        return Err(ApiError::bad("Terlalu banyak gerakan untuk satu papan."));
+        return Err(ApiError::bad("Terlalu banyak gerakan untuk satu papan.").keyed("err.moves.too_many"));
     }
     let at_ms = now_ms();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let (puzzle_id, completed) = {
-            let s = st.sessions.get(&id).ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+            let s = st.sessions.get(&id).ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan").keyed("err.session.not_found"))?;
             if s.user_id != u.id {
-                return Err(ApiError::forbidden("Sesi ini milik penjelajah lain."));
+                return Err(ApiError::forbidden("Sesi ini milik penjelajah lain.").keyed("err.session.not_owner"));
             }
             (s.puzzle_id.clone(), s.completed)
         };
         if completed {
-            return Err(ApiError::conflict("Sesi ini sudah diselesaikan."));
+            return Err(ApiError::conflict("Sesi ini sudah diselesaikan.").keyed("err.session.finished"));
         }
-        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
         let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
         // Only real moves for this board are worth watching.
         for tok in &moves {
             parse_token(&puzzle, tok).map_err(|e| ApiError::bad(format!("Gerakan tidak valid '{}': {}", tok, e)))?;
         }
-        let s = st.sessions.get_mut(&id).ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+        let s = st.sessions.get_mut(&id).ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan").keyed("err.session.not_found"))?;
         let common = s.move_log.iter().zip(moves.iter()).take_while(|(a, b)| &a.token == *b).count();
         s.move_log.truncate(common);
         for tok in moves.iter().skip(common) {
@@ -1179,12 +1179,12 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     // stale `at` with a live millisecond read.
     let at_ms = now_ms();
     let sess = state.read(|st| {
-        let s = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+        let s = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan").keyed("err.session.not_found"))?;
         if s.user_id != u.id {
-            return Err(ApiError::forbidden("Sesi ini milik penjelajah lain."));
+            return Err(ApiError::forbidden("Sesi ini milik penjelajah lain.").keyed("err.session.not_owner"));
         }
         if s.completed {
-            return Err(ApiError::conflict("Sesi ini sudah diselesaikan."));
+            return Err(ApiError::conflict("Sesi ini sudah diselesaikan.").keyed("err.session.finished"));
         }
         Ok(s)
     })?;
@@ -1195,12 +1195,12 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     let mut assisted = claimed_assisted || sess.solver_used;
     let server_elapsed_ms = elapsed_since_ms(sess.started_at, sess.started_at_ms, at, at_ms);
     let elapsed_ms = if sess.mode == "room" { elapsed_ms } else { elapsed_ms.min(server_elapsed_ms.max(1)) };
-    let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+    let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
     let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
     let state_arr = replay_state(&puzzle, &sess.scramble, &moves)?;
     if !is_solved(&state_arr) {
         let m = metrics(&state_arr);
-        return Err(ApiError::unprocessable("Puzzle belum terpecahkan.").with_extra(json!({"solved": false, "in_place": m.in_place, "stickers": m.stickers})));
+        return Err(ApiError::unprocessable("Puzzle belum terpecahkan.").keyed("err.puzzle.not_solved").with_extra(json!({"solved": false, "in_place": m.in_place, "stickers": m.stickers})));
     }
     let move_count = moves.len() as u32;
     let diff = def.difficulty as u64;
@@ -1244,9 +1244,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     let watched = witnessed && paced;
     let mut room_broadcast: Option<Room> = None;
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let sess = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+        let sess = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan").keyed("err.session.not_found"))?;
         if sess.completed {
-            return Err(ApiError::conflict("Sesi ini sudah diselesaikan."));
+            return Err(ApiError::conflict("Sesi ini sudah diselesaikan.").keyed("err.session.finished"));
         }
         let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
         let level_before = level_for(user.xp);
@@ -1265,7 +1265,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         match sess.mode.as_str() {
             "trial" => {
                 let tid = sess.trial_id.clone().or_else(|| sess.ref_id.clone()).unwrap_or_default();
-                let t = find_trial(&tid).ok_or_else(|| ApiError::not_found("Ujian tidak ditemukan"))?;
+                let t = find_trial(&tid).ok_or_else(|| ApiError::not_found("Ujian tidak ditemukan").keyed("err.trial.not_found"))?;
                 let first = !user.progress.contains_key(&t.id);
                 let earned = if move_count <= t.par_moves && elapsed_ms <= t.par_time_ms as u64 {
                     3
@@ -1379,8 +1379,8 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "event" => {
                 let eid = sess.ref_id.clone().unwrap_or_default();
                 let cid = sess.challenge_id.clone().unwrap_or_default();
-                let ev = st.events.iter().find(|e| e.id == eid).cloned().ok_or_else(|| ApiError::not_found("Event tidak ditemukan"))?;
-                let ch = ev.challenges.iter().find(|c| c.id == cid).cloned().ok_or_else(|| ApiError::not_found("Tantangan tidak ditemukan"))?;
+                let ev = st.events.iter().find(|e| e.id == eid).cloned().ok_or_else(|| ApiError::not_found("Event tidak ditemukan").keyed("err.event.not_found"))?;
+                let ch = ev.challenges.iter().find(|c| c.id == cid).cloned().ok_or_else(|| ApiError::not_found("Tantangan tidak ditemukan").keyed("err.challenge.not_found"))?;
                 // An event challenge is an event record, so it follows the same rule as
                 // every other record: a solver-assisted or impossibly paced clear pays a
                 // small consolation, but it must not complete the challenge, add to the
@@ -1498,20 +1498,20 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // the span the server watched the race board's moves land in, not
                 // the number the finish reports.
                 let watched_ms = st.rooms.get(&rid).and_then(|r| room_witness_ms(st, r, &user.id, &moves));
-                let room = st.rooms.get_mut(&rid).ok_or_else(|| ApiError::conflict("Room sudah tidak tersedia."))?;
+                let room = st.rooms.get_mut(&rid).ok_or_else(|| ApiError::conflict("Room sudah tidak tersedia.").keyed("err.room.unavailable"))?;
                 if room.status != "racing" {
-                    return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
+                    return Err(ApiError::conflict("Balapan tidak sedang berlangsung.").keyed("err.race.not_running"));
                 }
                 if sess.seed != room.seed {
-                    return Err(ApiError::conflict("Sesi room ini berasal dari ronde sebelumnya. Mulai ulang balapan."));
+                    return Err(ApiError::conflict("Sesi room ini berasal dari ronde sebelumnya. Mulai ulang balapan.").keyed("err.session.old_round"));
                 }
                 if room.started_at == 0 || sess.room_round != Some(room.round) || sess.room_started_at != Some(room.started_at) {
-                    return Err(ApiError::conflict("Sesi room ini dibuat sebelum balapan dimulai. Mulai ulang balapan."));
+                    return Err(ApiError::conflict("Sesi room ini dibuat sebelum balapan dimulai. Mulai ulang balapan.").keyed("err.session.before_start"));
                 }
                 let round_solver = room.round_solver.iter().any(|x| x == &user.id);
-                let m = room.members.iter_mut().find(|m| m.user_id == user.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
+                let m = room.members.iter_mut().find(|m| m.user_id == user.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini.").keyed("err.room.not_member"))?;
                 if m.finished {
-                    return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
+                    return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini.").keyed("err.race.already_finished"));
                 }
                 let room_elapsed_ms = elapsed_since_ms(room.started_at, room.started_at_ms, at, at_ms);
                 m.finished = true;
@@ -1818,8 +1818,8 @@ pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap
 
 pub async fn run_replay(State(state): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
     let v = state.read(|st| -> Result<Value, ApiError> {
-        let r = st.runs.iter().find(|r| r.id == id).cloned().ok_or_else(|| ApiError::not_found("Run tidak ditemukan"))?;
-        let def = find_puzzle(&r.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+        let r = st.runs.iter().find(|r| r.id == id).cloned().ok_or_else(|| ApiError::not_found("Run tidak ditemukan").keyed("err.run.not_found"))?;
+        let def = find_puzzle(&r.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
         let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
         let scramble: Vec<Value> = r
             .scramble
@@ -1898,9 +1898,9 @@ pub async fn event_join(State(state): State<AppState>, headers: HeaderMap, Path(
     let u = auth(&state, &headers)?;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let ev = st.events.iter_mut().find(|e| e.id == id).ok_or_else(|| ApiError::not_found("Event tidak ditemukan"))?;
+        let ev = st.events.iter_mut().find(|e| e.id == id).ok_or_else(|| ApiError::not_found("Event tidak ditemukan").keyed("err.event.not_found"))?;
         if at >= ev.ends_at {
-            return Err(ApiError::forbidden("Event ini sudah berakhir."));
+            return Err(ApiError::forbidden("Event ini sudah berakhir.").keyed("err.event.ended"));
         }
         if !ev.participants.contains(&u.id) {
             ev.participants.push(u.id.clone());
@@ -1919,16 +1919,16 @@ pub async fn event_join(State(state): State<AppState>, headers: HeaderMap, Path(
 
 pub async fn event_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
-    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul event diperlukan."))?;
+    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul event diperlukan.").keyed("err.event.title_required"))?;
     let description = s_val(&body, "description").unwrap_or_else(|| "Event komunitas RUBHYSANT.".into());
-    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan."))?;
+    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan.").keyed("err.puzzle.required"))?;
     if !(3..=60).contains(&title.chars().count()) {
-        return Err(ApiError::bad("Judul event harus 3–60 karakter."));
+        return Err(ApiError::bad("Judul event harus 3–60 karakter.").keyed("err.event.title_len"));
     }
     if description.chars().count() > 400 {
-        return Err(ApiError::bad("Deskripsi event maksimal 400 karakter."));
+        return Err(ApiError::bad("Deskripsi event maksimal 400 karakter.").keyed("err.event.desc_max"));
     }
-    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
     let hours = u_val(&body, "duration_hours").unwrap_or(72).clamp(1, 168);
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
@@ -1980,16 +1980,16 @@ pub async fn event_create(State(state): State<AppState>, headers: HeaderMap, Jso
 
 pub async fn season_claim(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
-    let tier_no = u_val(&body, "tier").ok_or_else(|| ApiError::bad("Nomor tier diperlukan."))? as u32;
+    let tier_no = u_val(&body, "tier").ok_or_else(|| ApiError::bad("Nomor tier diperlukan.").keyed("err.season.tier_required"))? as u32;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let tier = st.season.tiers.iter().find(|t| t.tier == tier_no).cloned().ok_or_else(|| ApiError::not_found("Tier tidak ditemukan"))?;
+        let tier = st.season.tiers.iter().find(|t| t.tier == tier_no).cloned().ok_or_else(|| ApiError::not_found("Tier tidak ditemukan").keyed("err.season.tier_not_found"))?;
         let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
         if user.season_claimed.contains(&tier_no) {
-            return Err(ApiError::conflict("Hadiah tier ini sudah diklaim."));
+            return Err(ApiError::conflict("Hadiah tier ini sudah diklaim.").keyed("err.season.tier_claimed"));
         }
         if user.season_xp < tier.xp_required {
-            return Err(ApiError::forbidden("XP musim belum cukup untuk mengklaim tier ini."));
+            return Err(ApiError::forbidden("XP musim belum cukup untuk mengklaim tier ini.").keyed("err.season.xp_short"));
         }
         user.season_claimed.push(tier_no);
         user.credits += tier.credits;
@@ -2064,13 +2064,13 @@ pub async fn market_acquire(State(state): State<AppState>, headers: HeaderMap, P
     let u = auth(&state, &headers)?;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let item = st.market.iter().find(|i| i.id == id).cloned().ok_or_else(|| ApiError::not_found("Item tidak ditemukan"))?;
+        let item = st.market.iter().find(|i| i.id == id).cloned().ok_or_else(|| ApiError::not_found("Item tidak ditemukan").keyed("err.item.not_found"))?;
         let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
         if user.inventory.contains(&item.id) {
             return Ok(json!({"user": public_user(&user), "item": item, "already_owned": true}));
         }
         if item.price > user.credits {
-            return Err(ApiError::payment("Kredit Prisma tidak cukup.").with_extra(json!({"price": item.price, "credits": user.credits})));
+            return Err(ApiError::payment("Kredit Prisma tidak cukup.").keyed("err.bazaar.credits").with_extra(json!({"price": item.price, "credits": user.credits})));
         }
         user.credits -= item.price;
         user.inventory.push(item.id.clone());
@@ -2089,7 +2089,7 @@ pub async fn market_rate(State(state): State<AppState>, headers: HeaderMap, Path
     let u = auth(&state, &headers)?;
     let stars = u_val(&body, "stars").unwrap_or(0).clamp(1, 5) as u8;
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let item = st.market.iter_mut().find(|i| i.id == id).ok_or_else(|| ApiError::not_found("Item tidak ditemukan"))?;
+        let item = st.market.iter_mut().find(|i| i.id == id).ok_or_else(|| ApiError::not_found("Item tidak ditemukan").keyed("err.item.not_found"))?;
         if let Some(prev) = item.ratings.get(&u.id).copied() {
             item.rating_sum = item.rating_sum.saturating_sub(prev as u64);
         } else {
@@ -2108,25 +2108,25 @@ pub async fn market_publish(State(state): State<AppState>, headers: HeaderMap, J
     let u = auth(&state, &headers)?;
     let kind = s_val(&body, "kind").unwrap_or_default();
     if !["skin", "skyline", "soundscape", "pack", "template"].contains(&kind.as_str()) {
-        return Err(ApiError::bad("Jenis item tidak valid."));
+        return Err(ApiError::bad("Jenis item tidak valid.").keyed("err.item.kind_invalid"));
     }
-    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama item diperlukan."))?;
+    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama item diperlukan.").keyed("err.item.name_required"))?;
     if !(3..=40).contains(&name.chars().count()) {
-        return Err(ApiError::bad("Nama item harus 3–40 karakter."));
+        return Err(ApiError::bad("Nama item harus 3–40 karakter.").keyed("err.item.name_len"));
     }
     let description = s_val(&body, "description").unwrap_or_else(|| "Karya penjelajah RUBHYSANT.".into());
     if description.chars().count() > 300 {
-        return Err(ApiError::bad("Deskripsi maksimal 300 karakter."));
+        return Err(ApiError::bad("Deskripsi maksimal 300 karakter.").keyed("err.desc.max300"));
     }
     let price = u_val(&body, "price").unwrap_or(0).min(10_000);
     let payload = body.get("payload").cloned().unwrap_or_else(|| json!({}));
     if !payload.is_object() {
-        return Err(ApiError::bad("Payload harus berupa objek JSON."));
+        return Err(ApiError::bad("Payload harus berupa objek JSON.").keyed("err.payload.object"));
     }
     if kind == "skin" {
         let colors = payload.get("colors").and_then(|c| c.as_array()).map(|a| a.len()).unwrap_or(0);
         if colors < 4 {
-            return Err(ApiError::bad("Skin memerlukan minimal 4 warna di payload.colors."));
+            return Err(ApiError::bad("Skin memerlukan minimal 4 warna di payload.colors.").keyed("err.bazaar.skin_colors"));
         }
     }
     let tags = str_list(&body, "tags");
@@ -2173,16 +2173,16 @@ pub async fn market_publish(State(state): State<AppState>, headers: HeaderMap, J
 pub async fn market_equip(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let item = st.market.iter().find(|i| i.id == id).cloned().ok_or_else(|| ApiError::not_found("Item tidak ditemukan"))?;
+        let item = st.market.iter().find(|i| i.id == id).cloned().ok_or_else(|| ApiError::not_found("Item tidak ditemukan").keyed("err.item.not_found"))?;
         let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
         if !user.inventory.contains(&item.id) && !item.official {
-            return Err(ApiError::forbidden("Kamu belum memiliki item ini."));
+            return Err(ApiError::forbidden("Kamu belum memiliki item ini.").keyed("err.item.not_owned"));
         }
         match item.kind.as_str() {
             "skin" => user.equipped.skin = Some(item.id.clone()),
             "skyline" => user.equipped.skyline = Some(item.id.clone()),
             "soundscape" => user.equipped.soundscape = Some(item.id.clone()),
-            _ => return Err(ApiError::bad("Item jenis ini tidak dapat dipasang.")),
+            _ => return Err(ApiError::bad("Item jenis ini tidak dapat dipasang.").keyed("err.item.not_equippable")),
         }
         st.users.insert(user.id.clone(), user.clone());
         Ok(json!({"user": public_user(&user), "item": item}))
@@ -2218,15 +2218,15 @@ pub async fn post_create(State(state): State<AppState>, headers: HeaderMap, Json
     let u = auth(&state, &headers)?;
     let channel = s_val(&body, "channel").unwrap_or_else(|| "tanya".into());
     if !CHANNELS.contains(&channel.as_str()) {
-        return Err(ApiError::bad("Kanal tidak dikenal."));
+        return Err(ApiError::bad("Kanal tidak dikenal.").keyed("err.channel.unknown"));
     }
-    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul transmisi diperlukan."))?;
-    let text = s_val(&body, "body").ok_or_else(|| ApiError::bad("Isi transmisi diperlukan."))?;
+    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul transmisi diperlukan.").keyed("err.transmission.title_required"))?;
+    let text = s_val(&body, "body").ok_or_else(|| ApiError::bad("Isi transmisi diperlukan.").keyed("err.transmission.body_required"))?;
     if !(3..=80).contains(&title.chars().count()) {
-        return Err(ApiError::bad("Judul harus 3–80 karakter."));
+        return Err(ApiError::bad("Judul harus 3–80 karakter.").keyed("err.title.len"));
     }
     if text.chars().count() > 4000 {
-        return Err(ApiError::bad("Isi transmisi maksimal 4000 karakter."));
+        return Err(ApiError::bad("Isi transmisi maksimal 4000 karakter.").keyed("err.transmission.body_max"));
     }
     let tags = str_list(&body, "tags").into_iter().take(6).collect::<Vec<_>>();
     let at = now();
@@ -2257,7 +2257,7 @@ pub async fn post_create(State(state): State<AppState>, headers: HeaderMap, Json
 pub async fn post_like(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let post = st.posts.iter_mut().find(|p| p.id == id).ok_or_else(|| ApiError::not_found("Transmisi tidak ditemukan"))?;
+        let post = st.posts.iter_mut().find(|p| p.id == id).ok_or_else(|| ApiError::not_found("Transmisi tidak ditemukan").keyed("err.transmission.not_found"))?;
         if let Some(pos) = post.likes.iter().position(|x| x == &u.id) {
             post.likes.remove(pos);
         } else {
@@ -2270,13 +2270,13 @@ pub async fn post_like(State(state): State<AppState>, headers: HeaderMap, Path(i
 
 pub async fn post_comment(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
-    let text = s_val(&body, "body").ok_or_else(|| ApiError::bad("Komentar tidak boleh kosong."))?;
+    let text = s_val(&body, "body").ok_or_else(|| ApiError::bad("Komentar tidak boleh kosong.").keyed("err.comment.empty"))?;
     if text.chars().count() > 1000 {
-        return Err(ApiError::bad("Komentar maksimal 1000 karakter."));
+        return Err(ApiError::bad("Komentar maksimal 1000 karakter.").keyed("err.comment.max"));
     }
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let post = st.posts.iter_mut().find(|p| p.id == id).ok_or_else(|| ApiError::not_found("Transmisi tidak ditemukan"))?;
+        let post = st.posts.iter_mut().find(|p| p.id == id).ok_or_else(|| ApiError::not_found("Transmisi tidak ditemukan").keyed("err.transmission.not_found"))?;
         let cid = format!("c_{}_{}", at, post.comments.len());
         post.comments.push(Comment { id: cid, author_id: u.id.clone(), author_name: u.display_name.clone(), body: text, created_at: at });
         Ok(json!({"post": post_view(post, Some(&u))}))
@@ -2321,18 +2321,18 @@ pub async fn crews_list(State(state): State<AppState>, headers: HeaderMap) -> Js
 
 pub async fn crew_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
-    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama kru diperlukan."))?;
+    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama kru diperlukan.").keyed("err.crew.name_required"))?;
     let motto = s_val(&body, "motto").unwrap_or_else(|| "Bersatu menuju dimensi berikutnya.".into());
     if !(3..=32).contains(&name.chars().count()) {
-        return Err(ApiError::bad("Nama kru harus 3–32 karakter."));
+        return Err(ApiError::bad("Nama kru harus 3–32 karakter.").keyed("err.crew.name_len"));
     }
     if motto.chars().count() > 80 {
-        return Err(ApiError::bad("Motto maksimal 80 karakter."));
+        return Err(ApiError::bad("Motto maksimal 80 karakter.").keyed("err.profile.motto_max"));
     }
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
         if st.crews.iter().any(|c| c.name.eq_ignore_ascii_case(&name)) {
-            return Err(ApiError::conflict("Nama kru sudah dipakai."));
+            return Err(ApiError::conflict("Nama kru sudah dipakai.").keyed("err.crew.name_taken"));
         }
         for c in st.crews.iter_mut() {
             c.members.retain(|m| m != &u.id);
@@ -2349,7 +2349,7 @@ pub async fn crew_join(State(state): State<AppState>, headers: HeaderMap, Path(i
     let u = auth(&state, &headers)?;
     let out = state.write(|st| -> Result<Value, ApiError> {
         if !st.crews.iter().any(|c| c.id == id) {
-            return Err(ApiError::not_found("Kru tidak ditemukan."));
+            return Err(ApiError::not_found("Kru tidak ditemukan.").keyed("err.crew.not_found"));
         }
         for c in st.crews.iter_mut() {
             c.members.retain(|m| m != &u.id);
@@ -2396,16 +2396,16 @@ pub async fn expeditions_list(State(state): State<AppState>, headers: HeaderMap)
 
 pub async fn expedition_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
-    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul ekspedisi diperlukan."))?;
+    let title = s_val(&body, "title").ok_or_else(|| ApiError::bad("Judul ekspedisi diperlukan.").keyed("err.expedition.title_required"))?;
     let description = s_val(&body, "description").unwrap_or_else(|| "Ekspedisi buatan penjelajah.".into());
-    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan."))?;
+    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan.").keyed("err.puzzle.required"))?;
     if !(3..=60).contains(&title.chars().count()) {
-        return Err(ApiError::bad("Judul ekspedisi harus 3–60 karakter."));
+        return Err(ApiError::bad("Judul ekspedisi harus 3–60 karakter.").keyed("err.expedition.title_len"));
     }
     if description.chars().count() > 400 {
-        return Err(ApiError::bad("Deskripsi maksimal 400 karakter."));
+        return Err(ApiError::bad("Deskripsi maksimal 400 karakter.").keyed("err.desc.max400"));
     }
-    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan.").keyed("err.puzzle.not_found"))?;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let id = st.next_id("exp");
@@ -2455,11 +2455,11 @@ pub async fn blueprints_list(State(state): State<AppState>, headers: HeaderMap) 
 
 pub async fn blueprint_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
-    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama blueprint diperlukan."))?;
-    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan."))?;
-    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+    let name = s_val(&body, "name").ok_or_else(|| ApiError::bad("Nama blueprint diperlukan.").keyed("err.blueprint.name_required"))?;
+    let puzzle_id = s_val(&body, "puzzle_id").ok_or_else(|| ApiError::bad("Puzzle diperlukan.").keyed("err.puzzle.required"))?;
+    let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan.").keyed("err.puzzle.not_found"))?;
     if !(2..=50).contains(&name.chars().count()) {
-        return Err(ApiError::bad("Nama blueprint harus 2–50 karakter."));
+        return Err(ApiError::bad("Nama blueprint harus 2–50 karakter.").keyed("err.blueprint.name_len"));
     }
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
@@ -2488,7 +2488,7 @@ pub async fn blueprint_delete(State(state): State<AppState>, headers: HeaderMap,
         let before = st.blueprints.len();
         st.blueprints.retain(|b| !(b.id == id && b.owner_id == u.id));
         if st.blueprints.len() == before {
-            return Err(ApiError::not_found("Blueprint tidak ditemukan."));
+            return Err(ApiError::not_found("Blueprint tidak ditemukan.").keyed("err.blueprint.not_found"));
         }
         Ok(json!({"ok": true}))
     })?;
@@ -2677,10 +2677,10 @@ pub async fn rooms_list(State(state): State<AppState>) -> Json<Value> {
 pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     let puzzle_id = s_val(&body, "puzzle_id").unwrap_or_else(|| "cube-3".into());
-    find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+    find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan.").keyed("err.puzzle.not_found"))?;
     let name = s_val(&body, "name").unwrap_or_else(|| format!("Room {}", u.display_name));
     if name.chars().count() > 40 {
-        return Err(ApiError::bad("Nama room maksimal 40 karakter."));
+        return Err(ApiError::bad("Nama room maksimal 40 karakter.").keyed("err.room.name_max"));
     }
     let simulated = body.get("simulated").and_then(|v| v.as_bool()).unwrap_or(true);
     let at = now();
@@ -2696,7 +2696,7 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
                 members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false, paced: true, witnessed: true });
             }
         }
-        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan.").keyed("err.puzzle.not_found"))?;
         let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
         let scramble = scramble_tokens(&puzzle, def.scramble_len as usize, seed);
         let room = Room {
@@ -2729,14 +2729,14 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
 
 fn join_room_inner(st: &mut UniverseState, id: &str, u: &User, at: i64) -> Result<Value, ApiError> {
     prune_stale_rooms(st, at);
-    let room = st.rooms.get_mut(id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+    let room = st.rooms.get_mut(id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
     refresh_room(room, at);
     if room.status == "finished" {
-        return Err(ApiError::conflict("Room ini sudah selesai. Buat room baru atau minta rematch."));
+        return Err(ApiError::conflict("Room ini sudah selesai. Buat room baru atau minta rematch.").keyed("err.room.finished"));
     }
     if !room.members.iter().any(|m| m.user_id == u.id) {
         if room.members.len() >= 8 {
-            return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
+            return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah).").keyed("err.room.full"));
         }
         room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true, witnessed: true });
     }
@@ -2760,7 +2760,7 @@ pub async fn room_join_code(State(state): State<AppState>, headers: HeaderMap, J
     let u = auth(&state, &headers)?;
     let code = s_val(&body, "code").unwrap_or_default().to_uppercase();
     if code.is_empty() {
-        return Err(ApiError::bad("Kode room diperlukan."));
+        return Err(ApiError::bad("Kode room diperlukan.").keyed("err.room.code_required"));
     }
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
@@ -2770,7 +2770,7 @@ pub async fn room_join_code(State(state): State<AppState>, headers: HeaderMap, J
             .iter()
             .find(|(_, r)| r.code.eq_ignore_ascii_case(&code))
             .map(|(id, _)| id.clone())
-            .ok_or_else(|| ApiError::not_found("Room dengan kode itu tidak ditemukan."))?;
+            .ok_or_else(|| ApiError::not_found("Room dengan kode itu tidak ditemukan.").keyed("err.room.code_not_found"))?;
         let rv = join_room_inner(st, &id, &u, at)?;
         Ok(json!({"room": rv}))
     })?;
@@ -2812,8 +2812,8 @@ pub async fn room_ready(State(state): State<AppState>, headers: HeaderMap, Path(
     let u = auth(&state, &headers)?;
     let ready = body.get("ready").and_then(|v| v.as_bool()).unwrap_or(true);
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
-        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
+        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini.").keyed("err.room.not_member"))?;
         m.ready = ready;
         let rc = room.clone();
         let rv = room_view(st, &rc);
@@ -2828,12 +2828,12 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
     let u = auth(&state, &headers)?;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
         if room.host_id != u.id {
-            return Err(ApiError::forbidden("Hanya host yang dapat memulai balapan."));
+            return Err(ApiError::forbidden("Hanya host yang dapat memulai balapan.").keyed("err.room.host_only_start"));
         }
         if room.status != "waiting" {
-            return Err(ApiError::conflict("Balapan sudah dimulai atau selesai."));
+            return Err(ApiError::conflict("Balapan sudah dimulai atau selesai.").keyed("err.race.started_or_finished"));
         }
         room.status = "racing".into();
         room.started_at = at;
@@ -2884,12 +2884,12 @@ pub async fn room_progress(State(state): State<AppState>, headers: HeaderMap, Pa
     let moves = u_val(&body, "moves").unwrap_or(0) as u32;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
         if room.status != "racing" {
-            return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
+            return Err(ApiError::conflict("Balapan tidak sedang berlangsung.").keyed("err.race.not_running"));
         }
         let mut changed = false;
-        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
+        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini.").keyed("err.room.not_member"))?;
         if !m.finished && (m.progress != progress || m.moves != moves) {
             m.progress = progress;
             m.moves = moves;
@@ -2923,20 +2923,20 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
     let at_ms = now_ms();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let (puzzle_id, started_at, started_at_ms, round_solver, status) = {
-            let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+            let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
             refresh_room(room, at);
             (room.puzzle_id.clone(), room.started_at, room.started_at_ms, room.round_solver.iter().any(|x| x == &u.id), room.status.clone())
         };
         if status != "racing" {
-            return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
+            return Err(ApiError::conflict("Balapan tidak sedang berlangsung.").keyed("err.race.not_running"));
         }
-        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan").keyed("err.puzzle.not_found"))?;
         let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
         let scramble = st.rooms.get(&id).map(|r| r.scramble.clone()).unwrap_or_default();
         let state_arr = replay_state(&puzzle, &scramble, &tokens)?;
         if !is_solved(&state_arr) {
             let ms = metrics(&state_arr);
-            return Err(ApiError::unprocessable("Langkah ini belum menyelesaikan puzzle.").with_extra(json!({"solved": false, "in_place": ms.in_place, "stickers": ms.stickers})));
+            return Err(ApiError::unprocessable("Langkah ini belum menyelesaikan puzzle.").keyed("err.solve.not_solved").with_extra(json!({"solved": false, "in_place": ms.in_place, "stickers": ms.stickers})));
         }
         let move_count = tokens.len() as u32;
         let elapsed_ms = elapsed_since_ms(started_at, started_at_ms, at, at_ms);
@@ -2944,10 +2944,10 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         // watched. A finish with no matching move stream (or one posted at the
         // gun from an offline solve) is still a finish, but it cannot be paced.
         let watched_ms = st.rooms.get(&id).and_then(|r| room_witness_ms(st, r, &u.id, &tokens));
-        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
-        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
+        let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini.").keyed("err.room.not_member"))?;
         if m.finished {
-            return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
+            return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini.").keyed("err.race.already_finished"));
         }
         m.finished = true;
         m.progress = 100;
@@ -3005,7 +3005,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
             Some(id) => (id, false),
             None => {
                 let pid = puzzle_id.clone().unwrap_or_else(|| "cube-3".into());
-                let def = find_puzzle(&pid).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
+                let def = find_puzzle(&pid).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan.").keyed("err.puzzle.not_found"))?;
                 let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
                 let id = st.next_id("room");
                 let code = format!("{:04X}", seed_from(&["room-code", &id, &at.to_string()]) & 0xffff);
@@ -3035,10 +3035,10 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
             }
         };
         let rc = {
-            let room = st.rooms.get_mut(&room_id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+            let room = st.rooms.get_mut(&room_id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
             if !created && !room.members.iter().any(|m| m.user_id == u.id) {
                 if room.members.len() >= 8 {
-                    return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
+                    return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah).").keyed("err.room.full"));
                 }
                 room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true, witnessed: true });
             }
@@ -3057,12 +3057,12 @@ pub async fn room_rematch(State(state): State<AppState>, headers: HeaderMap, Pat
     let u = auth(&state, &headers)?;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
-        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
         if room.host_id != u.id {
-            return Err(ApiError::forbidden("Hanya host yang dapat memulai rematch."));
+            return Err(ApiError::forbidden("Hanya host yang dapat memulai rematch.").keyed("err.room.host_only_rematch"));
         }
         if room.status == "racing" {
-            return Err(ApiError::conflict("Balapan masih berlangsung."));
+            return Err(ApiError::conflict("Balapan masih berlangsung.").keyed("err.race.running"));
         }
         let host = room.host_id.clone();
         room.round += 1;
@@ -3099,14 +3099,14 @@ pub async fn room_chat(State(state): State<AppState>, headers: HeaderMap, Path(i
     let u = auth(&state, &headers)?;
     let text: String = body.get("body").and_then(|v| v.as_str()).unwrap_or("").trim().chars().take(300).collect();
     if text.is_empty() {
-        return Err(ApiError::bad("Pesan tidak boleh kosong."));
+        return Err(ApiError::bad("Pesan tidak boleh kosong.").keyed("err.message.empty"));
     }
     let at = now();
     let msg = state.write(|st| -> Result<ChatMessage, ApiError> {
         let mid = st.next_id("rchat");
-        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
+        let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan.").keyed("err.room.not_found"))?;
         if !room.members.iter().any(|m| m.user_id == u.id) {
-            return Err(ApiError::forbidden("Kamu bukan anggota room ini."));
+            return Err(ApiError::forbidden("Kamu bukan anggota room ini.").keyed("err.room.not_member"));
         }
         let m = ChatMessage {
             id: mid,
@@ -3245,10 +3245,10 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
     let title: String = s_val(&body, "title").unwrap_or_default().chars().take(120).collect();
     let text: String = body.get("body").and_then(|v| v.as_str()).unwrap_or("").trim().chars().take(4000).collect();
     if title.chars().count() < 3 {
-        return Err(ApiError::bad("Judul masukan minimal 3 karakter."));
+        return Err(ApiError::bad("Judul masukan minimal 3 karakter.").keyed("err.feedback.title_min"));
     }
     if text.chars().count() < 5 {
-        return Err(ApiError::bad("Deskripsi masukan minimal 5 karakter."));
+        return Err(ApiError::bad("Deskripsi masukan minimal 5 karakter.").keyed("err.feedback.desc_min"));
     }
     let contact: String = s_val(&body, "contact").unwrap_or_default().chars().take(120).collect();
     let page: String = s_val(&body, "page").unwrap_or_default().chars().take(160).collect();
@@ -3327,7 +3327,7 @@ pub async fn feedback_list(State(state): State<AppState>, headers: HeaderMap, Qu
     let is_owner = viewer.as_ref().map(|u| u.is_owner).unwrap_or(false);
     let box_inbox = q.get("box").map(|b| b == "inbox").unwrap_or(false);
     if box_inbox && !is_owner {
-        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat membuka kotak masuk."));
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat membuka kotak masuk.").keyed("err.owner.inbox_only"));
     }
     let kind = q.get("kind").cloned().filter(|k| !k.is_empty() && k != "all");
     let status = q.get("status").cloned().filter(|s| !s.is_empty() && s != "all");
@@ -3380,7 +3380,7 @@ pub async fn feedback_list(State(state): State<AppState>, headers: HeaderMap, Qu
 pub async fn feedback_inbox(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let viewer = auth(&state, &headers)?;
     if !viewer.is_owner {
-        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat membuka kotak masuk."));
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat membuka kotak masuk.").keyed("err.owner.inbox_only"));
     }
     let v = state.read(|st| {
         let mut items: Vec<&Feedback> = st.feedback.iter().filter(|f| !f.archived).collect();
@@ -3394,7 +3394,7 @@ pub async fn feedback_inbox(State(state): State<AppState>, headers: HeaderMap) -
 pub async fn feedback_seen_all(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     if !u.is_owner {
-        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat menandai kotak masuk."));
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat menandai kotak masuk.").keyed("err.owner.inbox_mark"));
     }
     let at = now();
     let out = state.write(|st| -> Value {
@@ -3415,7 +3415,7 @@ pub async fn feedback_seen_all(State(state): State<AppState>, headers: HeaderMap
 pub async fn feedback_vote(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     let (view, public_view) = state.write(|st| -> Result<(Value, Value), ApiError> {
-        let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
+        let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan.").keyed("err.feedback.not_found"))?;
         if let Some(pos) = f.votes.iter().position(|v| v == &u.id) {
             f.votes.remove(pos);
         } else {
@@ -3521,18 +3521,18 @@ fn feedback_update_notification(f: &Feedback, change: &FeedbackChange) -> String
 pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     if !u.is_owner {
-        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengubah status masukan."));
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengubah status masukan.").keyed("err.owner.status_only"));
     }
     let status = s_val(&body, "status");
     if let Some(s) = &status {
         if !FEEDBACK_STATUSES.contains(&s.as_str()) {
-            return Err(ApiError::bad("Status masukan tidak dikenal."));
+            return Err(ApiError::bad("Status masukan tidak dikenal.").keyed("err.feedback.status_unknown"));
         }
     }
     let priority = s_val(&body, "priority");
     if let Some(p) = &priority {
         if !FEEDBACK_PRIORITIES.contains(&p.as_str()) {
-            return Err(ApiError::bad("Prioritas masukan tidak dikenal."));
+            return Err(ApiError::bad("Prioritas masukan tidak dikenal.").keyed("err.feedback.priority_unknown"));
         }
     }
     let owner_note = body.get("owner_note").and_then(|v| v.as_str()).map(|s| s.to_string());
@@ -3540,7 +3540,7 @@ pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, P
     let at = now();
     let (view, public_view) = state.write(|st| -> Result<(Value, Value), ApiError> {
         let (view, public_view, submitter, title, body_text) = {
-            let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
+            let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan.").keyed("err.feedback.not_found"))?;
             let change = apply_feedback_update(
                 f,
                 status.as_deref(),
@@ -3571,17 +3571,17 @@ pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, P
 pub async fn feedback_webhook_retry(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     if !u.is_owner {
-        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengirim ulang webhook."));
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengirim ulang webhook.").keyed("err.owner.webhook_resend"));
     }
     retry_feedback_webhook(&state, &u, &id, feedback_webhook_url())
 }
 
 pub(crate) fn retry_feedback_webhook(state: &AppState, viewer: &User, id: &str, url: Option<String>) -> Result<Json<Value>, ApiError> {
-    let url = url.ok_or_else(|| ApiError::bad("Webhook belum dikonfigurasi (RUBHYSANT_FEEDBACK_WEBHOOK kosong)."))?;
+    let url = url.ok_or_else(|| ApiError::bad("Webhook belum dikonfigurasi (RUBHYSANT_FEEDBACK_WEBHOOK kosong).").keyed("err.owner.webhook_missing"))?;
     let (fb, view) = state.write(|st| -> Result<(Feedback, Value), ApiError> {
-        let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan."))?;
+        let f = st.feedback.iter_mut().find(|f| f.id == id).ok_or_else(|| ApiError::not_found("Masukan tidak ditemukan.").keyed("err.feedback.not_found"))?;
         if f.delivery.status == "pending" {
-            return Err(ApiError::bad("Webhook untuk masukan ini sedang dikirim."));
+            return Err(ApiError::bad("Webhook untuk masukan ini sedang dikirim.").keyed("err.owner.webhook_in_flight"));
         }
         let history = std::mem::take(&mut f.delivery.history);
         f.delivery = FeedbackDelivery { configured: true, status: "pending".into(), history, ..Default::default() };
@@ -3597,7 +3597,7 @@ pub(crate) fn retry_feedback_webhook(state: &AppState, viewer: &User, id: &str, 
 pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     if !u.is_owner {
-        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengubah status masukan."));
+        return Err(ApiError::forbidden("Hanya pemilik semesta yang dapat mengubah status masukan.").keyed("err.owner.status_only"));
     }
     let ids: HashSet<String> = body
         .get("ids")
@@ -3610,24 +3610,24 @@ pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Js
         })
         .unwrap_or_default();
     if ids.is_empty() {
-        return Err(ApiError::bad("Pilih minimal satu masukan."));
+        return Err(ApiError::bad("Pilih minimal satu masukan.").keyed("err.feedback.select_one"));
     }
     let status = s_val(&body, "status");
     if let Some(s) = &status {
         if !FEEDBACK_STATUSES.contains(&s.as_str()) {
-            return Err(ApiError::bad("Status masukan tidak dikenal."));
+            return Err(ApiError::bad("Status masukan tidak dikenal.").keyed("err.feedback.status_unknown"));
         }
     }
     let priority = s_val(&body, "priority");
     if let Some(p) = &priority {
         if !FEEDBACK_PRIORITIES.contains(&p.as_str()) {
-            return Err(ApiError::bad("Prioritas masukan tidak dikenal."));
+            return Err(ApiError::bad("Prioritas masukan tidak dikenal.").keyed("err.feedback.priority_unknown"));
         }
     }
     let owner_note = body.get("owner_note").and_then(|v| v.as_str()).map(|s| s.trim().to_string());
     let archived = body.get("archived").and_then(|v| v.as_bool());
     if status.is_none() && priority.is_none() && owner_note.is_none() && archived.is_none() {
-        return Err(ApiError::bad("Pilih status, prioritas, catatan, atau arsip yang ingin diubah."));
+        return Err(ApiError::bad("Pilih status, prioritas, catatan, atau arsip yang ingin diubah.").keyed("err.feedback.nothing_to_change"));
     }
     let at = now();
     let out = state.write(|st| -> Value {

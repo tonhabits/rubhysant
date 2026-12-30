@@ -102,6 +102,9 @@ const actKeys = new Map();
 // `rank.*` is the same idea for the rank title the server writes next to the
 // Indonesian one (`rank_key`), rendered by rankText().
 const rankKeys = new Map();
+// `err.*` is the same idea for an API error: the server sends `error` (the
+// Indonesian sentence) plus `error_key`, rendered by errorText().
+const errKeys = new Map();
 for (const file of rsFiles) {
   const text = fs.readFileSync(file, 'utf8');
   for (const m of text.matchAll(/"(notif\.[A-Za-z0-9_.]+)"/g)) {
@@ -115,6 +118,15 @@ for (const file of rsFiles) {
   for (const m of text.matchAll(/"(rank\.[A-Za-z0-9_.]+)"/g)) {
     const key = m[1];
     if (!rankKeys.has(key)) rankKeys.set(key, path.relative(root, file));
+  }
+  for (const m of text.matchAll(/"(err\.[A-Za-z0-9_.]+)"/g)) {
+    const key = m[1];
+    if (!errKeys.has(key)) errKeys.set(key, path.relative(root, file));
+  }
+}
+for (const [key, file] of errKeys) {
+  for (const lang of ['id', 'en']) {
+    if (!dicts[lang].has(key)) problems.push(`missing ${lang} string for API error '${key}' used in ${file}`);
   }
 }
 for (const [key, file] of rankKeys) {
@@ -148,4 +160,4 @@ if (problems.length) {
   console.error(`i18n check failed: ${problems.length} problem(s)`);
   process.exit(1);
 }
-console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys, ${actKeys.size} activity keys and ${rankKeys.size} rank keys resolve`);
+console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys, ${actKeys.size} activity keys, ${rankKeys.size} rank keys and ${errKeys.size} API error keys resolve`);

@@ -1,5 +1,7 @@
 // API client + WebSocket connection for the RUBHYSANT universe server.
 
+import { errorText, t } from './i18n.js';
+
 const TOKEN_KEY = 'rubhysant_token';
 
 export class ApiError extends Error {
@@ -25,11 +27,11 @@ export const api = {
     try {
       res = await fetch('/api' + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
     } catch {
-      throw new ApiError(0, 'Tidak dapat terhubung ke server universe.');
+      throw new ApiError(0, t('err.net.offline'));
     }
     let data = null;
     try { data = await res.json(); } catch { data = null; }
-    if (!res.ok) throw new ApiError(res.status, data?.error || `Kesalahan ${res.status}`, data);
+    if (!res.ok) throw new ApiError(res.status, errorText(data) || t('err.http.status', { status: res.status }), data);
     return data;
   },
   get(path) { return this.request('GET', path); },
