@@ -59,6 +59,8 @@ The Manager page uses the same state and pointer through the server API:
 - `POST /api/manager/use` with `{ "tag": "v0.2.1" }` is owner-only, rejects
   unsafe or missing tags (`400`/`404`), rewrites `current.json` atomically and
   never touches user data.
+- `POST /api/manager/data-dir` with `{ "path": "/home/you/rubhysant-data" }` is
+  owner-only and moves the stable user data directory (see below).
 - `POST /api/manager/install` with `{ "tag": "v0.4.0" }` is owner-only and runs
   the same verified installer as the CLI (download archive +
   `SHA256SUMS-packages`, sha256 check, extract, replace `<home>/versions/<tag>`,
@@ -85,10 +87,34 @@ the launcher and their data live without opening a terminal.
   `~/.local/share/rubhysant`.
 - Windows: `$RUBHYSANT_HOME`, else `%APPDATA%\rubhysant`.
 
+## Choosing the data directory
+
+The **User data directory** block at the bottom of the Lokasi & Data card edits
+the same value the launcher reads on startup, so the folder can be moved
+without editing an environment variable:
+
+- `rubhysant manager data-dir` prints the current directory and where it came
+  from; `rubhysant manager data-dir <absolute path>` stores a new one.
+- `POST /api/manager/data-dir` does the same from the page (owner only) and
+  answers `400` with an `error_key` for a path that cannot be used.
+
+The path is validated before anything is written: it must be absolute (`~` is
+expanded), it may not contain `..`, it may not point at a file and it may never
+sit inside `<home>/versions/` — release archives and user data never mix. The
+directory is created if missing and a write probe proves it is writable.
+
+The choice is stored in `<home>/data-dir.json` and wins over the built-in
+default, while `RUBHYSANT_DATA_DIR` (and an explicit `--data-dir`) still win
+over it. **Nothing is moved or deleted**: the old directory keeps every file,
+and the running server keeps writing to the directory it already opened until
+it is started again — `GET /api/manager` reports both (`data_dir` for the next
+launch, `running_data_dir` for this process) so the page can say so.
+
 ## User data safety
 
-User data lives in `<home>/data` (override with `RUBHYSANT_DATA_DIR` or
-`--data-dir`), completely separate from `<home>/versions/<tag>/`. Installing,
+User data lives in `<home>/data` (override with the picker above,
+`RUBHYSANT_DATA_DIR` or `--data-dir`), completely separate from
+`<home>/versions/<tag>/`. Installing,
 reinstalling or switching versions only reads and writes the versions directory
 and `current.json`; it never touches `data/universe.json`. Profiles, rooms,
 feedback, runs and the owner inbox therefore survive every upgrade and

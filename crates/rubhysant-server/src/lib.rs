@@ -1522,6 +1522,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn manager_data_dir_guards_reject_bad_paths_before_storing_anything() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        // The status now says where this process is actually writing, next to the
+        // directory the next launch would use.
+        let (s, v) = call(&app, "GET", "/api/manager", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(v["data_dir"].as_str().unwrap().contains("data"));
+        assert!(v["data_dir_custom"].is_boolean(), "{:?}", v);
+        assert!(v.get("running_data_dir").is_some(), "the running data dir is reported: {:?}", v);
+
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "datadir_owner", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "datadir_guest", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let guest = v["token"].as_str().unwrap().to_string();
+
+        // Anonymous and non-owner callers cannot move the user data.
+        let (s, _) = call(&app, "POST", "/api/manager/data-dir", None, Some(json!({"path": "/tmp/rubhysant-nope"}))).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        let (s, v) = call(&app, "POST", "/api/manager/data-dir", Some(&guest), Some(json!({"path": "/tmp/rubhysant-nope"}))).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{:?}", v);
+        assert_eq!(v["error_key"], json!("err.manager.owner_only_data_dir"));
+
+        // Every bad path is refused with a key, and nothing is written.
+        let versions = crate::manager::versions_root();
+        let inside_versions = versions.join("v0.4.7").display().to_string();
+        for (path, key) in [
+            ("", "err.manager.data_dir_required"),
+            ("rubhysant-data", "err.manager.data_dir_absolute"),
+            ("/tmp/../etc/rubhysant", "err.manager.data_dir_parent"),
+            (inside_versions.as_str(), "err.manager.data_dir_versions"),
+        ] {
+            let (s, v) = call(&app, "POST", "/api/manager/data-dir", Some(&token), Some(json!({"path": path}))).await;
+            assert_eq!(s, StatusCode::BAD_REQUEST, "path {path:?} must be rejected: {:?}", v);
+            assert_eq!(v["error_key"], json!(key), "path {path:?} names its error key");
+        }
+        // A missing `path` field is the same refusal as an empty one.
+        let (s, v) = call(&app, "POST", "/api/manager/data-dir", Some(&token), Some(json!({}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{:?}", v);
+        assert_eq!(v["error_key"], json!("err.manager.data_dir_required"));
+        // Nothing above may have created a settings file in the manager home.
+        assert!(crate::manager::read_data_dir_in(&crate::manager::data_home()).is_none(), "a rejected path must not be stored");
+    }
+
+    #[tokio::test]
     async fn version_and_docs_endpoints_are_public_and_stable() {
         let state = AppState::new(None, true);
         let app = build_router(state);
@@ -1701,6 +1748,73 @@ mod tests {
         assert!(legacy.events.is_empty());
         assert!(seed::ensure_weekly_event(&mut legacy, at).is_some());
         assert!(legacy.events.iter().any(|e| e.official && e.kind == "weekly"));
+    }
+
+    #[tokio::test]
+    async fn last_weeks_official_board_stays_on_screen() {
+        // The weekly board is a cadence, so the Observatory keeps the board that
+        // just closed and its champion next to the live one, and every active
+        // event says what kind it is so the client can label the official weekly
+        // board instead of calling it a community event.
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "weekly_viewer", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // Nothing has closed yet, so there is no history line.
+        let (s, v) = call(&app, "GET", "/api/universe", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(v["weekly_last"].is_null(), "no weekly board has ended yet: {:?}", v["weekly_last"]);
+        let active = v["events"].as_array().expect("the overview lists the live events");
+        assert!(active.iter().all(|e| e["kind"].is_string()), "every event says its kind: {:?}", active);
+        assert!(
+            active.iter().any(|e| e["kind"] == "weekly" && e["official"] == json!(true)),
+            "this week's official board is live: {:?}",
+            active
+        );
+
+        // Last week's board, with the account that took it.
+        let last_id = state.write(|st| {
+            let at_last = now() - 604_800;
+            let ev = seed::ensure_weekly_event(st, at_last).expect("last week draws its own board");
+            let ch = ev.challenges[0].clone();
+            let uid = st.usernames.get("weekly_viewer").cloned().expect("the registered account");
+            st.runs.push(Run {
+                id: "run_weekly_last".into(),
+                user_id: uid,
+                user_name: "weekly_viewer".into(),
+                puzzle_id: ch.puzzle_id.clone(),
+                mode: "event".into(),
+                ref_id: Some(ev.id.clone()),
+                challenge_id: Some(ch.id.clone()),
+                time_ms: 12_000,
+                moves: 20,
+                recorded: true,
+                paced: true,
+                created_at: at_last,
+                ..Default::default()
+            });
+            ev.id
+        });
+        let (s, v) = call(&app, "GET", "/api/universe", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let last = &v["weekly_last"];
+        assert_eq!(last["id"], json!(last_id), "the board that just closed is the one shown: {:?}", last);
+        assert!(last["title"].as_str().unwrap().starts_with("Sprint Mingguan: "), "{:?}", last["title"]);
+        assert!(last["title_en"].as_str().unwrap().starts_with("Weekly Sprint: "), "{:?}", last["title_en"]);
+        assert_eq!(last["leader"]["name"], json!("weekly_viewer"), "{:?}", last["leader"]);
+        assert_eq!(last["leader"]["completed"], json!(1));
+        assert_eq!(last["leader"]["total_time_ms"], json!(12_000));
+        assert!(last["starts_at"].as_i64().unwrap() < last["ends_at"].as_i64().unwrap());
+
+        // A board nobody finished keeps the line, with no champion.
+        state.write(|st| {
+            st.runs.retain(|r| r.id != "run_weekly_last");
+        });
+        let (_, v) = call(&app, "GET", "/api/universe", Some(&token), None).await;
+        assert_eq!(v["weekly_last"]["id"], json!(last_id));
+        assert!(v["weekly_last"]["leader"].is_null(), "{:?}", v["weekly_last"]);
     }
 
     #[tokio::test]

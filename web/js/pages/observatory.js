@@ -198,9 +198,15 @@ export async function renderObservatory(view) {
           h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, t('obs.eyebrow.events')),
           ...(universe.events || []).length
             ? (universe.events || []).map((ev) => h('div', { class: 'row', style: { justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid var(--line)' } },
-                h('span', { class: 'small' }, L(ev, 'title')),
+                h('span', { class: 'row', style: { gap: '6px' } },
+                  h('span', { class: 'small' }, L(ev, 'title')),
+                  ev.kind === 'weekly' ? h('span', { class: 'tag' }, t('arena.ev.weekly')) : null),
                 h('span', { class: 'chip amber' }, t('obs.event.challenges', { n: ev.challenges }))))
             : [h('div', { class: 'small muted' }, t('obs.event.none'))],
+          universe.weekly_last ? h('div', { class: 'small muted', style: { marginTop: '8px', lineHeight: '1.5' } },
+            universe.weekly_last.leader
+              ? t('obs.event.lastWeek', { title: L(universe.weekly_last, 'title'), winner: universe.weekly_last.leader.name })
+              : t('obs.event.lastWeekNoWinner', { title: L(universe.weekly_last, 'title') })) : null,
           h('button', { class: 'btn btn-sm btn-ghost', style: { marginTop: '8px' }, onClick: () => app.go('#/arena?tab=events') }, t('obs.openArena')),
         ),
       ),

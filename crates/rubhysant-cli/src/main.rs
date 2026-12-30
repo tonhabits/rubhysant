@@ -125,6 +125,8 @@ enum ManagerCmd {
     Install { tag: String },
     /// Switch the active version to an installed release
     Use { tag: String },
+    /// Show or move the stable user data directory
+    DataDir { path: Option<String> },
 }
 
 fn main() {
@@ -510,7 +512,12 @@ fn cmd_manager(cmd: ManagerCmd) -> i32 {
             outln!("RUBHYSANT manager");
             outln!("  versi aplikasi : {}", env!("CARGO_PKG_VERSION"));
             outln!("  home           : {}", home.display());
-            outln!("  data pengguna  : {} (tidak disentuh saat ganti versi)", data.display());
+            let chosen = rubhysant_server::manager::read_data_dir_in(&home).is_some();
+            outln!(
+                "  data pengguna  : {} ({}; tidak disentuh saat ganti versi)",
+                data.display(),
+                if chosen { "pilihanmu" } else { "bawaan" }
+            );
             match read_current() {
                 Some((tag, dir)) => outln!("  versi aktif    : {} -> {}", tag, dir.display()),
                 None => outln!("  versi aktif    : (belum ada; pakai `rubhysant manager install <tag>`)"),
@@ -558,6 +565,34 @@ fn cmd_manager(cmd: ManagerCmd) -> i32 {
                 eprintln!("manager install gagal: {e}");
                 1
             }
+        },
+        ManagerCmd::DataDir { path } => match path {
+            None => {
+                let chosen = rubhysant_server::manager::read_data_dir_in(&home).is_some();
+                outln!("Direktori data pengguna: {}", data.display());
+                outln!("  sumber  : {}", if chosen { "pilihan tersimpan (data-dir.json)" } else { "bawaan" });
+                outln!("  home    : {}", home.display());
+                outln!("Pindahkan dengan: rubhysant manager data-dir <path absolut>");
+                0
+            }
+            Some(raw) => match rubhysant_server::manager::validate_data_dir(&home, &raw) {
+                Ok(dir) => match rubhysant_server::manager::write_data_dir_in(&home, &dir) {
+                    Ok(()) => {
+                        outln!("Direktori data pengguna sekarang: {}", dir.display());
+                        outln!("Berkas lama tidak dipindahkan atau dihapus; salin sendiri bila perlu.");
+                        outln!("Jalankan `rubhysant serve` (atau desktop) untuk memakainya.");
+                        0
+                    }
+                    Err(e) => {
+                        eprintln!("manager data-dir gagal menyimpan: {e}");
+                        1
+                    }
+                },
+                Err(e) => {
+                    eprintln!("{}", e.message());
+                    1
+                }
+            },
         },
         ManagerCmd::Use { tag } => {
             if !rubhysant_server::manager::valid_tag(&tag) {

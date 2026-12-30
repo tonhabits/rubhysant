@@ -110,12 +110,33 @@ export async function renderManager(view) {
 
   // ── Manager locations & data ──────────────────────────────────────────
   const locationBox = h('div', { class: 'col', style: { gap: '6px' } }, h('div', { class: 'small muted' }, t('mgr.loc.loading')));
+
+  // The data directory is the one thing a player may want to move, so it is
+  // editable here instead of being an environment variable only the CLI knows.
+  const dataDirInput = h('input', {
+    type: 'text', id: 'mgr-data-dir', value: '',
+    placeholder: t('mgr.dataDir.ph'), spellcheck: 'false', autocomplete: 'off',
+    'aria-label': t('mgr.dataDir.label'),
+  });
+  const dataDirChip = h('span', { class: 'chip' }, t('mgr.dataDir.srcDefault'));
+  const dataDirSave = h('button', { class: 'btn btn-sm btn-primary', id: 'mgr-data-dir-save' }, t('mgr.dataDir.save'));
+  const dataDirNote = h('p', { class: 'muted small', style: { margin: '0' } }, t('mgr.dataDir.hint'));
+  const dataDirBox = h('div', { class: 'col', style: { gap: '6px', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--line)' } },
+    h('div', { class: 'row wrap', style: { justifyContent: 'space-between', gap: '6px', alignItems: 'center' } },
+      h('span', { class: 'small muted' }, t('mgr.dataDir.label')),
+      dataDirChip,
+    ),
+    h('div', { class: 'row wrap', style: { gap: '6px', alignItems: 'center' } }, dataDirInput, dataDirSave),
+    dataDirNote,
+  );
+
   const locationCard = h('section', { class: 'card pad' },
     h('div', { class: 'section-head', style: { margin: '0 0 10px' } },
       h('div', {}, h('div', { class: 'eyebrow' }, t('mgr.loc.eyebrow')), h('h3', {}, t('mgr.loc.title'))),
       h('span', { class: 'chip green' }, t('mgr.loc.safe')),
     ),
     locationBox,
+    dataDirBox,
   );
 
   // ── WebGL preview ─────────────────────────────────────────────────────
@@ -208,6 +229,18 @@ export async function renderManager(view) {
     if (m.active_dir) locationBox.appendChild(row(t('mgr.loc.activeDir'), m.active_dir, true));
     locationBox.appendChild(h('p', { class: 'muted small', style: { margin: '4px 0 0' } },
       t('mgr.loc.note')));
+    dataDirInput.value = m.data_dir || '';
+    clear(dataDirChip);
+    dataDirChip.className = 'chip' + (m.data_dir_custom ? ' cyan' : '');
+    dataDirChip.appendChild(document.createTextNode(m.data_dir_custom ? t('mgr.dataDir.srcCustom') : t('mgr.dataDir.srcDefault')));
+    clear(dataDirNote);
+    dataDirNote.appendChild(document.createTextNode(t('mgr.dataDir.hint')));
+    // Honesty: the running server still writes to the directory it opened, so
+    // the old one stays in use until the next launch.
+    if (m.running_data_dir && m.data_dir && m.running_data_dir !== m.data_dir) {
+      dataDirNote.appendChild(h('br'));
+      dataDirNote.appendChild(document.createTextNode(t('mgr.dataDir.running', { dir: m.running_data_dir })));
+    }
     const launchCmd = m.active_dir ? m.active_dir + '/rubhysant serve --addr 127.0.0.1:8787 --data-dir "' + m.data_dir + '"' : '';
     if (launchCmd) {
       locationBox.appendChild(h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '4px', alignItems: 'center' } },
@@ -222,6 +255,25 @@ export async function renderManager(view) {
       ));
     }
   };
+
+  const saveDataDir = async () => {
+    const path = (dataDirInput.value || '').trim();
+    try {
+      const res = await api.post('/manager/data-dir', { path });
+      const body = res.restart_required ? t('mgr.dataDir.savedBody', { dir: res.data_dir }) : t('mgr.dataDir.savedNow');
+      toast(t('mgr.dataDir.savedTitle'), body, 'success');
+      sound.click();
+      managerInfo = await api.get('/manager');
+      renderLocation();
+      renderStatus();
+      return res;
+    } catch (e) {
+      toast(t('toast.error'), e?.message || String(e), 'error');
+      return null;
+    }
+  };
+  dataDirSave.addEventListener('click', saveDataDir);
+  dataDirInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') saveDataDir(); });
 
   const switchVersion = async (tag) => {
     try {

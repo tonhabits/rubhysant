@@ -61,6 +61,7 @@ pub fn router() -> Router<AppState> {
         .route("/docs/{*name}", get(docs_get))
         .route("/manager", get(manager_status))
         .route("/manager/use", post(manager_use))
+        .route("/manager/data-dir", post(manager_data_dir))
         .route("/manager/install", post(manager_install))
         .route("/universe", get(universe))
         .route("/catalog", get(catalog_handler))
@@ -300,6 +301,27 @@ fn event_leaderboard(st: &UniverseState, ev: &Event) -> Vec<Value> {
         .collect()
 }
 
+/// The weekly official board that just closed, with its champion, or `None` when
+/// no weekly board has ended yet. The Observatory prints this as a one-line
+/// piece of history: which board the week before was and who took it.
+pub fn weekly_last_view(st: &UniverseState, at: i64) -> Option<Value> {
+    let ev = st
+        .events
+        .iter()
+        .filter(|e| e.kind == "weekly" && e.ends_at <= at)
+        .max_by_key(|e| e.ends_at)?;
+    let leader = event_leaderboard(st, ev).into_iter().next();
+    Some(json!({
+        "id": ev.id,
+        "title": ev.title,
+        "title_en": ev.title_en,
+        "starts_at": ev.starts_at,
+        "ends_at": ev.ends_at,
+        "participants": ev.participants.len(),
+        "leader": leader,
+    }))
+}
+
 fn event_view(st: &UniverseState, ev: &Event, u: Option<&User>) -> Value {
     let at = now();
     let status = if at < ev.starts_at { "upcoming" } else if at >= ev.ends_at { "ended" } else { "active" };
@@ -398,21 +420,62 @@ pub async fn rules() -> Json<Value> {
 }
 
 /// Installed/active release state of the local manager home.
-pub async fn manager_status() -> Json<Value> {
+pub async fn manager_status(State(state): State<AppState>) -> Json<Value> {
     let current = crate::manager::read_current();
     let installed = crate::manager::installed_versions();
     let active = current.as_ref().map(|(t, _)| t.clone());
+    let home = crate::manager::data_home();
+    let custom = crate::manager::read_data_dir_in(&home).is_some();
+    // The running server already opened its state at its own data directory, so
+    // the configured one only takes effect on the next launch: say so instead of
+    // pretending the move already happened.
+    let running = state.inner.data_dir.as_ref().map(|p| p.display().to_string());
     Json(json!({
         "ok": true,
         "app_version": env!("CARGO_PKG_VERSION"),
-        "home": crate::manager::data_home().display().to_string(),
+        "home": home.display().to_string(),
         "data_dir": crate::manager::default_data_dir().display().to_string(),
+        "data_dir_custom": custom || std::env::var("RUBHYSANT_DATA_DIR").map(|v| !v.trim().is_empty()).unwrap_or(false),
+        "running_data_dir": running,
         "versions_dir": crate::manager::versions_root().display().to_string(),
         "installed": installed,
         "active": active,
         "active_dir": current.as_ref().map(|(_, d)| d.display().to_string()),
         "data_safe": true,
     }))
+}
+
+/// Point the stable user data directory somewhere else. Owner-only; the path is
+/// validated and probed for writability before the choice is stored in
+/// `<home>/data-dir.json`, which `serve`/`desktop` read on the next launch.
+/// Nothing is moved or deleted: the old directory stays exactly as it was.
+pub async fn manager_data_dir(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    if !u.is_owner {
+        return Err(ApiError::forbidden("Hanya owner mesin ini yang dapat memindahkan direktori data.").keyed("err.manager.owner_only_data_dir"));
+    }
+    let raw = s_val(&body, "path").ok_or_else(|| ApiError::bad("Path direktori data kosong.").keyed("err.manager.data_dir_required"))?;
+    let home = crate::manager::data_home();
+    let dir = crate::manager::validate_data_dir(&home, &raw).map_err(|e| {
+        let err = ApiError::bad(e.message());
+        match e.key() {
+            Some(k) => err.keyed(k),
+            None => err,
+        }
+    })?;
+    crate::manager::write_data_dir(&dir).map_err(|e| {
+        ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, crate::manager::DataDirError::NotSaved(e).message())
+    })?;
+    let running = state.inner.data_dir.as_ref().map(|p| p.display().to_string());
+    let restart_required = running.as_deref() != Some(dir.display().to_string().as_str());
+    Ok(Json(json!({
+        "ok": true,
+        "data_dir": dir.display().to_string(),
+        "data_dir_custom": true,
+        "running_data_dir": running,
+        "restart_required": restart_required,
+        "note": "Direktori data dipilih untuk peluncuran berikutnya; berkas pengguna lama tidak dipindahkan atau dihapus.",
+    })))
 }
 
 /// Switch the active version pointer to an already installed release. Never
@@ -555,7 +618,19 @@ pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json
             .events
             .iter()
             .filter(|e| e.starts_at <= at && at < e.ends_at)
-            .map(|e| json!({"id": e.id, "title": e.title, "accent": e.accent, "ends_at": e.ends_at, "challenges": e.challenges.len()}))
+            .map(|e| {
+                json!({
+                    "id": e.id,
+                    "title": e.title,
+                    "title_en": e.title_en,
+                    "accent": e.accent,
+                    "starts_at": e.starts_at,
+                    "ends_at": e.ends_at,
+                    "kind": e.kind,
+                    "official": e.official,
+                    "challenges": e.challenges.len(),
+                })
+            })
             .collect();
         json!({
             "stats": {
@@ -590,6 +665,10 @@ pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json
             "activity": activity,
             "online_list": online_list,
             "events": active_events,
+            // The weekly official board is a cadence: last week's board and its
+            // winner stay on screen so the Observatory can show what was just
+            // played instead of only what is live right now.
+            "weekly_last": weekly_last_view(st, at),
             "server_time": at,
         })
     });

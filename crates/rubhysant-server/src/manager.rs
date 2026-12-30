@@ -3,7 +3,8 @@
 //! Layout under the manager home (`RUBHYSANT_HOME` or the per-user data dir):
 //! - `versions/<tag>/` — extracted release archives (never user data)
 //! - `current.json` — active version pointer
-//! - `data/` — stable user data directory (default for serve/desktop)
+//! - `data/` or the path in `data-dir.json` — stable user data directory
+//!   (default for serve/desktop; the Manager page can point it elsewhere)
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -39,7 +40,131 @@ pub fn default_data_dir() -> PathBuf {
             return PathBuf::from(v);
         }
     }
+    if let Some(p) = read_data_dir_in(&data_home()) {
+        return p;
+    }
     data_home().join("data")
+}
+
+/// The chosen data directory is remembered in `<home>/data-dir.json`, so the
+/// Manager can move the user data somewhere else without the user editing an
+/// environment variable. `RUBHYSANT_DATA_DIR` still wins over the stored choice.
+pub fn data_dir_file_in(home: &Path) -> PathBuf {
+    home.join("data-dir.json")
+}
+
+pub fn read_data_dir_in(home: &Path) -> Option<PathBuf> {
+    let raw = fs::read_to_string(data_dir_file_in(home)).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let p = v.get("path")?.as_str()?.trim().to_string();
+    if p.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(p))
+}
+
+pub fn write_data_dir_in(home: &Path, path: &Path) -> Result<(), String> {
+    fs::create_dir_all(home).map_err(|e| e.to_string())?;
+    let doc = serde_json::json!({ "path": path.display().to_string(), "updated_at": crate::now() });
+    let file = data_dir_file_in(home);
+    let tmp = file.with_extension("json.tmp");
+    fs::write(&tmp, serde_json::to_string_pretty(&doc).unwrap()).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &file).map_err(|e| e.to_string())
+}
+
+pub fn write_data_dir(path: &Path) -> Result<(), String> {
+    write_data_dir_in(&data_home(), path)
+}
+
+/// Why a directory the user picked cannot hold the user data.
+#[derive(Debug)]
+pub enum DataDirError {
+    Empty,
+    NotAbsolute,
+    ParentRef,
+    InsideVersions,
+    NotADirectory,
+    Unwritable(String),
+    NotSaved(String),
+}
+
+impl DataDirError {
+    /// The `err.manager.*` key an English-mode client translates, or `None`
+    /// when the sentence carries an operating-system detail that cannot be
+    /// translated (the Indonesian sentence is then the honest answer).
+    pub fn key(&self) -> Option<&'static str> {
+        match self {
+            DataDirError::Empty => Some("err.manager.data_dir_required"),
+            DataDirError::NotAbsolute => Some("err.manager.data_dir_absolute"),
+            DataDirError::ParentRef => Some("err.manager.data_dir_parent"),
+            DataDirError::InsideVersions => Some("err.manager.data_dir_versions"),
+            DataDirError::NotADirectory => Some("err.manager.data_dir_file"),
+            DataDirError::Unwritable(_) | DataDirError::NotSaved(_) => None,
+        }
+    }
+
+    pub fn message(&self) -> String {
+        match self {
+            DataDirError::Empty => "Path direktori data kosong.".to_string(),
+            DataDirError::NotAbsolute => "Path direktori data harus absolut (contoh: /home/you/rubhysant-data).".to_string(),
+            DataDirError::ParentRef => "Path direktori data tidak boleh memuat `..`.".to_string(),
+            DataDirError::InsideVersions => {
+                "Direktori data tidak boleh berada di dalam folder versi terpasang.".to_string()
+            }
+            DataDirError::NotADirectory => "Path itu adalah sebuah file, bukan direktori.".to_string(),
+            DataDirError::Unwritable(e) => format!("Direktori data tidak dapat dipakai: {e}"),
+            DataDirError::NotSaved(e) => format!("Pilihan direktori data tidak dapat disimpan: {e}"),
+        }
+    }
+}
+
+/// Expand a leading `~` against the user's home directory so a typed
+/// `~/rubhysant-data` means what the user thinks it means.
+fn expand_home(raw: &str) -> PathBuf {
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .or_else(|_| std::env::var("APPDATA"))
+        .unwrap_or_default();
+    if raw == "~" {
+        return PathBuf::from(home);
+    }
+    if let Some(rest) = raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\")) {
+        if !home.is_empty() {
+            return PathBuf::from(home).join(rest);
+        }
+    }
+    PathBuf::from(raw)
+}
+
+/// Check a data directory the user picked: an absolute path this process can
+/// write to, never inside the manager home's `versions/` tree (release archives
+/// and user data never mix) and never an existing file.
+pub fn validate_data_dir(home: &Path, raw: &str) -> Result<PathBuf, DataDirError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(DataDirError::Empty);
+    }
+    let path = expand_home(trimmed);
+    if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err(DataDirError::ParentRef);
+    }
+    if !path.is_absolute() {
+        return Err(DataDirError::NotAbsolute);
+    }
+    let versions = home.join("versions");
+    if path == versions || path.starts_with(&versions) {
+        return Err(DataDirError::InsideVersions);
+    }
+    if path.is_file() {
+        return Err(DataDirError::NotADirectory);
+    }
+    fs::create_dir_all(&path).map_err(|e| DataDirError::Unwritable(e.to_string()))?;
+    // A directory can exist and still be read-only: write a probe file so the
+    // answer is proven instead of assumed.
+    let probe = path.join(".rubhysant-write-probe");
+    fs::write(&probe, b"ok").map_err(|e| DataDirError::Unwritable(e.to_string()))?;
+    let _ = fs::remove_file(&probe);
+    Ok(path)
 }
 
 pub fn versions_root() -> PathBuf {
@@ -284,6 +409,49 @@ pub fn install_with(tag: &str, base: &str, home: &Path, data_dir: &Path) -> Resu
 #[cfg(test)]
 mod tests {
     use super::valid_tag;
+
+    #[test]
+    fn chosen_data_dir_is_stored_validated_and_never_inside_versions() {
+        let root = std::env::temp_dir().join(format!("rubhysant-datadir-test-{}-{}", std::process::id(), crate::now_ms()));
+        let home = root.join("home");
+        std::fs::create_dir_all(home.join("versions")).unwrap();
+
+        // Nothing chosen yet, so the default is <home>/data.
+        assert!(super::read_data_dir_in(&home).is_none());
+
+        // A fresh folder is created and probed for writability.
+        let picked = root.join("user-data");
+        let ok = super::validate_data_dir(&home, &picked.display().to_string()).expect("a writable absolute folder is accepted");
+        assert_eq!(ok, picked);
+        assert!(picked.is_dir(), "the picked folder is created");
+        assert!(!picked.join(".rubhysant-write-probe").exists(), "the write probe is cleaned up");
+        super::write_data_dir_in(&home, &ok).expect("the choice is stored");
+        assert_eq!(super::read_data_dir_in(&home).as_deref(), Some(picked.as_path()));
+        assert!(home.join("data-dir.json").is_file());
+
+        // The stored choice survives a re-read through the same file and is what
+        // `default_data_dir` would hand to the next launch when no env var wins.
+        let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(home.join("data-dir.json")).unwrap()).unwrap();
+        assert_eq!(doc["path"], serde_json::json!(picked.display().to_string()));
+        assert!(doc["updated_at"].as_i64().unwrap() > 0);
+
+        // Paths a user can mistype are refused instead of silently landing somewhere odd.
+        assert!(matches!(super::validate_data_dir(&home, "   "), Err(super::DataDirError::Empty)));
+        assert!(matches!(super::validate_data_dir(&home, "rubhysant-data"), Err(super::DataDirError::NotAbsolute)));
+        assert!(matches!(super::validate_data_dir(&home, "/tmp/../etc/rubhysant"), Err(super::DataDirError::ParentRef)));
+        let inside = home.join("versions").join("v0.4.7");
+        assert!(matches!(super::validate_data_dir(&home, &inside.display().to_string()), Err(super::DataDirError::InsideVersions)));
+        let file = root.join("not-a-dir.txt");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(matches!(super::validate_data_dir(&home, &file.display().to_string()), Err(super::DataDirError::NotADirectory)));
+
+        // Each refusal carries the key an English client can translate, and the
+        // Indonesian sentence stays as the stored fallback.
+        assert_eq!(super::DataDirError::InsideVersions.key(), Some("err.manager.data_dir_versions"));
+        assert!(super::DataDirError::NotAbsolute.message().contains("absolut"));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn tag_must_be_a_safe_path_component() {

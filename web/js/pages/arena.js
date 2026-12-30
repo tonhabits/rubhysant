@@ -160,7 +160,7 @@ export async function renderArena(view, param, query) {
       const card = h('div', { class: 'card event-card', style: { '--ev': ev.accent } },
         h('div', { class: 'event-top' },
           h('div', {},
-            h('div', { class: 'row wrap', style: { marginBottom: '6px' } }, statusChip, h('span', { class: 'chip' }, ev.kind === 'official' ? t('arena.ev.official') : t('arena.ev.community')), h('span', { class: 'chip' }, t('arena.ev.participants', { n: ev.participants }))),
+            h('div', { class: 'row wrap', style: { marginBottom: '6px' } }, statusChip, h('span', { class: 'chip' }, ev.kind === 'weekly' ? t('arena.ev.weekly') : ev.kind === 'official' || ev.official ? t('arena.ev.official') : t('arena.ev.community')), h('span', { class: 'chip' }, t('arena.ev.participants', { n: ev.participants }))),
             h('h3', { class: 'event-title' }, L(ev, 'title')),
           ),
           h('div', { style: { textAlign: 'right' } },

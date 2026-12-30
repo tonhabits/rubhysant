@@ -134,3 +134,18 @@ keputusan di bagian bawah.
   pada universe yang punya event berakhir (`Riwayat` + judul Indonesia, lalu
   `History` + `Klein Knot` dalam bahasa Inggris); `play-a11y` dan 11 route
   hijau.
+- **2026-12-30 — siklus insight #4 (v0.4.8+1)**: sumber #6 (AppMagic: puzzle
+  digerakkan event LiveOps dan papan peringkat yang hidup) dan #4 (survei event
+  komunitas WCA: pemain ingin aliran format yang teratur) menunjuk dua hal yang
+  belum ada setelah papan mingguan resmi dirilis siklus lalu: pemain tidak bisa
+  membedakan papan resmi mingguan dari event komunitas (chip kind hanya mengenal
+  `official`), dan papan mingguan yang sudah berakhir hilang tanpa jejak hasil.
+  Dipilih: chip kind tiga arah (`papan mingguan` / `resmi` / `komunitas`) di
+  Arena, `GET /api/universe` menerbitkan `kind` per event aktif dan
+  `weekly_last` (papan mingguan terakhir yang sudah tutup beserta juaranya), dan
+  kartu Event di Observatorium menampilkan baris "Minggu lalu: <papan> — juara
+  <nama>". Diverifikasi tes server
+  `last_weeks_official_board_stays_on_screen`, `arena-lang` smoke (`weekly
+  board`), dan probe DOM nyata. Siklus berikutnya: picker data-dir di Manajer
+  atau pengiriman langkah per langkah (per-move) sebagai jawaban nyata atas
+  solving di sisi klien.

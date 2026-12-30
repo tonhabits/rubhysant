@@ -674,10 +674,10 @@ async function main() {
       else {
         // innerText joins block elements without a separator ("…versi…PEMILIH VERSIReleases"),
         // so the markers are matched as case-insensitive substrings, not \b words.
-        const idLeft = text.match(/(PEMILIH VERSI|LOKASI & DATA|PRATINJAU 3D|DOKUMENTASI IN-APP|Versi Rilis|Ganti Versi|Jadikan aktif|Catatan rilis|Unduh Linux|Unduh Windows|Belum ada daftar versi|tanpa GitHub|data aman|Memasang|Pasang ulang|Pasang|Salin perintah|Terpasang:|Versi aktif)/i);
+        const idLeft = text.match(/(PEMILIH VERSI|LOKASI & DATA|PRATINJAU 3D|DOKUMENTASI IN-APP|Versi Rilis|Ganti Versi|Jadikan aktif|Catatan rilis|Unduh Linux|Unduh Windows|Belum ada daftar versi|tanpa GitHub|data aman|Memasang|Pasang ulang|Pasang|Salin perintah|Terpasang:|Versi aktif|Direktori data pengguna|Simpan direktori|pilihanmu|berkas lama tidak dipindahkan)/i);
         if (idLeft) mgrProblems.push('the English Manager still shows Indonesian text: ' + JSON.stringify(idLeft[0]));
         const low = text.toLowerCase();
-        for (const want of ['version picker', 'locations & data', '3d / webgl preview', 'in-app docs', 'no github needed', 'data safe', 'open play lab']) {
+        for (const want of ['version picker', 'locations & data', '3d / webgl preview', 'in-app docs', 'no github needed', 'data safe', 'open play lab', 'user data directory', 'save directory']) {
           if (!low.includes(want)) mgrProblems.push('the English Manager is missing ' + JSON.stringify(want));
         }
         mgrNote = 'English Manager · ' + text.length + ' chars';
@@ -745,7 +745,11 @@ async function main() {
         { tab: 'boards', idLeft: /(Papan Peringkat|Room Langsung|Harian|Mingguan|Sepanjang Masa|Peringkat XP|Semua puzzle|Penjelajah|Gelar|Penaklukan|Jadilah yang pertama)/i, want: ['leaderboards', 'daily', 'weekly', 'all-time', 'xp ranking'] },
         // The weekly official board is always live, so its English title proves
         // the event card renders `title_en` rather than the Indonesian `title`.
-        { tab: 'events', idLeft: /(Buat Event|Belum ada event|Buat event komunitas|KLASEMEN EVENT|Gabung Event|Sprint Mingguan)/i, want: ['create event', 'weekly sprint'] },
+        // The weekly official board is always live, so its English title proves
+        // the event card renders `title_en` rather than the Indonesian `title`,
+        // and its kind chip proves an official weekly board is labelled as one
+        // instead of being filed under `community`.
+        { tab: 'events', idLeft: /(Buat Event|Belum ada event|Buat event komunitas|KLASEMEN EVENT|Gabung Event|Sprint Mingguan|papan mingguan)/i, want: ['create event', 'weekly sprint', 'weekly board'] },
         { tab: 'rooms', idLeft: /(Room Langsung|Buat Room|Belum ada room|Arsiparis|Salin kode room|Quick Match mencari|Nama room|Kode room|Kirim pesan)/i, want: ['create room', 'quick match'] },
       ];
       for (const { tab, idLeft, want } of tabs) {

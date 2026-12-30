@@ -72,11 +72,46 @@ the Manager page to show which version the launcher will start next:
   "app_version": "0.3.0",
   "home": "/home/user/.local/share/rubhysant",
   "data_dir": "/home/user/.local/share/rubhysant/data",
+  "data_dir_custom": false,
+  "running_data_dir": "/home/user/.local/share/rubhysant/data",
   "versions_dir": "/home/user/.local/share/rubhysant/versions",
   "installed": ["v0.2.1", "v0.3.0"],
   "active": "v0.3.0",
   "active_dir": "/home/user/.local/share/rubhysant/versions/v0.3.0",
   "data_safe": true
+}
+```
+
+`data_dir` is the directory the next launch will use (the picker's stored
+choice, `RUBHYSANT_DATA_DIR`, or the default) and `data_dir_custom` says whether
+it was chosen by the user. `running_data_dir` is the directory this process
+actually opened, which is `null` for a server started without one.
+
+### `POST /api/manager/data-dir`
+
+Point the stable user data directory somewhere else. Requires an owner token;
+other accounts get `403` with `error_key: "err.manager.owner_only_data_dir"`.
+The body is `{ "path": "/home/user/rubhysant-data" }`.
+
+The path is validated before anything is stored: an empty body or path,
+a relative path, a path containing `..`, an existing file and any path inside
+`<home>/versions/` answer `400` with `error_key`
+(`err.manager.data_dir_required`, `err.manager.data_dir_absolute`,
+`err.manager.data_dir_parent`, `err.manager.data_dir_file`,
+`err.manager.data_dir_versions`). A missing directory is created and a write
+probe proves it is writable. The choice is stored in `<home>/data-dir.json`,
+which `serve` and `desktop` read on the next launch; nothing is moved or
+deleted and the running server keeps writing to `running_data_dir` until it is
+restarted, so `restart_required` is `true` whenever the two differ.
+
+```json
+{
+  "ok": true,
+  "data_dir": "/home/user/rubhysant-data",
+  "data_dir_custom": true,
+  "running_data_dir": "/home/user/.local/share/rubhysant/data",
+  "restart_required": true,
+  "note": "Direktori data dipilih untuk peluncuran berikutnya; berkas pengguna lama tidak dipindahkan atau dihapus."
 }
 ```
 
@@ -149,10 +184,24 @@ Dashboard payload (auth optional; when authenticated includes season progress).
              "par_time_ms": 90000, "my_best": { "best_time_ms": 12345, "best_moves": 28 } },
   "activity": [{ "text": "Nyx-7 menaklukkan Kubus 3×3 dalam 21.4 detik", "at": 1766900000, "kind": "free", "puzzle_id": "cube-3" }],
   "online_list": [{ "id": "u_nyx", "name": "Nyx-7", "title": "Arsiparis", "simulated": true }],
-  "events": [{ "id": "evt_...", "title": "...", "accent": "#5ef2ff", "ends_at": 1767000000, "challenges": 3 }],
+  "events": [{ "id": "evt_...", "title": "...", "title_en": "...", "accent": "#5ef2ff",
+               "starts_at": 1766900000, "ends_at": 1767000000, "kind": "weekly", "official": true,
+               "challenges": 3 }],
+  "weekly_last": { "id": "evt-weekly-2972", "title": "Sprint Mingguan: Kubus 3×3",
+                   "title_en": "Weekly Sprint: Kubus 3×3", "starts_at": 1766900000, "ends_at": 1767000000,
+                   "participants": 4,
+                   "leader": { "rank": 1, "user_id": "u_...", "name": "...", "title": "...",
+                               "completed": 1, "total_time_ms": 24110 } },
   "server_time": 1766900000
 }
 ```
+
+`events` lists the *active* events only, each with its `kind`
+(`official` | `weekly` | `community`) so the client can label an official weekly
+board. `weekly_last` is the most recent weekly official board that has already
+closed (`null` before the first one ends) with its champion — the Observatory
+prints it as "last week's board" so the LiveOps cadence leaves a visible
+result.
 
 ### `GET /api/catalog`
 

@@ -4,6 +4,45 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **The Manager can move the user data directory**: the stable data folder was
+  only reachable through `RUBHYSANT_DATA_DIR` or `--data-dir`, so the page that
+  shows the path had no way to change it. `POST /api/manager/data-dir`
+  (owner-only) validates a path — absolute, no `..`, not a file, never inside
+  `<home>/versions/`, created if missing and proved writable with a probe — and
+  stores it in `<home>/data-dir.json`, which `serve` and `desktop` read on the
+  next launch; `rubhysant manager data-dir [<path>]` does the same from the CLI,
+  the Manager's **User data directory** block edits it in place, and
+  `GET /api/manager` now reports `data_dir_custom` plus `running_data_dir` so the
+  page can say honestly that the running server keeps writing to the folder it
+  opened until it is restarted. Nothing is moved or deleted. New keys
+  `mgr.dataDir.*` and `err.manager.data_dir_*` in both dictionaries (1325 keys
+  each), a server test `manager_data_dir_guards_reject_bad_paths_before_storing_anything`,
+  a manager unit test for validation and storage, and `manager-lang` smoke
+  assertions on the new English labels.
+- **Last week's official board stays on screen**: `GET /api/universe` now marks
+  every active event with its `kind` (plus `title_en`, `starts_at` and
+  `official`) and publishes `weekly_last` — the most recent weekly board that has
+  closed, with its champion from the event leaderboard (`null` before one ends).
+  The Observatory's events card tags the live weekly board and prints the line
+  `Minggu lalu: <board> — juara <name>` / `Last week: <board> — won by <name>`, so
+  the weekly cadence leaves a visible result instead of vanishing when the week
+  rolls over. A new server test `last_weeks_official_board_stays_on_screen`
+  locks the field, the leader and the no-champion case.
+
+### Fixed
+
+- **The official weekly board is labelled as one**: the Events card chose the
+  kind chip with `ev.kind === 'official'`, so the board `seed::ensure_weekly_event`
+  ships with `kind: "weekly"` (and `official: true`) was filed under
+  **komunitas** / **community** next to the real community events. The chip is
+  now three-way (`weekly board` / `official` / `community`) through the new
+  `arena.ev.weekly` key, and the `arena-lang` smoke step asserts the English
+  Events tab reads `weekly board`.
+
 ## [0.4.10] — 2026-12-30
 
 ### Fixed
