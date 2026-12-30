@@ -221,11 +221,17 @@ Response: `{ "solution": [{ "token", "label", "moves" }], "solver": true, "count
 
 Asking the solver is what makes a run assisted, so the server records the use itself: the session is marked `solver_used` (and, for a room session, the round: `Room.round_solver` holds the user ids that asked for help on that scramble and `RoomView.round_solver_names` the matching display names, which the result card shows as `Solver dipakai oleh: <names> · Ronde <round>`), and the completion path then stores `assisted: true` on the run, quarters the rewards and keeps it off every leaderboard even when the client sends `assisted: false`. Because the mark belongs to the round rather than to a membership row, leaving the room and joining again mid-race does not clear it. The race board is drawn at the start gun, so a solver call on a lobby session answers a board the race will never use; the mark is cleared at the gun (along with a rematch's new scramble). Only a rematch — a new scramble — or the start gun clears the mark.
 
+### `POST /api/sessions/{id}/move`
+
+Body: `{ "moves": ["R", "U'"] }` — the moves currently on the board, sent as the player makes them (the Play page debounces and streams the whole history, so an undo simply shortens it).
+
+Response: `{ "accepted": true, "puzzle_id", "logged": 12, "first_move_at_ms", "last_move_at_ms", "witnessed_ms" }`. Every token is validated against the session's puzzle (`400` for an unknown move), only the session owner may stream (`403`), and a completed session is closed (`409`). The server keeps its own arrival clock for each move: the shared prefix with the previous stream keeps its original stamp, and new tokens are stamped now, so an undo followed by a different move is clocked when it actually landed. The log is truncated to 4 000 moves.
+
 ### `POST /api/sessions/{id}/complete`
 
 Body: `{ "moves": ["R", "U'", ...], "elapsed_ms": 12345, "assisted": false }`. The `assisted` flag is a claim, not the verdict: a session that called `/solve` is completed as assisted regardless of what the body says.
 
-The response carries `recorded` and `paced`: a personal record needs a board the player did not draw, played at a pace a player could hold. A run is `recorded: true` only when it is clean (`assisted: false`), the session's board is server-drawn (`custom_board: false`, i.e. no `seed`/`scramble_len` override), the scramble is at least the puzzle's catalog `scramble_len` (a user-built expedition may be shorter) **and** `paced` is true. Only a recorded run writes `stats.best` (the key that unlocks the record achievements); every other run still pays its XP and credits but stays off the personal records and the leaderboards.
+The response carries `recorded`, `paced` and `witnessed`: a personal record needs a board the player did not draw, played at a pace a player could hold **that the server itself watched**. A run is `recorded: true` only when it is clean (`assisted: false`), the session's board is server-drawn (`custom_board: false`, i.e. no `seed`/`scramble_len` override), the scramble is at least the puzzle's catalog `scramble_len` (a user-built expedition may be shorter), `paced` is true **and** `witnessed` is true. Only a recorded run writes `stats.best` (the key that unlocks the record achievements); every other run still pays its XP and credits but stays off the personal records and the leaderboards.
 
 An expedition is a community board: its author picked the seed and the scramble length. Only the first clean, paced clear of *someone else's* expedition pays the full reward and counts as a completion; a repeat clear — or a run on an expedition you published yourself (`session.custom_board: true`) — is a practice lap that pays a tenth of the reward, no credits, and does not increment `Expedition.completions`. `expedition_progress` reports `{"expedition_id", "counted", "own_board", "first_clear", "completions"}`.
 
@@ -235,7 +241,7 @@ A race is the social mode, but a room can be opened, started and rematched by on
 
 A free board is drawn server-side, so it can become a personal record, but the prize is still one clean, paced clear per puzzle per UTC day: a same-day repeat on the same puzzle pays a tenth of the XP and no credits (it may still improve `stats.best`), and an assisted or unpaced clear pays the same consolation. A free practice lap pays at least 1 XP when a consolation was actually paid (past the daily consolation budget it pays 0). `free_progress` reports `{"puzzle_id", "date", "counted", "first_clear", "prize_paid", "assisted", "paced"}` and is `null` for every other mode.
 
-The moves only arrive with the finish, so the server never watches them land; the one pacing fact it can check is whether the reported span could have been played on the board. `paced` is `elapsed_ms >= moves * 80 ms` (12.5 moves per second, well past a human on the click/tap board and far slower than a script that solves the scramble offline). A room finish is re-checked against the time actually stored, which is clamped to the race clock. An unpaced run is treated exactly like an assisted one for personal records: no `stats.best`, no daily best, no trial stars and no leaderboard place (`trial_progress` reports `paced: false` and `counted: false`), while the XP and credits still land.
+Pacing is measured by the server's own clock whenever the moves were streamed: `witnessed` is true only when the session's move log is non-empty, the same length as the submitted `moves`, and token-for-token identical to it. A witnessed run is `paced` when the watched span (`last_move_at_ms - started_at_ms`) is at least `moves * 80 ms` (12.5 moves per second, well past a human on the click/tap board and far slower than a script that solves the scramble offline); a stream that disagrees with the submission is neither witnessed nor paced. A run that streamed nothing (`witnessed: false`) keeps the claim-based check `elapsed_ms >= moves * 80 ms` for its rewards but can never become a record. A room finish is re-checked against the time actually stored, which is clamped to the race clock. An unpaced run is treated exactly like an assisted one for personal records: no `stats.best`, no daily best, no trial stars and no leaderboard place (`trial_progress` reports `paced: false` and `counted: false`), while the XP and credits still land.
 
 The server replays `scramble + moves` on the Rust engine. If not solved → `422 { "error": "Puzzle belum terpecahkan.", "solved": false, "in_place": 51, "stickers": 54 }`.
 
@@ -246,6 +252,7 @@ Response:
   "accepted": true,
   "recorded": true,
   "paced": true,
+  "witnessed": true,
   "run": { "id": "run_00001", "user_id", "user_name", "puzzle_id", "mode", "ref_id", "challenge_id",
            "time_ms", "moves", "assisted", "recorded": true, "paced": true, "simulated": false,
            "scramble": [...], "solution": [...], "created_at", "stars" },

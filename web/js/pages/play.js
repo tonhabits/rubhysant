@@ -651,6 +651,7 @@ export async function renderPlay(view, param, query) {
     sound.move(history.length);
     refreshAll();
     if (mode === 'room') scheduleRoomProgress();
+    scheduleStream();
     if (engine.isSolved(state)) onSolved();
     return true;
   }
@@ -668,6 +669,28 @@ export async function renderPlay(view, param, query) {
       doToken(tok, { ms: animMs(false) });
       await sleep(Math.max(70, animMs(false)));
     }
+  }
+
+  // ── move stream ──────────────────────────────────────────────────────
+  // The server keeps its own arrival clock for the moves it watches land, and only a
+  // run it watched at a human pace can become a personal record. The whole history is
+  // sent, so an undo simply shortens the server's log.
+  let streamTimer = null;
+  let streamLog = '';
+  function streamPayload() { return JSON.stringify(history.map((x) => x.token)); }
+  async function flushStream() {
+    if (mode === 'replay' || !session) return;
+    clearTimeout(streamTimer);
+    streamTimer = null;
+    const payload = streamPayload();
+    if (payload === streamLog) return;
+    streamLog = payload;
+    try { await api.post('/sessions/' + session.id + '/move', { moves: JSON.parse(payload) }); } catch { streamLog = ''; }
+  }
+  function scheduleStream() {
+    if (mode === 'replay' || !session || finished) return;
+    clearTimeout(streamTimer);
+    streamTimer = setTimeout(() => { streamTimer = null; flushStream(); }, 150);
   }
 
   function scheduleRoomProgress() {
@@ -690,6 +713,7 @@ export async function renderPlay(view, param, query) {
     sound.click();
     refreshAll();
     if (mode === 'room') scheduleRoomProgress();
+    scheduleStream();
   }
 
   function redo() {
@@ -707,10 +731,14 @@ export async function renderPlay(view, param, query) {
     sound.move(history.length);
     refreshAll();
     if (mode === 'room') scheduleRoomProgress();
+    scheduleStream();
     if (engine.isSolved(state)) onSolved();
   }
 
   function resetLocal() {
+    clearTimeout(streamTimer);
+    streamTimer = null;
+    streamLog = '';
     history = [];
     redoStack = [];
     state = applyScramble(engine.solvedState());
@@ -722,6 +750,7 @@ export async function renderPlay(view, param, query) {
     assisted = false;
     burst.classList.add('hidden');
     refreshAll();
+    scheduleStream();
   }
 
   async function newSession(opts = {}) {
@@ -816,6 +845,9 @@ export async function renderPlay(view, param, query) {
 
   async function submitRun(timeMs) {
     try {
+      // The last moves have to be on the wire before the finish, or the server has
+      // no arrival clock for them and the run cannot become a record.
+      await flushStream();
       const res = await api.post('/sessions/' + session.id + '/complete', {
         moves: history.map((x) => x.token),
         elapsed_ms: Math.max(1, timeMs),

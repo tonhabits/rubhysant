@@ -340,6 +340,18 @@ pub struct Blueprint {
     pub created_at: i64,
 }
 
+/// One move as the server watched it arrive on the wire. The browser streams the
+/// history it holds to `POST /api/sessions/{id}/move` as it plays, so the server
+/// keeps its own arrival clock for the exact tokens it is later asked to accept,
+/// instead of believing the single `elapsed_ms` claim that arrives with the
+/// finish. A run whose moves never landed is a run the server did not watch.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct MoveStamp {
+    pub token: String,
+    #[serde(default)]
+    pub at_ms: i64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct Session {
     pub id: String,
@@ -375,6 +387,11 @@ pub struct Session {
     /// but it cannot write a personal record or reach a leaderboard.
     #[serde(default)]
     pub custom_board: bool,
+    /// The moves as the server saw them land, with the server's own arrival clock. A
+    /// session whose log matches the submitted solution and covers it at a human pace
+    /// is the only kind that can write a personal record.
+    #[serde(default)]
+    pub move_log: Vec<MoveStamp>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

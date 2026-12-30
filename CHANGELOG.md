@@ -8,6 +8,25 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Per-move submission with a server-watched pace**: the Play page now streams
+  the board's move history to `POST /api/sessions/{id}/move` as moves land
+  (debounced, full history so an undo shortens the log, flushed before
+  `/complete`), and the server stamps each new token with its own arrival clock
+  (`MoveStamp` + `Session.move_log`). Completion now reports `witnessed`: true
+  only when the streamed log matches the submitted `moves` token-for-token, and
+  `paced` for a witnessed run is the span the server watched
+  (`last_move_at_ms - started_at_ms >= moves * 80 ms`) rather than the finish's
+  time claim. `recorded` requires `witnessed`, so a run solved offline and
+  posted at the end still pays its normal rewards but can no longer write a
+  personal record, daily best, trial stars or leaderboard row; a stream that
+  disagrees with the submission is neither witnessed nor paced. Verification:
+  new server test `a_pace_the_server_watched_is_what_makes_a_record` (no
+  stream -> pays but `witnessed: false`, `recorded: false`, empty `stats.best`;
+  matching paced stream -> `witnessed: true`, `recorded: true`, writes
+  `stats.best`; mismatched stream -> `witnessed: false`, `paced: false`;
+  stream privacy `403`, invalid token `400`, undo truncation, post-finish
+  `409`).
+
 - **Solver audit on the room result card**: `RoomView.round_solver_names` now
   carries the display names behind the round's solver mark, and the result card
   lists `Solver dipakai oleh: <names> · Ronde <round>` under the room standings,

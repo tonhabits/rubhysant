@@ -842,7 +842,7 @@ Next: per-move submission is still the real answer to client-side solving, then
 a result-card review of an assisted finish. Also worth a tidy: docs/LOOP.md
 carries the v0.4.0+4 note twice.
 
-### v0.4.0+7 cycle note (2026-12-30)
+### v0.4.0+8 cycle note (2026-12-30)
 
 The previous cycle capped the room race prize and left "a result-card review of
 an assisted finish" open. The room result card could only tag an assisted
@@ -858,3 +858,36 @@ build, `node --input-type=module --check` on i18n.js and play.js, smoke-ui 11
 routes + room-flow + room-duo.
 
 Next: per-move submission as the real answer to client-side solving.
+
+### v0.4.0+9 cycle note (2026-12-30)
+
+The previous cycles closed every reward hole they could see and kept leaving one
+sentence in the notes: pacing is only as honest as the finish's time claim,
+because the moves arrive with `/complete` and the server never watches them
+land. A script could solve the server-drawn board offline and post the solution
+with `elapsed_ms` padded to `moves * 80 ms`, and the old `paced` check would
+accept it. This cycle closes that gap with per-move submission: the Play page
+streams the whole board history to `POST /api/sessions/{id}/move` as moves land
+(150 ms debounce, an undo sends the shorter history, and `submitRun` flushes the
+last moves before `/complete`), and the server stamps each newly appended token
+with its own arrival clock in `Session.move_log` (`MoveStamp`). Completion now
+computes `witnessed = logged_matches` — the streamed tokens must be non-empty,
+the same length as the submitted `moves`, and token-for-token identical — and a
+streamed run's `paced` is the span the server watched (`last_move_at_ms -
+started_at_ms >= moves * 80 ms`), not the claim in the body. `recorded` now
+requires `witnessed` as well as clean/catalog/paced, so an unstreamed run still
+pays its normal XP and credits but cannot write `stats.best`, daily best, trial
+stars or a leaderboard row; a mismatched stream is neither witnessed nor paced.
+The endpoint validates every token against the puzzle (`400`), refuses another
+account (`403`), closes at the finish (`409`) and caps a board at 4 000 moves;
+an undo truncates the log to the shared prefix and keeps the original stamps.
+Verification: 48 server tests (new `a_pace_the_server_watched_is_what_makes_a_record`:
+no stream -> `witnessed: false`, `recorded: false`, empty `stats.best`;
+matching paced stream -> `witnessed: true`, `recorded: true`, writes
+`stats.best`; one-token stream against a full submission -> neither witnessed
+nor paced; `403`/`400`/undo/`409` on the endpoint), 23 core tests, release
+build, `node --input-type=module --check` on play.js, smoke-ui 11 routes +
+room-flow + room-duo.
+
+Next: cut v0.4.1 with the accumulated fairness fixes and per-move submission,
+then review the Manager and consumer inbox (currently 0 open items).

@@ -51,6 +51,7 @@ pub fn router() -> Router<AppState> {
         .route("/me", get(me_get).patch(me_patch))
         .route("/sessions", post(session_create))
         .route("/sessions/{id}/complete", post(session_complete))
+        .route("/sessions/{id}/move", post(session_move))
         .route("/sessions/{id}/solve", post(session_solve))
         .route("/leaderboards", get(leaderboards))
         .route("/runs/{id}/replay", get(run_replay))
@@ -909,6 +910,7 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
             room_started_at,
             solver_used: false,
             custom_board,
+            move_log: Vec::new(),
         };
         st.sessions.insert(sid.clone(), sess);
         // prune old completed sessions
@@ -1056,6 +1058,56 @@ fn claim_consolation(user: &mut User, day: &str) -> bool {
     true
 }
 
+/// The browser streams the history it holds as it plays. The server keeps the
+/// tokens and the moment each one landed, so the pace of a run can be judged by a
+/// clock the player does not control. The client sends the whole history (not just
+/// the new token), so an undo simply shortens the log: the stamps of the moves that
+/// are still on the board are kept, and only the new ones are stamped now.
+pub async fn session_move(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let moves = str_list(&body, "moves");
+    if moves.len() > 4_000 {
+        return Err(ApiError::bad("Terlalu banyak gerakan untuk satu papan."));
+    }
+    let at_ms = now_ms();
+    let out = state.write(|st| -> Result<Value, ApiError> {
+        let (puzzle_id, completed, started_at_ms) = {
+            let s = st.sessions.get(&id).ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+            if s.user_id != u.id {
+                return Err(ApiError::forbidden("Sesi ini milik penjelajah lain."));
+            }
+            (s.puzzle_id.clone(), s.completed, s.started_at_ms)
+        };
+        if completed {
+            return Err(ApiError::conflict("Sesi ini sudah diselesaikan."));
+        }
+        let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
+        let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
+        // Only real moves for this board are worth watching.
+        for tok in &moves {
+            parse_token(&puzzle, tok).map_err(|e| ApiError::bad(format!("Gerakan tidak valid '{}': {}", tok, e)))?;
+        }
+        let s = st.sessions.get_mut(&id).ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
+        let common = s.move_log.iter().zip(moves.iter()).take_while(|(a, b)| &a.token == *b).count();
+        s.move_log.truncate(common);
+        for tok in moves.iter().skip(common) {
+            s.move_log.push(MoveStamp { token: tok.clone(), at_ms });
+        }
+        let first_ms = s.move_log.first().map(|m| m.at_ms).unwrap_or(at_ms);
+        let last_ms = s.move_log.last().map(|m| m.at_ms).unwrap_or(at_ms);
+        let witnessed_ms = (last_ms - started_at_ms.max(1)).max(0) as u64;
+        Ok(json!({
+            "accepted": true,
+            "puzzle_id": puzzle_id,
+            "logged": s.move_log.len(),
+            "first_move_at_ms": first_ms,
+            "last_move_at_ms": last_ms,
+            "witnessed_ms": witnessed_ms,
+        }))
+    })?;
+    Ok(Json(out))
+}
+
 pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     let moves = str_list(&body, "moves");
@@ -1100,7 +1152,24 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     // whether the reported span could have been played on the board at all. A run
     // that claims less than MIN_MS_PER_MOVE per move was solved off the board and
     // cannot become a record, exactly like an assisted one.
-    let mut paced = elapsed_ms >= move_count as u64 * MIN_MS_PER_MOVE;
+    //
+    // Streaming (`POST /api/sessions/{id}/move`) is what closes that gap: the
+    // server holds its own arrival clock for the tokens it watched land, so the
+    // span it measures is one the player cannot write down at the end. A run that
+    // streamed its moves keeps the honest clamp when the log matches what is being
+    // submitted and the watched span covers the moves at MIN_MS_PER_MOVE; a log
+    // that disagrees with the submission is not a paced run at all. A run that
+    // streamed nothing keeps the claim-based check and its (bounded) prize, but it
+    // can never become a record - the server has no idea when those moves landed.
+    let logged_ms = sess.move_log.last().map(|m| (m.at_ms - sess.started_at_ms.max(1)).max(0) as u64).unwrap_or(0);
+    let streamed = !sess.move_log.is_empty();
+    let logged_matches = streamed && sess.move_log.len() == move_count as usize && sess.move_log.iter().zip(moves.iter()).all(|(m, t)| &m.token == t);
+    let witnessed = logged_matches;
+    let mut paced = if streamed {
+        logged_matches && logged_ms >= move_count as u64 * MIN_MS_PER_MOVE
+    } else {
+        elapsed_ms >= move_count as u64 * MIN_MS_PER_MOVE
+    };
     let mut room_broadcast: Option<Room> = None;
     let out = state.write(|st| -> Result<Value, ApiError> {
         let sess = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
@@ -1459,8 +1528,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             }
         }
         // The only finish that may write a personal record: clean, on a server-drawn
-        // catalog board, and at a pace a player could hold on the board.
-        let recorded = !assisted && !sess.custom_board && catalog_board && paced;
+        // catalog board, at a pace a player could hold on the board, and watched -
+        // the tokens have to have landed on the wire at that pace.
+        let recorded = !assisted && !sess.custom_board && catalog_board && paced && witnessed;
         if assisted {
             xp /= 4;
             credits /= 4;
@@ -1532,6 +1602,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "run": run,
             "recorded": recorded,
             "paced": paced,
+            "witnessed": witnessed,
             "custom_board": sess.custom_board,
             "rewards": {"xp": xp, "credits": credits, "level_up": level_up, "level": level_after, "rank": rank_for(level_after)},
             "achievements": new_ach,

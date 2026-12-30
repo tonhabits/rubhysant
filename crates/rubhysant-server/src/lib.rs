@@ -1841,6 +1841,7 @@ mod tests {
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let clean_sid = v["session"]["id"].as_str().unwrap().to_string();
         backdate_session(&state, &clean_sid, 600_000);
+        stream_moves(&app, &clean_token, &clean_sid, &solution).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", clean_sid), Some(&clean_token), Some(json!({"moves": solution.clone(), "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["run"]["assisted"], false, "{:?}", v);
@@ -1886,6 +1887,17 @@ mod tests {
         let (s, me) = call(&app, "GET", "/api/me", Some(&clean_token), None).await;
         assert_eq!(s, StatusCode::OK);
         assert!(!me["user"]["daily"].as_object().unwrap().is_empty(), "a clean daily still writes its best: {:?}", me["user"]["daily"]);
+    }
+
+    /// Stream a solution the way the browser does. The server keeps its own arrival
+    /// clock for the tokens it watched land, and that clock is what decides whether a
+    /// run was paced, so a test that wants a *record* has to stream its moves. Tests
+    /// move the session clock back first (`backdate_session`) so a fast test reads as
+    /// a human play without sleeping for it.
+    async fn stream_moves(app: &Router, token: &str, sid: &str, moves: &[Value]) {
+        let (s, v) = call(app, "POST", &format!("/api/sessions/{}/move", sid), Some(token), Some(json!({"moves": moves}))).await;
+        assert_eq!(s, StatusCode::OK, "the move stream was rejected: {}", v);
+        assert_eq!(v["logged"], json!(moves.len()), "the server did not log every streamed move: {}", v);
     }
 
     /// Pretend the session was opened `ms` ago, so a completion posted right away
@@ -1999,10 +2011,12 @@ mod tests {
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid);
         backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &token, &sid, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["recorded"], json!(true), "{:?}", v);
         assert_eq!(v["paced"], json!(true), "{:?}", v);
+        assert_eq!(v["witnessed"], json!(true), "a record needs a pace the server watched: {:?}", v);
         let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
         let best = me["user"]["stats"]["best"].get("cube-2").cloned().expect("a server-drawn clean run still writes stats.best");
@@ -2052,6 +2066,7 @@ mod tests {
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid);
         backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &token, &sid, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["recorded"], json!(true), "{:?}", v);
@@ -2079,6 +2094,7 @@ mod tests {
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid);
         backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &token, &sid, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(20), "the first free clear of the day pays the prize: {:?}", v["rewards"]);
@@ -2094,6 +2110,7 @@ mod tests {
         let sid2 = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid2);
         backdate_session(&state, &sid2, 600_000);
+        stream_moves(&app, &token, &sid2, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 20_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(2), "a same-day free repeat pays a tenth: {:?}", v["rewards"]);
@@ -2108,6 +2125,7 @@ mod tests {
         let sid3 = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid3);
         backdate_session(&state, &sid3, 600_000);
+        stream_moves(&app, &token, &sid3, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid3), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 40_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(25), "a different puzzle pays 10 + 5*3: {:?}", v["rewards"]);
@@ -2125,6 +2143,7 @@ mod tests {
         let sid4 = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid4);
         backdate_session(&state, &sid4, 600_000);
+        stream_moves(&app, &token, &sid4, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid4), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 25_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(20), "a new UTC day pays the prize again: {:?}", v["rewards"]);
@@ -2257,6 +2276,7 @@ mod tests {
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid);
         backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &token, &sid, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["paced"], json!(true), "{:?}", v);
@@ -2338,6 +2358,7 @@ mod tests {
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid);
         backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &token, &sid, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["paced"], json!(true), "{:?}", v);
@@ -3246,6 +3267,93 @@ mod tests {
         handle.join().unwrap();
         drop(state);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+
+    /// The pace of a run used to be whatever the finish claimed. The server now keeps
+    /// its own arrival clock for the moves it watched land (`POST /api/sessions/{id}/move`),
+    /// so a record needs a pace the server itself measured: the tokens it streamed must
+    /// be the tokens that are submitted, and the span it watched has to cover them.
+    #[tokio::test]
+    async fn a_pace_the_server_watched_is_what_makes_a_record() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "stream_tester", "password": "rahasia-papan-1"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let other = {
+            let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "stream_other", "password": "rahasia-papan-2"}))).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            v["token"].as_str().unwrap().to_string()
+        };
+
+        // 1. No stream at all: the claim is all the server has, so the run pays but
+        // can never become a record.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["witnessed"], json!(false), "nothing was streamed: {:?}", v);
+        assert_eq!(v["recorded"], json!(false), "an unwatched run cannot become a record: {:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_none(), "an unwatched run must not write stats.best: {:?}", me["user"]["stats"]["best"]);
+
+        // 2. Streamed as it was played: the server measured the span itself, so the
+        // same board at the same pace is a record.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &token, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["witnessed"], json!(true), "the server watched these moves land: {:?}", v);
+        assert_eq!(v["paced"], json!(true), "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "a watched, paced run is a record: {:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_some(), "a watched record writes stats.best: {:?}", me["user"]["stats"]["best"]);
+
+        // 3. A stream that disagrees with the submission is not a paced run at all:
+        // watching one move land and posting a different solution earns no record.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &token, &sid, &proof[..1].to_vec()).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["witnessed"], json!(false), "the streamed tokens were not the submitted ones: {:?}", v);
+        assert_eq!(v["paced"], json!(false), "a mismatched stream is not paced: {:?}", v);
+        assert_eq!(v["recorded"], json!(false), "{:?}", v);
+
+        // 4. The stream itself is private, validated and closed at the finish.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, _) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&other), Some(json!({"moves": proof[..1].to_vec()}))).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "another account must not stream into this session");
+        let (s, _) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&token), Some(json!({"moves": ["bukan-gerakan"]}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "a token that is not a move for this board is refused");
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&token), Some(json!({"moves": proof.clone()}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["logged"], json!(proof.len()), "{:?}", v);
+        // An undo sends a shorter history: the log shortens with it, keeping the
+        // arrival clock of the moves that stayed on the board.
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&token), Some(json!({"moves": proof[..1].to_vec()}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["logged"], json!(1), "an undo shortens the server's log too: {:?}", v);
+        let (s, _) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&token), Some(json!({"moves": proof}))).await;
+        assert_eq!(s, StatusCode::CONFLICT, "a finished session takes no more moves");
     }
 
 }
