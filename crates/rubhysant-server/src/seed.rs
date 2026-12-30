@@ -93,6 +93,39 @@ fn comment(id: &str, author_id: &str, author_name: &str, body: &str, at: i64) ->
     Comment { id: id.into(), author_id: author_id.into(), author_name: author_name.into(), body: body.into(), created_at: at }
 }
 
+/// The five archived chat lines from the Archivists: `(key, Indonesian body)`.
+/// The key is what the client renders through `chatText()` in the current
+/// language; the body stays as the fallback for an older client.
+pub const CHAT_SEED: [(&str, &str); 5] = [
+    ("chat.seed.welcome", "Selamat pagi, semesta. Prisma bersinar terang hari ini."),
+    ("chat.seed.room", "Ada yang mau balapan di room Sprint Harian? Aku sudah pemanasan."),
+    ("chat.seed.skin", "Skin Bioluminescence baru saja terbit di Bazaar, cek deh!"),
+    ("chat.seed.tip", "Tips hari ini: di 4D, putar lensa XW sebelum menyentuh sel R. Percaya aku."),
+    ("chat.seed.event", "Event Simpul Klein tinggal dua hari lagi. Jangan lupa ambil hadiahnya."),
+];
+
+/// The `chat.seed.*` key for an archived line, matched on its Indonesian body.
+/// Used when migrating a universe.json written before the keys existed, so a
+/// running universe stops showing the Archivists' chat in Indonesian too.
+pub fn seed_chat_key(body: &str) -> Option<&'static str> {
+    CHAT_SEED.iter().find(|(_, text)| *text == body).map(|(key, _)| *key)
+}
+
+fn seed_chat(id: &str, user_id: &str, name: &str, title: &str, seed: (&str, &str), at: i64) -> ChatMessage {
+    let (key, body) = seed;
+    ChatMessage {
+        id: id.into(),
+        user_id: user_id.into(),
+        name: name.into(),
+        title: title.into(),
+        body: body.into(),
+        key: key.into(),
+        vars: serde_json::Value::Null,
+        at,
+        simulated: true,
+    }
+}
+
 pub fn seed_state(now: i64) -> UniverseState {
     let mut rng = Rng::new(seed_from(&["rubhysant", "genesis", "v1"]));
     let mut st = UniverseState { created_at: now, ..Default::default() };
@@ -347,12 +380,15 @@ pub fn seed_state(now: i64) -> UniverseState {
     ];
 
     // ── Chat ────────────────────────────────────────────────────────────
+    // Every archived line carries a `chat.seed.*` key so the Archivists' chat
+    // follows the language toggle; the Indonesian sentence stays as the
+    // fallback for an older client.
     st.chat = vec![
-        ChatMessage { id: "chat_1".into(), user_id: "u_halcyon".into(), name: "Halcyon".into(), title: "Penjaga Fajar".into(), body: "Selamat pagi, semesta. Prisma bersinar terang hari ini.".into(), at: now - 3_600, simulated: true },
-        ChatMessage { id: "chat_2".into(), user_id: "u_nyx".into(), name: "Nyx-7".into(), title: "Kurir Prisma".into(), body: "Ada yang mau balapan di room Sprint Harian? Aku sudah pemanasan.".into(), at: now - 2_400, simulated: true },
-        ChatMessage { id: "chat_3".into(), user_id: "u_lumen".into(), name: "Lumen".into(), title: "Penenun Mosaik".into(), body: "Skin Bioluminescence baru saja terbit di Bazaar, cek deh!".into(), at: now - 1_500, simulated: true },
-        ChatMessage { id: "chat_4".into(), user_id: "u_orin".into(), name: "Orin Tesseract".into(), title: "Kartografer Dimensi".into(), body: "Tips hari ini: di 4D, putar lensa XW sebelum menyentuh sel R. Percaya aku.".into(), at: now - 900, simulated: true },
-        ChatMessage { id: "chat_5".into(), user_id: "u_sable".into(), name: "Sable".into(), title: "Penjahit Simpul Klein".into(), body: "Event Simpul Klein tinggal dua hari lagi. Jangan lupa ambil hadiahnya.".into(), at: now - 420, simulated: true },
+        seed_chat("chat_1", "u_halcyon", "Halcyon", "Penjaga Fajar", CHAT_SEED[0], now - 3_600),
+        seed_chat("chat_2", "u_nyx", "Nyx-7", "Kurir Prisma", CHAT_SEED[1], now - 2_400),
+        seed_chat("chat_3", "u_lumen", "Lumen", "Penenun Mosaik", CHAT_SEED[2], now - 1_500),
+        seed_chat("chat_4", "u_orin", "Orin Tesseract", "Kartografer Dimensi", CHAT_SEED[3], now - 900),
+        seed_chat("chat_5", "u_sable", "Sable", "Penjahit Simpul Klein", CHAT_SEED[4], now - 420),
     ];
 
     // ── Runs (leaderboards) ─────────────────────────────────────────────

@@ -8,6 +8,27 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Archivists' chat follows the language toggle**: the five seeded lines
+  in the Commons live chat (`Selamat pagi, semesta. Prisma bersinar terang hari
+  ini.`, `Ada yang mau balapan di room Sprint Harian? …`) were stored as bare
+  Indonesian sentences, so an English-mode player read Indonesian in the chat
+  box. `ChatMessage` now carries a language-neutral `key` (`chat.seed.welcome`,
+  `chat.seed.room`, `chat.seed.skin`, `chat.seed.tip`, `chat.seed.event`) plus
+  `vars` next to the sentence, `chatText()` in `web/js/i18n.js` renders the key
+  in the current language with the stored sentence as the fallback, and
+  `commons.js` shows a line through it. A line a player typed stays keyless and
+  is shown as written. A `universe.json` written before the keys existed gets
+  them backfilled on load (`seed::seed_chat_key` matches the five seeded
+  sentences), `chat.seed.*` joins both dictionaries (1294 keys each) and
+  `scripts/check-i18n.mjs` now scans the Rust server for every `chat.seed.*` key
+  and fails when either dictionary is missing one (proved by renaming
+  `chat.seed.event` in `en`: `missing en string for archived chat
+  'chat.seed.event'`), a new server test
+  `archivists_chat_carries_a_translatable_key` locks the seeded keys, the
+  backfill and that a player-written line is never claimed by a seed key, and a
+  new `chat-lang` smoke step reads the Commons chat in English then Indonesian
+  (proved by making `chatText` ignore the key: `an English archived chat line
+  still shows Indonesian text: "Selamat pagi"`).
 - **API errors follow the language toggle**: every server message a player saw
   as a toast (`Puzzle tidak ditemukan`, `Room sudah penuh (maksimal 8
   penjelajah).`, `Kredit Prisma tidak cukup.`, the `Sesi tidak valid. Silakan

@@ -3114,6 +3114,8 @@ pub async fn room_chat(State(state): State<AppState>, headers: HeaderMap, Path(i
             name: u.display_name.clone(),
             title: u.title.clone(),
             body: text.clone(),
+            key: String::new(),
+            vars: serde_json::Value::Null,
             at,
             simulated: false,
         };

@@ -103,7 +103,7 @@ async fn handle_socket(socket: WebSocket, state: AppState, user: Option<User>) {
                                 let at = now();
                                 let msg = state.write(|st| {
                                     let id = st.next_id("chat");
-                                    let m = ChatMessage { id, user_id: u.id.clone(), name: u.display_name.clone(), title: u.title.clone(), body, at, simulated: false };
+                                    let m = ChatMessage { id, user_id: u.id.clone(), name: u.display_name.clone(), title: u.title.clone(), body, key: String::new(), vars: serde_json::Value::Null, at, simulated: false };
                                     st.chat.push(m.clone());
                                     if st.chat.len() > 120 {
                                         let excess = st.chat.len() - 120;

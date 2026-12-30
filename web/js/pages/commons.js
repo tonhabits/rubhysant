@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { app } from '../store.js';
-import { t, L } from '../i18n.js';
+import { t, L, chatText } from '../i18n.js';
 import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc } from '../ui.js';
 import { sound } from '../audio.js';
 
@@ -199,7 +199,7 @@ export async function renderCommons(view, param, query) {
     return h('div', { class: 'chat-msg' },
       h('b', { style: { color: m.simulated ? 'var(--violet)' : 'var(--cyan)' } }, m.name, m.simulated ? t('play.archivist') : ''),
       h('span', { class: 'cm-time' }, timeAgo(m.at)),
-      h('p', {}, m.body),
+      h('p', {}, chatText(m)),
     );
   }
   function renderChat() {

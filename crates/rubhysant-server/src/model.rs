@@ -591,6 +591,14 @@ pub struct ChatMessage {
     pub name: String,
     pub title: String,
     pub body: String,
+    /// Language-neutral key for the archived seed lines ("chat.seed.*"): the
+    /// client renders `t(key)` with `vars`, so the Archivists' chat follows the
+    /// language toggle. Empty on anything a player typed and on rows written
+    /// before this existed, where `body` is the fallback.
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub vars: serde_json::Value,
     pub at: i64,
     #[serde(default)]
     pub simulated: bool,

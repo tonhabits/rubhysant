@@ -2096,3 +2096,53 @@ messages plus their titles, `seed.rs`), then insight cycle #3 from
 `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar), and the
 Manager data-dir picker. The owner inbox is still at 0 open items in this
 worktree.
+
+### v0.4.6+5 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `5d11f5d` gave API errors a key and
+its own note named what was left — "the seeded Archivists' chat in the Commons
+channel (five Indonesian messages plus their titles, `seed.rs`), then insight
+cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps
+calendar), and the Manager data-dir picker". Reading the code confirmed the
+size: `st.chat = vec![ChatMessage { …, body: "Selamat pagi, semesta. Prisma
+bersinar terang hari ini." … }]` × 5, and `ws.rs` ships those rows verbatim in
+the `hello` frame, so `commons.js` printed `h('p', {}, m.body)` — an English-mode
+player read the whole live comms box in Indonesian.
+
+This cycle gives an archived chat line a key, exactly like the notification,
+activity row, rank title and API error before it. `ChatMessage` gains `key` +
+`vars` (`#[serde(default)]`, so an old state file still parses), `seed.rs` holds
+the five lines in one `CHAT_SEED` table with `seed_chat()` building the rows,
+`seed::seed_chat_key(body)` maps a stored sentence back to its key, and
+`migrate_state` backfills the keys into a `universe.json` written before they
+existed, so a running universe stops printing Indonesian too. A line a player
+typed keeps `key: ""` and is shown exactly as typed. `chatText()` in
+`web/js/i18n.js` renders the key in the current language (body as fallback for
+an older server), `commons.js` renders a line through it, and `chat.seed.*`
+joins both dictionaries (1294 keys each). `scripts/check-i18n.mjs` now scans the
+Rust server for every `chat.seed.*` key and fails when either dictionary is
+missing one.
+
+Verification: `cargo test -p rubhysant-server` 57 passed (new
+`archivists_chat_carries_a_translatable_key`: the five seeded lines carry keys
+that match their sentences, and a legacy state with the bare sentence plus one
+player-written line comes out of `migrate_state` with `chat.seed.welcome` and an
+empty key on the player's line), `cargo test -p rubhysant-core` 23 passed,
+`cargo build --release -p rubhysant-cli`, `node scripts/check-i18n.mjs` (1294
+keys id/en, 916 literal `t()` keys, 31 notification, 5 activity, 6 rank, 5
+archived chat and 99 API error keys resolve; the gate failed as expected when
+`chat.seed.event` was renamed in `en`), `node --input-type=module --check` on
+i18n.js and commons.js, `node --check scripts/check-i18n.mjs scripts/smoke-ui.mjs`,
+and `node scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
+solo-witness + play-a11y + every language step + the new `chat-lang` (en 362
+chars · id 332 chars). The step was proved against the tree with
+`RUBHYSANT_WEB_DIR=web` by making `chatText` return the body unconditionally: the
+run failed with `an English archived chat line still shows Indonesian text:
+"Selamat pagi"` and passed again once restored.
+
+Next: the Archivists' role titles are still Indonesian data on the simulated
+users (`Penjaga Fajar`, `Kurir Prisma`, `Penenun Mosaik` … show on the Arena
+standings and in a chat line's `title`), then insight cycle #3 from
+`docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar), then the
+Manager data-dir picker. The owner inbox is still at 0 open items in this
+worktree.

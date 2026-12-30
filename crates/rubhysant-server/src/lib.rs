@@ -610,6 +610,17 @@ pub fn migrate_state(st: &mut UniverseState, data_dir: Option<&PathBuf>) {
         }
         st.schema_version = model::SCHEMA_VERSION;
     }
+    // The Archivists' archived chat lines were stored as bare Indonesian
+    // sentences, so a universe.json written before this cycle shows them in
+    // Indonesian even in English mode. Give the five seeded lines their
+    // `chat.seed.*` key; anything a player typed keeps `key: ""`.
+    for m in st.chat.iter_mut() {
+        if m.key.is_empty() {
+            if let Some(key) = seed::seed_chat_key(&m.body) {
+                m.key = key.to_string();
+            }
+        }
+    }
 }
 
 impl AppState {
@@ -1552,6 +1563,33 @@ mod tests {
         assert_eq!(st.schema_version, crate::model::SCHEMA_VERSION);
         assert!(dir.join("universe.json.bak-v1").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn archivists_chat_carries_a_translatable_key() {
+        // Every archived line the seed writes names a `chat.seed.*` key so the
+        // client can render it in the current language, and keeps the
+        // Indonesian sentence as the fallback.
+        let st = seed::seed_state(now());
+        assert_eq!(st.chat.len(), seed::CHAT_SEED.len());
+        for m in &st.chat {
+            assert!(m.key.starts_with("chat.seed."), "seeded line has no key: {:?}", m);
+            assert!(!m.body.is_empty(), "seeded line has no fallback sentence: {:?}", m);
+            assert_eq!(seed::seed_chat_key(&m.body), Some(m.key.as_str()), "key and sentence disagree: {:?}", m);
+        }
+
+        // A universe.json written before the keys existed gets them backfilled
+        // on load, while a line a player typed keeps no key at all.
+        let mut legacy: UniverseState = serde_json::from_value(json!({"users": {}, "usernames": {}, "tokens": {}, "chat": [
+            {"id": "chat_1", "user_id": "u_halcyon", "name": "Halcyon", "title": "Penjaga Fajar",
+             "body": "Selamat pagi, semesta. Prisma bersinar terang hari ini.", "at": 1, "simulated": true},
+            {"id": "chat_9", "user_id": "u_1", "name": "Andi", "title": "", "body": "halo semua", "at": 2}
+        ]}))
+        .unwrap();
+        assert!(legacy.chat[0].key.is_empty());
+        migrate_state(&mut legacy, None);
+        assert_eq!(legacy.chat[0].key, "chat.seed.welcome");
+        assert!(legacy.chat[1].key.is_empty(), "a player-written line must not be claimed by a seed key");
     }
 
     #[tokio::test]

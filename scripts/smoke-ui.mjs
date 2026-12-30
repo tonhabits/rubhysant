@@ -1393,6 +1393,51 @@ async function main() {
     if (errProblems.length) failures.push('err-lang: ' + errProblems.join(', '));
   }
 
+  // The Archivists' archived chat lines were the last server-written sentences
+  // a player read in Indonesian: the five seeded lines are stored as bare
+  // sentences. The server now sends a `chat.seed.*` key beside the sentence and
+  // commons.js renders that key through chatText(), so the same line reads
+  // English in English mode and Indonesian again after switching back.
+  if (runRoomFlow && routes.includes('commons')) {
+    const chatProblems = [];
+    const chatNotes = [];
+    const readChat = async (tag, lang) => {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
+      const loadedChat = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=chat-' + tag + '#/commons' });
+      await loadedChat;
+      let txt = '';
+      for (let i = 0; i < 90; i++) {
+        txt = await evaluate(cdp, `[...document.querySelectorAll('.chat-msg p')].map((p) => p.innerText).join(' | ')`);
+        if (txt.trim().length > 40) break;
+        await sleep(120);
+      }
+      return txt.trim();
+    };
+    try {
+      const enChat = await readChat('en', 'en');
+      if (!enChat) {
+        chatProblems.push('the Commons chat rendered no archived lines');
+      } else {
+        const left = enChat.match(/(Selamat pagi|pemanasan|baru saja terbit|Tips hari ini|tinggal dua hari|bersinar terang)/i);
+        if (left) chatProblems.push('an English archived chat line still shows Indonesian text: ' + JSON.stringify(left[0]));
+        if (!/Good morning, universe/.test(enChat)) {
+          chatProblems.push('the English archived chat line is missing (got ' + JSON.stringify(enChat.slice(0, 120)) + ')');
+        }
+        chatNotes.push('en ' + enChat.length + ' chars');
+      }
+      const idChat = await readChat('id', 'id');
+      if (!/Selamat pagi, semesta/.test(idChat)) {
+        chatProblems.push('the Indonesian archived chat line is missing (got ' + JSON.stringify(idChat.slice(0, 120)) + ')');
+      }
+      chatNotes.push('id ' + idChat.length + ' chars');
+    } catch (err) {
+      chatProblems.push('chat language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'chat-lang', heading: chatNotes.join(' · ') || 'Archived chat follows the language toggle', ok: chatProblems.length === 0, problems: chatProblems });
+    if (chatProblems.length) failures.push('chat-lang: ' + chatProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

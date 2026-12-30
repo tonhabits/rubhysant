@@ -360,6 +360,13 @@ const DICT = {
     'commons.channel.tanya': 'Tanya', 'commons.channel.lore': 'Lore', 'commons.channel.temuan': 'Temuan',
     'commons.chat.placeholder': 'Tulis pesan ke semesta…', 'commons.chat.aria': 'Tulis pesan ke chat publik',
     'commons.chat.notReady': 'Koneksi realtime belum siap.', 'commons.toast.posted': 'Transmisi diterbitkan',
+    // The Archivists' archived chat lines, rendered by chatText() from the
+    // server's `chat.seed.*` key so the chat follows the language toggle.
+    'chat.seed.welcome': 'Selamat pagi, semesta. Prisma bersinar terang hari ini.',
+    'chat.seed.room': 'Ada yang mau balapan di room Sprint Harian? Aku sudah pemanasan.',
+    'chat.seed.skin': 'Skin Bioluminescence baru saja terbit di Bazaar, cek deh!',
+    'chat.seed.tip': 'Tips hari ini: di 4D, putar lensa XW sebelum menyentuh sel R. Percaya aku.',
+    'chat.seed.event': 'Event Simpul Klein tinggal dua hari lagi. Jangan lupa ambil hadiahnya.',
     'commons.empty.title': 'Belum ada transmisi', 'commons.empty.body': 'Mulai percakapan pertama di kanal ini.',
     'commons.comments.count': '{n} komentar', 'commons.comments.none': 'Belum ada komentar.', 'commons.comments.placeholder': 'Tulis komentar…',
     'commons.comments.send': 'Kirim pesan', 'commons.explorer': 'Penjelajah',
@@ -903,6 +910,13 @@ const DICT = {
     'commons.channel.tanya': 'Questions', 'commons.channel.lore': 'Lore', 'commons.channel.temuan': 'Findings',
     'commons.chat.placeholder': 'Write a message to the universe…', 'commons.chat.aria': 'Write a message to the public chat',
     'commons.chat.notReady': 'The realtime connection is not ready yet.', 'commons.toast.posted': 'Transmission published',
+    // The Archivists' archived chat lines, rendered by chatText() from the
+    // server's `chat.seed.*` key so the chat follows the language toggle.
+    'chat.seed.welcome': 'Good morning, universe. The Prism is shining bright today.',
+    'chat.seed.room': 'Anyone up for a race in the Sprint Harian room? I have warmed up already.',
+    'chat.seed.skin': 'The Bioluminescence skin just landed in the Bazaar, go take a look!',
+    'chat.seed.tip': 'Tip of the day: in 4D, turn the XW lens before touching the R cell. Trust me.',
+    'chat.seed.event': 'The Simpul Klein event has two days left. Do not forget to claim its prize.',
     'commons.empty.title': 'No transmissions yet', 'commons.empty.body': 'Start the first conversation on this channel.',
     'commons.comments.count': '{n} comments', 'commons.comments.none': 'No comments yet.', 'commons.comments.placeholder': 'Write a comment…',
     'commons.comments.send': 'Send message', 'commons.explorer': 'Explorer',
@@ -1157,6 +1171,16 @@ export function errorText(data) {
   if (!key) return fallback;
   if (DICT[lang]?.[key] === undefined && DICT.id[key] === undefined) return fallback;
   return t(key);
+}
+
+// A chat line carries a language-neutral key when the server wrote it (the
+// Archivists' archived lines, `chat.seed.*`); a line a player typed has no key
+// and `body` is shown as written.
+export function chatText(m) {
+  const fallback = (m && m.body) || '';
+  if (!m || !m.key) return fallback;
+  if (DICT[lang]?.[m.key] === undefined && DICT.id[m.key] === undefined) return fallback;
+  return t(m.key, m.vars || {});
 }
 
 // A live-activity row carries a language-neutral key and the values the

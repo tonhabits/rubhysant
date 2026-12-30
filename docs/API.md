@@ -560,7 +560,7 @@ Server → client frames:
 | --- | --- |
 | `hello` | `{ server_time, rooms: [RoomView], chat: [ChatMessage], you: {id, name, title} \| null }` |
 | `presence` | `{ online, online_real, online_archivists, explorers: [{id, name, title, simulated}] }` |
-| `chat` | `{ message: { id, user_id, name, title, body, at, simulated } }` |
+| `chat` | `{ message: ChatMessage }` = `{ id, user_id, name, title, body, key, vars, at, simulated }` — `key` (`chat.seed.*`) is set on the five archived Archivists' lines and empty on anything a player typed, and the client renders it through `chatText()` with `body` as the fallback |
 | `rooms` | `{ rooms: [RoomView] }` |
 | `room` | `{ room: RoomView }` |
 | `room_chat` | `{ room_id, message: ChatMessage }` |
