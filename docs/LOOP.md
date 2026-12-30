@@ -2302,5 +2302,15 @@ universe (ended `evt-klein`): `Riwayat` + Indonesian title, then `History` +
 Cargo/Cargo.lock/web version bump, CHANGELOG `[0.4.9]`, docs/RELEASE-v0.4.9.md,
 README, release workflow tag v0.4.9 and downloaded-archive smoke.
 
+CI run `52833188861` on `23995e2` and release workflow run `52833195305`
+succeeded. Downloaded assets verified: linux sha256
+`7b67cd669dc57b75cd112bbd0699d80800ec0dee802715cba0a207265c8b573a`, windows
+`3271d4c792966cd3cba08865b17356c5028b65c4717fc303bcbc3f215392fa1e` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (36 web files,
+`rubhysant 0.4.9`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `node scripts/smoke-ui.mjs --room-flow` against the
+downloaded official Linux binary passed 11 routes + all language steps.
+
 Next: the Manager data-dir picker (in progress in the parallel loop) and the
 Observatory weekly event history line.
