@@ -19,6 +19,17 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The spoken board speaks the player's language**: the live region added this
+  cycle announced hard-coded Indonesian (`Dibatalkan.`, `Terpecahkan!`, `… stiker
+  di tempat …`) even when the app was in English, so a screen-reader player in
+  English mode heard a different language than the page they were reading. The
+  announcements now go through `i18n` (`play.say.summary`, `play.say.solved`,
+  `play.say.undo|redo|reset`, `play.say.even|odd|done`) in both dictionaries.
+  `scripts/smoke-ui.mjs` proves it instead of assuming it: the `play-a11y` step
+  now switches the app to English, reloads the Play page, clicks **Read board**
+  and requires an English summary (`0 moves, 0 of 24 stickers in place, 3
+  cycles, order 12, odd parity.`), so a regression back to hard-coded strings
+  turns the gate red.
 - **Solver help follows the board, not the session id**: the server marked only
   the session that called `/solve`, so a player could open a practice session
   with the same `seed` and `scramble_len` as a catalog session, ask the solver

@@ -1042,3 +1042,39 @@ routes + room-flow + room-duo + `solo-witness` (11 moves, 11 accepted flushes)
 Next: insight cycle #2 can follow source #3 (coach/tutorial for learning) or
 source #4 (new event formats from the WCA survey); keep the Manager data-dir
 picker and consumer inbox (0 open items) in view.
+
+### v0.4.1+4 cycle note (2026-12-30)
+
+Critique of the note just above, with evidence: the screen-reader layer it
+shipped was written in one language. `web/js/pages/play.js` announced
+`Dibatalkan.`, `Diulang.`, `Papan diulang.`, `Terpecahkan! … langkah.` and a
+`boardSummary()` built from literal Indonesian words, while the page around it
+is bilingual (`play.readBoard` already went through `t()`). A player who
+switched the app to English - the toggle in Pengaturan writes
+`localStorage.rubhysant_lang = en` - therefore heard Indonesian from the live
+region, and the new `play-a11y` smoke could not see it because it only ever ran
+in the default language.
+
+This cycle makes the spoken board bilingual. The announcement strings move into
+`web/js/i18n.js` (`play.say.summary`, `play.say.solved`, `play.say.undo`,
+`play.say.redo`, `play.say.reset`, `play.say.even`, `play.say.odd`,
+`play.say.done`) in both dictionaries and `boardSummary()` now fills them with
+`t(key, vars)` instead of concatenating words, so a screen-reader player hears
+the same language the page shows.
+
+The verification is the point of the cycle, not the strings. The `play-a11y`
+step in `scripts/smoke-ui.mjs` now reloads the Play page with the app switched
+to English and requires the board summary to come back English: the observed
+line was `Cube 2×2: 0 moves, 0 of 24 stickers in place, 3 cycles, order 12, odd
+parity.` A hard-coded Indonesian string would fail the gate instead of shipping
+quietly. Verification: `cargo test -p rubhysant-server` 50 passed, `cargo test
+-p rubhysant-core` 23 passed, release build, `node --check` on play.js, i18n.js
+and scripts/smoke-ui.mjs, `node scripts/smoke-ui.mjs` 11 routes + room-flow +
+room-duo + `solo-witness` (11 moves, 11 accepted flushes) + `play-a11y`
+(Indonesian live region, solved announcement, Baca papan, 3 palette buttons,
+English summary).
+
+Next: insight cycle #1's other findings are still unused - source #3 (a
+step-by-step coach instead of only a solver answer) and source #4 (new event
+formats from the WCA 2026 survey) - and the Manager data-dir picker and the
+consumer inbox (0 open items) stay open.

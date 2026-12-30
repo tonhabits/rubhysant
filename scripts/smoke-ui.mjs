@@ -528,6 +528,21 @@ async function main() {
           })()`);
           if (!palette.total) a11yProblems.push('no move palette buttons on the page');
           else if (palette.notButtons) a11yProblems.push(palette.notButtons + ' move palette controls are not real buttons');
+          // The spoken text follows the player's language: switch the app to English,
+          // reload the Play page and read the board there.
+          await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+          const loadedEn = waitLoad();
+          await cdp.send('Page.navigate', { url: base + '/?smoke=a11y#/play/cube-2' });
+          await loadedEn;
+          const spokeEn = await waitForSolo(`document.querySelector('button[aria-label="Read board"]') !== null`);
+          if (!spokeEn) a11yProblems.push('the English Play page has no Read board button');
+          else {
+            await evaluate(cdp, `document.querySelector('button[aria-label="Read board"]').click()`);
+            await sleep(250);
+            const enText = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
+            if (!/moves/.test(enText) || !/stickers/.test(enText)) a11yProblems.push('the English board summary was not English: ' + JSON.stringify(enText.slice(0, 120)));
+          }
+          await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
           a11yNotes.push('live region + Baca papan + ' + palette.total + ' palette buttons');
         }
       }

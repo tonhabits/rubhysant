@@ -299,7 +299,12 @@ export async function renderPlay(view, param, query) {
   function boardSummary() {
     const m = engine.metrics(state);
     const solved = engine.isSolved(state);
-    return `${L(puzzle, 'name')}: ${history.length} langkah, ${m.in_place} dari ${m.stickers} stiker di tempat, ${m.cycles} siklus, orde ${m.order}, paritas ${m.parity > 0 ? 'genap' : 'ganjil'}${solved ? ', sudah terpecahkan' : ''}.`;
+    // Spoken text follows the player's language, like the rest of the page.
+    return t('play.say.summary', {
+      name: L(puzzle, 'name'), moves: history.length, place: m.in_place, stickers: m.stickers,
+      cycles: m.cycles, order: m.order, parity: m.parity > 0 ? t('play.say.even') : t('play.say.odd'),
+      done: solved ? t('play.say.done') : '',
+    });
   }
 
   // ── Lens sliders ──────────────────────────────────────────────────────
@@ -754,7 +759,7 @@ export async function renderPlay(view, param, query) {
     renderer.setState(state);
     sound.click();
     refreshAll();
-    announce('Dibatalkan. ' + boardSummary());
+    announce(t('play.say.undo') + boardSummary());
     if (mode === 'room') scheduleRoomProgress();
     scheduleStream();
   }
@@ -773,7 +778,7 @@ export async function renderPlay(view, param, query) {
     history.push(item);
     sound.move(history.length);
     refreshAll();
-    announce('Diulang. ' + boardSummary());
+    announce(t('play.say.redo') + boardSummary());
     if (mode === 'room') scheduleRoomProgress();
     scheduleStream();
     if (engine.isSolved(state)) onSolved();
@@ -794,7 +799,7 @@ export async function renderPlay(view, param, query) {
     assisted = false;
     burst.classList.add('hidden');
     refreshAll();
-    announce('Papan diulang. ' + boardSummary());
+    announce(t('play.say.reset') + boardSummary());
     scheduleStream();
   }
 
@@ -882,7 +887,7 @@ export async function renderPlay(view, param, query) {
     const timeMs = elapsed();
     timerEl.textContent = fmtTime(timeMs);
     sound.solved();
-    announce(`Terpecahkan! ${fmtTime(timeMs)}, ${history.length} langkah.`);
+    announce(t('play.say.solved', { time: fmtTime(timeMs), moves: history.length }));
     if (mode === 'replay') return;
     burst.classList.remove('hidden');
     burst.querySelector('p').textContent = fmtTime(timeMs) + ' · ' + history.length + ' ' + t('common.moves');
