@@ -1667,3 +1667,68 @@ Next: the last pages that still carry Indonesian literals (`profile.js` 42,
 `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
 Manager data-dir picker and the consumer inbox (0 open items again this cycle —
 this worktree has no data/universe.json) stay open.
+
+### v0.4.5+8 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `1fcf6fa` made the Bazaar follow
+the language toggle (`bazaar-lang` opens the English market and its publish
+modal) and its own note listed the pages still carrying Indonesian literals,
+`profile.js` first. Auditing `web/js/pages/profile.js` before this cycle
+confirmed it: 13 `t()` calls against ~41 hard-coded literals in a 242-line page
+— the statistics cards (`Penaklukan`, `Total langkah`, `Total waktu`,
+`Pencapaian`, `Koleksi`, `Ujian tuntas`), the whole season tier list (`Tier n —
+…`, `XP musim · +Kredit Prisma · skin eksklusif`, `Diklaim`, `Klaim`,
+`Terbuka`, `Terkunci`, `hari lagi`, the fallback description), the inventory
+empty state and the hard-coded `KIND_LABEL` map (`Langit`, `Suara`, `Paket`),
+the records card (`Waktu Terbaik`, `Belum ada rekor…`), every settings switch
+(`Suara: Nyala/Mati`, `Bahasa: English/Indonesia`, `Putar Otomatis:
+Nyala/Mati`), the local `server`/`Versi`/`Akun` rows (`Tamu sementara`,
+`Terdaftar`), the logout confirm dialog (`Keluar dari akun?`, `Kamu perlu masuk
+lagi…`, `Keluar`), the claim toast (`Hadiah diklaim`) and the edit modal
+(`Nama tampilan`, `Gelar`, `Bio` as labels and aria labels). An English-mode
+player read an Indonesian profile and settings page, including the language
+switch itself.
+
+This cycle moves it into both dictionaries: 832 → 873 keys per language
+(`profile.*`), custom dynamic labels go through `t(key, vars)` (`{xp} XP to
+next level`, `Tier {n} — {reward}`, `{xp} season XP · +{credits} {creditsLabel}`,
+`{n} days left`, `joined {when}`), the inventory `KIND_LABEL` constant becomes
+a key table reusing the existing `bazaar.kind.*` entries and translated at
+render time (a translated-at-import map would freeze the language), and the
+sound/auto/language switch labels are computed from the current language so a
+toggle re-renders them through the existing `onLang` route refresh.
+
+The verification is the point of the cycle, not the strings.
+`scripts/smoke-ui.mjs` has a new `profile-lang` step that loads `#/profile` in
+English, reads the rendered page and opens the **Edit Profile** modal (the
+modal carries the field labels no page-level text check can reach). It fails
+when the page still shows an Indonesian label (`Penaklukan`, `Total langkah`,
+`Total waktu`, `Koleksi`, `Ujian tuntas`, `Waktu Terbaik`, `Suara:`, `Putar
+Otomatis`, `Bahasa:`, `Akun`, `Terdaftar`, `Belum ada item`, `Belum ada rekor`,
+`Pencapaian`, `Klaim`, `Diklaim`, `Terbuka`, `Terkunci`, `hari lagi`,
+`Kumpulkan XP musim`) or is missing the English ones (`Achievements`,
+`Inventory`, `Best Times`, `Settings`, `Sound:`, `Auto Rotate:`, `Language:
+English`, `Account`, `Registered`, `Server`, `Version`), and when the modal
+still shows `Nama tampilan` / `Gelar` or misses `Display name` / `Title` /
+`Bio`. It was proved against the tree with `RUBHYSANT_WEB_DIR=web`: hard-coding
+`'Penaklukan'` back into the stats card and `'Nama tampilan'` back into the
+modal label made the run fail with `the English Profile still shows Indonesian
+text: "PENAKLUKAN", the English Profile edit modal still shows Indonesian text:
+"Nama tampilan", the English Profile edit modal is missing "display name"`;
+restoring both keys made it pass again.
+
+Verification: `node scripts/check-i18n.mjs` (873 keys in id and 873 in en, 763
+literal `t()` keys all resolve), `node --input-type=module --check` on
+`web/js/pages/profile.js` and `web/js/i18n.js`, `node --check
+scripts/smoke-ui.mjs`, `cargo test -p rubhysant-core` 23 passed, `cargo test -p
+rubhysant-server` 52 passed, `cargo build --release -p rubhysant-cli`, and
+`node scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
+solo-witness (11 moves, 11 accepted flushes) + play-a11y (Belajar step 1→1) +
+codex-lang + manager-lang + feedback-lang + arena-lang + studio-lang +
+bazaar-lang + `profile-lang` (page 2370 chars · edit modal 47 chars).
+
+Next: the last pages that still carry Indonesian literals (`commons.js` 26,
+`observatory.js` 20, `ladder.js` 4), then insight cycle #3 from
+`docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
+Manager data-dir picker and the consumer inbox (0 open items again this cycle —
+this worktree has no data/universe.json) stay open.

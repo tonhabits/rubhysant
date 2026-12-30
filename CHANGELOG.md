@@ -8,6 +8,27 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Explorer Profile follows the language toggle too**: the profile page —
+  statistics, season tiers, inventory, best times, settings switches and the
+  edit profile modal — was written in Indonesian literals behind 13 `t()` calls,
+  so an English-mode player read `Penaklukan`, `Total langkah`, `Total waktu`,
+  `Koleksi`, `Ujian tuntas`, `Waktu Terbaik`, `Belum ada item`, `Belum ada
+  rekor`, `Pencapaian`, `Klaim`, `Diklaim`, `Terbuka`, `Terkunci`, the season
+  Tier lines (`Tier n — …`, `XP musim · +Kredit Prisma · skin eksklusif`), the
+  days-left chip, the settings switches (`Suara: Nyala/Mati`, `Bahasa: …`,
+  `Putar Otomatis: …`), the `Akun` rows (`Tamu sementara`, `Terdaftar`), the
+  logout confirm dialog, the claimed-reward toast and the edit modal (`Nama
+  tampilan`, `Gelar`, `Bio`, including its aria labels). Those ~41 strings now
+  live in both dictionaries behind `profile.*` keys (873 keys in each language,
+  763 literal `t()` keys resolve), dynamic labels go through `t(key, vars)` and
+  the inventory kind table reuses the existing `bazaar.kind.*` keys instead of
+  a frozen Indonesian constant. A new `profile-lang` smoke step loads
+  `#/profile` in English, reads the rendered page and opens the edit modal,
+  failing when either still shows an Indonesian label (`Penaklukan`, `Waktu
+  Terbaik`, `Suara:`, `Putar Otomatis`, `Bahasa:`, `Akun`, `Belum ada item`,
+  `Nama tampilan`, `Gelar`, …) or is missing the English ones (`Achievements`,
+  `Best Times`, `Settings`, `Sound:`, `Auto Rotate:`, `Language: English`,
+  `Account`, `Registered`, `Display name`, `Title`, `Bio`).
 - **The Bazaar follows the language toggle**: the shop page — the one page a
   player opens right after earning Prism Credits — was written in Indonesian
   literals behind 38 `t()` calls, so an English-mode player read `Koleksi Saya`,

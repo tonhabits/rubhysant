@@ -879,6 +879,69 @@ async function main() {
     if (bazaarProblems.length) failures.push('bazaar-lang: ' + bazaarProblems.join(', '));
   }
 
+  // The Explorer Profile follows the language toggle too: the statistics,
+  // season tiers, inventory, records, settings switches and the edit modal used
+  // to render in Indonesian whatever language the app was set to.
+  if (runRoomFlow && routes.includes('profile')) {
+    const profileProblems = [];
+    const profileNotes = [];
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const loadedProfile = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=profile#/profile' });
+      await loadedProfile;
+      const want = ['achievements', 'inventory', 'best times', 'settings', 'sound:', 'auto rotate:', 'language: english', 'account', 'registered', 'server', 'version'];
+      const end = Date.now() + 8000;
+      let text = '';
+      while (Date.now() < end) {
+        text = await evaluate(cdp, `document.querySelector('#view')?.innerText || ''`);
+        if (text.length > 120 && want.every((w) => text.toLowerCase().includes(w))) break;
+        await sleep(120);
+      }
+      if (!text) {
+        profileProblems.push('the Profile page rendered no text');
+      } else {
+        const left = text.match(/(Penaklukan|Total langkah|Total waktu|Koleksi|Ujian tuntas|Waktu Terbaik|Suara:|Putar Otomatis|Bahasa:|Akun|Terdaftar|Belum ada item|Belum ada rekor|Pencapaian|Klaim|Diklaim|Terbuka|Terkunci|hari lagi|Kumpulkan XP musim)/i);
+        if (left) profileProblems.push('the English Profile still shows Indonesian text: ' + JSON.stringify(left[0]));
+        const low = text.toLowerCase();
+        for (const w of want) {
+          if (!low.includes(w)) profileProblems.push('the English Profile is missing ' + JSON.stringify(w));
+        }
+        profileNotes.push('page ' + text.length + ' chars');
+      }
+      // The edit modal carries the profile field labels and aria labels.
+      const opened = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('button')].find((x) => /edit profile/i.test(x.innerText || '')); if (!b) return false; b.click(); return true; })()`);
+      if (!opened) {
+        profileProblems.push('the Profile has no Edit Profile button');
+      } else {
+        let modalText = '';
+        const modalEnd = Date.now() + 5000;
+        while (Date.now() < modalEnd) {
+          modalText = await evaluate(cdp, `document.querySelector('#modal-root .modal[role="dialog"]')?.innerText || ''`);
+          if (modalText.length > 20) break;
+          await sleep(120);
+        }
+        if (!modalText) {
+          profileProblems.push('the Profile edit modal did not open');
+        } else {
+          const modalLeft = modalText.match(/(Nama tampilan|Gelar|Ubah Profil)/i);
+          if (modalLeft) profileProblems.push('the English Profile edit modal still shows Indonesian text: ' + JSON.stringify(modalLeft[0]));
+          const mlow = modalText.toLowerCase();
+          for (const w of ['display name', 'title', 'bio']) {
+            if (!mlow.includes(w)) profileProblems.push('the English Profile edit modal is missing ' + JSON.stringify(w));
+          }
+          profileNotes.push('edit modal ' + modalText.length + ' chars');
+        }
+        await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#modal-root button')].find((x) => /cancel/i.test(x.innerText || '')); if (b) b.click(); })()`);
+      }
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+    } catch (err) {
+      profileProblems.push('profile language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'profile-lang', heading: profileNotes.join(' · ') || 'Profile follows the language toggle', ok: profileProblems.length === 0, problems: profileProblems });
+    if (profileProblems.length) failures.push('profile-lang: ' + profileProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);
