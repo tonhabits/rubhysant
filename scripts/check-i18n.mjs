@@ -96,11 +96,23 @@ const rsFiles = [];
     else if (entry.name.endsWith('.rs')) rsFiles.push(p);
   }
 })(path.join(root, 'crates'));
+// `act.*` is the same idea one layer over: the live activity feed the server
+// broadcasts and returns in GET /api/universe, rendered by activityText().
+const actKeys = new Map();
 for (const file of rsFiles) {
   const text = fs.readFileSync(file, 'utf8');
   for (const m of text.matchAll(/"(notif\.[A-Za-z0-9_.]+)"/g)) {
     const key = m[1];
     if (!serverKeys.has(key)) serverKeys.set(key, path.relative(root, file));
+  }
+  for (const m of text.matchAll(/"(act\.[A-Za-z0-9_.]+)"/g)) {
+    const key = m[1];
+    if (!actKeys.has(key)) actKeys.set(key, path.relative(root, file));
+  }
+}
+for (const [key, file] of actKeys) {
+  for (const lang of ['id', 'en']) {
+    if (!dicts[lang].has(key)) problems.push(`missing ${lang} string for server activity '${key}' used in ${file}`);
   }
 }
 for (const [key, file] of serverKeys) {
@@ -124,4 +136,4 @@ if (problems.length) {
   console.error(`i18n check failed: ${problems.length} problem(s)`);
   process.exit(1);
 }
-console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys resolve`);
+console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys and ${actKeys.size} activity keys resolve`);

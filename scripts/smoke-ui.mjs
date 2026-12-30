@@ -1293,6 +1293,50 @@ async function main() {
     if (notifProblems.length) failures.push('notif-lang: ' + notifProblems.join(', '));
   }
 
+  // The live activity feed is written server-side too: every row the server
+  // broadcasts or returns in GET /api/universe now carries a `key` + `vars`
+  // next to its Indonesian sentence, so the same row must read English in
+  // English mode and Indonesian when the language is switched back.
+  if (runRoomFlow && routes.includes('observatory')) {
+    const actProblems = [];
+    const actNotes = [];
+    const readFeed = async (tag, lang) => {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
+      const loadedAct = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=act-' + tag + '#/observatory' });
+      await loadedAct;
+      let txt = '';
+      for (let i = 0; i < 80; i++) {
+        txt = await evaluate(cdp, `document.querySelector('.activity-list')?.innerText || ''`);
+        if (txt.trim().length > 12) break;
+        await sleep(120);
+      }
+      return txt.trim();
+    };
+    try {
+      const enText = await readFeed('en', 'en');
+      if (!enText) {
+        actProblems.push('the activity feed rendered no rows');
+      } else {
+        const left = enText.match(/(menaklukkan|menyelesaikan|membuka event komunitas|menerbitkan|detik)/i);
+        if (left) actProblems.push('an English activity row still shows Indonesian text: ' + JSON.stringify(left[0]));
+        if (!/(conquered|finished|opened the community event|published)/i.test(enText)) {
+          actProblems.push('the English activity wording is missing (got ' + JSON.stringify(enText.slice(0, 120)) + ')');
+        }
+        actNotes.push('en ' + enText.length + ' chars');
+      }
+      const idText = await readFeed('id', 'id');
+      if (!/(menaklukkan|menyelesaikan|membuka|menerbitkan)/.test(idText)) {
+        actProblems.push('the Indonesian activity wording is missing (got ' + JSON.stringify(idText.slice(0, 120)) + ')');
+      }
+      actNotes.push('id ' + idText.length + ' chars');
+    } catch (err) {
+      actProblems.push('activity language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'act-lang', heading: actNotes.join(' · ') || 'Activity feed follows the language toggle', ok: actProblems.length === 0, problems: actProblems });
+    if (actProblems.length) failures.push('act-lang: ' + actProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

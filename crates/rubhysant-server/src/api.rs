@@ -525,6 +525,10 @@ pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json
             .map(|r| {
                 let pname = defs.iter().find(|d| d.id == r.puzzle_id).map(|d| d.name.clone()).unwrap_or_else(|| r.puzzle_id.clone());
                 json!({
+                    // `key` + `vars` are the language-neutral form the client renders
+                    // through activityText(); `text` is the Indonesian fallback.
+                    "key": "act.solve",
+                    "vars": {"name": r.user_name, "puzzle": pname, "time": format!("{:.1}", r.time_ms as f64 / 1000.0)},
                     "text": format!("{} menaklukkan {} dalam {:.1} detik", r.user_name, pname, r.time_ms as f64 / 1000.0),
                     "at": r.created_at,
                     "kind": r.mode,
@@ -1711,7 +1715,14 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     if let Some(room) = room_broadcast {
         state.broadcast(json!({"type": "room", "room": room}));
     }
-    state.broadcast(json!({"type": "activity", "text": format!("{} menyelesaikan {} dalam {:.1} detik", u.display_name, def.name, elapsed_ms as f64 / 1000.0), "at": at}));
+    state.broadcast(json!({
+        "type": "activity",
+        "key": "act.finish",
+        "vars": {"name": u.display_name, "puzzle": def.name, "time": format!("{:.1}", elapsed_ms as f64 / 1000.0)},
+        "puzzle_id": def.id,
+        "text": format!("{} menyelesaikan {} dalam {:.1} detik", u.display_name, def.name, elapsed_ms as f64 / 1000.0),
+        "at": at,
+    }));
     Ok(Json(out))
 }
 
@@ -1953,7 +1964,13 @@ pub async fn event_create(State(state): State<AppState>, headers: HeaderMap, Jso
         }
         Ok(json!({"event": event_view(st, &ev, Some(&u))}))
     })?;
-    state.broadcast(json!({"type": "activity", "text": format!("{} membuka event komunitas '{}'", u.display_name, title), "at": at}));
+    state.broadcast(json!({
+        "type": "activity",
+        "key": "act.event",
+        "vars": {"name": u.display_name, "title": title},
+        "text": format!("{} membuka event komunitas \"{}\"", u.display_name, title),
+        "at": at,
+    }));
     Ok(Json(out))
 }
 
@@ -2139,7 +2156,13 @@ pub async fn market_publish(State(state): State<AppState>, headers: HeaderMap, J
         st.users.insert(user.id.clone(), user.clone());
         Ok(json!({"item": item, "user": public_user(&user), "achievements": new_ach}))
     })?;
-    state.broadcast(json!({"type": "activity", "text": format!("{} menerbitkan '{}' di Bazaar", u.display_name, name), "at": at}));
+    state.broadcast(json!({
+        "type": "activity",
+        "key": "act.bazaar",
+        "vars": {"name": u.display_name, "item": name},
+        "text": format!("{} menerbitkan \"{}\" di Bazaar", u.display_name, name),
+        "at": at,
+    }));
     Ok(Json(out))
 }
 
@@ -2406,7 +2429,13 @@ pub async fn expedition_create(State(state): State<AppState>, headers: HeaderMap
         st.users.insert(user.id.clone(), user.clone());
         Ok(json!({"expedition": expedition_view(st, &exp, Some(&user)), "achievements": new_ach}))
     })?;
-    state.broadcast(json!({"type": "activity", "text": format!("{} menerbitkan ekspedisi baru", u.display_name), "at": at}));
+    state.broadcast(json!({
+        "type": "activity",
+        "key": "act.expedition",
+        "vars": {"name": u.display_name},
+        "text": format!("{} menerbitkan ekspedisi baru", u.display_name),
+        "at": at,
+    }));
     Ok(Json(out))
 }
 

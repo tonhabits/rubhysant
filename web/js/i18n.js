@@ -397,6 +397,11 @@ const DICT = {
     'auth.note.register': 'Akun tersimpan di server universe ini. Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka.',
     'auth.note.login': 'Akun tersimpan di server universe ini. Tamu bisa menjelajah bebas tanpa mendaftar.',
     'auth.failed': 'Gagal masuk.',
+    'act.solve': '{name} menaklukkan {puzzle} dalam {time} detik',
+    'act.finish': '{name} menyelesaikan {puzzle} dalam {time} detik',
+    'act.event': '{name} membuka event komunitas "{title}"',
+    'act.bazaar': '{name} menerbitkan "{item}" di Bazaar',
+    'act.expedition': '{name} menerbitkan ekspedisi baru',
     'notif.title': 'Notifikasi', 'notif.empty': 'Belum ada notifikasi.',
     'notif.welcome': 'Selamat datang di RUBHYSANT', 'notif.welcome.body': 'Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Mulailah dari Observatorium atau Ladder.',
     'notif.welcome.guest': 'Selamat datang, Tamu', 'notif.welcome.guest.body': 'Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Daftar akun untuk menyimpan progres selamanya.',
@@ -881,6 +886,11 @@ const DICT = {
     'auth.note.register': 'The account is stored on this universe server. You get 150 Prism Credits and three starter assets.',
     'auth.note.login': 'The account is stored on this universe server. Guests can explore freely without registering.',
     'auth.failed': 'Sign-in failed.',
+    'act.solve': '{name} conquered {puzzle} in {time} s',
+    'act.finish': '{name} finished {puzzle} in {time} s',
+    'act.event': '{name} opened the community event "{title}"',
+    'act.bazaar': '{name} published "{item}" on the Bazaar',
+    'act.expedition': '{name} published a new expedition',
     'notif.title': 'Notifications', 'notif.empty': 'No notifications yet.',
     'notif.welcome': 'Welcome to RUBHYSANT', 'notif.welcome.body': 'You received 150 Prism Credits and three starter assets. Start from the Observatory or the Ladder.',
     'notif.welcome.guest': 'Welcome, Guest', 'notif.welcome.guest.body': 'You received 150 Prism Credits and three starter assets. Register an account to keep your progress forever.',
@@ -1017,6 +1027,22 @@ export function notifText(n, field = 'title', defs = []) {
     if (def) { vars.name = L(def, 'name'); vars.desc = L(def, 'desc'); }
   }
   return t(key, vars);
+}
+
+// A live-activity row carries a language-neutral key and the values the
+// sentence is built from (`key`, `vars`); `text` stays as the Indonesian
+// fallback for rows the server wrote before those existed. The puzzle name is
+// resolved from the catalogue so it follows the toggle too.
+export function activityText(a, puzzles = []) {
+  const fallback = (a && a.text) || '';
+  if (!a || !a.key) return fallback;
+  if (DICT[lang]?.[a.key] === undefined && DICT.id[a.key] === undefined) return fallback;
+  const vars = { ...(a.vars || {}) };
+  if (a.puzzle_id && puzzles && puzzles.length) {
+    const def = puzzles.find((p) => p.id === a.puzzle_id);
+    if (def) vars.puzzle = L(def, 'name') || vars.puzzle;
+  }
+  return t(a.key, vars);
 }
 
 export function L(obj, field) {

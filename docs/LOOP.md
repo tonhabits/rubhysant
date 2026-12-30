@@ -1934,3 +1934,47 @@ rank titles (`rank_for`), API error messages and the seeded Archivists' chat nee
 structured payloads too; then insight cycle #3 from `docs/INSIGHTS.md` (source #4
 WCA event formats or #6 LiveOps calendar), and the Manager data-dir picker. The
 owner inbox is still at 0 open items in this worktree.
+
+### v0.4.5+11 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `26b4158` made the *stored*
+notifications translatable, and its own note named the honest remaining gap —
+"the live activity feed (`X menaklukkan Y dalam Z detik`, broadcast over
+WebSocket as one string)". Auditing `GET /api/universe` confirmed the feed in
+the Observatory is built from the same Indonesian template, and the four
+`state.broadcast` sites (completion, community event, Bazaar work, expedition)
+each shipped a finished Indonesian sentence with no key, no numbers and no
+puzzle id — an English-mode player read `smokemyaawrlg menaklukkan Kubus 2×2
+dalam 3.0 detik` in the "Aktivitas Semesta" card.
+
+This cycle stores both forms, exactly like the notifications. `act.solve`,
+`act.finish`, `act.event`, `act.bazaar` and `act.expedition` join both
+dictionaries; every activity row (the `GET /api/universe` list and all four
+broadcasts) now carries `key`, the `vars` its sentence is built from and, for
+solves, `puzzle_id`; `activityText(a, puzzles)` in `web/js/i18n.js` renders the
+key and takes the puzzle name from the catalogue so it follows the toggle even
+for a row written in another language; `text` stays as the Indonesian fallback.
+`scripts/check-i18n.mjs` now also scans `crates/**/*.rs` for every `act.*` key and
+fails when either dictionary is missing one, and a new server test
+`activity_rows_carry_a_translatable_key_and_its_vars` asserts the broadcast
+shape (key, vars, puzzle_id, fallback sentence) and the feed row.
+
+Verification: `node scripts/check-i18n.mjs` (1182 keys in id and 1182 in en, 914
+literal `t()` keys resolve, 31 server notification keys and 5 activity keys
+resolve), `node --check` on `web/js/i18n.js`, `web/js/pages/observatory.js` and
+`scripts/smoke-ui.mjs`, `cargo test -p rubhysant-core` 23 passed, `cargo test -p
+rubhysant-server` 54 passed (new activity test), `cargo build --release -p
+rubhysant-cli`, and `node scripts/smoke-ui.mjs --room-flow`: 11 routes +
+room-flow + room-duo + solo-witness + play-a11y + all page language steps +
+shell-lang + notif-lang + the new `act-lang` step (en 509 chars · id 641 chars).
+The step was proved against the tree with `RUBHYSANT_WEB_DIR=web` by making
+`activityText` ignore the key — the run failed with `an English activity row
+still shows Indonesian text: "menaklukkan"` — and passed again once restored.
+(A first attempt at that proof passed wrongly because the smoke spawns the
+release binary, which serves the *embedded* web bundle; the disk copy needs
+`RUBHYSANT_WEB_DIR=web`.)
+
+Next: the remaining server-written text — rank titles (`rank_for`), API error
+messages and the seeded Archivists' chat — then insight cycle #3 from
+`docs/INSIGHTS.md` (WCA event formats or LiveOps calendar), and the Manager
+data-dir picker. The owner inbox is still at 0 open items in this worktree.

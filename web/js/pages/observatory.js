@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { app, DEFAULT_PALETTE } from '../store.js';
-import { t, L } from '../i18n.js';
+import { t, L, activityText } from '../i18n.js';
 import { h, icon, toast, fmtTime, fmtNum, timeAgo, sigil, clear, diffHtml } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
@@ -85,10 +85,11 @@ export async function renderObservatory(view) {
     clear(activityList);
     const items = app.activity || [];
     if (!items.length) { activityList.appendChild(h('div', { class: 'empty' }, t('common.empty'))); return; }
+    const puzzles = app.catalog?.puzzles || [];
     for (const a of items.slice(0, 10)) {
       activityList.appendChild(h('div', { class: 'activity-item' },
         h('span', { class: 'ai-dot' }),
-        h('div', {}, a.text, h('small', {}, timeAgo(a.at))),
+        h('div', {}, activityText(a, puzzles), h('small', {}, timeAgo(a.at))),
       ));
     }
   };

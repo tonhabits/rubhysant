@@ -8,6 +8,21 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The live activity feed follows the language toggle**: the Observatory's
+  "Aktivitas Semesta" rows and the WebSocket activity broadcasts were written
+  server-side as one Indonesian sentence (`Andi menaklukkan Kubus 3×3 dalam 3.0
+  detik`, `… membuka event komunitas …`, `… menerbitkan … di Bazaar`), so an
+  English-mode player read Indonesian in the feed. Every activity row now
+  carries a language-neutral `key` (`act.solve`, `act.finish`, `act.event`,
+  `act.bazaar`, `act.expedition`) plus the `vars` its sentence is built from and
+  the `puzzle_id` it names, and `activityText()` in `web/js/i18n.js` renders it
+  with the puzzle name taken from the catalogue in the player's language; the
+  Indonesian `text` stays as the fallback for old clients. `scripts/check-i18n.mjs`
+  now also scans the Rust server for every `act.*` key and fails when either
+  dictionary is missing one, a new `act-lang` smoke step reads the feed in English
+  and then in Indonesian, and a new server test
+  `activity_rows_carry_a_translatable_key_and_its_vars` locks the broadcast and
+  `GET /api/universe` shape.
 - **Server notifications follow the language toggle**: every notification the
   universe writes — the welcome note, level-up, achievements, trial/daily/event/
   expedition rewards and their practice-lap explanations, season tier claims,

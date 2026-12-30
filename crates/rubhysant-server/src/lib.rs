@@ -2299,6 +2299,63 @@ mod tests {
         );
     }
 
+    /// The live activity feed is server-written text too: every row carries a
+    /// language-neutral `key` and the values the sentence is built from, next to
+    /// the Indonesian sentence the older clients still read from `text`.
+    #[tokio::test]
+    async fn activity_rows_carry_a_translatable_key_and_its_vars() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let mut hub = state.subscribe();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "act_lang", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // A clean paced free run broadcasts an activity row with a key.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+
+        let mut seen_finish = false;
+        while let Ok(ev) = hub.try_recv() {
+            if ev["type"] == json!("activity") {
+                assert_eq!(ev["key"], json!("act.finish"), "every activity broadcast names a key: {:?}", ev);
+                assert!(ev["vars"]["name"].as_str().unwrap().starts_with("act_lang"), "{:?}", ev);
+                assert_eq!(ev["puzzle_id"], json!("cube-2"), "{:?}", ev);
+                assert!(ev["text"].as_str().unwrap().contains("menyelesaikan"), "the fallback sentence stays: {:?}", ev);
+                seen_finish = true;
+            }
+        }
+        assert!(seen_finish, "the completion broadcast an activity row");
+
+        // Publishing a community event broadcasts the same shape.
+        let (s, v) = call(&app, "POST", "/api/events", Some(&token), Some(json!({"title": "Pacu Aktivitas", "puzzle_id": "cube-2", "duration_hours": 4}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let mut seen_event = false;
+        while let Ok(ev) = hub.try_recv() {
+            if ev["type"] == json!("activity") {
+                assert_eq!(ev["key"], json!("act.event"), "{:?}", ev);
+                assert_eq!(ev["vars"]["title"], json!("Pacu Aktivitas"), "{:?}", ev);
+                seen_event = true;
+            }
+        }
+        assert!(seen_event, "the event creation broadcast an activity row");
+
+        // The feed in GET /api/universe carries the same key and vars, so the
+        // Observatory renders it in the player's language.
+        let (s, v) = call(&app, "GET", "/api/universe", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["activity"].as_array().unwrap().iter().find(|a| a["key"] == json!("act.solve")).expect("a solve row in the feed").clone();
+        assert!(row["vars"]["name"].as_str().unwrap().starts_with("act_lang"), "{:?}", row);
+        assert_eq!(row["vars"]["time"], json!("30.0"), "{:?}", row);
+        assert_eq!(row["puzzle_id"], json!("cube-2"), "{:?}", row);
+        assert!(row["text"].as_str().unwrap().contains("menaklukkan"), "the fallback sentence stays: {:?}", row);
+    }
+
     /// The free board is drawn server-side, but the moves only arrive with the
     /// finish: a script could create a free session, solve the drawn board with the
     /// bundled solver and complete it in a loop for 20 XP and 9 credits each time.
