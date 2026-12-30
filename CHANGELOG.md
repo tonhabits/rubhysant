@@ -8,6 +8,32 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Studio follows the language toggle, and so do the shared dialogs**: the
+  workshop page — expedition forge, skin atelier, event architect, blueprints
+  and the replay theatre — was written in Indonesian literals behind 42 `t()`
+  calls, so an English-mode player read `Forge Ekspedisi`, `Atelier Skin`,
+  `Arsitek Event`, `Blueprint Saya`, `Teater Replay` in the tab bar, the whole
+  forge form (`Judul ekspedisi`, `Panjang kocokan`, `Par langkah`, `Par waktu
+  (ms)`, `Seed (opsional)`, `Skin hadiah`, `Tanpa skin khusus`, `Terbitkan
+  Ekspedisi`, `EKSPEDISI TERBARU`, `Belum ada ekspedisi`, `n dimainkan`, the
+  placeholders), the skin atelier (`Warna skin (6)`, `Puzzle pratinjau`, `Nama
+  skin`, `Harga`, `Tag`, `Terbitkan Skin`, the three tips, `Buka Bazaar`), the
+  event architect (`Judul event`, `Durasi (jam)`, `Judul tantangan`, `Terbitkan
+  Event`, `CATATAN` and its notes, `Lihat Event`), the blueprint list (`Simpan
+  Blueprint`, `TERSIMPAN`, `Belum ada blueprint.`, `kocok n · par n / time`,
+  `Hapus blueprint?`) and the replay theatre (`Memuat run…`, `Belum ada run
+  untuk diputar ulang.`, `Putar`). Those ~60 strings now live in both
+  dictionaries behind `studio.*` keys (780 keys in each language, 685 literal
+  `t()` keys resolve) and go through `t()`/`t(key, vars)`; the tab bar keeps
+  key names instead of a translated-at-import label, so it follows a language
+  switch. The same pass fixes the shared chrome: the modal close button
+  (`Tutup`) and the `confirmDialog` buttons (`Ya` / `Batal`) were hard-coded in
+  `web/js/ui.js`, so every confirmation dialog in the app read Indonesian in
+  English mode; they now use `common.close` / `common.cancel` / `ui.yes`. A new
+  `studio-lang` smoke step loads the forge, skin and event tabs in English and
+  fails when any of them still shows an Indonesian label or is missing the
+  English ones (`Expedition Forge`, `Publish Expedition`, `Latest Expeditions`,
+  `Skin Atelier`, `Skin colours (6)`, `Event Architect`, `Duration (hours)`).
 - **The Arena follows the language toggle too**: the lobby — leaderboards,
   seasonal events and live rooms — was still written in Indonesian literals
   behind 78 `t()` calls, so an English-mode player read `Papan Peringkat`,

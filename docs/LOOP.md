@@ -1548,3 +1548,63 @@ Next: the last pages that still carry Indonesian literals (`studio.js` 63 lines 
 `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
 Manager data-dir picker and the consumer inbox (0 open items again this cycle —
 this worktree has no data/universe.json) stay open.
+
+### v0.4.5+6 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `d1d229b` made the Arena follow
+the language toggle (`arena-lang` fails when an English Arena shows an
+Indonesian label) and its own note listed the pages still carrying Indonesian
+literals, `studio.js` first. Auditing `web/js/pages/studio.js` before this cycle
+confirmed it: 42 `t()` calls against ~60 hard-coded literals in a 368-line page
+— the tab bar itself (`Forge Ekspedisi`, `Atelier Skin`, `Arsitek Event`,
+`Blueprint Saya`, `Teater Replay`), the forge form (labels, `mis. Ziarah
+Tesseract Fajar` / `Ceritakan misi ekspedisi ini…` / `opsional — angka seed`
+placeholders, `Tanpa skin khusus`, `Terbitkan Ekspedisi`, `EKSPEDISI TERBARU`,
+`Belum ada ekspedisi.`, `n dimainkan`), the skin atelier (`Warna skin (6)`,
+`Puzzle pratinjau`, `Nama skin`, `Harga`, `Tag`, `Terbitkan Skin`, the three
+tips, `Buka Bazaar →`), the event architect (`Judul event`, `Durasi (jam)`,
+`Judul tantangan`, `Terbitkan Event`, `CATATAN` plus its three notes, `Lihat
+Event →`), the blueprint list (`Simpan Blueprint`, `TERSIMPAN`, `Belum ada
+blueprint.`, `kocok n · par n / time`, `Hapus blueprint?`, the confirm body) and
+the replay theatre (`Memuat run…`, `Belum ada run untuk diputar ulang.`,
+`Putar`). An English-mode player read an Indonesian Studio.
+
+Auditing the shared chrome at the same time found a defect the page-level gates
+could not have caught: `web/js/ui.js` hard-coded `Tutup` on the modal close
+button, `Ya` as the `confirmDialog` default and `Batal` as its cancel button, so
+*every* confirmation dialog in the app — blueprint delete, room leave, manager
+switch — read Indonesian whatever the language toggle said.
+
+This cycle moves both into the dictionaries: 709 → 780 keys per language
+(`studio.*` plus `ui.yes`), the tab bar holds key names translated at render
+time (a translated-at-import label would freeze the language), and dynamic
+strings (`n stiker`, `n dimainkan`, `Warna skin n`, `kocok n · par n / time`,
+`Mainkan ekspedisi {title}`, the delete body) go through `t(key, vars)` instead
+of concatenation. `confirmDialog`'s `okLabel` default is now `t('ui.yes')` and
+its cancel uses the existing `common.cancel`.
+
+The verification is the point of the cycle, not the strings.
+`scripts/smoke-ui.mjs` has a new `studio-lang` step that loads `#/studio` in
+English three times (`?tab=forge`, `?tab=skin`, `?tab=event`) and fails when a
+tab still shows an Indonesian label or is missing the English ones. It was
+proved against the tree with `RUBHYSANT_WEB_DIR=web`: hard-coding
+`Terbitkan Ekspedisi` back into the forge button made the run fail with `the
+English Studio forge tab still shows Indonesian text: "Terbitkan Ekspedisi", the
+English Studio forge tab is missing "publish expedition"`, and restoring the key
+made it pass again.
+
+Verification: `node scripts/check-i18n.mjs` (780 keys in id and 780 in en, 685
+literal `t()` keys all resolve), `node --input-type=module --check` on
+`web/js/pages/studio.js`, `web/js/ui.js` and `web/js/i18n.js`, `node --check
+scripts/smoke-ui.mjs`, `cargo test -p rubhysant-core` 23 passed, `cargo test -p
+rubhysant-server` 52 passed, `cargo build --release -p rubhysant-cli`, and
+`node scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
+solo-witness (11 moves, 11 accepted flushes) + play-a11y (Belajar step 1→1) +
+codex-lang + manager-lang + feedback-lang + arena-lang + `studio-lang` (forge
+1408 chars · skin 1517 chars · event 1498 chars).
+
+Next: the last pages that still carry Indonesian literals (`bazaar.js` 43,
+`profile.js` 42, `commons.js` 26, `observatory.js` 20, `ladder.js` 4), then
+insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or #6
+LiveOps calendar). The Manager data-dir picker and the consumer inbox (0 open
+items again this cycle — this worktree has no data/universe.json) stay open.

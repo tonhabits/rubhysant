@@ -772,6 +772,50 @@ async function main() {
     if (arenaProblems.length) failures.push('arena-lang: ' + arenaProblems.join(', '));
   }
 
+  // The Studio follows the language toggle too: its tab bar, the forge, skin and
+  // event forms with their placeholders and tips, the blueprint list and the
+  // replay theatre used to render in Indonesian whatever language the app was
+  // set to. Three tabs are checked.
+  if (runRoomFlow && routes.includes('studio')) {
+    const studioProblems = [];
+    const studioNotes = [];
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const tabs = [
+        { tab: 'forge', idLeft: /(Terbitkan Ekspedisi|EKSPEDISI TERBARU|Judul ekspedisi|Panjang kocokan|Par langkah|Par waktu|Seed \(opsional\)|Skin hadiah|Tanpa skin khusus|Belum ada ekspedisi|dimainkan|Forge Ekspedisi)/i, want: ['expedition forge', 'publish expedition', 'latest expeditions', 'scramble length'] },
+        { tab: 'skin', idLeft: /(Terbitkan Skin|Warna skin|Puzzle pratinjau|Nama skin|Harga|Buka Bazaar|Atelier Skin|Gunakan kontras tinggi)/i, want: ['skin atelier', 'skin colours (6)', 'publish skin'] },
+        { tab: 'event', idLeft: /(Terbitkan Event|CATATAN|Judul event|Durasi \(jam\)|Arsitek Event|Lihat Event|berhadiah XP)/i, want: ['event architect', 'publish event', 'duration (hours)'] },
+      ];
+      for (const { tab, idLeft, want } of tabs) {
+        const loadedStudio = waitLoad();
+        await cdp.send('Page.navigate', { url: base + '/?smoke=studio-' + tab + '#/studio?tab=' + tab });
+        await loadedStudio;
+        const end = Date.now() + 8000;
+        let text = '';
+        while (Date.now() < end) {
+          text = await evaluate(cdp, `document.querySelector('#view')?.innerText || ''`);
+          if (text.length > 120 && want.every((w) => text.toLowerCase().includes(w))) break;
+          await sleep(120);
+        }
+        if (!text) { studioProblems.push('the Studio ' + tab + ' tab rendered no text'); continue; }
+        // innerText joins block elements without a separator, so the markers are
+        // matched as case-insensitive substrings, not \b words.
+        const left = text.match(idLeft);
+        if (left) studioProblems.push('the English Studio ' + tab + ' tab still shows Indonesian text: ' + JSON.stringify(left[0]));
+        const low = text.toLowerCase();
+        for (const w of want) {
+          if (!low.includes(w)) studioProblems.push('the English Studio ' + tab + ' tab is missing ' + JSON.stringify(w));
+        }
+        studioNotes.push(tab + ' ' + text.length + ' chars');
+      }
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+    } catch (err) {
+      studioProblems.push('studio language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'studio-lang', heading: studioNotes.join(' · ') || 'Studio follows the language toggle', ok: studioProblems.length === 0, problems: studioProblems });
+    if (studioProblems.length) failures.push('studio-lang: ' + studioProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

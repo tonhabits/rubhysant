@@ -1,6 +1,6 @@
 // DOM helpers, icons, toasts, modals, formatting, procedural sigils, cosmos.
 
-import { getLang } from './i18n.js';
+import { getLang, t } from './i18n.js';
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -134,7 +134,7 @@ export function openModal({ title = '', body = '', wide = false, actions = null,
   const prevFocus = document.activeElement;
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); try { prevFocus?.focus?.({ preventScroll: true }); } catch { /* noop */ } onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const head = h('div', { class: 'modal-head' }, h('h3', { id: titleId }, title), h('button', { class: 'modal-close', onClick: close, title: 'Tutup', 'aria-label': 'Tutup', html: icon('x') }));
+  const head = h('div', { class: 'modal-head' }, h('h3', { id: titleId }, title), h('button', { class: 'modal-close', onClick: close, title: t('common.close'), 'aria-label': t('common.close'), html: icon('x') }));
   const bodyEl = h('div', { class: 'modal-body' });
   if (body instanceof Node) bodyEl.appendChild(body); else bodyEl.innerHTML = body;
   modal.appendChild(head); modal.appendChild(bodyEl);
@@ -151,13 +151,13 @@ export function openModal({ title = '', body = '', wide = false, actions = null,
   return { close, el: modal, bodyEl };
 }
 
-export function confirmDialog(title, body, okLabel = 'Ya', danger = false) {
+export function confirmDialog(title, body, okLabel = t('ui.yes'), danger = false) {
   return new Promise((resolve) => {
     let done = false;
     const m = openModal({
       title, body: `<p style="margin:0;color:var(--text-2);font-size:14px;line-height:1.6">${body}</p>`,
       actions: [
-        { label: 'Batal', kind: 'btn-ghost', onClick: (close) => { done = true; close(); resolve(false); } },
+        { label: t('common.cancel'), kind: 'btn-ghost', onClick: (close) => { done = true; close(); resolve(false); } },
         { label: okLabel, kind: danger ? 'btn-danger' : 'btn-primary', onClick: (close) => { done = true; close(); resolve(true); } },
       ],
       onClose: () => { if (!done) resolve(false); },

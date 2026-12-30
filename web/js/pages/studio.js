@@ -7,12 +7,14 @@ import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, clear, esc, confir
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 
+// Tab labels are i18n keys, translated at render time so the bar follows the
+// language toggle instead of freezing the language the module loaded in.
 const TABS = [
-  ['forge', 'Forge Ekspedisi', 'compass'],
-  ['skin', 'Atelier Skin', 'palette'],
-  ['event', 'Arsitek Event', 'bolt'],
-  ['blueprints', 'Blueprint Saya', 'layers'],
-  ['replay', 'Teater Replay', 'play'],
+  ['forge', 'studio.forge', 'compass'],
+  ['skin', 'studio.skin', 'palette'],
+  ['event', 'studio.event', 'bolt'],
+  ['blueprints', 'studio.blueprints', 'layers'],
+  ['replay', 'studio.replay', 'play'],
 ];
 
 export async function renderStudio(view, param, query) {
@@ -33,7 +35,7 @@ export async function renderStudio(view, param, query) {
     tabsEl.querySelector('.tab.active')?.focus();
   });
   const formCol = h('div', { class: 'col' });
-  const previewCanvas = h('canvas', { role: 'img', 'aria-label': 'Pratinjau' });
+  const previewCanvas = h('canvas', { role: 'img', 'aria-label': t('studio.previewAlt') });
   const previewBox = h('div', { class: 'studio-preview' }, previewCanvas);
   const previewFoot = h('div', { class: 'row wrap', style: { marginTop: '10px' } });
   const previewCard = h('div', { class: 'card pad' }, h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, t('studio.preview')), previewBox, previewFoot);
@@ -70,14 +72,14 @@ export async function renderStudio(view, param, query) {
     previewFoot.append(
       h('span', { class: 'chip cyan' }, `${def.dim}D · ${def.size_label}`),
       h('span', { class: 'chip' }, L(def, 'name')),
-      h('span', { class: 'chip' }, `${fmtNum(def.sticker_count)} stiker`),
+      h('span', { class: 'chip' }, t('studio.stickerCount', { n: fmtNum(def.sticker_count) })),
     );
   }
 
   function renderTabs() {
     clear(tabsEl);
     for (const [id, label, ico] of TABS) {
-      tabsEl.appendChild(h('button', { class: `tab ${tab === id ? 'active' : ''}`, role: 'tab', 'aria-selected': tab === id ? 'true' : 'false', onClick: () => { tab = id; sound.click(); renderTabs(); renderTab(); } }, `${icon(ico)} ${label}`));
+      tabsEl.appendChild(h('button', { class: `tab ${tab === id ? 'active' : ''}`, role: 'tab', 'aria-selected': tab === id ? 'true' : 'false', onClick: () => { tab = id; sound.click(); renderTabs(); renderTab(); } }, `${icon(ico)} ${t(label)}`));
     }
   }
 
@@ -87,14 +89,14 @@ export async function renderStudio(view, param, query) {
 
   // ── Forge ─────────────────────────────────────────────────────────────
   function renderForge() {
-    const titleIn = h('input', { type: 'text', id: 'forge-title', placeholder: 'mis. Ziarah Tesseract Fajar', maxlength: '60' });
-    const descIn = h('textarea', { id: 'forge-desc', placeholder: 'Ceritakan misi ekspedisi ini…', maxlength: '400' });
+    const titleIn = h('input', { type: 'text', id: 'forge-title', placeholder: t('studio.forge.titlePh'), maxlength: '60' });
+    const descIn = h('textarea', { id: 'forge-desc', placeholder: t('studio.forge.descPh'), maxlength: '400' });
     const puzSel = puzzleSelect('hyper-34', 'forge-puzzle');
     const lenIn = h('input', { type: 'number', id: 'forge-len', min: '1', max: '200', value: '24' });
     const parMoves = h('input', { type: 'number', id: 'forge-par-moves', min: '1', max: '1000', value: '40' });
     const parTime = h('input', { type: 'number', id: 'forge-par-time', min: '1000', max: '3600000', step: '1000', value: '180000' });
-    const seedIn = h('input', { type: 'text', id: 'forge-seed', placeholder: 'opsional — angka seed' });
-    const skinSel = h('select', { id: 'forge-skin' }, h('option', { value: '' }, 'Tanpa skin khusus'), ...ownedItems('skin').map((s) => h('option', { value: s.id }, s.name)));
+    const seedIn = h('input', { type: 'text', id: 'forge-seed', placeholder: t('studio.forge.seedPh') });
+    const skinSel = h('select', { id: 'forge-skin' }, h('option', { value: '' }, t('studio.forge.noSkin')), ...ownedItems('skin').map((s) => h('option', { value: s.id }, s.name)));
     puzSel.addEventListener('change', () => previewPuzzle(puzSel.value));
     previewPuzzle(puzSel.value);
 
@@ -102,17 +104,17 @@ export async function renderStudio(view, param, query) {
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'FORGE'),
         h('h3', {}, t('studio.forge')),
-        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Rakit ekspedisi dengan seed, panjang kocokan, dan par yang kamu tentukan. Semua penjelajah bisa memainkannya.'),
-        h('div', { class: 'field' }, h('label', { for: 'forge-title' }, 'Judul ekspedisi'), titleIn),
-        h('div', { class: 'field' }, h('label', { for: 'forge-desc' }, 'Deskripsi'), descIn),
-        h('div', { class: 'field' }, h('label', { for: 'forge-puzzle' }, 'Puzzle'), puzSel),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, t('studio.forge.lead')),
+        h('div', { class: 'field' }, h('label', { for: 'forge-title' }, t('studio.forge.title')), titleIn),
+        h('div', { class: 'field' }, h('label', { for: 'forge-desc' }, t('studio.desc')), descIn),
+        h('div', { class: 'field' }, h('label', { for: 'forge-puzzle' }, t('studio.puzzle')), puzSel),
         h('div', { class: 'form-grid' },
-          h('div', { class: 'field' }, h('label', { for: 'forge-len' }, 'Panjang kocokan'), lenIn),
-          h('div', { class: 'field' }, h('label', { for: 'forge-par-moves' }, 'Par langkah'), parMoves),
-          h('div', { class: 'field' }, h('label', { for: 'forge-par-time' }, 'Par waktu (ms)'), parTime),
-          h('div', { class: 'field' }, h('label', { for: 'forge-seed' }, 'Seed (opsional)'), seedIn),
+          h('div', { class: 'field' }, h('label', { for: 'forge-len' }, t('studio.scrambleLen')), lenIn),
+          h('div', { class: 'field' }, h('label', { for: 'forge-par-moves' }, t('studio.parMoves')), parMoves),
+          h('div', { class: 'field' }, h('label', { for: 'forge-par-time' }, t('studio.parTime')), parTime),
+          h('div', { class: 'field' }, h('label', { for: 'forge-seed' }, t('studio.seedOpt')), seedIn),
         ),
-        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'forge-skin' }, 'Skin hadiah'), skinSel),
+        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'forge-skin' }, t('studio.forge.skin')), skinSel),
         h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
           try {
             const res = await api.post('/expeditions', {
@@ -122,15 +124,15 @@ export async function renderStudio(view, param, query) {
               skin: skinSel.value || undefined,
             });
             app.toastRewards({ rewards: { xp: 0, credits: 0 }, achievements: res.achievements || [] });
-            toast('Ekspedisi diterbitkan', res.expedition.title, 'success');
+            toast(t('studio.forge.published'), res.expedition.title, 'success');
             sound.reward();
             titleIn.value = ''; descIn.value = '';
             await loadExpeditions();
           } catch (e) { toast(t('toast.error'), e.message, 'error'); }
-        } }, `${icon('compass')}<span>Terbitkan Ekspedisi</span>`),
+        } }, `${icon('compass')}<span>${t('studio.forge.publish')}</span>`),
       ),
       h('div', { class: 'card pad' },
-        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'EKSPEDISI TERBARU'),
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, t('studio.forge.latest')),
         h('div', { id: 'studio-exp-list' }),
       ),
     );
@@ -141,11 +143,11 @@ export async function renderStudio(view, param, query) {
     const box = document.getElementById('studio-exp-list');
     if (!box) return;
     clear(box);
-    if (!expeditions.length) { box.appendChild(h('div', { class: 'small muted' }, 'Belum ada ekspedisi.')); return; }
+    if (!expeditions.length) { box.appendChild(h('div', { class: 'small muted' }, t('studio.forge.empty'))); return; }
     for (const ex of expeditions.slice(0, 8)) {
       box.appendChild(h('div', { class: 'blueprint-row' },
-        h('div', { class: 'bp-main' }, h('b', {}, ex.title), h('small', {}, `${ex.author_name} · ${ex.puzzle_name || ex.puzzle_id} · ${ex.par_moves} ${t('common.moves')} · ${fmtNum(ex.plays)} dimainkan`)),
-        h('button', { class: 'btn btn-sm btn-soft', title: 'Mainkan ekspedisi', 'aria-label': 'Mainkan ekspedisi ' + ex.title, onClick: () => app.go(`#/play/${ex.puzzle_id}?mode=expedition&expedition=${ex.id}`) }, icon('play')),
+        h('div', { class: 'bp-main' }, h('b', {}, ex.title), h('small', {}, `${ex.author_name} · ${ex.puzzle_name || ex.puzzle_id} · ${ex.par_moves} ${t('common.moves')} · ${t('studio.forge.plays', { n: fmtNum(ex.plays) })}`)),
+        h('button', { class: 'btn btn-sm btn-soft', title: t('studio.forge.play'), 'aria-label': t('studio.forge.playAria', { title: ex.title }), onClick: () => app.go(`#/play/${ex.puzzle_id}?mode=expedition&expedition=${ex.id}`) }, icon('play')),
       ));
     }
   }
@@ -156,12 +158,12 @@ export async function renderStudio(view, param, query) {
   // ── Skin atelier ──────────────────────────────────────────────────────
   function renderSkin() {
     const defaults = ['#5ef2ff', '#8b7bff', '#ff4fd8', '#ffc857', '#6dffb0', '#ff8a3d'];
-    const colorInputs = defaults.map((c, i) => h('input', { type: 'color', value: c, 'aria-label': 'Warna skin ' + (i + 1), onInput: () => previewPuzzle(puzSel.value, colorInputs.map((x) => x.value)) }));
+    const colorInputs = defaults.map((c, i) => h('input', { type: 'color', value: c, 'aria-label': t('studio.skin.colorAria', { n: i + 1 }), onInput: () => previewPuzzle(puzSel.value, colorInputs.map((x) => x.value)) }));
     const puzSel = puzzleSelect('hyper-34', 'skin-puzzle');
     puzSel.addEventListener('change', () => previewPuzzle(puzSel.value, colorInputs.map((i) => i.value)));
     previewPuzzle(puzSel.value, defaults);
-    const nameIn = h('input', { type: 'text', id: 'skin-name', placeholder: 'mis. Nebula Fajar', maxlength: '40' });
-    const descIn = h('textarea', { id: 'skin-desc', placeholder: 'Deskripsi skin…', maxlength: '300' });
+    const nameIn = h('input', { type: 'text', id: 'skin-name', placeholder: t('studio.skin.namePh'), maxlength: '40' });
+    const descIn = h('textarea', { id: 'skin-desc', placeholder: t('studio.skin.descPh'), maxlength: '300' });
     const priceIn = h('input', { type: 'number', id: 'skin-price', min: '0', max: '10000', value: '60' });
     const tagsIn = h('input', { type: 'text', id: 'skin-tags', placeholder: 'nebula, 4d' });
 
@@ -169,15 +171,15 @@ export async function renderStudio(view, param, query) {
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'ATELIER'),
         h('h3', {}, t('studio.skin')),
-        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Rancang palet warna untuk semua puzzle. Pratinjau langsung di kanan; terbitkan ke Bazaar agar bisa dipakai penjelajah lain.'),
-        h('div', { class: 'field' }, h('label', {}, 'Warna skin (6)'), h('div', { class: 'swatch-row' }, ...colorInputs)),
-        h('div', { class: 'field' }, h('label', { for: 'skin-puzzle' }, 'Puzzle pratinjau'), puzSel),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, t('studio.skin.lead')),
+        h('div', { class: 'field' }, h('label', {}, t('studio.skin.colors')), h('div', { class: 'swatch-row' }, ...colorInputs)),
+        h('div', { class: 'field' }, h('label', { for: 'skin-puzzle' }, t('studio.skin.previewPuzzle')), puzSel),
         h('div', { class: 'form-grid' },
-          h('div', { class: 'field' }, h('label', { for: 'skin-name' }, 'Nama skin'), nameIn),
-          h('div', { class: 'field' }, h('label', { for: 'skin-price' }, 'Harga'), priceIn),
+          h('div', { class: 'field' }, h('label', { for: 'skin-name' }, t('studio.skin.name')), nameIn),
+          h('div', { class: 'field' }, h('label', { for: 'skin-price' }, t('studio.skin.price')), priceIn),
         ),
-        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'skin-desc' }, 'Deskripsi'), descIn),
-        h('div', { class: 'field' }, h('label', { for: 'skin-tags' }, 'Tag'), tagsIn),
+        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'skin-desc' }, t('studio.desc')), descIn),
+        h('div', { class: 'field' }, h('label', { for: 'skin-tags' }, t('studio.skin.tags')), tagsIn),
         h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
           try {
             const res = await api.post('/market/publish', {
@@ -188,20 +190,20 @@ export async function renderStudio(view, param, query) {
             if (res.user) { app.me.user = res.user; app.user = res.user; }
             app.updateChrome();
             app.toastRewards({ rewards: { xp: 0, credits: 0 }, achievements: res.achievements || [] });
-            toast('Skin diterbitkan', res.item.name, 'success');
+            toast(t('studio.skin.published'), res.item.name, 'success');
             sound.reward();
             await app.refreshMe().catch(() => {});
             nameIn.value = ''; descIn.value = '';
           } catch (e) { toast(t('toast.error'), e.message, 'error'); }
-        } }, `${icon('palette')}<span>Terbitkan Skin</span>`),
+        } }, `${icon('palette')}<span>${t('studio.skin.publish')}</span>`),
       ),
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'TIPS'),
         h('div', { class: 'col', style: { gap: '8px' } },
-          h('div', { class: 'small muted' }, '• Warna pertama mewarnai wajah R / X+.'),
-          h('div', { class: 'small muted' }, '• Gunakan kontras tinggi agar stiker 4D–6D tetap terbaca.'),
-          h('div', { class: 'small muted' }, '• Skin yang kamu terbitkan otomatis masuk koleksimu.'),
-          h('button', { class: 'btn btn-sm btn-ghost', onClick: () => app.go('#/bazaar') }, 'Buka Bazaar →'),
+          h('div', { class: 'small muted' }, t('studio.skin.tip1')),
+          h('div', { class: 'small muted' }, t('studio.skin.tip2')),
+          h('div', { class: 'small muted' }, t('studio.skin.tip3')),
+          h('button', { class: 'btn btn-sm btn-ghost', onClick: () => app.go('#/bazaar') }, t('studio.skin.openBazaar')),
         ),
       ),
     );
@@ -209,45 +211,45 @@ export async function renderStudio(view, param, query) {
 
   // ── Event architect ───────────────────────────────────────────────────
   function renderEvent() {
-    const titleIn = h('input', { type: 'text', id: 'event-title', placeholder: 'mis. Sprint Tesseract Komunitas', maxlength: '60' });
-    const descIn = h('textarea', { id: 'event-desc', placeholder: 'Deskripsi event…', maxlength: '400' });
+    const titleIn = h('input', { type: 'text', id: 'event-title', placeholder: t('studio.event.titlePh'), maxlength: '60' });
+    const descIn = h('textarea', { id: 'event-desc', placeholder: t('studio.event.descPh'), maxlength: '400' });
     const puzSel = puzzleSelect('cube-3', 'event-puzzle');
     const hoursIn = h('input', { type: 'number', id: 'event-hours', min: '1', max: '168', value: '72' });
-    const chIn = h('input', { type: 'text', id: 'event-challenge', placeholder: 'Judul tantangan (opsional)', maxlength: '60' });
+    const chIn = h('input', { type: 'text', id: 'event-challenge', placeholder: t('studio.event.challengePh'), maxlength: '60' });
     puzSel.addEventListener('change', () => previewPuzzle(puzSel.value));
     previewPuzzle(puzSel.value);
     formCol.replaceChildren(
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'ARSITEK'),
         h('h3', {}, t('studio.event')),
-        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Buka event komunitas dengan tantangan puzzle pilihanmu. Event langsung tampil di Arena dan bisa diikuti semua penjelajah.'),
-        h('div', { class: 'field' }, h('label', { for: 'event-title' }, 'Judul event'), titleIn),
-        h('div', { class: 'field' }, h('label', { for: 'event-desc' }, 'Deskripsi'), descIn),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, t('studio.event.lead')),
+        h('div', { class: 'field' }, h('label', { for: 'event-title' }, t('studio.event.title')), titleIn),
+        h('div', { class: 'field' }, h('label', { for: 'event-desc' }, t('studio.desc')), descIn),
         h('div', { class: 'form-grid' },
-          h('div', { class: 'field' }, h('label', { for: 'event-puzzle' }, 'Puzzle'), puzSel),
-          h('div', { class: 'field' }, h('label', { for: 'event-hours' }, 'Durasi (jam)'), hoursIn),
+          h('div', { class: 'field' }, h('label', { for: 'event-puzzle' }, t('studio.puzzle')), puzSel),
+          h('div', { class: 'field' }, h('label', { for: 'event-hours' }, t('studio.event.hours')), hoursIn),
         ),
-        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'event-challenge' }, 'Judul tantangan'), chIn),
+        h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'event-challenge' }, t('studio.event.challenge')), chIn),
         h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
           try {
             const res = await api.post('/events', {
               title: titleIn.value.trim(), description: descIn.value.trim() || undefined, puzzle_id: puzSel.value,
               duration_hours: Number(hoursIn.value) || 72, challenge_title: chIn.value.trim() || undefined,
             });
-            toast('Event diterbitkan', L(res.event, 'title'), 'success');
+            toast(t('studio.event.published'), L(res.event, 'title'), 'success');
             sound.reward();
             titleIn.value = ''; descIn.value = '';
             app.go('#/arena?tab=events');
           } catch (e) { toast(t('toast.error'), e.message, 'error'); }
-        } }, `${icon('bolt')}<span>Terbitkan Event</span>`),
+        } }, `${icon('bolt')}<span>${t('studio.event.publish')}</span>`),
       ),
       h('div', { class: 'card pad' },
-        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'CATATAN'),
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, t('studio.notes')),
         h('div', { class: 'col', style: { gap: '8px' } },
-          h('div', { class: 'small muted' }, '• Event komunitas berhadiah XP dan Kredit Prisma.'),
-          h('div', { class: 'small muted' }, '• Tantangan dapat diulang untuk memperbaiki waktu.'),
-          h('div', { class: 'small muted' }, '• Bonus penuh diberikan saat semua tantangan tuntas.'),
-          h('button', { class: 'btn btn-sm btn-ghost', onClick: () => app.go('#/arena?tab=events') }, 'Lihat Event →'),
+          h('div', { class: 'small muted' }, t('studio.event.note1')),
+          h('div', { class: 'small muted' }, t('studio.event.note2')),
+          h('div', { class: 'small muted' }, t('studio.event.note3')),
+          h('button', { class: 'btn btn-sm btn-ghost', onClick: () => app.go('#/arena?tab=events') }, t('studio.event.open')),
         ),
       ),
     );
@@ -255,27 +257,27 @@ export async function renderStudio(view, param, query) {
 
   // ── Blueprints ────────────────────────────────────────────────────────
   function renderBlueprints() {
-    const nameIn = h('input', { type: 'text', id: 'bp-name', placeholder: 'Nama blueprint', maxlength: '50' });
+    const nameIn = h('input', { type: 'text', id: 'bp-name', placeholder: t('studio.bp.namePh'), maxlength: '50' });
     const puzSel = puzzleSelect('hyper-34', 'bp-puzzle');
     const lenIn = h('input', { type: 'number', id: 'bp-len', min: '1', max: '200', value: '24' });
     const parMoves = h('input', { type: 'number', id: 'bp-par-moves', min: '1', max: '1000', value: '40' });
     const parTime = h('input', { type: 'number', id: 'bp-par-time', min: '1000', max: '3600000', step: '1000', value: '180000' });
-    const notesIn = h('input', { type: 'text', id: 'bp-notes', placeholder: 'Catatan…', maxlength: '500' });
+    const notesIn = h('input', { type: 'text', id: 'bp-notes', placeholder: t('studio.bp.notesPh'), maxlength: '500' });
     puzSel.addEventListener('change', () => previewPuzzle(puzSel.value));
     previewPuzzle(puzSel.value);
     const listBox = h('div', {});
     formCol.replaceChildren(
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'BLUEPRINT'),
-        h('h3', {}, 'Blueprint Saya'),
-        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Simpan resep ekspedisi untuk dirimu sendiri: seed, panjang kocokan, par, dan catatan.'),
-        h('div', { class: 'field' }, h('label', { for: 'bp-name' }, 'Nama blueprint'), nameIn),
-        h('div', { class: 'field' }, h('label', { for: 'bp-puzzle' }, 'Puzzle'), puzSel),
+        h('h3', {}, t('studio.blueprints')),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, t('studio.bp.lead')),
+        h('div', { class: 'field' }, h('label', { for: 'bp-name' }, t('studio.bp.name')), nameIn),
+        h('div', { class: 'field' }, h('label', { for: 'bp-puzzle' }, t('studio.puzzle')), puzSel),
         h('div', { class: 'form-grid' },
-          h('div', { class: 'field' }, h('label', { for: 'bp-len' }, 'Panjang kocokan'), lenIn),
-          h('div', { class: 'field' }, h('label', { for: 'bp-par-moves' }, 'Par langkah'), parMoves),
-          h('div', { class: 'field' }, h('label', { for: 'bp-par-time' }, 'Par waktu (ms)'), parTime),
-          h('div', { class: 'field' }, h('label', { for: 'bp-notes' }, 'Catatan'), notesIn),
+          h('div', { class: 'field' }, h('label', { for: 'bp-len' }, t('studio.scrambleLen')), lenIn),
+          h('div', { class: 'field' }, h('label', { for: 'bp-par-moves' }, t('studio.parMoves')), parMoves),
+          h('div', { class: 'field' }, h('label', { for: 'bp-par-time' }, t('studio.parTime')), parTime),
+          h('div', { class: 'field' }, h('label', { for: 'bp-notes' }, t('studio.bp.notes')), notesIn),
         ),
         h('button', { class: 'btn btn-primary', style: { marginTop: '10px' }, onClick: async () => {
           try {
@@ -284,36 +286,36 @@ export async function renderStudio(view, param, query) {
               par_moves: Number(parMoves.value) || 30, par_time_ms: Number(parTime.value) || 120000, notes: notesIn.value.trim(),
             });
             blueprints.unshift(res.blueprint);
-            toast('Blueprint tersimpan', res.blueprint.name, 'success');
+            toast(t('studio.bp.saved'), res.blueprint.name, 'success');
             sound.click();
             nameIn.value = ''; notesIn.value = '';
             renderBlueprintList(listBox);
           } catch (e) { toast(t('toast.error'), e.message, 'error'); }
-        } }, `${icon('plus')}<span>Simpan Blueprint</span>`),
+        } }, `${icon('plus')}<span>${t('studio.bp.save')}</span>`),
       ),
-      h('div', { class: 'card pad' }, h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'TERSIMPAN'), listBox),
+      h('div', { class: 'card pad' }, h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, t('studio.bp.savedList')), listBox),
     );
     renderBlueprintList(listBox);
   }
   function renderBlueprintList(box) {
     clear(box);
-    if (!blueprints.length) { box.appendChild(h('div', { class: 'small muted' }, 'Belum ada blueprint.')); return; }
+    if (!blueprints.length) { box.appendChild(h('div', { class: 'small muted' }, t('studio.bp.empty'))); return; }
     for (const bp of blueprints) {
       const p = app.catalog?.puzzles?.find((x) => x.id === bp.puzzle_id);
       box.appendChild(h('div', { class: 'blueprint-row' },
         h('div', { class: 'bp-main' },
           h('b', {}, bp.name),
-          h('small', {}, `${p ? `${p.dim}D · ${L(p, 'name')}` : bp.puzzle_id} · kocok ${bp.scramble_len} · par ${bp.par_moves} / ${fmtTime(bp.par_time_ms)}${bp.notes ? ` · ${bp.notes}` : ''}`),
+          h('small', {}, `${p ? `${p.dim}D · ${L(p, 'name')}` : bp.puzzle_id} · ${t('studio.bp.meta', { len: bp.scramble_len, moves: bp.par_moves, time: fmtTime(bp.par_time_ms) })}${bp.notes ? ` · ${bp.notes}` : ''}`),
         ),
-        h('button', { class: 'btn btn-sm btn-soft', title: 'Mainkan blueprint', onClick: () => app.go(`#/play/${bp.puzzle_id}?mode=free`) }, icon('play')),
-        h('button', { class: 'btn btn-sm btn-ghost', title: 'Hapus', onClick: async () => {
-          const ok = await confirmDialog('Hapus blueprint?', `Blueprint "${esc(bp.name)}" akan dihapus permanen.`, 'Hapus', true);
+        h('button', { class: 'btn btn-sm btn-soft', title: t('studio.bp.play'), onClick: () => app.go(`#/play/${bp.puzzle_id}?mode=free`) }, icon('play')),
+        h('button', { class: 'btn btn-sm btn-ghost', title: t('studio.bp.delete'), onClick: async () => {
+          const ok = await confirmDialog(t('studio.bp.deleteTitle'), t('studio.bp.deleteBody', { name: esc(bp.name) }), t('studio.bp.delete'), true);
           if (!ok) return;
           try {
             await api.del(`/studio/blueprints/${bp.id}`);
             blueprints = blueprints.filter((x) => x.id !== bp.id);
             renderBlueprintList(box);
-            toast('Blueprint dihapus', bp.name, 'info');
+            toast(t('studio.bp.deleted'), bp.name, 'info');
           } catch (e) { toast(t('toast.error'), e.message, 'error'); }
         } }, icon('trash')),
       ));
@@ -326,28 +328,28 @@ export async function renderStudio(view, param, query) {
   // ── Replay theatre ────────────────────────────────────────────────────
   async function renderReplay() {
     previewPuzzle('cube-3');
-    formCol.replaceChildren(h('div', { class: 'card pad' }, h('div', { class: 'loading' }, h('div', { class: 'spinner' }), 'Memuat run…')));
+    formCol.replaceChildren(h('div', { class: 'card pad' }, h('div', { class: 'loading' }, h('div', { class: 'spinner' }), t('studio.replay.loading'))));
     try {
       const res = await api.get('/leaderboards?scope=alltime&limit=24');
       replayRuns = res.rows || [];
     } catch { replayRuns = []; }
     if (disposed) return;
     const list = h('div', {});
-    if (!replayRuns.length) list.appendChild(h('div', { class: 'small muted' }, 'Belum ada run untuk diputar ulang.'));
+    if (!replayRuns.length) list.appendChild(h('div', { class: 'small muted' }, t('studio.replay.empty')));
     for (const r of replayRuns) {
       list.appendChild(h('div', { class: 'blueprint-row' },
         h('div', { class: 'bp-main' },
           h('b', {}, `${r.name} — ${r.puzzle_name}`),
           h('small', {}, `${fmtTime(r.time_ms)} · ${r.moves} ${t('common.moves')} · ${r.mode} · ${timeAgo(r.created_at)}`),
         ),
-        h('button', { class: 'btn btn-sm btn-soft', onClick: () => app.go(`#/play/${r.puzzle_id}?replay=${r.run_id}`) }, `${icon('play')}<span>Putar</span>`),
+        h('button', { class: 'btn btn-sm btn-soft', onClick: () => app.go(`#/play/${r.puzzle_id}?replay=${r.run_id}`) }, `${icon('play')}<span>${t('studio.replay.play')}</span>`),
       ));
     }
     formCol.replaceChildren(
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'TEATER'),
         h('h3', {}, t('studio.replay')),
-        h('p', { class: 'muted small', style: { marginTop: '0' } }, 'Putar ulang run terbaik semesta langkah demi langkah, lengkap dengan kocokan dan solusinya.'),
+        h('p', { class: 'muted small', style: { marginTop: '0' } }, t('studio.replay.lead')),
         list,
       ),
     );
