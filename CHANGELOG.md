@@ -4,6 +4,25 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.10] — 2026-12-30
+
+### Fixed
+
+- **The LiveOps schedule re-evaluates on every tick instead of freezing at
+  page load**: the Play schedule card captured the running/next/ended event once
+  when `/api/events` returned, so an event that ended while the page was open
+  kept showing `00:00:00` under `Berakhir dalam` and never moved to the history
+  row. Event selection now lives in a pure `web/js/liveops.js`
+  (`pickLiveops(events, nowAt)`) used on every one-second tick, so the active
+  row hands over to the next upcoming event and the ended board appears under
+  `Riwayat` / `History` at the boundary without a reload. No new i18n keys
+  (both dictionaries stay at 1311). Verification: Node transition assertions
+  (`liveops transition ok`: before/after boundaries, overlapping events,
+  upcoming + last selection) and `node --check web/js/pages/play.js`.
+- Also adds `docs/RELEASE-AUDIT.md`, the published-release audit against
+  `web/releases.json` and `SHA256SUMS-packages` (all tags match; per-archive
+  `.sha256` + archive-smoke proof present from v0.4.3 onward).
+
 ## [0.4.9] — 2026-12-30
 
 ### Added

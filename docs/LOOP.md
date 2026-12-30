@@ -2314,3 +2314,24 @@ downloaded official Linux binary passed 11 routes + all language steps.
 
 Next: the Manager data-dir picker (in progress in the parallel loop) and the
 Observatory weekly event history line.
+
+### v0.4.10 cycle note (2026-12-30)
+
+Bug in the LiveOps schedule added this session: the card captured the active,
+upcoming and ended event once at page load, so an event that ended while Play
+was open kept showing `Berakhir dalam 00:00:00` and never moved to the history
+row. Event selection is now a pure `web/js/liveops.js` (`pickLiveops(events,
+nowAt)`) re-evaluated on every one-second tick: the active row hands over to the
+next upcoming event and the ended board moves into `Riwayat` / `History` at the
+boundary without a reload; no new i18n keys (1311 each). Verification: Node
+assertions across before/after boundaries and overlapping events (`liveops
+transition ok`) and `node --check web/js/pages/play.js`.
+
+Also added `docs/RELEASE-AUDIT.md`: all tags in `web/releases.json` match the
+published `SHA256SUMS-packages`, and per-archive `.sha256` + archive-smoke
+proof are present from v0.4.3 onward (older releases predate those assets).
+Released as v0.4.10 (Cargo/Cargo.lock/web bump, CHANGELOG `[0.4.10]`,
+docs/RELEASE-v0.4.10.md, README, tag v0.4.10, downloaded-archive smoke).
+
+Next: the Manager data-dir picker and Observatory weekly history are staged in
+the parallel loop; ship them in the next release once committed.

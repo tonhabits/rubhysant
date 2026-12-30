@@ -6,6 +6,7 @@
 import { api } from '../api.js';
 import { app, puzzleById, trialForPuzzle, ownedItems } from '../store.js';
 import { t, L, getLang, rankText } from '../i18n.js';
+import { pickLiveops } from '../liveops.js';
 import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, starsHtml, orderRoomMembers } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
@@ -330,12 +331,18 @@ export async function renderPlay(view, param, query) {
     const nowAt = scheduleBase.at + (Date.now() - scheduleBase.local) / 1000;
     const row = (label, value) => h('div', { class: 'kv' }, h('span', { class: 'small muted' }, label), h('span', { class: 'mono small' }, value));
     scheduleBox.appendChild(row(t('play.schedule.daily'), fmtCountdown(scheduleBase.resetAt - nowAt)));
-    if (scheduleBase.active) scheduleBox.appendChild(row(t('play.schedule.ends'), scheduleBase.active.title + ' · ' + fmtCountdown(scheduleBase.active.endsAt - nowAt)));
-    else if (scheduleBase.upcoming) scheduleBox.appendChild(row(t('play.schedule.starts'), scheduleBase.upcoming.title + ' · ' + fmtCountdown(scheduleBase.upcoming.startsAt - nowAt)));
-    else scheduleBox.appendChild(row(t('arena.events'), t('arena.noEvents')));
-    if (scheduleBase.last) {
-      const endedOn = new Date(scheduleBase.last.endedAt * 1000).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'id-ID', { day: 'numeric', month: 'short' });
-      scheduleBox.appendChild(row(t('play.history'), scheduleBase.last.title + ' · ' + endedOn));
+    const live = pickLiveops(scheduleBase.events, nowAt);
+    if (live.active) {
+      const title = L(live.active, 'title') || live.active.title || '';
+      scheduleBox.appendChild(row(t('play.schedule.ends'), title + ' · ' + fmtCountdown(live.active.ends_at - nowAt)));
+    } else if (live.upcoming) {
+      const title = L(live.upcoming, 'title') || live.upcoming.title || '';
+      scheduleBox.appendChild(row(t('play.schedule.starts'), title + ' · ' + fmtCountdown(live.upcoming.starts_at - nowAt)));
+    } else scheduleBox.appendChild(row(t('arena.events'), t('arena.noEvents')));
+    if (live.last) {
+      const title = L(live.last, 'title') || live.last.title || '';
+      const endedOn = new Date(live.last.ends_at * 1000).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'id-ID', { day: 'numeric', month: 'short' });
+      scheduleBox.appendChild(row(t('play.history'), title + ' · ' + endedOn));
     }
     if (scheduleBase.season) scheduleBox.appendChild(row(t('play.schedule.season'), scheduleBase.season.name + ' · ' + t('arena.daysLeft', { n: scheduleBase.season.daysLeft })));
     scheduleBox.appendChild(h('a', { href: '#/arena', class: 'small', style: { display: 'inline-block', marginTop: '4px' } }, t('arena.events') + ' →'));
@@ -350,15 +357,9 @@ export async function renderPlay(view, param, query) {
       let resetAt = Math.floor(at / day) * day + resetHour * 3600;
       if (resetAt <= at) resetAt += day;
       const events = Array.isArray(ev.events) ? ev.events : [];
-      const active = events.find((e) => e.starts_at <= at && at < e.ends_at);
-      const upcoming = events.filter((e) => e.starts_at > at).sort((a, b) => a.starts_at - b.starts_at)[0];
-      const ended = events.filter((e) => e.ends_at <= at).sort((a, b) => b.ends_at - a.ends_at)[0];
       const season = ev.season && ev.season.active ? ev.season : null;
       scheduleBase = {
-        at, local: Date.now(), resetAt,
-        active: active ? { title: L(active, 'title') || active.title || '', endsAt: active.ends_at } : null,
-        upcoming: upcoming ? { title: L(upcoming, 'title') || upcoming.title || '', startsAt: upcoming.starts_at } : null,
-        last: ended ? { title: L(ended, 'title') || ended.title || '', endedAt: ended.ends_at } : null,
+        at, local: Date.now(), resetAt, events,
         season: season ? { name: L(season, 'name') || season.name || '', daysLeft: season.days_left || 0 } : null,
       };
       renderSchedule();
