@@ -8,6 +8,25 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The time clamp reads one clock**: `elapsed_since_ms` mixed its two readings —
+  the millisecond branch called a live `now_ms()` while the second branch used
+  the caller's `at` — and returned the larger of the two, so the second-granular
+  path (which overstates by up to 999 ms) could win. Any state file whose second
+  timestamp disagreed with its millisecond one, or a start/finish pair straddling
+  a second boundary, handed the run a stall window it never had. `elapsed_since_ms`
+  now takes the millisecond instant from the same reading as `at` and prefers the
+  millisecond start, falling back to the second timestamp only for legacy state
+  (`started_at_ms == 0`); the solo, room-session and room-finish clamps all pass
+  that single reading. Verification: the `room_finish_time_clamped_to_elapsed`
+  test that failed intermittently (stored `time_ms: 2000` instead of `1000` when
+  the wall clock crossed a second between `start` and `finish`) is deterministic
+  now — it backdates both clocks and asserts a range (`>= 1000` and `< 9000` for a
+  9000 ms claim) instead of one exact millisecond — the other five clock tests use
+  a new `backdate_room` helper that moves both clocks, 46 server + 23 core tests
+  pass three runs in a row, and a live release probe with a deliberately stale
+  second stamp (10 s in the past, millisecond stamp accurate) stored the 4 s the
+  millisecond clock had really seen instead of the 10 s the second clock claimed.
+
 - **A room race prize is a daily allowance**: a room can be opened, started and
   rematched by one account alone, and the race prize was uncapped, so a single
   player could loop a one-member room for `20 + 4·difficulty` XP and

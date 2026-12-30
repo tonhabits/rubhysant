@@ -814,3 +814,43 @@ smoke-ui 11 routes + room-flow + room-duo.
 
 Next: per-move submission as the real answer to client-side solving, then a
 result-card review of an assisted finish.
+
+### v0.4.0+7 cycle note (2026-12-30)
+
+Critique of the previous cycles with evidence: twelve fairness patches now make
+the server judge every reward by *when* a run happened, and none of that judging
+was reproducible. `elapsed_since_ms` — the helper every clamp goes through —
+took the caller's second-granular `at` for its second branch but called a live
+`now_ms()` inside its millisecond branch, then returned `max` of the two. So the
+second path, which overstates the elapsed time by up to 999 ms, could win the
+comparison: a session or race started at `…:00.900` and finished at `…:01.100`
+was judged as 1000 ms instead of 200 ms, and a state file whose two clocks
+disagreed was judged by whichever number was larger. The symptom was already in
+the suite: `room_finish_time_clamped_to_elapsed` failed on the tree that started
+this cycle — stored `time_ms: 2000` where the test asserted `1000` — and passed
+five times in a row when re-run, a second-boundary race that turns the gate red
+at random.
+
+This cycle makes the clamp read one clock. `elapsed_since_ms(started_at,
+started_at_ms, at, at_ms)` now takes the millisecond instant from the *same*
+reading as `at`, uses the millisecond start when the state carries one and falls
+back to the legacy second timestamp only when it does not (`started_at_ms == 0`);
+the solo, room-session and room-finish clamps each take one `now_ms()` and pass
+it in. The clock tests stopped backdating a single timestamp: a new
+`backdate_room(state, rid, ms)` helper moves both clocks together (the session
+helper already did), `room_finish_time_clamped_to_elapsed` asserts a range —
+"at least the second the server saw, and below the 9000 ms claim" — instead of
+one exact millisecond that a second boundary could rewrite.
+
+Verification: `cargo test -p rubhysant-server` 46 passed three runs in a row
+(the same command failed with `room_finish_time_clamped_to_elapsed` at the start
+of this cycle), `cargo test -p rubhysant-core` 23 passed, release build,
+`node scripts/smoke-ui.mjs` 11 routes + room-flow + room-duo, and a live release
+probe: a session whose second stamp was deliberately left 10 s in the past while
+its millisecond stamp was accurate stored `time_ms: 4015` — the 4 s the
+millisecond clock had really seen — instead of the 10 000 ms the old `max`
+would have allowed.
+
+Next: per-move submission is still the real answer to client-side solving, then
+a result-card review of an assisted finish. Also worth a tidy: docs/LOOP.md
+carries the v0.4.0+4 note twice.

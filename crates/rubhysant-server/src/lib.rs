@@ -55,13 +55,20 @@ pub fn now_ms() -> i64 {
 
 /// Server-observed elapsed time in milliseconds. Prefers the millisecond start
 /// when present and falls back to the legacy second timestamp for old state.
-pub fn elapsed_since_ms(started_at: i64, started_at_ms: i64, at: i64) -> u64 {
-    let sec_ms = ((at - started_at).max(0) as u64) * 1000;
+///
+/// Both readings come from the same instant (`at` seconds plus the matching
+/// `at_ms`), never from a live clock read inside this helper. The old version
+/// mixed them - the millisecond branch called `now_ms()` while the second
+/// branch used the caller's `at` - and took the larger of the two, so the
+/// second-granular path (which overstates by up to 999 ms) could win. A state
+/// file with a backdated second timestamp, or a clock that crossed a second
+/// boundary between the start and the finish, therefore handed the finish a
+/// stall window of two seconds it never had. Tests saw it as a flaky clamp.
+pub fn elapsed_since_ms(started_at: i64, started_at_ms: i64, at: i64, at_ms: i64) -> u64 {
     if started_at_ms > 0 {
-        let ms = (now_ms() - started_at_ms).max(0) as u64;
-        sec_ms.max(ms)
+        (at_ms - started_at_ms).max(0) as u64
     } else {
-        sec_ms
+        ((at - started_at).max(0) as u64) * 1000
     }
 }
 
@@ -1196,15 +1203,18 @@ mod tests {
         let rid = v["room"]["id"].as_str().unwrap().to_string();
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
-        state.write(|st| {
-            if let Some(r) = st.rooms.get_mut(&rid) {
-                r.started_at -= 1;
-            }
-        });
+        // Backdate the race clock by a full second in *both* clocks (the second
+        // timestamp and the millisecond one), so the server-observed elapsed time
+        // is ~1000 ms no matter where the wall clock sits when the finish lands.
+        // Backdating only `started_at` used to leave the clamp at the mercy of a
+        // second boundary the rest of the test happened to cross.
+        backdate_room(&state, &rid, 1_000);
         let proof = room_proof(&state, &rid);
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"tokens": proof, "time_ms": 9000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
-        assert!(v["room"]["members"].as_array().unwrap().iter().any(|m| m["time_ms"] == 1000), "time should be clamped to elapsed: {}", v);
+        let stored = v["room"]["members"].as_array().unwrap().iter().find_map(|m| m["time_ms"].as_u64()).expect("member row");
+        assert!(stored >= 1_000, "the finish keeps the second the server has seen, got {}: {}", stored, v);
+        assert!(stored < 9_000, "a 9000 ms claim is clamped to the race clock, got {}: {}", stored, v);
     }
 
     #[tokio::test]
@@ -1248,12 +1258,7 @@ mod tests {
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let sid = v["session"]["id"].as_str().unwrap().to_string();
-        let past = now() - 10;
-        state.write(|st| {
-            if let Some(s) = st.sessions.get_mut(&sid) {
-                s.started_at = past;
-            }
-        });
+        backdate_session(&state, &sid, 10_000);
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&token), Some(json!({"moves": []}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let moves: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
@@ -1335,12 +1340,7 @@ mod tests {
         let rid = v["room"]["id"].as_str().unwrap().to_string();
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
-        let past = now() - 10;
-        state.write(|st| {
-            if let Some(r) = st.rooms.get_mut(&rid) {
-                r.started_at = past;
-            }
-        });
+        backdate_room(&state, &rid, 10_000);
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let sid = v["session"]["id"].as_str().unwrap().to_string();
@@ -1602,11 +1602,7 @@ mod tests {
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["room"]["status"], "racing");
-        state.write(|st| {
-            if let Some(r) = st.rooms.get_mut(&rid) {
-                r.started_at -= 30;
-            }
-        });
+        backdate_room(&state, &rid, 30000);
 
         // Non-members cannot report progress, finish, or complete room sessions for rewards.
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/progress", rid), Some(&outsider), Some(json!({"progress": 50, "moves": 5}))).await;
@@ -1704,11 +1700,7 @@ mod tests {
         assert_eq!(s, StatusCode::OK);
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
         assert_eq!(s, StatusCode::OK);
-        state.write(|st| {
-            if let Some(r) = st.rooms.get_mut(&rid) {
-                r.started_at -= 60;
-            }
-        });
+        backdate_room(&state, &rid, 60000);
 
         // The guest wins on the clock but leans on the solver: fastest, still marked.
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
@@ -1904,6 +1896,18 @@ mod tests {
             if let Some(s) = st.sessions.get_mut(sid) {
                 s.started_at_ms -= ms;
                 s.started_at -= ms / 1000;
+            }
+        });
+    }
+
+    /// Move a race clock back `ms` milliseconds in *both* clocks. The clamp reads
+    /// the millisecond start when it exists, so a test that only backdates the
+    /// second timestamp would be judging the race by ~0 ms of elapsed time.
+    fn backdate_room(state: &AppState, rid: &str, ms: i64) {
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(rid) {
+                r.started_at_ms -= ms;
+                r.started_at -= ms / 1000;
             }
         });
     }
@@ -2177,11 +2181,7 @@ mod tests {
         for lap in 0..(budget + 2) {
             let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
             assert_eq!(s, StatusCode::OK, "{:?}", v);
-            state.write(|st| {
-                if let Some(r) = st.rooms.get_mut(&rid) {
-                    r.started_at_ms -= 600_000;
-                }
-            });
+            backdate_room(&state, &rid, 600_000);
             let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-3", "mode": "room", "room_id": rid}))).await;
             assert_eq!(s, StatusCode::OK, "{:?}", v);
             let sid = v["session"]["id"].as_str().unwrap().to_string();
@@ -2210,11 +2210,7 @@ mod tests {
         });
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
-        state.write(|st| {
-            if let Some(r) = st.rooms.get_mut(&rid) {
-                r.started_at_ms -= 600_000;
-            }
-        });
+        backdate_room(&state, &rid, 600_000);
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-3", "mode": "room", "room_id": rid}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let sid = v["session"]["id"].as_str().unwrap().to_string();
@@ -2578,11 +2574,7 @@ mod tests {
         let rid = v["room"]["id"].as_str().unwrap().to_string();
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
-        state.write(|st| {
-            if let Some(r) = st.rooms.get_mut(&rid) {
-                r.started_at -= 60;
-            }
-        });
+        backdate_room(&state, &rid, 60000);
 
         // Ask the solver on a throwaway session, then race with a fresh clean one.
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
@@ -2671,11 +2663,7 @@ mod tests {
         assert_eq!(s, StatusCode::OK);
         // Ten seconds into the race, so the race clock is not the limit here: the
         // claim itself is what has to be believable.
-        state.write(|st| {
-            if let Some(r) = st.rooms.get_mut(&rid) {
-                r.started_at -= 10;
-            }
-        });
+        backdate_room(&state, &rid, 10000);
         let proof = room_proof(&state, &rid);
         // The guest posts the real solution with a 1 ms claim: proven, but faster
         // than the moves can be played.
@@ -2717,11 +2705,7 @@ mod tests {
         assert_eq!(s, StatusCode::OK);
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
         assert_eq!(s, StatusCode::OK);
-        state.write(|st| {
-            if let Some(r) = st.rooms.get_mut(&rid) {
-                r.started_at -= 60;
-            }
-        });
+        backdate_room(&state, &rid, 60000);
 
         // The guest asks the solver, then leaves and joins again to wipe the member row.
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;

@@ -1062,6 +1062,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     let elapsed_ms = u_val(&body, "elapsed_ms").unwrap_or(0).clamp(1, 86_400_000);
     let claimed_assisted = body.get("assisted").and_then(|v| v.as_bool()).unwrap_or(false);
     let at = now();
+    // Both halves of the clock come from one reading, so the clamp cannot mix a
+    // stale `at` with a live millisecond read.
+    let at_ms = now_ms();
     let sess = state.read(|st| {
         let s = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
         if s.user_id != u.id {
@@ -1077,7 +1080,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     // the match below, so it keeps its own value.
     // A session that asked the server solver is assisted whatever the client says.
     let mut assisted = claimed_assisted || sess.solver_used;
-    let server_elapsed_ms = elapsed_since_ms(sess.started_at, sess.started_at_ms, at);
+    let server_elapsed_ms = elapsed_since_ms(sess.started_at, sess.started_at_ms, at, at_ms);
     let elapsed_ms = if sess.mode == "room" { elapsed_ms } else { elapsed_ms.min(server_elapsed_ms.max(1)) };
     let def = find_puzzle(&sess.puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan"))?;
     let puzzle = Puzzle::new(def.kind.clone()).map_err(ApiError::bad)?;
@@ -1351,7 +1354,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 if m.finished {
                     return Err(ApiError::conflict("Kamu sudah menyelesaikan balapan ini."));
                 }
-                let room_elapsed_ms = elapsed_since_ms(room.started_at, room.started_at_ms, at);
+                let room_elapsed_ms = elapsed_since_ms(room.started_at, room.started_at_ms, at, at_ms);
                 m.finished = true;
                 m.time_ms = elapsed_ms.min(room_elapsed_ms.max(1));
                 // Re-check the pace against the time that is actually stored, since a
@@ -2664,6 +2667,7 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         ));
     }
     let at = now();
+    let at_ms = now_ms();
     let out = state.write(|st| -> Result<Value, ApiError> {
         let (puzzle_id, started_at, started_at_ms, round_solver, status) = {
             let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
@@ -2682,7 +2686,7 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
             return Err(ApiError::unprocessable("Langkah ini belum menyelesaikan puzzle.").with_extra(json!({"solved": false, "in_place": ms.in_place, "stickers": ms.stickers})));
         }
         let move_count = tokens.len() as u32;
-        let elapsed_ms = elapsed_since_ms(started_at, started_at_ms, at);
+        let elapsed_ms = elapsed_since_ms(started_at, started_at_ms, at, at_ms);
         let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
         let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
         if m.finished {
