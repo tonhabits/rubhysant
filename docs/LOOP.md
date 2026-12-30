@@ -1184,9 +1184,14 @@ contains it: version 0.4.4 in Cargo.toml/Cargo.lock/web/index.html, CHANGELOG
 `[0.4.4]`, docs/RELEASE-v0.4.4.md, README current release and bundled manifest
 updated after CI publishes the real hashes. Verification: cargo test core 23 +
 server 52 passed, release build `rubhysant 0.4.4`, `node --check` and
-`smoke-ui --room-flow` green, plus the release workflow Linux desktop smoke and
-Windows archive check before upload; downloaded assets re-checked with
-`scripts/smoke-desktop.sh` after publication.
+`smoke-ui --room-flow` green, plus the release workflow run `52703705600`
+(Linux desktop smoke + Windows archive check before upload). Downloaded assets
+verified: linux sha256 `41c02f5fcd20d8de9a1e6dec295c2b5fcfe16c4ba4df98c48619a0d0a402b728`,
+windows sha256 `b33b657c013527303c0f0f4e9f8fa26f50da5527019b3f780d42c3b95b7165aa`
+(match `SHA256SUMS-packages` and per-archive `.sha256`);
+`scripts/smoke-desktop.sh` on the downloaded archives reported
+`smoke-desktop: OK` (36 web files, `rubhysant 0.4.4`, noargs + desktop window
+on `:99` alive >= 8 s, Windows archive files ok).
 
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.

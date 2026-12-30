@@ -42,9 +42,21 @@ expedition clear (1380 XP and 586 credits a day on the free boards alone).
 - `node --input-type=module --check web/js/pages/play.js`;
   `node scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
   solo-witness + play-a11y.
-- Release workflow: pending publication (Linux archive desktop smoke, Windows
-  archive contents + `rubhysant.exe --version`, per-archive `.sha256` and
-  `SHA256SUMS-packages`).
+- GitHub release workflow run `52703705600` succeeded: Linux desktop smoke
+  green before upload, Windows archive contents + `rubhysant.exe --version`
+  green, attach job uploaded the archives, per-archive `.sha256` and
+  `SHA256SUMS-packages`.
+- Published assets verified from the downloaded release (2026-12-30):
+  `rubhysant-v0.4.4-linux-x86_64.tar.gz` sha256
+  `41c02f5fcd20d8de9a1e6dec295c2b5fcfe16c4ba4df98c48619a0d0a402b728`,
+  `rubhysant-v0.4.4-windows-x86_64.zip` sha256
+  `b33b657c013527303c0f0f4e9f8fa26f50da5527019b3f780d42c3b95b7165aa`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh linux.tar.gz windows.zip` on the downloaded assets:
+  `archive files ok: 36 web files`, `rubhysant 0.4.4`,
+  `windows archive files ok`, `noargs: window present on :99`,
+  `noargs: alive >= 8s, server ... ok`, `desktop: window present on :99`,
+  `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
 
 ## Assets
 
