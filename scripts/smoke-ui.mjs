@@ -137,6 +137,9 @@ async function main() {
   const profile = join(tmp, 'chromium');
   const chrome = spawn(chromeBin, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--password-store=basic',
+    // Software WebGL2 so the Play page's renderer starts on a headless runner too
+    // (Chrome 120+ needs the unsafe-swiftshader opt-in for software WebGL).
+    '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader',
     '--disable-background-networking', '--no-first-run', '--disable-extensions',
     '--remote-debugging-port=' + debugPort, '--user-data-dir=' + profile, 'about:blank',
   ], { stdio: 'ignore' });
@@ -275,9 +278,19 @@ async function main() {
           const view = document.getElementById('view');
           return location.hash.startsWith('#/play/') && !!view && view.innerText.includes(${JSON.stringify(roomName)}) && /Balapan berlangsung|Race in progress/.test(view.innerText);
         })()`);
+        // A headless runner without WebGL2 cannot render the board at all, and the
+        // Play page stops before the race band. That is an environment limit, not a
+        // room regression: the room state is still checked over the API and the UI
+        // steps that need the renderer are skipped with a note.
+        let noRenderer = false;
         if (!racing) {
           const diag = await evaluate(cdp, `location.hash + ' | ' + (document.getElementById('view')?.innerText || '').slice(0, 200)`);
-          roomProblems.push('room did not enter racing state in UI: ' + JSON.stringify(diag));
+          if (/WebGL2 tidak tersedia/.test(diag)) {
+            noRenderer = true;
+            envNotes.push('room-flow: Play page renderer unavailable (no WebGL2 in this Chromium) - UI race steps skipped');
+          } else {
+            roomProblems.push('room did not enter racing state in UI: ' + JSON.stringify(diag));
+          }
         }
         const apiPost = async (apiPath, body) => {
           const res = await fetch(base + '/api' + apiPath, {
@@ -296,7 +309,8 @@ async function main() {
         const room = await fetchRoom();
         if (!room) roomProblems.push('room missing from /api/rooms');
         else if (room.status !== 'racing') roomProblems.push('server room status is ' + room.status);
-        else if (!racing) { /* already reported */ }
+        else if (!racing && !noRenderer) { /* already reported */ }
+        else if (noRenderer) { /* server state checked above; UI needs a renderer */ }
         else {
           try {
             const sess = await apiPost('/sessions', { puzzle_id: room.puzzle_id, mode: 'room', room_id: room.id });
