@@ -1992,6 +1992,16 @@ docs/RELEASE-v0.4.6.md, README current release, release workflow tag v0.4.6
 against `SHA256SUMS-packages`/per-archive `.sha256` and re-run through
 `scripts/smoke-desktop.sh`.
 
+Release workflow run `52785845216` succeeded; CI run `52783514048` on the sweep
+tip `3f15623` succeeded. Downloaded assets verified: linux sha256
+`8dbb318da5644f7e341baca6cd0c04a2ad8b8d8d75307322ac5d8f3a86e1b324`, windows
+`7199eff6caebb999f0ba69a7edeb360de69a537c208638b3ad467b07e5751876` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (36 web files,
+`rubhysant 0.4.6`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok). `node scripts/smoke-ui.mjs --room-flow` against the
+downloaded official Linux binary passed 11 routes + all language steps.
+
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.
 

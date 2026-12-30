@@ -44,7 +44,27 @@ translated too:
   solo-witness + play-a11y + codex-lang + manager-lang + feedback-lang +
   arena-lang + studio-lang + bazaar-lang + profile-lang + ladder-lang +
   observatory-lang + commons-lang + shell-lang + notif-lang + act-lang.
-- Release workflow and published-asset verification: pending publication.
+- CI run `52783514048` on the sweep tip `3f15623` succeeded (Ubuntu tests +
+  UI smoke, Windows tests).
+- GitHub release workflow run `52785845216` on `fee26a4` succeeded: Linux
+  desktop smoke green before upload, Windows archive contents +
+  `rubhysant.exe --version` green, attach job uploaded the archives, per-archive
+  `.sha256` and `SHA256SUMS-packages`.
+- Published assets verified from the downloaded release (2026-12-30):
+  `rubhysant-v0.4.6-linux-x86_64.tar.gz` sha256
+  `8dbb318da5644f7e341baca6cd0c04a2ad8b8d8d75307322ac5d8f3a86e1b324`,
+  `rubhysant-v0.4.6-windows-x86_64.zip` sha256
+  `7199eff6caebb999f0ba69a7edeb360de69a537c208638b3ad467b07e5751876`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh linux.tar.gz windows.zip` on the downloaded assets:
+  `archive files ok: 36 web files`, `rubhysant 0.4.6`,
+  `windows archive files ok`, `noargs: window present on :99`,
+  `noargs: alive >= 8s, server ... ok`, `desktop: window present on :99`,
+  `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
+- `node scripts/smoke-ui.mjs --room-flow` against the downloaded official
+  v0.4.6 Linux binary: 11 routes + room-flow + room-duo + solo-witness +
+  play-a11y + all page language steps + shell-lang + notif-lang + act-lang,
+  `smoke-ui: 11 routes ok`.
 
 ## Assets
 
