@@ -1,0 +1,102 @@
+# RUBHYSANT — Riset Insight Developer & Konsumen
+
+Siklus insight adalah bagian tetap loop perpetual RUBHYSANT. Setiap 3–4 siklus
+(atau lebih sering bila ada temuan penting), riset ini diperbarui dengan sumber
+nyata bertanggal, lalu satu peningkatan/verifikasi nyata dipilih dari temuan
+itu — bukan fitur asal. Catat siklus, sumber, temuan, kebutuhan nyata, dan
+keputusan di bagian bawah.
+
+## Sumber & temuan (riset 2026-12-30)
+
+### 1. Puzzle harian yang ramah pembaca layar
+- **Sumber**: Paperclip accessibility — https://playpaperclip.app/accessibility
+  (diakses 2026-12-30).
+- **Temuan**: pembuatnya buta dan bermain setiap hari dengan VoiceOver; situs
+  dibangun *screen-reader-first*: semua isi teks nyata (heading, list, button),
+  urutan bagian punya heading agar bisa dilompati, keyboard saja cukup
+  (Tab/Shift-Tab, Enter/Space), tidak ada drag, pengaturan reduced motion, dark
+  mode, dan ukuran teks mengikuti sistem; suara opsional dan tidak pernah
+  menyampaikan informasi yang tidak ada di teks.
+- **Kebutuhan nyata**: pemain tunanetra/low-vision butuh keadaan papan dan hasil
+  setiap langkah yang terbaca sebagai teks, bukan hanya kanvas atau suara.
+
+### 2. Standar aksesibilitas game teks (WCAG 2.2 AA sebagai lantai)
+- **Sumber**: Big Print Games accessibility — https://bigprintgames.com/accessibility/
+  (diakses 2026-12-30).
+- **Temuan**: grid satu tab-stop dengan petunjuk spoken, label posisi per sel,
+  update spoken setelah langkah, toggle melaporkan keadaan pressed/not-pressed
+  dua kali (visual + ARIA), fokus selalu terlihat, teks 20px, kontras diukur
+  dengan skrip; pengujian otomatis Chromium memainkan game hanya dengan
+  keyboard, membaca accessibility tree, dan menjalankan axe-core.
+- **Kebutuhan nyata**: pengguna keyboard/screen-reader butuh umpan balik status
+  setelah aksi dan kontrol yang bisa dioperasikan tanpa mouse; tim butuh bukti
+  otomatis, bukan klaim.
+
+### 3. Komunitas twisty puzzle berharap keyboard + timer + tutorial
+- **Sumber**: TwistyCube About — https://twistycube.com/about/ (diakses
+  2026-12-30); Twistwise (Google Play) dan Twistly (App Store) listing (diakses
+  2026-12-30).
+- **Temuan**: TwistyCube menonjolkan kubus online yang bisa diputar dengan
+  mouse, jari, atau keyboard, solver ~20 langkah, timer dengan inspection, dan
+  tutorial 7 langkah. Aplikasi cube solver/tutor (Twistwise, Twistly) menekankan
+  "coach" langkah demi langkah dan 150+ algoritma, bukan sekadar memberi solusi.
+- **Kebutuhan nyata**: pemain belajar butuh mode belajar/coach bertahap dan
+  kontrol keyboard yang lengkap; solver saja tidak cukup.
+
+### 4. WCA 2026 membuka survei event komunitas
+- **Sumber**: Speedcuber's Digest, "WCA Opens 2026 Community Events Survey" —
+  https://www.speedcubersdigest.com/p/wca-opens-2026-community-events-survey
+  (diakses 2026-12-30).
+- **Temuan**: WCA menanyakan komunitas tentang kemungkinan event baru (4x4x4
+  One-Handed, 8x8x8 Cube, Ivy Cube, Mini Guildford Relay, Redi Cube), status
+  lower-tier, dan daftar event kejuaraan yang makin panjang.
+- **Kebutuhan nyata**: pemain twisty puzzle menginginkan variasi puzzle dan
+  format event baru serta jalur kompetisi yang lebih inklusif; katalog statis
+  akan terasa sempit.
+
+### 5. Streak harian: retensi kuat, tetapi tekanan dan distrust nyata
+- **Sumber**: WSJ, "Inside the High-Stakes World of Keeping Wordle Streaks
+  Alive" — https://www.wsj.com/lifestyle/wordle-gordle-streaks-playing-games-winning-streaks-db2090eb
+  dan diskusi r/wordgames "streaks are quietly ruining daily word games" —
+  https://www.reddit.com/r/wordgames/comments/1vk4eeb/streaks_are_quietly_ruining_daily_word_games_and/
+  (diakses 2026-12-30; WSJ berbayar, Reddit anekdot komunitas).
+- **Temuan**: pemain rela mengatur zona waktu atau bermain saat liburan demi
+  menjaga streak; sebagian komunitas menilai streak sebagai engagement bait
+  yang menekan pemain.
+- **Kebutuhan nyata**: tantangan harian yang adil dan transparan (reset UTC
+  jelas, aturan hadiah terbaca, tidak ada dark pattern) lebih dihargai daripada
+  streak yang menghukum.
+
+### 6. Puzzle adalah mesin retensi game kasual, didorong LiveOps
+- **Sumber**: AppMagic, "Top 10 Hybridcasual Games in Q3 2025" (23 Okt 2025) —
+  https://appmagic.rocks/blog/q3hybrid2025/ dan "Casual Games Report 2025"
+  (19 Feb 2026) — https://appmagic.rocks/research/casual-report-2025 (diakses
+  2026-12-30).
+- **Temuan**: puzzle menguasai >60% pendapatan hybridcasual Q3 2025 (naik dari
+  ~50% di Q2); event LiveOps dan leaderboard kompetitif mendorong retensi dan
+  pendapatan (contoh Pocket Champs: event Dragon Ascent menaikkan pendapatan
+  harian).
+- **Kebutuhan nyata**: pemain mengharapkan aliran event/tantangan baru yang
+  teratur dan papan peringkat yang hidup, bukan rilis sekali jadi.
+
+## Implikasi & roadmap untuk RUBHYSANT
+
+| Kebutuhan nyata | Kondisi RUBHYSANT (2026-12-30) | Peluang |
+|---|---|---|
+| Papan terbaca pembaca layar | Kanvas WebGL + telemetri angka; belum ada pengumuman langkah/status | **Siklus ini**: live region aria + tombol "Baca papan" di Play |
+| Belajar bertahap / coach | Ada Solver dan Ladder, belum ada mode latihan langkah demi langkah | Mode coach/tutorial interaktif untuk 3D/4D |
+| Variasi puzzle & event komunitas | Katalog 2D–10D + event komunitas buatan pengguna | Event resmi baru mengikuti sinyal WCA (mis. varian 3D kecil) |
+| Tantangan harian adil & transparan | Daily board UTC + aturan hadiah terdokumentasi | Ringkasan aturan/streak yang jujur di UI dan API |
+| LiveOps & leaderboard hidup | Event komunitas, room race, season | Kalender event/season rutin dan notifikasi yang tidak mengganggu |
+
+## Log siklus insight
+
+- **2026-12-30 — siklus insight #1 (v0.4.1+3)**: sumber #1 dan #2 (Paperclip,
+  Big Print Games) menunjukkan pemain screen-reader butuh keadaan papan dan
+  umpan balik langkah sebagai teks. Dipilih: Play mengumumkan setiap langkah
+  lewat live region `role="status" aria-live="polite"`, menambah tombol
+  **Baca papan** yang membacakan ringkasan papan (nama puzzle, jumlah langkah,
+  stiker di tempat, siklus, orde, paritas, status terpecahkan), dan mengumumkan
+  undo/redo/reset/terpecahkan. Diverifikasi dengan `node --input-type=module
+  --check`, smoke UI, dan tes server. Siklus berikutnya: eksplorasi coach/tutorial
+  (sumber #3) atau event format baru (sumber #4).

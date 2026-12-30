@@ -279,12 +279,13 @@ chmod +x rubhysant-linux-x86_64
 - [docs/PUZZLE-UNIVERSE.md](docs/PUZZLE-UNIVERSE.md) — the mathematics of the 34 worlds: sticker model, hypercubes, tori, Klein bottles, notation, solvers, rendering.
 - [docs/API.md](docs/API.md) — complete REST + WebSocket reference.
 - [docs/WHY-RUST.md](docs/WHY-RUST.md) — why the platform is 100% Rust (and why not Blood).
-- [docs/PLAYING.md](docs/PLAYING.md) — controls, shortcuts, settings, multiplayer, feedback, notation cheat sheet, solver etiquette, progression.
+- [docs/PLAYING.md](docs/PLAYING.md) — controls, shortcuts, settings, screen-reader/keyboard play, multiplayer, feedback, notation cheat sheet, solver etiquette, progression.
 - [docs/FEEDBACK.md](docs/FEEDBACK.md) — the community feedback → owner inbox → development loop.
 - [docs/LOOP.md](docs/LOOP.md) — the perpetual consumer ↔ developer loop protocol, automation contract and instabox runbook.
 - [docs/MANAGER.md](docs/MANAGER.md) — release manager/launcher: version picker, sha256 verification, stable data dir, server compatibility, in-app preview and docs.
 - [CHANGELOG.md](CHANGELOG.md) — release history.
 - [docs/LOOP-LOG.md](docs/LOOP-LOG.md) — shipped loop cycles with commits and verification.
+- [docs/INSIGHTS.md](docs/INSIGHTS.md) — dated developer/consumer research (sources, findings, real needs) that drives the loop's next improvements.
 - [docs/RELEASE-v0.1.0.md](docs/RELEASE-v0.1.0.md) — first release notes, assets, checksums and verification.
 - [docs/RELEASE-v0.2.0.md](docs/RELEASE-v0.2.0.md) — Manager & launcher release notes.
 - [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) — room trust fixes release notes.

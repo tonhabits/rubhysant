@@ -108,7 +108,8 @@ export async function renderPlay(view, param, query) {
   const hudBottom = h('div', { class: 'play-hud-bottom' }, consoleBox, actionsBox);
   const burst = h('div', { class: 'solved-burst hidden' },
     h('div', { class: 'sb-card' }, h('h3', {}, t('play.solved')), h('p', {}, '')));
-  const stage = h('section', { class: 'play-stage' }, canvas, hudTop, hudBottom, burst);
+  const srStatus = h('div', { class: 'sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
+  const stage = h('section', { class: 'play-stage' }, canvas, hudTop, hudBottom, burst, srStatus);
 
   const moveGroupsEl = h('div', { class: 'move-groups' });
   const moveModeEl = h('div', { class: 'move-mode-row' });
@@ -128,7 +129,7 @@ export async function renderPlay(view, param, query) {
     h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h4', {}, t('play.lens')), autoBtn),
     lensListEl,
     h('div', { class: 'divider' }),
-    h('h4', {}, t('play.telemetry')),
+    h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h4', {}, t('play.telemetry')), h('button', { class: 'btn btn-sm btn-soft', title: t('play.readBoard'), 'aria-label': t('play.readBoard'), onClick: () => announce(boardSummary()) }, t('play.readBoard'))),
     telemetryEl,
     h('div', { class: 'divider' }),
     h('h4', {}, t('play.history')),
@@ -285,6 +286,20 @@ export async function renderPlay(view, param, query) {
     updateHistory();
     updateStatus();
     movesEl.textContent = String(history.length);
+  }
+  // Screen readers cannot see the WebGL board, so every move is spoken as a
+  // concise status update and `Baca papan` reads the current telemetry aloud.
+  let announceTimer = null;
+  function announce(text) {
+    if (!srStatus || disposed) return;
+    clearTimeout(announceTimer);
+    srStatus.textContent = '';
+    announceTimer = setTimeout(() => { if (!disposed) srStatus.textContent = text; }, 40);
+  }
+  function boardSummary() {
+    const m = engine.metrics(state);
+    const solved = engine.isSolved(state);
+    return `${L(puzzle, 'name')}: ${history.length} langkah, ${m.in_place} dari ${m.stickers} stiker di tempat, ${m.cycles} siklus, orde ${m.order}, paritas ${m.parity > 0 ? 'genap' : 'ganjil'}${solved ? ', sudah terpecahkan' : ''}.`;
   }
 
   // ── Lens sliders ──────────────────────────────────────────────────────
@@ -662,6 +677,7 @@ export async function renderPlay(view, param, query) {
     if (!startedAt) startTimer();
     sound.move(history.length);
     refreshAll();
+    announce(`${opts.label || token}. ${boardSummary()}`);
     if (mode === 'room') scheduleRoomProgress();
     scheduleStream();
     if (engine.isSolved(state)) onSolved();
@@ -738,6 +754,7 @@ export async function renderPlay(view, param, query) {
     renderer.setState(state);
     sound.click();
     refreshAll();
+    announce('Dibatalkan. ' + boardSummary());
     if (mode === 'room') scheduleRoomProgress();
     scheduleStream();
   }
@@ -756,6 +773,7 @@ export async function renderPlay(view, param, query) {
     history.push(item);
     sound.move(history.length);
     refreshAll();
+    announce('Diulang. ' + boardSummary());
     if (mode === 'room') scheduleRoomProgress();
     scheduleStream();
     if (engine.isSolved(state)) onSolved();
@@ -776,6 +794,7 @@ export async function renderPlay(view, param, query) {
     assisted = false;
     burst.classList.add('hidden');
     refreshAll();
+    announce('Papan diulang. ' + boardSummary());
     scheduleStream();
   }
 
@@ -863,6 +882,7 @@ export async function renderPlay(view, param, query) {
     const timeMs = elapsed();
     timerEl.textContent = fmtTime(timeMs);
     sound.solved();
+    announce(`Terpecahkan! ${fmtTime(timeMs)}, ${history.length} langkah.`);
     if (mode === 'replay') return;
     burst.classList.remove('hidden');
     burst.querySelector('p').textContent = fmtTime(timeMs) + ' · ' + history.length + ' ' + t('common.moves');
@@ -1173,6 +1193,7 @@ export async function renderPlay(view, param, query) {
     stopReplay();
     if (roomTimer) clearTimeout(roomTimer);
     if (wideTimer) clearTimeout(wideTimer);
+    if (announceTimer) clearTimeout(announceTimer);
     if (offRoom) offRoom();
     if (offRoomChat) offRoomChat();
     offSettings();

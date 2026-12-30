@@ -85,6 +85,10 @@ Open **Pengaturan** from the topbar or Play Lab. Settings persist in `localStora
 
 The **?** shortcut (or the keyboard button) opens the full shortcut reference.
 
+### Screen readers and keyboard
+
+The Play Lab can be played without a mouse: the console accepts moves (Enter to focus, type `R U R' U'`, Enter to run), every letter shortcut works, and the move palette is real buttons. Because the WebGL board itself is not readable, the page keeps a polite live region that announces each played move with the board summary (moves, stickers in place, cycles, order, parity) and announces undo, redo, reset and the solved result. The **Baca papan** button in the telemetry panel reads the current board state aloud on demand. Settings persist locally and reduced motion is respected. See `docs/INSIGHTS.md` for the research behind this.
+
 ## Multiplayer rooms
 
 Open **Arena → Live Rooms**:

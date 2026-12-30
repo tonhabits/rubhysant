@@ -1023,16 +1023,29 @@ pub async fn session_solve(State(state): State<AppState>, headers: HeaderMap, Pa
     // here instead of trusting the `assisted` flag the client sends on complete.
     // A room session also marks the whole current round for that user, so neither
     // a fresh session nor leaving and rejoining the room can launder the help.
+    // Asking the solver answers one board, so every open board of this player that
+    // carries the same scramble is answered too. Without this, a player could open
+    // a practice session on the same seed (`seed` + `scramble_len` are client
+    // overrides), ask the solver there and stream the solution into the untouched
+    // catalog session as if it had been played.
     state.write(|st| {
-        if let Some(s) = st.sessions.get_mut(&id) {
-            s.solver_used = true;
-        }
-        if sess.mode == "room" {
-            if let Some(rid) = sess.ref_id.as_deref() {
-                if let Some(room) = st.rooms.get_mut(rid) {
-                    if !room.round_solver.iter().any(|x| x == &u.id) {
-                        room.round_solver.push(u.id.clone());
+        let mut marked_rooms: Vec<String> = Vec::new();
+        for s in st.sessions.values_mut() {
+            if s.user_id == u.id && !s.completed && s.puzzle_id == sess.puzzle_id && s.scramble == sess.scramble {
+                s.solver_used = true;
+                if s.mode == "room" {
+                    if let Some(rid) = s.ref_id.clone() {
+                        if !marked_rooms.contains(&rid) {
+                            marked_rooms.push(rid);
+                        }
                     }
+                }
+            }
+        }
+        for rid in marked_rooms {
+            if let Some(room) = st.rooms.get_mut(&rid) {
+                if !room.round_solver.iter().any(|x| x == &u.id) {
+                    room.round_solver.push(u.id.clone());
                 }
             }
         }

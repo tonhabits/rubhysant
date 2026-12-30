@@ -819,3 +819,5 @@ html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::aft
 .md .md-row { padding: 2px 0; color: var(--muted); overflow-wrap: anywhere; }
 .md a { color: var(--cyan); text-decoration: underline; }
 @media (max-width: 760px) { .mgr-preview { grid-template-columns: 1fr; } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

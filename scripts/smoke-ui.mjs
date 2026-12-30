@@ -402,6 +402,11 @@ async function main() {
   if (runRoomFlow) {
     const soloProblems = [];
     const soloNotes = [];
+    // Screen-reader checks run on the same Play page, right after the solve.
+    const a11yProblems = [];
+    const a11yNotes = [];
+    let a11yRan = false;
+    let firstAnnounce = '';
     const watch = { session: null, complete: null, moves: [] };
     const soloReqs = new Map();
     await cdp.send('Network.enable');
@@ -456,7 +461,7 @@ async function main() {
               : /-$/.test(tok) ? tok.slice(0, -1) + '+'
                 : tok + "'");
           const tokens = scramble.slice().reverse().map(invert);
-          for (const tok of tokens) {
+          for (const [i, tok] of tokens.entries()) {
             await evaluate(cdp, `(() => {
               const inp = document.querySelector('.move-console input');
               if (!inp) return false;
@@ -465,6 +470,13 @@ async function main() {
               return true;
             })()`);
             await sleep(220);
+            // The first move can spend a frame or two on the board's first render, so
+            // give the spoken update up to a second to land before calling it absent.
+            const speakBy = Date.now() + (i === 0 ? 1200 : 0);
+            const readLive = async () => evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
+            let said = await readLive();
+            while (!said && Date.now() < speakBy) { await sleep(60); said = await readLive(); }
+            if (said && !firstAnnounce) firstAnnounce = said;
           }
           const endc = Date.now() + 8000;
           while (!watch.complete && Date.now() < endc) await sleep(150);
@@ -479,6 +491,44 @@ async function main() {
             else if (!c.recorded) soloProblems.push('a clean, paced, witnessed browser solve did not count as a record');
           }
           soloNotes.push(tokens.length + ' moves · ' + streamed + ' accepted flushes');
+
+          // The board is a WebGL canvas, so the page has to speak its state. These
+          // assertions are the automated proof behind the screen-reader claim in
+          // docs/PLAYING.md (docs/INSIGHTS.md source #1/#2: spoken state, keyboard
+          // play, verified in Chromium rather than asserted in prose).
+          a11yRan = true;
+          const live = await evaluate(cdp, `(() => {
+            const el = document.querySelector('.play-stage [role="status"]');
+            if (!el) return null;
+            return { text: el.textContent || '', live: el.getAttribute('aria-live'), hidden: el.classList.contains('sr-only') };
+          })()`);
+          if (!live) a11yProblems.push('no role=status live region on the Play stage');
+          else {
+            if (live.live !== 'polite') a11yProblems.push('live region is not aria-live=polite: ' + live.live);
+            if (!live.hidden) a11yProblems.push('live region is not visually hidden (.sr-only)');
+            if (!/Terpecahkan/.test(live.text)) a11yProblems.push('the solved result was never announced: ' + JSON.stringify(live.text.slice(0, 80)));
+          }
+          if (!firstAnnounce) a11yProblems.push('a played move was not announced');
+          else if (!/langkah/.test(firstAnnounce) || !/stiker/.test(firstAnnounce)) a11yProblems.push('the move announcement carried no board summary: ' + JSON.stringify(firstAnnounce.slice(0, 120)));
+          const readBtn = await evaluate(cdp, `(() => {
+            const btn = document.querySelector('button[aria-label="Baca papan"], button[aria-label="Read board"]');
+            if (!btn) return null;
+            btn.click();
+            return btn.tagName;
+          })()`);
+          if (!readBtn) a11yProblems.push('no Baca papan button in the telemetry panel');
+          else {
+            await sleep(200);
+            const spoken = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
+            if (!/stiker/.test(spoken)) a11yProblems.push('Baca papan did not announce the board: ' + JSON.stringify(spoken.slice(0, 120)));
+          }
+          const palette = await evaluate(cdp, `(() => {
+            const btns = [...document.querySelectorAll('.move-btn')];
+            return { total: btns.length, notButtons: btns.filter((b) => b.tagName !== 'BUTTON').length };
+          })()`);
+          if (!palette.total) a11yProblems.push('no move palette buttons on the page');
+          else if (palette.notButtons) a11yProblems.push(palette.notButtons + ' move palette controls are not real buttons');
+          a11yNotes.push('live region + Baca papan + ' + palette.total + ' palette buttons');
         }
       }
     } catch (err) {
@@ -486,6 +536,10 @@ async function main() {
     }
     results.push({ route: 'solo-witness', heading: soloNotes.join(' · ') || 'play page streams a record', ok: soloProblems.length === 0, problems: soloProblems });
     if (soloProblems.length) failures.push('solo-witness: ' + soloProblems.join(', '));
+    if (a11yRan) {
+      results.push({ route: 'play-a11y', heading: a11yNotes.join(' · ') || 'screen-reader play', ok: a11yProblems.length === 0, problems: a11yProblems });
+      if (a11yProblems.length) failures.push('play-a11y: ' + a11yProblems.join(', '));
+    }
   }
 
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));

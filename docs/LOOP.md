@@ -19,6 +19,11 @@ consumers and new feedback. The loop never ends while the universe lives.
 
 ## One cycle
 
+0. **Insight** — every 3–4 cycles (or sooner on a strong signal) refresh
+   `docs/INSIGHTS.md` with real, dated sources (developer/consumer trends from
+   the web and communities) and pick the cycle's improvement from a real need it
+   records, not an arbitrary feature. The insight log names the cycle, source
+   and chosen change.
 1. **Intake** — read the owner inbox with
    node scripts/feedback-digest.mjs --data data/universe.json
    or over HTTP with --api http://127.0.0.1:8787 --token OWNER_TOKEN.
@@ -998,3 +1003,42 @@ streamed at 80 ms/move remains indistinguishable from a fast human - per-move
 board-state validation, or a cost attached to asking, are the remaining answers.
 Also still open: the manager's data-dir picker and the consumer inbox (0 open
 items again this cycle).
+
+### v0.4.1+3 cycle note (2026-12-30)
+
+Owner direction this cycle: the loop must keep a dated developer/consumer
+research file and pick real improvements from it, not arbitrary features.
+`docs/INSIGHTS.md` now records six real sources accessed 2026-12-30 (Paperclip's
+screen-reader-first daily puzzle, Big Print Games' WCAG 2.2 AA keyboard/spoken
+patterns, TwistyCube and cube-coach apps, the WCA 2026 community events survey,
+WSJ/Reddit on Wordle streak pressure, AppMagic on puzzle LiveOps) with findings,
+real needs and a roadmap table. This is insight cycle #1.
+
+The improvement chosen from sources #1/#2 is screen-reader play on the Play
+Lab: because the WebGL board cannot be read, the page now keeps a visually
+hidden `role="status" aria-live="polite"` region that announces every played
+move with a board summary (moves, stickers in place, cycles, order, parity),
+plus undo, redo, reset and the solved result; a **Baca papan** / **Read board**
+button in the telemetry panel reads the current board aloud on demand. The
+console, keyboard shortcuts and move palette already work without a mouse.
+
+Two integrity fixes ride the same tree. First, solver help now follows the
+board: `session_solve` used to mark only the session that called `/solve`, so a
+player could open a practice session with the same `seed` and `scramble_len` as
+a catalog session, ask the solver there, and stream that answer into the
+untouched catalog session as a clean paced record. It now marks every open
+session of that player with the same puzzle and scramble tokens (and any live
+room round that scramble belongs to) as `solver_used`. Second, the stray second
+`## [Unreleased]` heading in CHANGELOG was consolidated into the top Unreleased
+section so the room-witness entry lives with the rest of the pending fixes.
+
+Verification: 50 server tests (new
+`solver_help_cannot_be_laundered_through_a_copied_board`; the five solver tests
+pass on committed HEAD), 23 core tests, release build, `node --input-type=module
+--check` on play.js and i18n.js, `node scripts/smoke-ui.mjs --room-flow`: 11
+routes + room-flow + room-duo + `solo-witness` (11 moves, 11 accepted flushes)
++ `play-a11y` (live region + Baca papan + 3 palette buttons).
+
+Next: insight cycle #2 can follow source #3 (coach/tutorial for learning) or
+source #4 (new event formats from the WCA survey); keep the Manager data-dir
+picker and consumer inbox (0 open items) in view.

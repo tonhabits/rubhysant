@@ -6,8 +6,30 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Added
+
+- **Screen-reader play on the Play Lab**: the WebGL board is not readable, so
+  Play now keeps a polite live region (`role="status" aria-live="polite"`) that
+  announces every played move with a board summary (moves, stickers in place,
+  cycles, order, parity), plus undo, redo, reset and the solved result. A
+  **Baca papan** / **Read board** button in the telemetry panel reads the current
+  board state aloud on demand. The console, keyboard shortcuts and move palette
+  already work without a mouse. Driven by `docs/INSIGHTS.md` source #1/#2
+  (screen-reader-first daily puzzles, WCAG 2.2 AA keyboard/spoken patterns).
+
 ### Fixed
 
+- **Solver help follows the board, not the session id**: the server marked only
+  the session that called `/solve`, so a player could open a practice session
+  with the same `seed` and `scramble_len` as a catalog session, ask the solver
+  there, and stream that answer into the untouched catalog session as a clean,
+  paced record. `session_solve` now marks every open session of that player with
+  the same puzzle and scramble tokens (and any live room round that scramble
+  belongs to) as `solver_used`. Verification: new server test
+  `solver_help_cannot_be_laundered_through_a_copied_board` (practice copy with
+  identical scramble is marked along with the clean session; a different
+  scramble stays clean; streaming the copied solution into the clean session
+  completes it `assisted: true`, `recorded: false`, empty `stats.best`).
 - **Idle time is not a pace**: the watched span behind `witnessed` / `paced` was
   measured from the session start (or the room race gun) to the last streamed
   move, so opening a session, waiting out `moves * 80 ms`, and then posting the
@@ -25,6 +47,32 @@ application archives plus the pinned WASM core and web bundle.
   back `witnessed: true, paced: true, recorded: true`. Nothing in the suite
   exercised the Play page's `/move` streaming against the server before, so a
   silent client regression would have cost every honest player their records.
+- **A room race needs a witness, not just a claim**: the race board is public to
+  the room once the gun fires, so a racer could read it, solve it offline with
+  the bundled solver, wait out `moves * 80 ms` and post the proven solution for a
+  paced-looking win and a full race prize - v0.4.1 only made the *solo* record
+  require a pace the server watched. `RoomMember.witnessed` is now true only
+  when one of that player's sessions in the round streamed a move log matching
+  the submitted tokens (`POST /api/sessions/{id}/move`), and `RoomMember.paced`
+  follows the span the server watched from the race start, so a finish posted
+  without that stream (through `POST /api/rooms/{id}/finish`, or a session that
+  streamed nothing or a shorter log) is `witnessed: false, paced: false`: it
+  stays a finish, ranks behind every paced finish, does not `counted` in
+  `room_progress` and pays only the practice consolation (a tenth of the XP, no
+  credits). A start and a rematch reset both marks, and the Play page streams
+  moves in a race too, so an honest race is unaffected. The live-watch list and
+  the result card now tag an unwatched finish `Langkah tidak terekam` /
+  `Moves not witnessed` instead of calling it an impossible pace. Verification:
+  new server test `an_offline_solve_cannot_be_a_witnessed_race_win` (offline
+  solve -> `witnessed: false`, 2 XP, no credits, no `counted`; the same board
+  streamed -> `witnessed: true`, 28 XP + 16 credits, rank #1),
+  `impossible_pace_cannot_win_a_room_race` and
+  `a_room_race_prize_is_a_daily_allowance` now stream their moves, 49 server +
+  23 core tests, release build, `node --check` on play.js and i18n.js, smoke-ui
+  11 routes + room-flow + room-duo, and a live release probe: the exploit that
+  used to win a race came back `witnessed: false, paced: false, xp: 3, credits:
+  0` while the streamed racer took `witnessed: true, paced: true, 32 XP + 19
+  credits` and rank #1.
 
 ## [0.4.1] — 2026-12-30
 
@@ -199,37 +247,6 @@ application archives plus the pinned WASM core and web bundle.
   clear pays a consolation with `own_event: true`, `completed` empty,
   `bonus_claimed: false`, 0 credits; a visitor gets 76 + 140 XP and 52 + 96
   credits; the event board holds only the visitor), 41 server + 23 core tests.
-
-## [Unreleased]
-
-### Fixed
-
-- **A room race needs a witness, not just a claim**: the race board is public to
-  the room once the gun fires, so a racer could read it, solve it offline with
-  the bundled solver, wait out `moves * 80 ms` and post the proven solution for a
-  paced-looking win and a full race prize - v0.4.1 only made the *solo* record
-  require a pace the server watched. `RoomMember.witnessed` is now true only
-  when one of that player's sessions in the round streamed a move log matching
-  the submitted tokens (`POST /api/sessions/{id}/move`), and `RoomMember.paced`
-  follows the span the server watched from the race start, so a finish posted
-  without that stream (through `POST /api/rooms/{id}/finish`, or a session that
-  streamed nothing or a shorter log) is `witnessed: false, paced: false`: it
-  stays a finish, ranks behind every paced finish, does not `counted` in
-  `room_progress` and pays only the practice consolation (a tenth of the XP, no
-  credits). A start and a rematch reset both marks, and the Play page streams
-  moves in a race too, so an honest race is unaffected. The live-watch list and
-  the result card now tag an unwatched finish `Langkah tidak terekam` /
-  `Moves not witnessed` instead of calling it an impossible pace. Verification:
-  new server test `an_offline_solve_cannot_be_a_witnessed_race_win` (offline
-  solve -> `witnessed: false`, 2 XP, no credits, no `counted`; the same board
-  streamed -> `witnessed: true`, 28 XP + 16 credits, rank #1),
-  `impossible_pace_cannot_win_a_room_race` and
-  `a_room_race_prize_is_a_daily_allowance` now stream their moves, 49 server +
-  23 core tests, release build, `node --check` on play.js and i18n.js, smoke-ui
-  11 routes + room-flow + room-duo, and a live release probe: the exploit that
-  used to win a race came back `witnessed: false, paced: false, xp: 3, credits:
-  0` while the streamed racer took `witnessed: true, paced: true, 32 XP + 19
-  credits` and rank #1.
 
 ## [0.4.0] — 2026-12-30
 

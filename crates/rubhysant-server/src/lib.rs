@@ -1777,6 +1777,61 @@ mod tests {
         assert!(v["rows"].as_array().unwrap().iter().all(|r| r["user_id"] != uid.as_str()), "a solver-assisted run must not rank: {:?}", v);
     }
 
+    /// The solver answers a board, not a session id: copying the catalog board's
+    /// seed into a practice session and asking there must not let the untouched
+    /// catalog session stream the answer as a clean, paced record.
+    #[tokio::test]
+    async fn solver_help_cannot_be_laundered_through_a_copied_board() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "launder_solver", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let tokens_of = |v: &Value| -> Vec<Value> {
+            v["session"]["scramble"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect()
+        };
+
+        // The board the player wants a clean record on.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let clean_sid = v["session"]["id"].as_str().unwrap().to_string();
+        let seed = v["session"]["seed"].as_u64().unwrap();
+        let clean_scramble = tokens_of(&v);
+
+        // A practice copy of the same board (same seed and scramble length).
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free", "seed": seed, "scramble_len": clean_scramble.len()}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let copy_sid = v["session"]["id"].as_str().unwrap().to_string();
+        assert_eq!(v["session"]["custom_board"], json!(true), "the copy is a practice board: {:?}", v["session"]);
+        assert_eq!(tokens_of(&v), clean_scramble, "the copied board must be the same scramble");
+
+        // Another open catalog board with a different scramble must stay clean.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let other_sid = v["session"]["id"].as_str().unwrap().to_string();
+        assert_ne!(tokens_of(&v), clean_scramble, "the server draws a fresh board");
+
+        // Ask the solver on the practice copy.
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", copy_sid), Some(&token), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let solution: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|m| m["token"].clone()).collect();
+        state.read(|st| {
+            assert!(st.sessions.get(&clean_sid).unwrap().solver_used, "asking on the copy answers the original board too");
+            assert!(st.sessions.get(&copy_sid).unwrap().solver_used);
+            assert!(!st.sessions.get(&other_sid).unwrap().solver_used, "a different board is not marked");
+        });
+
+        // Streaming that answer into the clean session still completes it as assisted.
+        stream_moves(&app, &state, &token, &clean_sid, &solution).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", clean_sid), Some(&token), Some(json!({"moves": solution, "elapsed_ms": 30_000, "assisted": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], true, "the solver help follows the board: {:?}", v);
+        assert_eq!(v["recorded"], json!(false), "a solver-assisted run cannot record: {:?}", v);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_none(), "no stats.best for the laundered solve: {:?}", me["user"]["stats"]["best"]);
+    }
+
     #[tokio::test]
     async fn assisted_clear_never_writes_personal_records() {
         let state = AppState::new(None, true);
