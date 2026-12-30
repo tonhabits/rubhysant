@@ -1557,6 +1557,10 @@ mod tests {
         let versions = crate::manager::versions_root();
         let inside_versions = versions.join("v0.4.7").display().to_string();
         let manager_home = crate::manager::data_home().display().to_string();
+        // A developer machine may already have a data directory of its own
+        // stored in the real manager home, so the guard is "unchanged", not
+        // "empty": nothing below may write over an existing choice.
+        let stored_before = crate::manager::read_data_dir_in(&crate::manager::data_home());
         for (path, key) in [
             ("", "err.manager.data_dir_required"),
             ("rubhysant-data", "err.manager.data_dir_absolute"),
@@ -1572,8 +1576,13 @@ mod tests {
         let (s, v) = call(&app, "POST", "/api/manager/data-dir", Some(&token), Some(json!({}))).await;
         assert_eq!(s, StatusCode::BAD_REQUEST, "{:?}", v);
         assert_eq!(v["error_key"], json!("err.manager.data_dir_required"));
-        // Nothing above may have created a settings file in the manager home.
-        assert!(crate::manager::read_data_dir_in(&crate::manager::data_home()).is_none(), "a rejected path must not be stored");
+        // Nothing above may have created or changed a settings file in the
+        // manager home.
+        assert_eq!(
+            crate::manager::read_data_dir_in(&crate::manager::data_home()),
+            stored_before,
+            "a rejected path must not be stored"
+        );
     }
 
     #[tokio::test]
