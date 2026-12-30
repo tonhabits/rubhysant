@@ -94,9 +94,19 @@ process stays alive; the fix was verified locally and the patch was re-cut as
 - `cargo test -p rubhysant-core` and `cargo test -p rubhysant-server` pass.
 - `node scripts/smoke-ui.mjs --room-flow` passes (11 routes + room-flow +
   room-duo + solo-witness + play-a11y).
-- GitHub release workflow runs `scripts/smoke-desktop.sh` on the published
-  Linux archive before attaching assets; Windows job checks the zip contents
-  and `rubhysant.exe --version`.
+- GitHub release workflow run 52691322886 succeeded: Linux desktop smoke green
+  before upload, Windows archive contents + `rubhysant.exe --version` green.
+- Published assets verified from the downloaded release:
+  `rubhysant-v0.4.3-linux-x86_64.tar.gz` sha256
+  `4304212306be1d97e1383b3cc1a924a5ef2225c683ce879ad3ba0b4f274e6b59`,
+  `rubhysant-v0.4.3-windows-x86_64.zip` sha256
+  `b4955631ecb785a4eea2c112ba603a1232109a8df06ed9778311b154477042bc`
+  (match `SHA256SUMS-packages` and the per-archive `.sha256` assets);
+  `scripts/smoke-desktop.sh linux.tar.gz windows.zip` on the downloaded assets:
+  `archive files ok: 36 web files`, `rubhysant 0.4.3`, `windows archive files ok`,
+  `noargs: window present on :99`, `noargs: alive >= 8s, server ... ok`,
+  `desktop: window present on :99`, `desktop: alive >= 8s, server ... ok`,
+  `smoke-desktop: OK`.
 
 ## Assets
 
