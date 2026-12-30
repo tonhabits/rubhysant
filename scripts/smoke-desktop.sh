@@ -70,32 +70,39 @@ check_desktop() {
   code="$(curl -s -o /dev/null -w '%{http_code}' "$url/" || true)"
   [ "$code" = "200" ] || fail "$label: internal server / did not answer 200 (got $code)"
   if command -v xwininfo >/dev/null 2>&1; then
-    local apid disp xauth p
-    apid=""
-    xauth=""
-    for p in /proc/[0-9]*; do
-      [ -r "$p/cmdline" ] || continue
-      if [ "$(tr '\0' '\n' < "$p/cmdline" | head -1)" = "$BIN" ]; then
-        apid="${p#/proc/}"
-        break
+    local apid disp xauth p tree=""
+    local deadline=$((SECONDS + 30))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+      kill -0 "$pid" 2>/dev/null || fail "$label: process exited while waiting for the window"
+      apid=""
+      xauth=""
+      for p in /proc/[0-9]*; do
+        [ -r "$p/cmdline" ] || continue
+        if [ "$(tr '\0' '\n' < "$p/cmdline" | head -1)" = "$BIN" ]; then
+          apid="${p#/proc/}"
+          break
+        fi
+      done
+      disp=""
+      if [ -n "$apid" ] && [ -r "/proc/$apid/environ" ]; then
+        disp="$(tr '\0' '\n' < "/proc/$apid/environ" | sed -n 's/^DISPLAY=//p' | head -1)"
+        xauth="$(tr '\0' '\n' < "/proc/$apid/environ" | sed -n 's/^XAUTHORITY=//p' | head -1)"
       fi
+      if [ -n "$disp" ]; then
+        if [ -n "$xauth" ]; then
+          tree="$(XAUTHORITY="$xauth" xwininfo -display "$disp" -root -tree 2>/dev/null || true)"
+        else
+          tree="$(xwininfo -display "$disp" -root -tree 2>/dev/null || true)"
+        fi
+        printf '%s\n' "$tree" | grep -q 'RUBHYSANT' && break
+      fi
+      sleep 0.5
     done
-    disp=""
-    if [ -n "$apid" ] && [ -r "/proc/$apid/environ" ]; then
-      disp="$(tr '\0' '\n' < "/proc/$apid/environ" | sed -n 's/^DISPLAY=//p' | head -1)"
-      xauth="$(tr '\0' '\n' < "/proc/$apid/environ" | sed -n 's/^XAUTHORITY=//p' | head -1)"
-    fi
-    if [ -n "$disp" ]; then
-      local tree
-      if [ -n "$xauth" ]; then
-        tree="$(XAUTHORITY="$xauth" xwininfo -display "$disp" -root -tree 2>/dev/null || true)"
-      else
-        tree="$(xwininfo -display "$disp" -root -tree 2>/dev/null || true)"
-      fi
+    if [ -z "$disp" ]; then
+      echo "$label: note: could not read DISPLAY of app process; skipped xwininfo check"
+    else
       printf '%s\n' "$tree" | grep -q 'RUBHYSANT' || { printf '%s\n' "$tree" | head -20; fail "$label: no RUBHYSANT window on display $disp"; }
       echo "$label: window present on $disp"
-    else
-      echo "$label: note: could not read DISPLAY of app process; skipped xwininfo check"
     fi
   else
     echo "$label: note: xwininfo unavailable; skipped window tree check"

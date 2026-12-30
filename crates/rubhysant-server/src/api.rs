@@ -56,6 +56,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/health", get(health))
         .route("/version", get(version_info))
+        .route("/rules", get(rules))
         .route("/docs", get(docs_list))
         .route("/docs/{*name}", get(docs_get))
         .route("/manager", get(manager_status))
@@ -362,8 +363,32 @@ pub async fn version_info(State(state): State<AppState>) -> Json<Value> {
         "min_client": "0.1.0",
         "schema_version": schema_version,
         "data_dir": data_dir,
-        "features": ["rooms", "feedback", "docs", "manager", "events", "market", "studio"],
+        "features": ["rooms", "feedback", "docs", "manager", "events", "market", "studio", "rules"],
         "time": now(),
+    }))
+}
+
+/// The play and reward rules the server actually enforces, published as numbers
+/// so the app can show a player what is true instead of what the release notes
+/// once said.
+///
+/// Every fairness rule this universe grew (a pace the server watched, a prize
+/// once per puzzle per UTC day, a daily consolation budget, a race allowance) is
+/// invisible from inside the game: the only place they were written down was
+/// docs/PLAYING.md. A player who hits "Hadiah puzzle ini sudah diklaim hari ini"
+/// has no way to read why. This endpoint reads the constants the completion
+/// code branches on, so the in-app rules card cannot drift from the code.
+pub async fn rules() -> Json<Value> {
+    Json(json!({
+        "min_ms_per_move": MIN_MS_PER_MOVE,
+        "max_consolations_per_day": MAX_CONSOLATIONS_PER_DAY,
+        "max_room_prizes_per_day": MAX_ROOM_PRIZES_PER_DAY,
+        "free_prizes_per_puzzle_per_day": 1,
+        "daily_reset_utc_hour": 0,
+        // The conditions a run has to meet to write a personal record, in the
+        // order the completion code checks them.
+        "record_requires": ["clean", "server_board", "catalogue_length", "watched_pace", "paced"],
+        "server_time": now(),
     }))
 }
 

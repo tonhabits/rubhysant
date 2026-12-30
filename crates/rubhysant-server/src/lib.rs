@@ -1441,6 +1441,31 @@ mod tests {
         assert_eq!(s, StatusCode::NOT_FOUND);
     }
 
+    /// The rules card in the app reads these numbers, so the endpoint has to be
+    /// public and has to publish the constants the completion code branches on -
+    /// not a copy that can drift away from it.
+    #[tokio::test]
+    async fn rules_endpoint_publishes_the_enforced_numbers() {
+        let state = AppState::new(None, true);
+        let app = build_router(state);
+        let (s, v) = call(&app, "GET", "/api/rules", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["min_ms_per_move"].as_u64().unwrap(), crate::api::MIN_MS_PER_MOVE);
+        assert_eq!(v["max_consolations_per_day"].as_u64().unwrap() as u32, crate::model::MAX_CONSOLATIONS_PER_DAY);
+        assert_eq!(v["max_room_prizes_per_day"].as_u64().unwrap() as u32, crate::model::MAX_ROOM_PRIZES_PER_DAY);
+        assert_eq!(v["free_prizes_per_puzzle_per_day"].as_u64().unwrap(), 1);
+        assert_eq!(v["daily_reset_utc_hour"].as_u64().unwrap(), 0);
+        let needs: Vec<&str> = v["record_requires"].as_array().unwrap().iter().filter_map(|x| x.as_str()).collect();
+        for need in ["clean", "server_board", "catalogue_length", "watched_pace", "paced"] {
+            assert!(needs.contains(&need), "record rule {} missing from {:?}", need, needs);
+        }
+        // The version handshake advertises the endpoint so a client can find it.
+        let (s, v) = call(&app, "GET", "/api/version", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let feats: Vec<&str> = v["features"].as_array().unwrap().iter().filter_map(|x| x.as_str()).collect();
+        assert!(feats.contains(&"rules"), "version features do not advertise rules: {:?}", feats);
+    }
+
     #[test]
     fn legacy_universe_is_backed_up_and_migrated() {
         let dir = std::env::temp_dir().join(format!("rubhysant-mig-{}", now()));

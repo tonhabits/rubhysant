@@ -4,7 +4,19 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [0.4.2] — 2026-12-30
+## [0.4.3] — 2026-12-30
+
+### Added
+
+- **In-app fairness rules card**: `GET /api/rules` publishes the constants the
+  completion code actually branches on (`min_ms_per_move`, daily consolation
+  and room-prize allowances, free prize cadence, UTC reset hour, and the list of
+  conditions a record requires); `/api/version` advertises the `rules` feature
+  and the Observatory renders an **Aturan & Keadilan** / **Rules & Fair Play**
+  card from that endpoint, so a player who hits a prize cap can read why instead
+  of guessing. Verification: new server test
+  `rules_endpoint_publishes_the_enforced_numbers`, smoke UI observatory check
+  (80 ms, 10, 8 shown, no undefined/NaN).
 
 ### Fixed
 

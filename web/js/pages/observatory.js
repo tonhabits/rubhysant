@@ -8,7 +8,7 @@ import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 
 export async function renderObservatory(view) {
-  const [universe, daily] = await Promise.all([api.get('/universe'), api.get('/daily')]);
+  const [universe, daily, rules] = await Promise.all([api.get('/universe'), api.get('/daily'), api.get('/rules').catch(() => null)]);
   app.universe = universe;
   app.activity = universe.activity || [];
   app.online = { count: universe.stats.online, real: universe.stats.online_real, archivists: universe.stats.online_archivists, explorers: universe.online_list || [] };
@@ -126,6 +126,29 @@ export async function renderObservatory(view) {
     onlineStrip,
   );
 
+  // ── Aturan & keadilan ─────────────────────────────────────────────────
+  // The fairness rules are invisible from inside the game: a player who reads
+  // "Hadiah puzzle ini sudah diklaim hari ini" has nowhere to learn why. These
+  // numbers come from GET /api/rules, which reads the constants the completion
+  // code branches on, so the card cannot drift from what the server does.
+  const rulesCard = rules
+    ? h('div', { class: 'card pad rules-card', style: { marginTop: '14px' } },
+        h('div', { class: 'section-head', style: { margin: '0 0 8px' } },
+          h('div', {}, h('div', { class: 'eyebrow' }, 'FAIR PLAY'), h('h3', {}, t('obs.rules'))),
+          h('span', { class: 'chip green' }, t('obs.rules.live')),
+        ),
+        h('ul', { class: 'rules-list' },
+          h('li', {}, t('obs.rules.pace', { ms: rules.min_ms_per_move })),
+          h('li', {}, t('obs.rules.record')),
+          h('li', {}, t('obs.rules.free')),
+          h('li', {}, t('obs.rules.consolation', { n: rules.max_consolations_per_day })),
+          h('li', {}, t('obs.rules.room', { n: rules.max_room_prizes_per_day })),
+          h('li', {}, t('obs.rules.reset', { h: String(rules.daily_reset_utc_hour).padStart(2, '0') })),
+        ),
+        h('div', { class: 'small muted', style: { marginTop: '8px' } }, t('obs.rules.note')),
+      )
+    : null;
+
   // ── Quick jump ────────────────────────────────────────────────────────
   const quickDefs = [
     ['stairs', 'Tangga Dimensi', '34 ujian dalam lima akta.', '#/ladder', 'var(--amber)'],
@@ -169,6 +192,7 @@ export async function renderObservatory(view) {
     h('div', { class: 'obs-grid' },
       h('div', {}, dailyCard, activityCard),
       h('div', { class: 'col' }, onlineCard,
+        rulesCard,
         h('div', { class: 'card pad' },
           h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, 'EVENT AKTIF'),
           ...(universe.events || []).length

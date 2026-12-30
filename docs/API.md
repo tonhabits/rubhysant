@@ -30,12 +30,35 @@ Stable compatibility handshake used by clients and the release manager. Returns:
   "min_client": "0.1.0",
   "schema_version": 2,
   "data_dir": "/home/user/.local/share/rubhysant/data",
-  "features": ["rooms", "feedback", "docs", "manager", "events", "market", "studio"]
+  "features": ["rooms", "feedback", "docs", "manager", "events", "market", "studio", "rules"]
 }
 ```
 
 `api_version` and `protocol` are bumped only on breaking changes; older
 clients keep connecting while `version` advances.
+
+### `GET /api/rules`
+
+Public. The play and reward rules the server enforces, as the numbers the
+completion code branches on — so the in-app **Aturan & Keadilan** card (the
+Observatory) cannot claim a rule the server no longer applies:
+
+```json
+{
+  "min_ms_per_move": 80,
+  "max_consolations_per_day": 10,
+  "max_room_prizes_per_day": 8,
+  "free_prizes_per_puzzle_per_day": 1,
+  "daily_reset_utc_hour": 0,
+  "record_requires": ["clean", "server_board", "catalogue_length", "watched_pace", "paced"],
+  "server_time": 1766900000
+}
+```
+
+`min_ms_per_move` is the average gap the server needs between streamed moves
+for a run to count as played; `record_requires` names the conditions a run has
+to meet to write a personal record (no solver help, a board the server drew at
+catalogue length, moves it watched land, and a pace it measured).
 
 ### `GET /api/manager`
 

@@ -1,4 +1,4 @@
-# RUBHYSANT v0.4.2 — Desktop app fixed & release smoke
+# RUBHYSANT v0.4.3 — Desktop app fixed & release smoke
 
 Patch release on top of v0.4.1. No schema or API breaking changes; user data
 in the stable data directory is untouched.
@@ -26,6 +26,15 @@ Reproduced on instabox against the published v0.4.1 Linux archive
    (exit 124), printed `RUBHYSANT desktop → http://127.0.0.1:<port>` and the
    server answered; the window appears after the embedded universe finishes
    seeding (~6–8 s on first start of a fresh data dir).
+
+## Added
+
+- **In-app fairness rules card.** `GET /api/rules` publishes the constants the
+  completion code branches on (`min_ms_per_move` 80, max consolations 10/day,
+  room prizes 8/day, free prize 1 per puzzle/day, UTC reset hour, and
+  `record_requires`), `/api/version` advertises `rules`, and the Observatory
+  shows an **Aturan & Keadilan** / **Rules & Fair Play** card read from the
+  server so players can see why a prize cap or unpaced run was applied.
 
 ## Fixed
 
@@ -64,6 +73,16 @@ https://developer.microsoft.com/microsoft-edge/webview2/, the log records it,
 and RUBHYSANT falls back to opening the embedded server in the default browser
 while keeping the server alive.
 
+## Release-candidate note
+
+The first candidate tag (`v0.4.2`) failed its own CI gate: the new Linux desktop
+smoke ran `xwininfo` eight seconds after the embedded server printed its URL,
+but on the slower GitHub runner the WebKit window had not been mapped yet (the
+X tree held only tao's hidden 10×10 helper window), so the job stopped before
+attaching assets. The smoke now polls the X tree for up to 30 seconds while the
+process stays alive; the fix was verified locally and the patch was re-cut as
+`v0.4.3` so the published assets come from a commit whose smoke is green.
+
 ## Verification
 
 - `cargo check -p rubhysant-cli` (desktop feature on) clean.
@@ -81,13 +100,13 @@ while keeping the server alive.
 
 ## Assets
 
-- `rubhysant-v0.4.2-linux-x86_64.tar.gz` (+ `.sha256`)
-- `rubhysant-v0.4.2-windows-x86_64.zip` (+ `.sha256`)
+- `rubhysant-v0.4.3-linux-x86_64.tar.gz` (+ `.sha256`)
+- `rubhysant-v0.4.3-windows-x86_64.zip` (+ `.sha256`)
 - `SHA256SUMS-packages`
 
 Upgrade from the Manager page or:
 
 ```bash
-rubhysant manager install v0.4.2
-rubhysant manager use v0.4.2
+rubhysant manager install v0.4.3
+rubhysant manager use v0.4.3
 ```

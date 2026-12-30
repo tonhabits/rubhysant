@@ -255,10 +255,10 @@ The JS engine and the WASM core must reproduce the exact FNV-1a state hash, cycl
 
 ## Releases
 
-Current release: **v0.4.2** — see [docs/RELEASE-v0.4.2.md](docs/RELEASE-v0.4.2.md) (desktop app no-arg launch, loud errors/logs, browser fallback and release-archive desktop smoke), [docs/RELEASE-v0.4.1.md](docs/RELEASE-v0.4.1.md) (a server-watched pace behind every record and a bounded reward economy on every board), [docs/RELEASE-v0.4.0.md](docs/RELEASE-v0.4.0.md) (fair records and in-app Manager install/reinstall), [docs/RELEASE-v0.3.0.md](docs/RELEASE-v0.3.0.md) (in-app Manager state/switch API and ghost-room pruning) and [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) (room trust fixes). GitHub Release assets:
+Current release: **v0.4.3** — see [docs/RELEASE-v0.4.3.md](docs/RELEASE-v0.4.3.md) (desktop app no-arg launch, loud errors/logs, browser fallback and release-archive desktop smoke), [docs/RELEASE-v0.4.1.md](docs/RELEASE-v0.4.1.md) (a server-watched pace behind every record and a bounded reward economy on every board), [docs/RELEASE-v0.4.0.md](docs/RELEASE-v0.4.0.md) (fair records and in-app Manager install/reinstall), [docs/RELEASE-v0.3.0.md](docs/RELEASE-v0.3.0.md) (in-app Manager state/switch API and ghost-room pruning) and [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) (room trust fixes). GitHub Release assets:
 
-- `rubhysant-v0.4.2-linux-x86_64.tar.gz` and `rubhysant-v0.4.2-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`; the Linux archive is smoke-tested under `xvfb-run` (window present, process alive ≥ 8 s, internal HTTP 200, loud headless failure) before upload.
-- `rubhysant-v0.4.2-linux-x86_64.tar.gz.sha256` and `rubhysant-v0.4.2-windows-x86_64.zip.sha256` — per-archive checksums, alongside `SHA256SUMS-packages`.
+- `rubhysant-v0.4.3-linux-x86_64.tar.gz` and `rubhysant-v0.4.3-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`; the Linux archive is smoke-tested under `xvfb-run` (window present, process alive ≥ 8 s, internal HTTP 200, loud headless failure) before upload.
+- `rubhysant-v0.4.3-linux-x86_64.tar.gz.sha256` and `rubhysant-v0.4.3-windows-x86_64.zip.sha256` — per-archive checksums, alongside `SHA256SUMS-packages`.
 - `rubhysant_core.wasm` — pinned WASM engine core.
 - `SHA256SUMS` and `SHA256SUMS-packages` — checksums for the binary/WASM/web assets and for the Linux/Windows archives.
 

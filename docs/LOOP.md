@@ -1127,14 +1127,17 @@ binary and web assets, runs both no-arg and `desktop` launches under
 clear DISPLAY message, `desktop.log`, no panic). The release workflow runs the
 smoke on the Linux archive before upload, verifies the Windows zip contents and
 `rubhysant.exe --version`, and attaches per-archive `.sha256` files. Version
-bumped to 0.4.2; release notes in `docs/RELEASE-v0.4.2.md`.
+bumped to 0.4.3; release notes in `docs/RELEASE-v0.4.3.md`.
 
 Verification: local archive `scripts/smoke-desktop.sh` OK (window present on
 `:99` for noargs and desktop, alive ≥ 8 s, server ok, headless failure loud and
 non-panicking); `cargo check -p rubhysant-cli`; `cargo test -p rubhysant-core`
 23 passed; `cargo test -p rubhysant-server` 50 passed; `node
 scripts/smoke-ui.mjs --room-flow` 11 routes + room-flow + room-duo +
-solo-witness + play-a11y; release workflow v0.4.2 smoke green.
+solo-witness + play-a11y. The first candidate tag v0.4.2 failed its CI smoke
+because the window check ran 8 s after the URL on a slower runner and saw only
+tao's hidden 10×10 helper; the smoke now polls the X tree up to 30 s and the
+release was re-cut as v0.4.3 (workflow smoke green).
 
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.

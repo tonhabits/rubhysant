@@ -233,6 +233,21 @@ async function main() {
         problems.push('missing page marker ' + marker);
       }
       if (state.errors?.length) problems.push('auth error: ' + state.errors.join('; '));
+      // The fairness rules are only visible if the card actually renders the
+      // numbers the server publishes (GET /api/rules): a player who hits a
+      // prize cap has to be able to read why.
+      if (route === 'observatory') {
+        const rules = await evaluate(cdp, `(() => {
+          const el = document.querySelector('.rules-card');
+          return el ? el.innerText : '';
+        })()`);
+        if (!rules) problems.push('missing the rules card (.rules-card)');
+        else {
+          if (!/80\s*ms/.test(rules)) problems.push('the rules card does not show the 80 ms pace: ' + JSON.stringify(rules.slice(0, 120)));
+          if (!/10/.test(rules) || !/8/.test(rules)) problems.push('the rules card does not show the daily allowances: ' + JSON.stringify(rules.slice(0, 160)));
+          if (/undefined|NaN/.test(rules)) problems.push('the rules card rendered an undefined number: ' + JSON.stringify(rules.slice(0, 160)));
+        }
+      }
     }
     results.push({ route, heading: state?.heading || '', ok: problems.length === 0, problems });
     if (problems.length) failures.push(route + ': ' + problems.join(', '));
