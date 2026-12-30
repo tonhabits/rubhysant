@@ -4,6 +4,26 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **A missing translation no longer ships as its own key**: `t()` falls back to
+  the key when a string is absent, so the Studio's Replay Theatre card rendered
+  the literal heading `studio.replay` in both Indonesian and English. The key
+  now exists in both dictionaries (`Teater Replay` / `Replay Theatre`), and a
+  new gate keeps the class of bug out: `scripts/check-i18n.mjs` fails when the
+  `id` and `en` dictionaries drift apart, when an entry is empty or duplicated,
+  or when a literal `t('key')` used anywhere in `web/js` has no string in either
+  language. CI runs it next to `node --check`, and the headless UI smoke now
+  flags any rendered route text that still looks like an undefined key
+  (`/\b(nav|tb|play|studio|…)\.[A-Za-z]/`). Verification: the gate fails on the
+  pre-fix tree (`FAIL missing id string for t('studio.replay')`), passes after
+  it (`i18n ok: 220 keys in id and 220 in en, 138 literal t() keys all
+  resolve`), and the smoke names the leak when a rendered key is deleted
+  (`rendered an undefined i18n key: obs.rules`); 52 server + 23 core tests,
+  smoke-ui 11 routes + room-flow + room-duo + solo-witness + play-a11y.
+
 ## [0.4.4] — 2026-12-30
 
 ### Fixed

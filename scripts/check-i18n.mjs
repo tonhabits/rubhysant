@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+// i18n gate: the two dictionaries must stay in step and every literal `t('key')`
+// in the web client must resolve in both languages.
+//
+// Why this exists: a missing key does not throw - `t()` falls back to the key
+// itself, so the Studio's replay card shipped with the heading "studio.replay"
+// in both Indonesian and English. Nothing in the test suite could see it,
+// because no test ever looked at the dictionary.
+//
+// Usage: node scripts/check-i18n.mjs [--root <dir>]
+// Exits 0 when clean, 1 with one line per problem otherwise.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+const argv = process.argv.slice(2);
+const rootArg = argv.indexOf('--root');
+const root = path.resolve(rootArg >= 0 ? argv[rootArg + 1] : process.cwd());
+const i18nPath = path.join(root, 'web/js/i18n.js');
+
+const problems = [];
+
+function readDicts(src) {
+  const idStart = src.indexOf('  id: {');
+  const enStart = src.indexOf('  en: {');
+  if (idStart < 0 || enStart < 0 || enStart < idStart) {
+    problems.push('i18n.js: could not find the id and en dictionaries');
+    return { id: new Map(), en: new Map() };
+  }
+  const blocks = { id: src.slice(idStart, enStart), en: src.slice(enStart) };
+  const out = {};
+  for (const [lang, block] of Object.entries(blocks)) {
+    const map = new Map();
+    const dups = new Set();
+    for (const m of block.matchAll(/'([a-zA-Z0-9_.]+)':\s*'((?:[^'\\]|\\.)*)'/g)) {
+      const [, key, value] = m;
+      if (map.has(key)) dups.add(key);
+      map.set(key, value);
+    }
+    for (const key of dups) problems.push(`i18n.js: duplicate key in ${lang}: ${key}`);
+    for (const [key, value] of map) {
+      if (!value.trim()) problems.push(`i18n.js: empty ${lang} string for ${key}`);
+    }
+    out[lang] = map;
+  }
+  return out;
+}
+
+function walk(dir, acc) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(p, acc);
+    else if (entry.name.endsWith('.js')) acc.push(p);
+  }
+  return acc;
+}
+
+const src = fs.readFileSync(i18nPath, 'utf8');
+const dicts = readDicts(src);
+
+for (const [a, b] of [['id', 'en'], ['en', 'id']]) {
+  for (const key of dicts[a].keys()) {
+    if (!dicts[b].has(key)) problems.push(`i18n.js: ${key} exists in ${a} but not in ${b}`);
+  }
+}
+
+// Every literal key handed to t() must exist. Dynamic calls such as
+// t('auth.submit.' + tab) are skipped on purpose: they are not literal keys.
+const used = new Map();
+const jsDir = path.join(root, 'web/js');
+for (const file of walk(jsDir, [])) {
+  const text = fs.readFileSync(file, 'utf8');
+  for (const m of text.matchAll(/\bt\(\s*'([^']+)'\s*[,)]/g)) {
+    const key = m[1];
+    if (!used.has(key)) used.set(key, path.relative(root, file));
+  }
+}
+for (const [key, file] of used) {
+  for (const lang of ['id', 'en']) {
+    if (!dicts[lang].has(key)) problems.push(`missing ${lang} string for t('${key}') used in ${file}`);
+  }
+}
+
+if (problems.length) {
+  for (const p of problems) console.error('FAIL ' + p);
+  console.error(`i18n check failed: ${problems.length} problem(s)`);
+  process.exit(1);
+}
+console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve`);

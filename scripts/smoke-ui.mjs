@@ -228,6 +228,12 @@ async function main() {
       if (state.current !== route) problems.push('aria-current is ' + (state.current || 'none') + ', expected ' + route);
       if (state.failed) problems.push('page failed to load');
       if (state.text.length < 10) problems.push('page text too short');
+      // A missing dictionary entry does not throw: t() falls back to the key, so a
+      // page can ship with a heading that literally reads "studio.replay". These
+      // prefixes are the i18n namespaces in web/js/i18n.js; a dotted token from
+      // one of them in rendered text means a key was never defined or translated.
+      const rawKey = (state.text.match(/\b(?:nav|tb|h|play|room|arena|bazaar|commons|studio|codex|profile|obs|ladder|common|toast|auth)\.[a-zA-Z][A-Za-z0-9_.]*/) || [])[0];
+      if (rawKey) problems.push('rendered an undefined i18n key: ' + rawKey);
       const marker = ROUTE_MARKERS[route];
       if (marker && !(await evaluate(cdp, '!!document.querySelector(' + JSON.stringify(marker) + ')'))) {
         problems.push('missing page marker ' + marker);

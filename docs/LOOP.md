@@ -1190,3 +1190,47 @@ Windows archive check before upload; downloaded assets re-checked with
 
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.
+
+### v0.4.4+1 cycle note (2026-12-30)
+
+Critique of the previous cycle, with evidence: `adf799f` gated every counted
+prize on `watched = witnessed && paced` and the suite still holds (52 server +
+23 core tests pass on this tree), but nothing in the loop had ever looked at
+the *consumer-facing* layer around it - and a one-pass audit of the translation
+dictionaries found a visible defect. `t()` falls back to the key it was given,
+so a string that was never added to `web/js/i18n.js` does not throw; it renders
+itself. `t('studio.replay')` (web/js/pages/studio.js:349) had no entry in
+either dictionary, so the Studio's Replay Theatre card shipped with the heading
+**`studio.replay`** in Indonesian *and* English. Counting the dictionaries by
+hand found 219 keys on each side and exactly one literal `t()` key missing.
+
+This cycle closes the class, not just the instance. `studio.replay` now exists
+in both languages (`Teater Replay` / `Replay Theatre`) and
+`scripts/check-i18n.mjs` is a new gate that fails when the `id` and `en`
+dictionaries drift apart, when an entry is empty or duplicated, or when a
+literal `t('key')` anywhere in `web/js` has no string in either language
+(dynamic calls such as `t('auth.submit.' + tab)` are skipped on purpose). CI
+runs it next to `node --check` in `.github/workflows/ci.yml`, and the headless
+UI smoke now also rejects any route whose rendered text still contains a
+namespace-shaped token (`nav.`, `tb.`, `play.`, `studio.`, ...), so a missing
+key is caught by the browser check too.
+
+Verification: `node scripts/check-i18n.mjs` fails on the pre-fix tree
+(`FAIL missing id string for t('studio.replay')`, `FAIL missing en string ...`)
+and passes after it (`i18n ok: 220 keys in id and 220 in en, 138 literal t()
+keys all resolve`); the new smoke guard was proved by deleting a rendered key on
+purpose (`FAIL observatory — rendered an undefined i18n key: obs.rules`) and
+restoring it; `node --check` on `scripts/check-i18n.mjs`, `scripts/smoke-ui.mjs`
+and `web/js/i18n.js`; `cargo test -p rubhysant-core` 23 passed; `cargo test -p
+rubhysant-server` 52 passed; `node scripts/smoke-ui.mjs --room-flow` 11 routes +
+room-flow + room-duo + solo-witness (11 moves, 11 accepted flushes) + play-a11y.
+
+Note: a parallel thread cut the v0.4.4 release in this same worktree while this
+cycle ran (`dc3c602` bump + notes, `3b36a22` changelog tidy, already on main),
+so this change lands in a fresh `## [Unreleased]` section instead of the 0.4.4
+entry that thread just shipped.
+
+Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
+source #6 LiveOps calendar), the Manager data-dir picker, and a wider English
+pass - the missing-key gate only proves keys exist, not that hard-coded
+Indonesian still sitting in page bodies is translated.

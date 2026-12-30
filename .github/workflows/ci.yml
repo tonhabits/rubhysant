@@ -69,6 +69,9 @@ jobs:
         run: |
           for f in $(git ls-files 'web/js/*.js' 'web/js/**/*.js' 'scripts/*.mjs'); do node --check "$f"; done
 
+      - name: i18n dictionaries in step and every t() key defined
+        run: node scripts/check-i18n.mjs
+
       - name: Headless UI smoke (Linux, when Chromium is present)
         if: runner.os == 'Linux'
         shell: bash
