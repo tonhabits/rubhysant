@@ -2170,6 +2170,17 @@ README current release, release workflow tag v0.4.7, then downloaded assets
 verified against `SHA256SUMS-packages`/per-archive `.sha256` and re-run through
 `scripts/smoke-desktop.sh`.
 
+CI run `52798944719` on `457dad7` and release workflow run `52798951027`
+succeeded. Downloaded assets verified: linux sha256
+`de06ba796493518de8ea2462c5f5dd9b9bc777010fc694bc7d379aceaa8834c4`, windows
+`c41ad94df1d13d31418e719df26f70dd48fa014b4c039b6c8c088cb980e23e55` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (36 web files,
+`rubhysant 0.4.7`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok). `node scripts/smoke-ui.mjs --room-flow` against the
+downloaded official Linux binary passed 11 routes + all language steps
+(including err-lang and chat-lang).
+
 Next: the Archivists' role titles are still Indonesian data on simulated users
 (`Penjaga Fajar`, `Kurir Prisma`, `Penenun Mosaik` …), then insight cycle #3
 from `docs/INSIGHTS.md` and the Manager data-dir picker.

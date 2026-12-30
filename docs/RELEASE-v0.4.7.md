@@ -38,7 +38,28 @@ breaking changes; user data in the stable data directory is untouched.
 - `node scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
   solo-witness + play-a11y + every page language step + shell-lang + notif-lang
   + act-lang + err-lang + chat-lang.
-- Release workflow and published-asset verification: pending publication.
+- CI run `52798944719` on `457dad7` succeeded (Ubuntu tests + UI smoke,
+  Windows tests).
+- GitHub release workflow run `52798951027` succeeded: Linux desktop smoke green
+  before upload, Windows archive contents + `rubhysant.exe --version` green,
+  attach job uploaded the archives, per-archive `.sha256` and
+  `SHA256SUMS-packages`.
+- Published assets verified from the downloaded release (2026-12-30):
+  `rubhysant-v0.4.7-linux-x86_64.tar.gz` sha256
+  `de06ba796493518de8ea2462c5f5dd9b9bc777010fc694bc7d379aceaa8834c4`,
+  `rubhysant-v0.4.7-windows-x86_64.zip` sha256
+  `c41ad94df1d13d31418e719df26f70dd48fa014b4c039b6c8c088cb980e23e55`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh linux.tar.gz windows.zip` on the downloaded assets:
+  `archive files ok: 36 web files`, `rubhysant 0.4.7`,
+  `windows archive files ok`, `noargs: window present on :99`,
+  `noargs: alive >= 8s, server ... ok`, `desktop: window present on :99`,
+  `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
+- `node scripts/smoke-ui.mjs --room-flow` against the downloaded official
+  v0.4.7 Linux binary: 11 routes + room-flow + room-duo + solo-witness +
+  play-a11y + every page language step + shell-lang + notif-lang + act-lang +
+  err-lang (`Wrong username or password.` / `Username atau kata sandi salah.`)
+  + chat-lang, `smoke-ui: 11 routes ok`.
 
 ## Assets
 
