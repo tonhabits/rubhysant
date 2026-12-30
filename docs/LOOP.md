@@ -2413,6 +2413,17 @@ docs/RELEASE-v0.4.11.md, README, release workflow tag v0.4.11, then downloaded
 assets verified against `SHA256SUMS-packages`/per-archive `.sha256` and
 re-run through `scripts/smoke-desktop.sh`.
 
+CI run `52855354752` on `d39ba9f` and CI run `52856210440` on `175a45e`
+succeeded; release workflow run `52856216932` succeeded. Downloaded assets
+verified: linux sha256
+`70017dd71dd780886742dd1b73e9bcac8c255d68cb9b9d726371db7818357a70`, windows
+`7b003429dfadf8b112fcc8586f8f42e0f0f17d39cc00eb97f04bd5004ba60a9b` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.11`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `node scripts/smoke-ui.mjs --room-flow` against the
+downloaded official Linux binary passed 11 routes + all language steps.
+
 Addendum to this cycle: re-running `cargo test -p rubhysant-server` after the
 live probe left one red test — `manager_data_dir_guards_reject_bad_paths_before_storing_anything`
 asserted the manager home had *no* stored data directory, which only holds on a

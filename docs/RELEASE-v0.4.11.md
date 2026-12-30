@@ -47,8 +47,26 @@ stable data directory is untouched.
   manager-home path rejected with `400 err.manager.data_dir_manager_home`,
   relative path rejected with `400 err.manager.data_dir_absolute`, and ten polls
   of `/api/universe` + `/api/events` left `universe.json` mtime untouched.
-- CI run `52855354752` on code tip `d39ba9f` succeeded. Release workflow and
-  downloaded-asset smoke on `v0.4.11`: pending publication.
+- CI run `52855354752` on code tip `d39ba9f` and CI run `52856210440` on the
+  release commit `175a45e` succeeded.
+- GitHub release workflow run `52856216932` succeeded: Linux desktop smoke green
+  before upload, Windows archive contents + `rubhysant.exe --version` green,
+  attach job uploaded the archives, per-archive `.sha256` and
+  `SHA256SUMS-packages`.
+- Published assets verified from the downloaded release (2026-12-30):
+  `rubhysant-v0.4.11-linux-x86_64.tar.gz` sha256
+  `70017dd71dd780886742dd1b73e9bcac8c255d68cb9b9d726371db7818357a70`,
+  `rubhysant-v0.4.11-windows-x86_64.zip` sha256
+  `7b003429dfadf8b112fcc8586f8f42e0f0f17d39cc00eb97f04bd5004ba60a9b`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh linux.tar.gz windows.zip` on the downloaded assets:
+  `archive files ok: 37 web files`, `rubhysant 0.4.11`,
+  `windows archive files ok`, `noargs: window present on :99`,
+  `noargs: alive >= 8s, server ... ok`, `desktop: window present on :99`,
+  `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
+- `node scripts/smoke-ui.mjs --room-flow` against the downloaded official
+  v0.4.11 Linux binary: 11 routes + room-flow + room-duo + solo-witness +
+  play-a11y + every language step including `title-lang`, `smoke-ui: 11 routes ok`.
 
 ## Assets
 
