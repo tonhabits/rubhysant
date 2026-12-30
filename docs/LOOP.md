@@ -1306,3 +1306,58 @@ Next: the same hard-coded pass for the other pages (Manager and Codex are the
 largest other offenders), insight cycle #3 from `docs/INSIGHTS.md` (source #4
 WCA event formats or #6 LiveOps calendar), and the Manager data-dir picker.
 The owner inbox is at 0 open items again this cycle.
+
+### v0.4.5+2 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `359366a` made the Play Lab speak
+one language (`play-a11y` now asserts the English Play page carries no
+Indonesian label), and its own note pointed at the next offender — the Manager
+and Codex pages. Auditing `web/js/pages/codex.js` before this cycle found the
+whole encyclopedia hard-coded: only 2 `t()` calls in 225 lines, and 128
+Indonesian literals behind them — every section heading (`1 · Berapa Banyak
+Rubik di Dunia?`, `3 · Notasi Gerakan`, `5 · Arsitektur Semesta`, …), the
+paragraphs, the table headers and notes (`Stiker`, `Posisi yang mungkin`,
+`Catatan`, `Arti`, `Peran`, `Fungsi`), the callout captions, the architecture
+and API tables, the Explorer Secrets list, the side navigation and the `Ke Ruang
+Main` button. A player who switched the app to English - the toggle writes
+`localStorage.rubhysant_lang = en` - read an entirely Indonesian Codex, the one
+page whose whole purpose is explaining the universe to a newcomer. The existing
+gates could not see it: `scripts/check-i18n.mjs` only proves that a `t('key')`
+resolves, and the smoke only loaded the Codex in Indonesian.
+
+This cycle moves the Codex into both dictionaries. 294 → 422 keys per language
+(on top of the `codex.title`/`codex.lead` that already existed), and the page
+now builds every string through `t()`: the section array holds key names and is
+translated at render time (the nav buttons *and* the `?q=` section search, which
+matched the Indonesian label), the catalog sentence and act headings use
+`t(key, vars)` and `L(act, 'title')`, and the API table row that names the
+WebSocket carries a key like the rest.
+
+The verification is the point of the cycle, not the strings. `scripts/smoke-ui.mjs`
+has a new `codex-lang` step that reloads `#/codex` with the app switched to
+English and fails when the rendered `.codex-layout` text still carries an
+Indonesian marker (`Berapa Banyak`, `Dimensi & Geometri`, `Notasi Gerakan`,
+`Katalog 34 Dunia`, `Arsitektur Semesta`, `Mengapa Rust`, `Rahasia Penjelajah`,
+`Posisi yang mungkin`, `Kata sandi`, `menempati`, `hiperkubus`, `penjelajah`,
+`Ke Ruang Main`) or when it is missing the English ones (`Reachable positions`,
+`Move Notation`, `Explorer Secrets`, `To the Play Lab`). It was proved by
+deleting `codex.s2.h` from the English dictionary on purpose: the gate failed
+with `the English Codex still shows Indonesian text: "Dimensi & Geometri"` and
+passed again once the key was restored. (Table headers render uppercase, so the
+"missing English" check compares lowercased text — the first run flagged
+`Reachable positions` for that reason alone.)
+
+Verification: `node scripts/check-i18n.mjs` (422 keys in id and 422 in en, 339
+literal `t()` keys all resolve), `node --input-type=module --check` on
+`web/js/pages/codex.js` and `web/js/i18n.js`, `cargo test -p rubhysant-core` 23
+passed, `cargo test -p rubhysant-server` 52 passed, release build, `node
+scripts/smoke-ui.mjs --room-flow` 11 routes + room-flow + room-duo +
+solo-witness (11 moves, 11 accepted flushes) + play-a11y + `codex-lang`
+(English Codex · 10 681 chars).
+
+Next: the same pass for the Manager page (416 lines, 13 `t()` calls — the
+largest remaining offender, and the surface the owner uses to install and switch
+releases), then the remaining pages' hard-coded strings and insight cycle #3
+from `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar).
+The Manager data-dir picker and the consumer inbox (0 open items again this
+cycle) stay open.

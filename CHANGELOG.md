@@ -8,6 +8,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Codex follows the language toggle too**: the universe encyclopedia was
+  written in one language only — every section heading, paragraph, table header,
+  table note, list item, callout and the side navigation were Indonesian
+  literals, so a player who switched the app to English read the whole Codex in
+  Indonesian. Those 128 strings now live in both dictionaries
+  (`web/js/i18n.js`, 422 keys each, 339 literal `t()` keys all resolve) and the
+  page builds them through `t()` (the catalog counts, the act titles and the
+  section search go through `t(key, vars)`/`L()` too). A new `codex-lang` smoke
+  step reloads `#/codex` in English and fails when the rendered page still
+  contains an Indonesian heading or label (`Berapa Banyak`, `Notasi Gerakan`,
+  `Posisi yang mungkin`, `Ke Ruang Main`, …) or when it is missing the English
+  ones (`Reachable positions`, `Move Notation`, `Explorer Secrets`,
+  `To the Play Lab`).
 - **The Play Lab speaks one language, not two**: switching the app to English
   left the primary gameplay page half Indonesian — telemetry labels (`Stiker`,
   `Di tempat`, `Siklus`, `Orde`, `Mesin`), the move-mode chips

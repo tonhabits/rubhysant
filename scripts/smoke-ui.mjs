@@ -611,6 +611,42 @@ async function main() {
     }
   }
 
+  // The Codex follows the language toggle too: the encyclopedia used to render
+  // every section in Indonesian whatever language the app was set to.
+  if (runRoomFlow && routes.includes('codex')) {
+    const codexProblems = [];
+    let codexNote = '';
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const loadedCodex = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=codex#/codex' });
+      await loadedCodex;
+      const end = Date.now() + 8000;
+      let text = '';
+      while (Date.now() < end) {
+        text = await evaluate(cdp, `document.querySelector('.codex-layout')?.innerText || ''`);
+        if (text.length > 800) break;
+        await sleep(120);
+      }
+      if (!text) codexProblems.push('the Codex rendered no text');
+      else {
+        const idLeft = text.match(/\b(Berapa Banyak|Dimensi & Geometri|Notasi Gerakan|Katalog 34 Dunia|Arsitektur Semesta|Mengapa Rust|Rahasia Penjelajah|Posisi yang mungkin|Kata sandi|menempati|hiperkubus|penjelajah|Ke Ruang Main)\b/);
+        if (idLeft) codexProblems.push('the English Codex still shows Indonesian text: ' + JSON.stringify(idLeft[0]));
+        // Table headers are styled uppercase, so innerText comes back shouting.
+        const low = text.toLowerCase();
+        for (const want of ['reachable positions', 'move notation', 'explorer secrets', 'to the play lab']) {
+          if (!low.includes(want)) codexProblems.push('the English Codex is missing ' + JSON.stringify(want));
+        }
+        codexNote = 'English Codex · ' + text.length + ' chars';
+      }
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+    } catch (err) {
+      codexProblems.push('codex language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'codex-lang', heading: codexNote || 'Codex follows the language toggle', ok: codexProblems.length === 0, problems: codexProblems });
+    if (codexProblems.length) failures.push('codex-lang: ' + codexProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);
