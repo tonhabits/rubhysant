@@ -1229,6 +1229,70 @@ async function main() {
     if (shellProblems.length) failures.push('shell-lang: ' + shellProblems.join(', '));
   }
 
+  // Server notifications follow the language toggle too. The server stores both
+  // the Indonesian sentence it always carried and the key + vars the client
+  // renders instead (`notif.*`), so one stored row must read English when the
+  // app is in English and Indonesian when it is switched back.
+  if (runRoomFlow && routes.includes('observatory')) {
+    const notifProblems = [];
+    const notifNotes = [];
+    try {
+      const guestRes = await fetch(base + '/api/auth/guest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (!guestRes.ok) throw new Error('guest register HTTP ' + guestRes.status);
+      const guestToken = (await guestRes.json()).token;
+      const keepToken = await evaluate(cdp, `localStorage.getItem('rubhysant_token')`);
+      await evaluate(cdp, `localStorage.setItem('rubhysant_token', ${JSON.stringify(guestToken)}); localStorage.setItem('rubhysant_lang', 'en')`);
+      // Each read loads a distinct URL: navigating to the identical URL with a
+      // fragment does not fire a load event, so the page would keep the previous
+      // language in memory.
+      const readNotifs = async (tag) => {
+        const loadedNotif = waitLoad();
+        await cdp.send('Page.navigate', { url: base + '/?smoke=notif-' + tag + '#/observatory' });
+        await loadedNotif;
+        const ready = `!!document.querySelector('#shell:not(.hidden) #notif-btn')`;
+        for (let i = 0; i < 70; i++) {
+          if (await evaluate(cdp, ready)) break;
+          await sleep(120);
+        }
+        await evaluate(cdp, `document.getElementById('notif-btn').click()`);
+        let txt = '';
+        for (let i = 0; i < 40; i++) {
+          txt = await evaluate(cdp, `document.querySelector('#modal-root .modal[role="dialog"]')?.innerText || ''`);
+          if (txt.length > 40) break;
+          await sleep(120);
+        }
+        await evaluate(cdp, `(() => { const b = document.querySelector('#modal-root .modal-close'); if (b) b.click(); })()`);
+        await sleep(120);
+        return txt;
+      };
+      const enText = await readNotifs('en');
+      if (!enText) {
+        notifProblems.push('the notifications modal rendered no text');
+      } else {
+        const enLeft = enText.match(/(Selamat datang|Kamu mendapat|Kredit Prisma|Belum ada notifikasi|Pencapaian:)/i);
+        if (enLeft) notifProblems.push('an English notification still shows Indonesian text: ' + JSON.stringify(enLeft[0]));
+        if (!/welcome, guest/i.test(enText)) notifProblems.push('the English welcome notification is missing (got ' + JSON.stringify(enText.slice(0, 120)) + ')');
+        if (!/you received 150 prism credits/i.test(enText)) notifProblems.push('the English notification body is missing (got ' + JSON.stringify(enText.slice(0, 120)) + ')');
+        notifNotes.push('en ' + enText.length + ' chars');
+      }
+      // The same stored rows read Indonesian once the language is switched back.
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+      const idText = await readNotifs('id');
+      if (!/Selamat datang, Tamu/i.test(idText)) notifProblems.push('the Indonesian welcome notification is missing (got ' + JSON.stringify(idText.slice(0, 120)) + ')');
+      if (!/Kamu mendapat 150 Kredit Prisma/i.test(idText)) notifProblems.push('the Indonesian notification body is missing');
+      notifNotes.push('id ' + idText.length + ' chars');
+      await evaluate(cdp, `localStorage.setItem('rubhysant_token', ${JSON.stringify(keepToken)})`);
+    } catch (err) {
+      notifProblems.push('notification language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'notif-lang', heading: notifNotes.join(' · ') || 'Notifications follow the language toggle', ok: notifProblems.length === 0, problems: notifProblems });
+    if (notifProblems.length) failures.push('notif-lang: ' + notifProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

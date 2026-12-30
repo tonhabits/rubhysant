@@ -2,7 +2,7 @@
 
 import { api, connectWS } from './api.js';
 import { app, DEFAULT_PALETTE, equippedPayload } from './store.js';
-import { t, L, getLang, setLang, toggleLang, onLang } from './i18n.js';
+import { t, L, getLang, setLang, toggleLang, onLang, notifText } from './i18n.js';
 import { h, icon, toast, openModal, fmtNum, timeAgo, setSigil, startCosmos, clear, esc } from './ui.js';
 import { sound } from './audio.js';
 import { NdimRenderer } from './renderer.js';
@@ -337,7 +337,8 @@ app.toastRewards = (res) => {
 async function openNotifications() {
   const u = app.user;
   if (!u) return;
-  const list = (u.notifications || []).map((n) => '<div class="notif-item ' + (n.read ? '' : 'unread') + '"><b>' + esc(n.title) + '</b><small>' + esc(n.body) + '</small><time>' + timeAgo(n.created_at) + '</time></div>').join('') || '<div class="empty">' + esc(t('notif.empty')) + '</div>';
+  const defs = app.me?.achievement_defs || [];
+  const list = (u.notifications || []).map((n) => '<div class="notif-item ' + (n.read ? '' : 'unread') + '"><b>' + esc(notifText(n, 'title', defs)) + '</b><small>' + esc(notifText(n, 'body', defs)) + '</small><time>' + timeAgo(n.created_at) + '</time></div>').join('') || '<div class="empty">' + esc(t('notif.empty')) + '</div>';
   openModal({ title: t('notif.title'), body: '<div class="notif-list">' + list + '</div>' });
   if ((u.notifications || []).some((n) => !n.read)) {
     try {

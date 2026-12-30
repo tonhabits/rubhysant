@@ -8,6 +8,25 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **Server notifications follow the language toggle**: every notification the
+  universe writes — the welcome note, level-up, achievements, trial/daily/event/
+  expedition rewards and their practice-lap explanations, season tier claims,
+  Bazaar purchases, published works and expeditions, and both feedback notices —
+  arrived as an Indonesian sentence whatever the app language was, because the
+  server stored only text. A notification now carries a language-neutral `key`
+  and the `vars` its sentence is built from, and `notifText()` in
+  `web/js/i18n.js` renders the title as `t(key)` and the body as
+  `t(key + ".body")`, translating a var that is itself a key (the `notif.why.*`
+  reason a practice lap paid only a consolation) and looking up an achievement's
+  name and description in the player's language. The stored Indonesian
+  `title`/`body` stay as the fallback for old clients, exports and rows written
+  before this (1177 keys in each language). The keys are gated three ways: new
+  `notif_*` keys in both dictionaries, `scripts/check-i18n.mjs` now also scans the
+  Rust server for every `notif.*` key it emits (title *and* body) and fails when
+  either language is missing one, and a new `notif-lang` smoke step opens the
+  notification bell in English on a fresh guest and requires the English welcome
+  text, then switches back and requires the Indonesian one from the same stored
+  row.
 - **The app shell, auth gate and shared modals follow the language toggle too**:
   the i18n sweep had reached every page, but the chrome around them was still
   Indonesian in English mode — `index.html` hard-coded the whole auth gate

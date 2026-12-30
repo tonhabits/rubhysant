@@ -1867,3 +1867,70 @@ Indonesian and need structured payloads (kind + params) or language-aware
 formatting; then insight cycle #3 from `docs/INSIGHTS.md` (WCA event formats or
 LiveOps calendar), and the Manager data-dir picker. The owner inbox is still at
 0 open items in this worktree.
+
+### v0.4.5+10 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `da60c25` made the shell, auth gate
+and shared modals follow the language toggle, and its own note named the honest
+remaining gap: the text the *server* writes. Auditing that before this cycle
+confirmed how wide it was — every notification the universe sends is stored as a
+single Indonesian sentence. `POST /api/sessions/{id}/complete` alone can produce
+ten of them (`Ujian selesai: …`, `Tantangan Harian diulang`, `Waktu 30.00s — 19
+langkah. Hadiah penuh hanya untuk penyelesaian bersih pertama hari ini.`,
+`Balapan latihan (dibantu solver)`, `Naik ke Level 3!`, …), and the register,
+season-claim, Bazaar, Studio, achievement and feedback paths add six more. In
+English mode a player therefore opened the bell menu and read Indonesian, with
+the reason for a practice lap (`dibantu solver`, `langkah tidak terekam`,
+`hadiah hari ini sudah diklaim`) baked into the sentence rather than carried as
+data.
+
+This cycle stores both forms. `Notification` gains `key` (language-neutral name)
+and `vars` (the numbers the sentence is built from) next to the wording it has
+always kept; `add_notification_keyed` writes them, `Note` replaces the
+`(kind, title, body)` tuple in the completion path, and all 26 notification
+sites now name a `notif.*` key. The reason a practice lap paid only a consolation
+travels as its own key (`notif.why.solver`, `notif.why.pace`, `notif.why.unlogged`,
+`notif.why.ownBoard`, `notif.why.ownEvent`, `notif.why.cleared`,
+`notif.why.quota`, `notif.why.claimed`) with `why_id()` kept only for the stored
+fallback text, and an achievement notification carries its id so the client picks
+the name and description in the player's language. On the client, `notifText()`
+in `web/js/i18n.js` renders the title as `t(key)` and the body as
+`t(key + ".body")`, translating any var that is itself a key, and the bell menu
+uses it (1177 keys per language, +53).
+
+The verification is the point of the cycle, not the strings. `scripts/check-i18n.mjs`
+now scans `crates/**/*.rs` for every `notif.*` string the server emits and fails
+when either dictionary is missing the title *or* the body (deleting
+`notif.welcome` from `en` failed with `missing en string for server notification
+'notif.welcome' used in crates/rubhysant-server/src/api.rs`), a new server test
+`notifications_carry_a_translatable_key_and_its_vars` asserts a stored welcome
+note carries `key: notif.welcome` with the Indonesian fallback intact and that an
+unwitnessed free lap announces `key: notif.practice.lap` with
+`vars.why: notif.why.unlogged`, and a new `notif-lang` smoke step registers a
+guest, opens the bell in English and requires `Welcome, Guest` /
+`You received 150 Prism Credits…`, then switches the language back and requires
+the Indonesian wording from the *same* stored row. It was proved against the
+tree with `RUBHYSANT_WEB_DIR=web` by making `notifText` ignore the key: the run
+failed with `an English notification still shows Indonesian text: "Selamat
+datang"` and passed again once restored. The step also caught a real trap worth
+recording: navigating to the identical URL (same path and fragment) does not
+fire a load event, so the second read kept the first language in memory and
+reported the Indonesian pass wrongly — each read now uses a distinct query.
+
+Verification: `node scripts/check-i18n.mjs` (1177 keys in id and 1177 in en, 914
+literal `t()` keys resolve, 31 server notification keys resolve), `node
+--input-type=module --check` on `web/js/i18n.js` and `web/js/main.js`, `node
+--check scripts/smoke-ui.mjs`, `cargo test -p rubhysant-core` 23 passed, `cargo
+test -p rubhysant-server` 53 passed, `cargo build --release -p rubhysant-cli`,
+and `node scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
+solo-witness (11 moves, 11 accepted flushes) + play-a11y + codex-lang +
+manager-lang + feedback-lang + arena-lang + studio-lang + bazaar-lang +
+profile-lang + ladder-lang + observatory-lang + commons-lang + shell-lang +
+`notif-lang` (en 145 chars · id 143 chars).
+
+Next: the rest of the server-provided text — the live activity feed
+(`X menaklukkan Y dalam Z detik`, broadcast over WebSocket as one string), the
+rank titles (`rank_for`), API error messages and the seeded Archivists' chat need
+structured payloads too; then insight cycle #3 from `docs/INSIGHTS.md` (source #4
+WCA event formats or #6 LiveOps calendar), and the Manager data-dir picker. The
+owner inbox is still at 0 open items in this worktree.

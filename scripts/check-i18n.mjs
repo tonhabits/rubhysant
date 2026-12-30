@@ -81,9 +81,47 @@ for (const [key, file] of used) {
   }
 }
 
+// Server notifications name their text with a `notif.*` key that the client
+// renders through notifText() (title = key, body = key + '.body'). Those keys
+// are never handed to a literal t() call, so they need their own check: every
+// `notif.*` key the Rust server emits must exist in both dictionaries, and the
+// `.body` variant too when the key is a notification name.
+const serverKeys = new Map();
+const rsFiles = [];
+(function walkRs(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkRs(p);
+    else if (entry.name.endsWith('.rs')) rsFiles.push(p);
+  }
+})(path.join(root, 'crates'));
+for (const file of rsFiles) {
+  const text = fs.readFileSync(file, 'utf8');
+  for (const m of text.matchAll(/"(notif\.[A-Za-z0-9_.]+)"/g)) {
+    const key = m[1];
+    if (!serverKeys.has(key)) serverKeys.set(key, path.relative(root, file));
+  }
+}
+for (const [key, file] of serverKeys) {
+  for (const lang of ['id', 'en']) {
+    if (!dicts[lang].has(key)) problems.push(`missing ${lang} string for server notification '${key}' used in ${file}`);
+  }
+  // A notification name (not a reason key and not already a body) carries a
+  // body string as well: the server never sends a body key, the client derives
+  // it from the title key.
+  if (!key.startsWith('notif.why.') && !key.endsWith('.body')) {
+    for (const lang of ['id', 'en']) {
+      const hasBody = key === 'notif.feedback.reply' ? true : dicts[lang].has(key + '.body');
+      if (!hasBody) problems.push(`missing ${lang} string for server notification body '${key}.body' used in ${file}`);
+    }
+  }
+}
+
+
 if (problems.length) {
   for (const p of problems) console.error('FAIL ' + p);
   console.error(`i18n check failed: ${problems.length} problem(s)`);
   process.exit(1);
 }
-console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve`);
+console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys resolve`);

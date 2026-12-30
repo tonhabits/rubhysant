@@ -55,6 +55,14 @@ pub struct DailyAttempt {
 pub struct Notification {
     pub id: String,
     pub kind: String,
+    /// Language-neutral key for the text: the client renders the title as
+    /// `t(key)` and the body as `t(key + ".body")` with `vars`, so a player who
+    /// switched the app to English reads English here too. Empty on rows
+    /// written before this existed, where `title`/`body` are the fallback.
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub vars: serde_json::Value,
     pub title: String,
     pub body: String,
     pub created_at: i64,

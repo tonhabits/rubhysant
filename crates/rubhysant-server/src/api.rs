@@ -2,10 +2,10 @@
 
 use crate::model::*;
 use crate::{
-    add_notification, auth, auth_opt, daily_puzzle, deliver_feedback_webhook, elapsed_since_ms, enrich_puzzle,
+    add_notification_keyed, auth, auth_opt, daily_puzzle, deliver_feedback_webhook, elapsed_since_ms, enrich_puzzle,
     evaluate_achievements, feedback_webhook_url, iso, level_for, now, now_ms, online_counts, palette_for, public_user,
     rank_for, refresh_room,
-    today_utc, ApiError, AppState,
+    today_utc, ApiError, AppState, Note,
 };
 use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
@@ -694,7 +694,7 @@ pub async fn register(State(state): State<AppState>, Json(body): Json<Value>) ->
             equipped: starter_equipped(),
             ..Default::default()
         };
-        add_notification(&mut u, "welcome", "Selamat datang di RUBHYSANT", "Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Mulailah dari Observatorium atau Ladder.", at);
+        add_notification_keyed(&mut u, "welcome", "notif.welcome", json!({}), "Selamat datang di RUBHYSANT", "Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Mulailah dari Observatorium atau Ladder.", at);
         let token = new_token(st, &id);
         st.usernames.insert(username.clone(), id.clone());
         st.tokens.insert(token.clone(), id.clone());
@@ -748,7 +748,7 @@ pub async fn guest(State(state): State<AppState>, Json(body): Json<Value>) -> Re
             equipped: starter_equipped(),
             ..Default::default()
         };
-        add_notification(&mut u, "welcome", "Selamat datang, Tamu", "Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Daftar akun untuk menyimpan progres selamanya.", at);
+        add_notification_keyed(&mut u, "welcome", "notif.welcome.guest", json!({}), "Selamat datang, Tamu", "Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Daftar akun untuk menyimpan progres selamanya.", at);
         let token = new_token(st, &id);
         st.usernames.insert(username, id.clone());
         st.tokens.insert(token.clone(), id.clone());
@@ -1249,7 +1249,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         let mut xp: u64;
         let mut credits: u64 = 0;
         let mut stars: u8 = 0;
-        let mut notes: Vec<(String, String, String)> = Vec::new();
+        let mut notes: Vec<Note> = Vec::new();
         let mut trial_progress_out: Option<Value> = None;
         let mut daily_progress_out: Option<Value> = None;
         let mut event_progress_out: Option<Value> = None;
@@ -1297,7 +1297,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     if first {
                         xp = t.reward_xp as u64;
                         credits = t.reward_credits as u64;
-                        notes.push(("trial".into(), format!("Ujian selesai: {}", t.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                        notes.push(Note::new("trial", "notif.trial.done", json!({"title": t.title, "xp": xp, "credits": credits}), format!("Ujian selesai: {}", t.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
                     } else {
                         consolation_paid = claim_consolation(&mut user, &day);
                         xp = if consolation_paid { (t.reward_xp as u64) / 10 } else { 0 };
@@ -1343,21 +1343,21 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         e.best_moves = move_count;
                     }
                     if first_clear {
-                        notes.push(("daily".into(), "Tantangan Harian selesai".into(), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                        notes.push(Note::new("daily", "notif.daily.done", json!({"xp": xp, "credits": credits}), "Tantangan Harian selesai", format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
                     } else {
-                        notes.push(("daily".into(), "Tantangan Harian diulang".into(), format!("Waktu {} — {} langkah. Hadiah penuh hanya untuk penyelesaian bersih pertama hari ini.", fmt_time(elapsed_ms), move_count)));
+                        notes.push(Note::new("daily", "notif.daily.repeat", json!({"time": fmt_time(elapsed_ms), "moves": move_count}), "Tantangan Harian diulang", format!("Waktu {} — {} langkah. Hadiah penuh hanya untuk penyelesaian bersih pertama hari ini.", fmt_time(elapsed_ms), move_count)));
                     }
                 } else {
                     let why = if assisted {
-                        "dibantu solver"
+                        "notif.why.solver"
                     } else if !paced {
-                        "waktu tidak wajar"
+                        "notif.why.pace"
                     } else {
-                        "langkah tidak terekam"
+                        "notif.why.unlogged"
                     };
                     xp = if claim_consolation(&mut user, &date) { base_xp / 10 } else { 0 };
                     credits = 0;
-                    notes.push(("daily".into(), format!("Tantangan Harian selesai ({})", why), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
+                    notes.push(Note::new("daily", "notif.daily.uncounted", json!({"why": why, "time": fmt_time(elapsed_ms), "moves": move_count}), format!("Tantangan Harian selesai ({})", why_id(why)), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
                 }
                 let cur = user.daily.get(&date);
                 daily_progress_out = Some(json!({
@@ -1398,7 +1398,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         ep.total_time_ms += elapsed_ms;
                         xp = ch.reward_xp;
                         credits = ch.reward_credits;
-                        notes.push(("event".into(), format!("Tantangan event selesai: {}", ch.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                        notes.push(Note::new("event", "notif.event.challenge", json!({"title": ch.title, "xp": xp, "credits": credits}), format!("Tantangan event selesai: {}", ch.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
                     } else {
                         xp = if claim_consolation(&mut user, &day) { ch.reward_xp / 10 } else { 0 };
                     }
@@ -1409,22 +1409,22 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                             ep.bonus_claimed = true;
                             xp += ev.reward_xp;
                             credits += ev.reward_credits;
-                            notes.push(("event".into(), format!("Event tuntas: {}", ev.title), format!("Bonus {} XP dan {} Kredit Prisma telah ditambahkan.", ev.reward_xp, ev.reward_credits)));
+                            notes.push(Note::new("event", "notif.event.bonus", json!({"title": ev.title, "xp": ev.reward_xp, "credits": ev.reward_credits}), format!("Event tuntas: {}", ev.title), format!("Bonus {} XP dan {} Kredit Prisma telah ditambahkan.", ev.reward_xp, ev.reward_credits)));
                         }
                     }
                 } else {
                     let why = if own_event {
-                        "event buatanmu sendiri"
+                        "notif.why.ownEvent"
                     } else if assisted {
-                        "dibantu solver"
+                        "notif.why.solver"
                     } else if !paced {
-                        "waktu tidak wajar"
+                        "notif.why.pace"
                     } else {
-                        "langkah tidak terekam"
+                        "notif.why.unlogged"
                     };
                     xp = if claim_consolation(&mut user, &day) { ch.reward_xp / 10 } else { 0 };
                     credits = 0;
-                    notes.push(("event".into(), format!("Tantangan event tidak dicatat: {} ({})", ch.title, why), format!("{} langkah dalam {} — tantangan tetap terbuka.", move_count, fmt_time(elapsed_ms))));
+                    notes.push(Note::new("event", "notif.event.uncounted", json!({"title": ch.title, "why": why, "moves": move_count, "time": fmt_time(elapsed_ms)}), format!("Tantangan event tidak dicatat: {} ({})", ch.title, why_id(why)), format!("{} langkah dalam {} — tantangan tetap terbuka.", move_count, fmt_time(elapsed_ms))));
                 }
                 let ep = user.event_progress.entry(ev.id.clone()).or_insert(EventProgress { joined_at: at, ..Default::default() });
                 event_progress_out = Some(json!({
@@ -1460,22 +1460,22 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     if let Some(e) = st.expeditions.iter_mut().find(|e| e.id == xid) {
                         e.completions += 1;
                     }
-                    notes.push(("expedition".into(), format!("Ekspedisi ditaklukkan: {}", title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                    notes.push(Note::new("expedition", "notif.expedition.done", json!({"title": title, "xp": xp, "credits": credits}), format!("Ekspedisi ditaklukkan: {}", title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
                 } else {
                     let why = if own {
-                        "papan buatanmu sendiri"
+                        "notif.why.ownBoard"
                     } else if assisted {
-                        "dibantu solver"
+                        "notif.why.solver"
                     } else if !paced {
-                        "waktu tidak wajar"
+                        "notif.why.pace"
                     } else if !witnessed {
-                        "langkah tidak terekam"
+                        "notif.why.unlogged"
                     } else {
-                        "sudah pernah ditaklukkan"
+                        "notif.why.cleared"
                     };
                     xp = if claim_consolation(&mut user, &today_utc(at)) { full / 10 } else { 0 };
                     credits = 0;
-                    notes.push(("expedition".into(), format!("Ekspedisi latihan ({})", why), format!("{} langkah dalam {} — hadiah penuh hanya untuk penaklukan pertama ekspedisi penjelajah lain.", move_count, fmt_time(elapsed_ms))));
+                    notes.push(Note::new("expedition", "notif.expedition.practice", json!({"why": why, "moves": move_count, "time": fmt_time(elapsed_ms)}), format!("Ekspedisi latihan ({})", why_id(why)), format!("{} langkah dalam {} — hadiah penuh hanya untuk penaklukan pertama ekspedisi penjelajah lain.", move_count, fmt_time(elapsed_ms))));
                 }
                 expedition_progress_out = Some(json!({
                     "expedition_id": xid,
@@ -1545,13 +1545,13 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     xp = if room_consolation_paid { full_xp / 10 } else { 0 };
                     credits = 0;
                     let why = if assisted {
-                        "dibantu solver"
+                        "notif.why.solver"
                     } else if !paced {
-                        "waktu tidak wajar"
+                        "notif.why.pace"
                     } else {
-                        "jatah hadiah balapan hari ini habis"
+                        "notif.why.quota"
                     };
-                    notes.push(("room".into(), format!("Balapan latihan ({})", why), "Hadiah penuh untuk balapan bersih dan wajar, dibatasi per hari.".into()));
+                    notes.push(Note::new("room", "notif.room.practice", json!({"why": why}), format!("Balapan latihan ({})", why_id(why)), "Hadiah penuh untuk balapan bersih dan wajar, dibatasi per hari."));
                 }
                 room_progress_out = Some(json!({
                     "room_id": rid,
@@ -1587,7 +1587,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     let paid = claim_consolation(&mut user, &date);
                     free_budget_spent = !paid;
                     xp = if paid { full_xp / 10 } else { 0 };
-                    notes.push(("practice".into(), "Papan latihan sendiri".into(), "Papan ini kamu susun sendiri. Hadiah penuh hanya untuk papan yang diacak server.".into()));
+                    notes.push(Note::new("practice", "notif.practice.own", json!({}), "Papan latihan sendiri", "Papan ini kamu susun sendiri. Hadiah penuh hanya untuk papan yang diacak server."));
                 } else if first_today {
                     xp = full_xp;
                     credits = full_credits;
@@ -1597,15 +1597,15 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     free_budget_spent = !paid;
                     xp = if paid { full_xp / 10 } else { 0 };
                     let why = if assisted {
-                        "dibantu solver"
+                        "notif.why.solver"
                     } else if !paced {
-                        "waktu tidak wajar"
+                        "notif.why.pace"
                     } else if !witnessed {
-                        "langkah tidak terekam"
+                        "notif.why.unlogged"
                     } else {
-                        "hadiah hari ini sudah diklaim"
+                        "notif.why.claimed"
                     };
-                    notes.push(("practice".into(), format!("Putaran latihan ({})", why), "Hadiah penuh satu kali sehari untuk tiap puzzle yang diacak server.".into()));
+                    notes.push(Note::new("practice", "notif.practice.lap", json!({"why": why}), format!("Putaran latihan ({})", why_id(why)), "Hadiah penuh satu kali sehari untuk tiap puzzle yang diacak server."));
                 }
                 free_progress_out = Some(json!({
                     "puzzle_id": sess.puzzle_id.clone(),
@@ -1654,10 +1654,10 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             level_up = true;
             let bonus = level_after as u64 * 25;
             user.credits += bonus;
-            notes.push(("level".into(), format!("Naik ke Level {}!", level_after), format!("Gelar: {}. Bonus {} Kredit Prisma.", rank_for(level_after), bonus)));
+            notes.push(Note::new("level", "notif.level.up", json!({"level": level_after, "rank": rank_for(level_after), "bonus": bonus}), format!("Naik ke Level {}!", level_after), format!("Gelar: {}. Bonus {} Kredit Prisma.", rank_for(level_after), bonus)));
         }
-        for (kind, title, body) in &notes {
-            add_notification(&mut user, kind, title, body, at);
+        for n in &notes {
+            add_notification_keyed(&mut user, &n.kind, &n.key, n.vars.clone(), &n.title, &n.body, at);
         }
         let run_id = st.next_id("run");
         let run = Run {
@@ -1713,6 +1713,22 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     }
     state.broadcast(json!({"type": "activity", "text": format!("{} menyelesaikan {} dalam {:.1} detik", u.display_name, def.name, elapsed_ms as f64 / 1000.0), "at": at}));
     Ok(Json(out))
+}
+
+/// The Indonesian wording of a `notif.why.*` reason. The client renders the key
+/// in the player's own language; this stays for the stored fallback text.
+fn why_id(key: &str) -> &'static str {
+    match key {
+        "notif.why.solver" => "dibantu solver",
+        "notif.why.pace" => "waktu tidak wajar",
+        "notif.why.unlogged" => "langkah tidak terekam",
+        "notif.why.ownBoard" => "papan buatanmu sendiri",
+        "notif.why.ownEvent" => "event buatanmu sendiri",
+        "notif.why.cleared" => "sudah pernah ditaklukkan",
+        "notif.why.quota" => "jatah hadiah balapan hari ini habis",
+        "notif.why.claimed" => "hadiah hari ini sudah diklaim",
+        _ => "",
+    }
 }
 
 fn fmt_time(ms: u64) -> String {
@@ -1933,7 +1949,7 @@ pub async fn event_create(State(state): State<AppState>, headers: HeaderMap, Jso
         };
         st.events.push(ev.clone());
         if let Some(user) = st.users.get_mut(&u.id) {
-            add_notification(user, "event", "Event komunitas diterbitkan", format!("'{}' kini aktif di Arena selama {} jam.", title, hours), at);
+            add_notification_keyed(user, "event", "notif.event.published", json!({"title": title, "hours": hours}), "Event komunitas diterbitkan", format!("'{}' kini aktif di Arena selama {} jam.", title, hours), at);
         }
         Ok(json!({"event": event_view(st, &ev, Some(&u))}))
     })?;
@@ -1967,7 +1983,7 @@ pub async fn season_claim(State(state): State<AppState>, headers: HeaderMap, Jso
             }
             _ => {}
         }
-        add_notification(&mut user, "season", format!("Hadiah Musim Tier {} diklaim", tier_no), &tier.reward_label, at);
+        add_notification_keyed(&mut user, "season", "notif.season.claimed", json!({"tier": tier_no, "reward": tier.reward_label}), format!("Hadiah Musim Tier {} diklaim", tier_no), &tier.reward_label, at);
         st.users.insert(user.id.clone(), user.clone());
         Ok(json!({"user": public_user(&user), "tier": tier, "season": season_view(st, Some(&user))}))
     })?;
@@ -2040,7 +2056,7 @@ pub async fn market_acquire(State(state): State<AppState>, headers: HeaderMap, P
         if let Some(it) = st.market.iter_mut().find(|i| i.id == item.id) {
             it.downloads += 1;
         }
-        add_notification(&mut user, "market", format!("Item diperoleh: {}", item.name), format!("{} Kredit Prisma digunakan.", item.price), at);
+        add_notification_keyed(&mut user, "market", "notif.market.item", json!({"item": item.name, "price": item.price}), format!("Item diperoleh: {}", item.name), format!("{} Kredit Prisma digunakan.", item.price), at);
         let new_ach = evaluate_achievements(st, &mut user, at);
         st.users.insert(user.id.clone(), user.clone());
         Ok(json!({"user": public_user(&user), "item": item, "achievements": new_ach}))
@@ -2118,7 +2134,7 @@ pub async fn market_publish(State(state): State<AppState>, headers: HeaderMap, J
         if !user.inventory.contains(&id) {
             user.inventory.push(id.clone());
         }
-        add_notification(&mut user, "market", format!("Karya diterbitkan: {}", name), "Karyamu kini tampil di Bazaar.", at);
+        add_notification_keyed(&mut user, "market", "notif.market.published", json!({"name": name}), format!("Karya diterbitkan: {}", name), "Karyamu kini tampil di Bazaar.", at);
         let new_ach = evaluate_achievements(st, &mut user, at);
         st.users.insert(user.id.clone(), user.clone());
         Ok(json!({"item": item, "user": public_user(&user), "achievements": new_ach}))
@@ -2385,7 +2401,7 @@ pub async fn expedition_create(State(state): State<AppState>, headers: HeaderMap
         };
         st.expeditions.push(exp.clone());
         let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
-        add_notification(&mut user, "studio", format!("Ekspedisi diterbitkan: {}", exp.title), "Ekspedisimu kini dapat dimainkan komunitas.", at);
+        add_notification_keyed(&mut user, "studio", "notif.studio.expedition", json!({"title": exp.title}), format!("Ekspedisi diterbitkan: {}", exp.title), "Ekspedisimu kini dapat dimainkan komunitas.", at);
         let new_ach = evaluate_achievements(st, &mut user, at);
         st.users.insert(user.id.clone(), user.clone());
         Ok(json!({"expedition": expedition_view(st, &exp, Some(&user)), "achievements": new_ach}))
@@ -3256,7 +3272,7 @@ pub async fn feedback_create(State(state): State<AppState>, headers: HeaderMap, 
         let preview: String = text.chars().take(140).collect();
         for oid in &owner_ids {
             if let Some(owner) = st.users.get_mut(oid) {
-                add_notification(owner, "feedback", format!("Masukan baru: {}", title), format!("[{}] {} — {}", kind, fb.user_name, preview), at);
+                add_notification_keyed(owner, "feedback", "notif.feedback.new", json!({"title": title, "kind": kind, "name": fb.user_name, "preview": preview}), format!("Masukan baru: {}", title), format!("[{}] {} — {}", kind, fb.user_name, preview), at);
             }
         }
         (fb, !owner_ids.is_empty())
@@ -3509,7 +3525,7 @@ pub async fn feedback_patch(State(state): State<AppState>, headers: HeaderMap, P
         };
         if let (Some(uid), Some(body_text)) = (submitter, body_text) {
             if let Some(user) = st.users.get_mut(&uid) {
-                add_notification(user, "feedback", format!("Masukan kamu: {}", title), body_text, at);
+                add_notification_keyed(user, "feedback", "notif.feedback.reply", json!({"title": title}), format!("Masukan kamu: {}", title), body_text, at);
             }
         }
         Ok((view, public_view))
@@ -3620,7 +3636,7 @@ pub async fn feedback_bulk(State(state): State<AppState>, headers: HeaderMap, Js
         }
         for (uid, title, body_text) in notifications {
             if let Some(user) = st.users.get_mut(&uid) {
-                add_notification(user, "feedback", format!("Masukan kamu: {}", title), body_text, at);
+                add_notification_keyed(user, "feedback", "notif.feedback.reply", json!({"title": title}), format!("Masukan kamu: {}", title), body_text, at);
             }
         }
         json!({

@@ -195,7 +195,7 @@ Response:
   "achievement_defs": [AchievementDef], "server_time": 1766900000 }
 ```
 
-`User` fields: `id, username, display_name, title, bio, is_guest, simulated, is_owner, xp, level, rank, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, expeditions_cleared [expedition_id], daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, title, body, created_at, read}]`. `is_owner` is true for the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
+`User` fields: `id, username, display_name, title, bio, is_guest, simulated, is_owner, xp, level, rank, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, expeditions_cleared [expedition_id], daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, key, vars, title, body, created_at, read}]`. `is_owner` is true for the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
 
 ### `PATCH /api/me`
 
@@ -430,6 +430,16 @@ Body: `{ "name": "2–50 chars", "puzzle_id", "seed"?, "scramble_len"?, "par_mov
 → `{ "ok": true }`.
 
 ## Notifications
+
+A notification is written in two forms at once: `title`/`body` are the
+Indonesian sentence the server has always stored (the fallback for old clients
+and exports), and `key` + `vars` are the language-neutral pair the web client
+renders instead — the title as `t(key)`, the body as `t(key + ".body")` with
+`vars`. A var that is itself a key (`notif.why.*`, the reason a practice lap
+paid only a consolation) is translated too, and an achievement notification
+carries the achievement `id` so the client picks its name and description in
+the player's language. Rows written before this carry no `key` and keep their
+stored text.
 
 ### `POST /api/notifications/read`
 

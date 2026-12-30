@@ -210,11 +210,29 @@ pub fn public_user(u: &User) -> Value {
 }
 
 pub fn add_notification(u: &mut User, kind: &str, title: impl Into<String>, body: impl Into<String>, at: i64) {
+    add_notification_keyed(u, kind, "", Value::Null, title, body, at);
+}
+
+/// A notification whose text the client renders in the player's language.
+/// `key` names the title string (`notif.*` in web/js/i18n.js) and the body is
+/// `key + ".body"`; `vars` carries the numbers the sentence is built from, and
+/// `title`/`body` stay as the Indonesian fallback for old clients and exports.
+pub fn add_notification_keyed(
+    u: &mut User,
+    kind: &str,
+    key: &str,
+    vars: Value,
+    title: impl Into<String>,
+    body: impl Into<String>,
+    at: i64,
+) {
     u.notifications.insert(
         0,
         Notification {
             id: format!("ntf_{}_{}", at, u.notifications.len()),
             kind: kind.into(),
+            key: key.to_string(),
+            vars,
             title: title.into(),
             body: body.into(),
             created_at: at,
@@ -222,6 +240,23 @@ pub fn add_notification(u: &mut User, kind: &str, title: impl Into<String>, body
         },
     );
     u.notifications.truncate(40);
+}
+
+/// One pending notification a completion wants to announce: the text it has
+/// always carried plus the key and vars the client translates instead.
+#[derive(Clone, Debug)]
+pub struct Note {
+    pub kind: String,
+    pub key: String,
+    pub vars: Value,
+    pub title: String,
+    pub body: String,
+}
+
+impl Note {
+    pub fn new(kind: &str, key: &str, vars: Value, title: impl Into<String>, body: impl Into<String>) -> Note {
+        Note { kind: kind.into(), key: key.into(), vars, title: title.into(), body: body.into() }
+    }
 }
 
 /// Evaluate every achievement condition for `u` and return newly unlocked ones.
@@ -295,7 +330,15 @@ pub fn evaluate_achievements(st: &UniverseState, u: &mut User, at: i64) -> Vec<r
             u.achievements.push(def.id.clone());
             u.xp += def.xp as u64;
             u.season_xp += def.xp as u64;
-            add_notification(u, "achievement", format!("Pencapaian: {}", def.name), &def.desc, at);
+            add_notification_keyed(
+                u,
+                "achievement",
+                "notif.achievement",
+                json!({"ach": def.id, "name": def.name, "desc": def.desc, "xp": def.xp}),
+                format!("Pencapaian: {}", def.name),
+                &def.desc,
+                at,
+            );
             unlocked.push(def);
         }
     }
@@ -2209,6 +2252,51 @@ mod tests {
         assert_eq!(v["custom_board"], json!(false), "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(20), "a server-drawn free run still pays 10 + 5*2: {:?}", v["rewards"]);
         assert_eq!(v["rewards"]["credits"], json!(9), "a server-drawn free run still pays 5 + 2*2: {:?}", v["rewards"]);
+    }
+
+    /// A notification is stored with the Indonesian sentence it has always
+    /// carried *and* the language-neutral key + vars the client renders instead,
+    /// so a player who switched the app to English no longer reads Indonesian in
+    /// the bell menu. The keys themselves are gated by scripts/check-i18n.mjs.
+    #[tokio::test]
+    async fn notifications_carry_a_translatable_key_and_its_vars() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "notif_lang", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // The welcome note names its key and keeps the stored fallback text.
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let notes = v["user"]["notifications"].as_array().unwrap().clone();
+        let welcome = notes.iter().find(|n| n["kind"] == json!("welcome")).expect("a welcome notification");
+        assert_eq!(welcome["key"], json!("notif.welcome"), "{:?}", welcome);
+        assert_eq!(welcome["title"], json!("Selamat datang di RUBHYSANT"), "the fallback text stays: {:?}", welcome);
+        assert!(welcome["vars"].is_object(), "{:?}", welcome);
+
+        // An unwitnessed free lap announces itself with a reason key, not a
+        // sentence: the client translates both the title and the reason.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(false), "{:?}", v);
+
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let notes = v["user"]["notifications"].as_array().unwrap().clone();
+        let lap = notes.iter().find(|n| n["key"] == json!("notif.practice.lap")).expect("a practice-lap notification");
+        assert_eq!(lap["vars"]["why"], json!("notif.why.unlogged"), "the reason travels as a key: {:?}", lap);
+        assert_eq!(lap["kind"], json!("practice"), "{:?}", lap);
+        assert!(
+            lap["title"].as_str().unwrap().starts_with("Putaran latihan"),
+            "the stored fallback sentence is unchanged: {:?}",
+            lap["title"]
+        );
     }
 
     /// The free board is drawn server-side, but the moves only arrive with the

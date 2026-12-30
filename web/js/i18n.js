@@ -398,6 +398,33 @@ const DICT = {
     'auth.note.login': 'Akun tersimpan di server universe ini. Tamu bisa menjelajah bebas tanpa mendaftar.',
     'auth.failed': 'Gagal masuk.',
     'notif.title': 'Notifikasi', 'notif.empty': 'Belum ada notifikasi.',
+    'notif.welcome': 'Selamat datang di RUBHYSANT', 'notif.welcome.body': 'Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Mulailah dari Observatorium atau Ladder.',
+    'notif.welcome.guest': 'Selamat datang, Tamu', 'notif.welcome.guest.body': 'Kamu mendapat 150 Kredit Prisma dan tiga aset pembuka. Daftar akun untuk menyimpan progres selamanya.',
+    'notif.achievement': 'Pencapaian: {name}', 'notif.achievement.body': '{desc}',
+    'notif.trial.done': 'Ujian selesai: {title}', 'notif.trial.done.body': 'Kamu mendapat {xp} XP dan {credits} Kredit Prisma.',
+    'notif.daily.done': 'Tantangan Harian selesai', 'notif.daily.done.body': 'Kamu mendapat {xp} XP dan {credits} Kredit Prisma.',
+    'notif.daily.repeat': 'Tantangan Harian diulang', 'notif.daily.repeat.body': 'Waktu {time} — {moves} langkah. Hadiah penuh hanya untuk penyelesaian bersih pertama hari ini.',
+    'notif.daily.uncounted': 'Tantangan Harian selesai ({why})', 'notif.daily.uncounted.body': 'Waktu {time} — {moves} langkah. Tidak masuk rekor pribadi.',
+    'notif.event.challenge': 'Tantangan event selesai: {title}', 'notif.event.challenge.body': 'Kamu mendapat {xp} XP dan {credits} Kredit Prisma.',
+    'notif.event.bonus': 'Event tuntas: {title}', 'notif.event.bonus.body': 'Bonus {xp} XP dan {credits} Kredit Prisma telah ditambahkan.',
+    'notif.event.uncounted': 'Tantangan event tidak dicatat: {title} ({why})', 'notif.event.uncounted.body': '{moves} langkah dalam {time} — tantangan tetap terbuka.',
+    'notif.event.published': 'Event komunitas diterbitkan', 'notif.event.published.body': '“{title}” kini aktif di Arena selama {hours} jam.',
+    'notif.expedition.done': 'Ekspedisi ditaklukkan: {title}', 'notif.expedition.done.body': 'Kamu mendapat {xp} XP dan {credits} Kredit Prisma.',
+    'notif.expedition.practice': 'Ekspedisi latihan ({why})', 'notif.expedition.practice.body': '{moves} langkah dalam {time} — hadiah penuh hanya untuk penaklukan pertama ekspedisi penjelajah lain.',
+    'notif.room.practice': 'Balapan latihan ({why})', 'notif.room.practice.body': 'Hadiah penuh untuk balapan bersih dan wajar, dibatasi per hari.',
+    'notif.practice.own': 'Papan latihan sendiri', 'notif.practice.own.body': 'Papan ini kamu susun sendiri. Hadiah penuh hanya untuk papan yang diacak server.',
+    'notif.practice.lap': 'Putaran latihan ({why})', 'notif.practice.lap.body': 'Hadiah penuh satu kali sehari untuk tiap puzzle yang diacak server.',
+    'notif.level.up': 'Naik ke Level {level}!', 'notif.level.up.body': 'Gelar: {rank}. Bonus {bonus} Kredit Prisma.',
+    'notif.season.claimed': 'Hadiah Musim Tier {tier} diklaim', 'notif.season.claimed.body': '{reward}',
+    'notif.market.item': 'Item diperoleh: {item}', 'notif.market.item.body': '{price} Kredit Prisma digunakan.',
+    'notif.market.published': 'Karya diterbitkan: {name}', 'notif.market.published.body': 'Karyamu kini tampil di Bazaar.',
+    'notif.studio.expedition': 'Ekspedisi diterbitkan: {title}', 'notif.studio.expedition.body': 'Ekspedisimu kini dapat dimainkan komunitas.',
+    'notif.feedback.new': 'Masukan baru: {title}', 'notif.feedback.new.body': '[{kind}] {name} — {preview}',
+    'notif.feedback.reply': 'Masukan kamu: {title}',
+    'notif.why.solver': 'dibantu solver', 'notif.why.pace': 'waktu tidak wajar', 'notif.why.unlogged': 'langkah tidak terekam',
+    'notif.why.ownBoard': 'papan buatanmu sendiri', 'notif.why.ownEvent': 'event buatanmu sendiri',
+    'notif.why.cleared': 'sudah pernah ditaklukkan', 'notif.why.quota': 'jatah hadiah balapan hari ini habis',
+    'notif.why.claimed': 'hadiah hari ini sudah diklaim',
     'palette.page': 'Halaman', 'palette.action': 'Aksi', 'palette.play': 'Mainkan {name}',
     'palette.feedback': 'Kirim Masukan ke Pemilik', 'palette.inbox': 'Buka Inbox Pemilik',
     'palette.settings': 'Pengaturan Pengalaman', 'palette.shortcuts': 'Pintasan Keyboard',
@@ -855,6 +882,33 @@ const DICT = {
     'auth.note.login': 'The account is stored on this universe server. Guests can explore freely without registering.',
     'auth.failed': 'Sign-in failed.',
     'notif.title': 'Notifications', 'notif.empty': 'No notifications yet.',
+    'notif.welcome': 'Welcome to RUBHYSANT', 'notif.welcome.body': 'You received 150 Prism Credits and three starter assets. Start from the Observatory or the Ladder.',
+    'notif.welcome.guest': 'Welcome, Guest', 'notif.welcome.guest.body': 'You received 150 Prism Credits and three starter assets. Register an account to keep your progress forever.',
+    'notif.achievement': 'Achievement: {name}', 'notif.achievement.body': '{desc}',
+    'notif.trial.done': 'Trial cleared: {title}', 'notif.trial.done.body': 'You earned {xp} XP and {credits} Prism Credits.',
+    'notif.daily.done': 'Daily Challenge solved', 'notif.daily.done.body': 'You earned {xp} XP and {credits} Prism Credits.',
+    'notif.daily.repeat': 'Daily Challenge repeated', 'notif.daily.repeat.body': 'Time {time} — {moves} moves. The full prize pays only for the first clean clear today.',
+    'notif.daily.uncounted': 'Daily Challenge solved ({why})', 'notif.daily.uncounted.body': 'Time {time} — {moves} moves. Not counted as a personal record.',
+    'notif.event.challenge': 'Event challenge cleared: {title}', 'notif.event.challenge.body': 'You earned {xp} XP and {credits} Prism Credits.',
+    'notif.event.bonus': 'Event complete: {title}', 'notif.event.bonus.body': 'A bonus of {xp} XP and {credits} Prism Credits has been added.',
+    'notif.event.uncounted': 'Event challenge not counted: {title} ({why})', 'notif.event.uncounted.body': '{moves} moves in {time} — the challenge stays open.',
+    'notif.event.published': 'Community event published', 'notif.event.published.body': '“{title}” is live in the Arena for {hours} hours.',
+    'notif.expedition.done': 'Expedition conquered: {title}', 'notif.expedition.done.body': 'You earned {xp} XP and {credits} Prism Credits.',
+    'notif.expedition.practice': 'Practice expedition ({why})', 'notif.expedition.practice.body': '{moves} moves in {time} — the full prize pays only for the first conquest of another explorer\u2019s expedition.',
+    'notif.room.practice': 'Practice race ({why})', 'notif.room.practice.body': 'The full prize is for clean, fair races and is capped per day.',
+    'notif.practice.own': 'Your own practice board', 'notif.practice.own.body': 'You built this board yourself. The full prize is for boards the server scrambles.',
+    'notif.practice.lap': 'Practice lap ({why})', 'notif.practice.lap.body': 'The full prize pays once a day for each puzzle the server scrambles.',
+    'notif.level.up': 'Level {level} reached!', 'notif.level.up.body': 'Title: {rank}. Bonus {bonus} Prism Credits.',
+    'notif.season.claimed': 'Season Tier {tier} reward claimed', 'notif.season.claimed.body': '{reward}',
+    'notif.market.item': 'Item acquired: {item}', 'notif.market.item.body': '{price} Prism Credits spent.',
+    'notif.market.published': 'Work published: {name}', 'notif.market.published.body': 'Your work now appears in the Bazaar.',
+    'notif.studio.expedition': 'Expedition published: {title}', 'notif.studio.expedition.body': 'Your expedition can now be played by the community.',
+    'notif.feedback.new': 'New feedback: {title}', 'notif.feedback.new.body': '[{kind}] {name} — {preview}',
+    'notif.feedback.reply': 'Your feedback: {title}',
+    'notif.why.solver': 'solver-assisted', 'notif.why.pace': 'impossible pace', 'notif.why.unlogged': 'moves not recorded',
+    'notif.why.ownBoard': 'your own board', 'notif.why.ownEvent': 'your own event',
+    'notif.why.cleared': 'already conquered', 'notif.why.quota': 'today\u2019s race prize allowance is spent',
+    'notif.why.claimed': 'today\u2019s prize is already claimed',
     'palette.page': 'Page', 'palette.action': 'Action', 'palette.play': 'Play {name}',
     'palette.feedback': 'Send Feedback to Owner', 'palette.inbox': 'Open Owner Inbox',
     'palette.settings': 'Experience Settings', 'palette.shortcuts': 'Keyboard Shortcuts',
@@ -943,6 +997,28 @@ export function t(key, vars) {
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
 }
+// A server notification carries a language-neutral key and the numbers it was
+// built from (`key`, `vars`); `title`/`body` stay as the Indonesian fallback for
+// rows written before those existed. Render the text in the current language,
+// translating a var that is itself a key (the reason a practice lap paid a
+// consolation) and an achievement id against the catalogue defs.
+export function notifText(n, field = 'title', defs = []) {
+  const fallback = (n && n[field]) || '';
+  if (!n || !n.key) return fallback;
+  const key = field === 'body' ? n.key + '.body' : n.key;
+  if (DICT[lang]?.[key] === undefined && DICT.id[key] === undefined) return fallback;
+  const vars = {};
+  for (const [name, value] of Object.entries(n.vars || {})) {
+    const known = typeof value === 'string' && (DICT[lang]?.[value] !== undefined || DICT.id[value] !== undefined);
+    vars[name] = known ? t(value) : value;
+  }
+  if (n.vars && n.vars.ach && defs && defs.length) {
+    const def = defs.find((d) => d.id === n.vars.ach);
+    if (def) { vars.name = L(def, 'name'); vars.desc = L(def, 'desc'); }
+  }
+  return t(key, vars);
+}
+
 export function L(obj, field) {
   if (!obj) return '';
   if (lang === 'en') {
