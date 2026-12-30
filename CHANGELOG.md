@@ -4,7 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.1] — 2026-12-30
 
 ### Added
 
@@ -38,8 +38,17 @@ application archives plus the pinned WASM core and web bundle.
   tests, release build, `node --input-type=module --check` on i18n.js and
   play.js, `scripts/smoke-ui.mjs` 11 routes + room-flow + room-duo.
 
+- **Manager location & data card**: `#/manager` now renders a **Lokasi & Data**
+  card from `GET /api/manager` showing the active manager version, manager home,
+  versions folder, the stable user data directory (all copyable), the active
+  version folder and a copyable launch command for the active build; it
+  refreshes after every install or switch. Docs/MANAGER.md describes the card.
+  Verification: `node --input-type=module --check web/js/pages/manager.js`,
+  `scripts/smoke-ui.mjs` manager route + room-flow + room-duo.
+
 ### Fixed
 
+- **One move stream flush on the wire at a time**: the Play page posted each move flush immediately, so a slow flush carrying an older, shorter history could land after a newer one; the server truncates its log to the shared prefix, so that late request cut the log back and the honest run finished with `witnessed: false` and no personal record. `flushStream` now chains its posts (`streamChain`), which `submitRun` also awaits, so the newest history is the last one the server holds. Verification: a live release probe replayed the order — a stale prefix flush arriving after the full history made `POST /api/sessions/{id}/complete` return `witnessed: false`, `recorded: false` for a 21-move cube-3 run, while the chained client order keeps `witnessed: true`.
 - **The time clamp reads one clock**: `elapsed_since_ms` mixed its two readings —
   the millisecond branch called a live `now_ms()` while the second branch used
   the caller's `at` — and returned the larger of the two, so the second-granular
@@ -76,7 +85,6 @@ application archives plus the pinned WASM core and web bundle.
   23 core tests, release build, `node --input-type=module --check` on i18n.js
   and play.js, `scripts/smoke-ui.mjs` 11 routes + room-flow + room-duo.
 
-
 - **Practice consolations have a daily budget**: every consolation (a tenth of the
   prize, no credits) — hand-drawn free boards, same-day free repeats, own,
   repeat, assisted or unpaced expeditions, own/repeat/assisted events,
@@ -94,18 +102,6 @@ application archives plus the pinned WASM core and web bundle.
   hand-drawn cube-3 clears pay 2 XP / 0 credits each, the next two pay 0 XP / 0
   credits), 45 server + 23 core tests, release build, `scripts/smoke-ui.mjs`
   11 routes + room-flow + room-duo.
-
-### Added
-
-- **Manager location & data card**: `#/manager` now renders a **Lokasi & Data**
-  card from `GET /api/manager` showing the active manager version, manager home,
-  versions folder, the stable user data directory (all copyable), the active
-  version folder and a copyable launch command for the active build; it
-  refreshes after every install or switch. Docs/MANAGER.md describes the card.
-  Verification: `node --input-type=module --check web/js/pages/manager.js`,
-  `scripts/smoke-ui.mjs` manager route + room-flow + room-duo.
-
-### Fixed
 
 - **A free board pays its prize once per puzzle per day**: a free session is
   drawn server-side, so it could record a personal best, but its reward had no
@@ -181,6 +177,10 @@ application archives plus the pinned WASM core and web bundle.
   clear pays a consolation with `own_event: true`, `completed` empty,
   `bonus_claimed: false`, 0 credits; a visitor gets 76 + 140 XP and 52 + 96
   credits; the event board holds only the visitor), 41 server + 23 core tests.
+
+## [Unreleased]
+
+Nothing yet. Every cycle appends its change here before the next release.
 
 ## [0.4.0] — 2026-12-30
 

@@ -677,15 +677,29 @@ export async function renderPlay(view, param, query) {
   // sent, so an undo simply shortens the server's log.
   let streamTimer = null;
   let streamLog = '';
+  let streamChain = Promise.resolve();
   function streamPayload() { return JSON.stringify(history.map((x) => x.token)); }
-  async function flushStream() {
-    if (mode === 'replay' || !session) return;
+  // Flushes go on the wire one at a time. The server truncates its log to the prefix
+  // a request shares with what it already holds, so two overlapping flushes that
+  // arrived out of order would hand it an older, shorter list last and wipe the
+  // record of an honest run. Chaining them keeps the newest list the one the server
+  // ends up holding, and `submitRun` awaits the same chain before it finishes.
+  function flushStream() {
+    if (mode === 'replay' || !session) return Promise.resolve();
     clearTimeout(streamTimer);
     streamTimer = null;
     const payload = streamPayload();
-    if (payload === streamLog) return;
+    if (payload === streamLog) return streamChain;
     streamLog = payload;
-    try { await api.post('/sessions/' + session.id + '/move', { moves: JSON.parse(payload) }); } catch { streamLog = ''; }
+    const sid = session.id;
+    streamChain = streamChain.then(async () => {
+      try {
+        await api.post('/sessions/' + sid + '/move', { moves: JSON.parse(payload) });
+      } catch {
+        if (streamLog === payload) streamLog = '';
+      }
+    });
+    return streamChain;
   }
   function scheduleStream() {
     if (mode === 'replay' || !session || finished) return;
