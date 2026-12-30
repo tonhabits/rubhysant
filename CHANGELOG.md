@@ -4,7 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.5] — 2026-12-30
 
 ### Fixed
 
@@ -23,6 +23,12 @@ application archives plus the pinned WASM core and web bundle.
   resolve`), and the smoke names the leak when a rendered key is deleted
   (`rendered an undefined i18n key: obs.rules`); 52 server + 23 core tests,
   smoke-ui 11 routes + room-flow + room-duo + solo-witness + play-a11y.
+- **Screen-reader smoke waits for the spoken text**: the `play-a11y` step read
+  the live region after a fixed 200–250 ms sleep and flaked on a loaded machine
+  (`the English board summary was not English: ""`). It now polls up to 2 s for
+  the announcement after clicking **Baca papan** / **Read board**, so the gate
+  tests the speech instead of the timer; two consecutive `--room-flow` runs
+  passed.
 
 ## [0.4.4] — 2026-12-30
 

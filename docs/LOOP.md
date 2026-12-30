@@ -1239,3 +1239,19 @@ Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), the Manager data-dir picker, and a wider English
 pass - the missing-key gate only proves keys exist, not that hard-coded
 Indonesian still sitting in page bodies is translated.
+
+### v0.4.5 release note (2026-12-30)
+
+The i18n fix (`d67362f`) landed on main after the v0.4.4 tag while this loop
+was finishing the release proof; per the owner directive every fix on an
+official release ships directly in release artifacts, so v0.4.5 re-cuts from a
+tree that contains it. Version 0.4.5 in Cargo.toml/Cargo.lock/web/index.html,
+CHANGELOG `[0.4.5]`, docs/RELEASE-v0.4.5.md, README current release, release
+workflow tag v0.4.5 with Linux desktop smoke + Windows archive check, then
+published assets downloaded and re-checked with scripts/smoke-desktop.sh. The
+first `smoke-ui --room-flow` run caught a flaky fixed-sleep read of the live
+region (`the English board summary was not English: ""`); the smoke now polls
+up to 2 s for the spoken text and two consecutive runs passed.
+
+Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
+source #6 LiveOps calendar), and the Manager data-dir picker remains open.

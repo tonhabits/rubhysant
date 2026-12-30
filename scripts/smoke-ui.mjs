@@ -539,7 +539,7 @@ async function main() {
           })()`);
           if (!readBtn) a11yProblems.push('no Baca papan button in the telemetry panel');
           else {
-            await sleep(200);
+            await waitForSolo(`/stiker/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 2000);
             const spoken = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
             if (!/stiker/.test(spoken)) a11yProblems.push('Baca papan did not announce the board: ' + JSON.stringify(spoken.slice(0, 120)));
           }
@@ -559,7 +559,7 @@ async function main() {
           if (!spokeEn) a11yProblems.push('the English Play page has no Read board button');
           else {
             await evaluate(cdp, `document.querySelector('button[aria-label="Read board"]').click()`);
-            await sleep(250);
+            await waitForSolo(`/moves/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 2000);
             const enText = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
             if (!/moves/.test(enText) || !/stickers/.test(enText)) a11yProblems.push('the English board summary was not English: ' + JSON.stringify(enText.slice(0, 120)));
           }
