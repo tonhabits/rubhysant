@@ -160,7 +160,7 @@ The solver endpoint `POST /api/sessions/{id}/solve` replays the current moves, c
 
 ## 3. `rubhysant-desktop`
 
-A thin native shell: `tao` creates a 1440×920 window, `wry` hosts the system WebView pointed at the embedded server URL. Devtools are enabled in debug builds. The CLI starts the server on a background thread (picking a free port if needed), waits for the TCP port, then runs the event loop.
+A thin native shell: `tao` creates a 1440×920 window, `wry` hosts the system WebView pointed at the embedded server URL. Devtools are enabled in debug builds. The CLI starts the server on a background thread (picking a free port if needed), waits for the TCP port, then runs the event loop. `rubhysant` with no arguments defaults to `desktop`. Startup failures are written to `<data-dir>/desktop.log`, reported through a native dialog when a display exists, and fall back to opening the embedded server in the browser while keeping the server alive; a missing `DISPLAY`/`WAYLAND_DISPLAY` on Linux exits with a clear message rather than a GTK panic.
 
 ## 4. `rubhysant-cli`
 

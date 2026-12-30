@@ -17,6 +17,18 @@ rubhysant manager install v0.2.0
 rubhysant manager use v0.1.0
 ```
 
+## Desktop app
+
+The same binary is the desktop app: run `rubhysant` with no arguments (or
+`rubhysant desktop`) and it starts the embedded server and opens the native
+WebView window. Every launch writes `<data-dir>/desktop.log`. If no graphical
+session exists (`DISPLAY`/`WAYLAND_DISPLAY` empty), it exits with a clear
+message instead of panicking; if the system WebView cannot start (missing
+WebKitGTK 4.1 on Linux, missing WebView2 Runtime on Windows), it logs the
+reason, shows an error dialog, opens the embedded server in the default browser
+and keeps the server alive as a fallback. `scripts/smoke-desktop.sh` exercises
+the release archive under `xvfb-run` before upload.
+
 ## Version picker (upgrade / downgrade / switch)
 
 The Manager page lists releases from the bundled `web/releases.json` manifest

@@ -54,7 +54,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev pkg-config
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev pkg-config xvfb x11-utils
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -79,6 +79,11 @@ jobs:
           tar -czf "dist/rubhysant-${TAG}-linux-x86_64.tar.gz" -C dist "rubhysant-${TAG}-linux-x86_64"
           ls -lh dist
 
+      - name: Smoke test Linux archive desktop
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash scripts/smoke-desktop.sh "dist/rubhysant-${{ steps.tag.outputs.tag }}-linux-x86_64.tar.gz"
+
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -97,6 +102,23 @@ jobs:
           Set-Content -Path (Join-Path $dir "SHA256SUMS.txt") -Value $hashes -Encoding ascii
           Compress-Archive -Path $dir -DestinationPath "dist/rubhysant-$tag-windows-x86_64.zip" -Force
           Get-ChildItem dist
+
+      - name: Smoke test Windows archive contents
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.tag.outputs.tag }}"
+          $dir = "dist/rubhysant-$tag-windows-x86_64"
+          $zip = "dist/rubhysant-$tag-windows-x86_64.zip"
+          & "$dir/rubhysant.exe" --version
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
+          $names = @($z.Entries | ForEach-Object { $_.FullName })
+          $z.Dispose()
+          foreach ($need in @("rubhysant.exe", "web/index.html", "web/js/pages/play.js", "web/assets/rubhysant_core.wasm", "README.md", "SHA256SUMS.txt")) {
+            if (-not ($names | Where-Object { $_ -like "*/$need" })) { throw "Windows archive missing $need" }
+          }
+          Write-Host "windows archive contents ok"
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v4
@@ -136,6 +158,7 @@ jobs:
           find packages -maxdepth 1 -type f \( -name 'rubhysant-*.tar.gz' -o -name 'rubhysant-*.zip' \) -exec cp {} out/ \;
           ls -lh out
           (cd out && sha256sum rubhysant-*.tar.gz rubhysant-*.zip > SHA256SUMS-packages)
+          (cd out && for f in rubhysant-*.tar.gz rubhysant-*.zip; do sha256sum "$f" > "$f.sha256"; done)
           ls -lh out
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "RUBHYSANT $TAG" --notes "Release assets built by the release workflow."

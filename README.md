@@ -70,9 +70,11 @@ Sign in as a guest in one click, or register an explorer account. Everything per
 
 ```bash
 cargo run --release -p rubhysant-cli -- desktop --addr 127.0.0.1:8787 --data-dir data
+# or simply run the binary with no arguments — it opens the desktop app by default
+./rubhysant
 ```
 
-The CLI starts the universe server in-process (picking a free port if the requested one is busy) and opens the native window pointed at it.
+The CLI starts the universe server in-process (picking a free port if the requested one is busy) and opens the native window pointed at it. A no-argument launch opens the desktop shell, so double-clicking the release binary works. Every start writes `<data-dir>/desktop.log`. If the graphical session is missing (`DISPLAY`/`WAYLAND_DISPLAY` empty) or the system WebView cannot start (WebKitGTK 4.1 on Linux, WebView2 Runtime on Windows), RUBHYSANT writes a clear log line, shows an error dialog when a display exists, falls back to opening the embedded server in the default browser, and keeps the server alive instead of exiting silently.
 
 On a headless Linux machine without webkit2gtk, build the server/CLI without the desktop feature:
 
@@ -253,12 +255,11 @@ The JS engine and the WASM core must reproduce the exact FNV-1a state hash, cycl
 
 ## Releases
 
-Current release: **v0.4.1** — see [docs/RELEASE-v0.4.1.md](docs/RELEASE-v0.4.1.md) (a server-watched pace behind every record and a bounded reward economy on every board), [docs/RELEASE-v0.4.0.md](docs/RELEASE-v0.4.0.md) (fair records and in-app Manager install/reinstall), [docs/RELEASE-v0.3.0.md](docs/RELEASE-v0.3.0.md) (in-app Manager state/switch API and ghost-room pruning) and [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) (room trust fixes). GitHub Release assets:
+Current release: **v0.4.2** — see [docs/RELEASE-v0.4.2.md](docs/RELEASE-v0.4.2.md) (desktop app no-arg launch, loud errors/logs, browser fallback and release-archive desktop smoke), [docs/RELEASE-v0.4.1.md](docs/RELEASE-v0.4.1.md) (a server-watched pace behind every record and a bounded reward economy on every board), [docs/RELEASE-v0.4.0.md](docs/RELEASE-v0.4.0.md) (fair records and in-app Manager install/reinstall), [docs/RELEASE-v0.3.0.md](docs/RELEASE-v0.3.0.md) (in-app Manager state/switch API and ghost-room pruning) and [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) (room trust fixes). GitHub Release assets:
 
-- `rubhysant-v0.4.1-linux-x86_64.tar.gz` and `rubhysant-v0.4.1-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`.
-- `rubhysant-linux-x86_64` — release binary with the desktop feature (`serve`, `desktop`, `manager`, `catalog`, `scramble`, `solve`, `bench`, `export-fixtures`).
+- `rubhysant-v0.4.2-linux-x86_64.tar.gz` and `rubhysant-v0.4.2-windows-x86_64.zip` — self-contained application archives (binary + `web/` bundle + README + `SHA256SUMS.txt`) built by `.github/workflows/release.yml` on `ubuntu-latest` and `windows-latest`; the Linux archive is smoke-tested under `xvfb-run` (window present, process alive ≥ 8 s, internal HTTP 200, loud headless failure) before upload.
+- `rubhysant-v0.4.2-linux-x86_64.tar.gz.sha256` and `rubhysant-v0.4.2-windows-x86_64.zip.sha256` — per-archive checksums, alongside `SHA256SUMS-packages`.
 - `rubhysant_core.wasm` — pinned WASM engine core.
-- `rubhysant-web-v0.4.1.tar.gz` — complete web client bundle.
 - `SHA256SUMS` and `SHA256SUMS-packages` — checksums for the binary/WASM/web assets and for the Linux/Windows archives.
 
 Release history: **v0.4.1** (watched pace & bounded rewards), **v0.4.0** (fair records & in-app install), **v0.3.0** (in-app Manager switch & Arena cleanup), **v0.2.1** (room trust fixes), **v0.2.0** (Manager & launcher), **v0.1.0** (first release).

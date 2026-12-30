@@ -13,10 +13,11 @@ use rubhysant_core::{
 };
 use rubhysant_server::manager::{data_home, default_data_dir, installed_versions, read_current, versions_root, write_current};
 use std::{
+    fs::OpenOptions,
     io::Write,
     net::{TcpListener, TcpStream},
     path::PathBuf,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 fn emit(args: std::fmt::Arguments<'_>) {
@@ -43,7 +44,7 @@ macro_rules! outln {
 )]
 struct Cli {
     #[command(subcommand)]
-    cmd: Cmd,
+    cmd: Option<Cmd>,
 }
 
 #[derive(Subcommand)]
@@ -129,20 +130,21 @@ enum ManagerCmd {
 fn main() {
     let cli = Cli::parse();
     let code = match cli.cmd {
-        Cmd::Serve { addr, data_dir, no_seed, web_dir } => cmd_serve(addr, data_dir, no_seed, web_dir),
+        None => cmd_desktop_default(),
+        Some(Cmd::Serve { addr, data_dir, no_seed, web_dir }) => cmd_serve(addr, data_dir, no_seed, web_dir),
         #[cfg(feature = "desktop")]
-        Cmd::Desktop { addr, data_dir, no_seed } => cmd_desktop(addr, data_dir, no_seed),
+        Some(Cmd::Desktop { addr, data_dir, no_seed }) => cmd_desktop(addr, data_dir, no_seed),
         #[cfg(not(feature = "desktop"))]
-        Cmd::Desktop { .. } => {
-            eprintln!("Desktop shell tidak dibangun pada biner ini (fitur 'desktop' nonaktif).");
+        Some(Cmd::Desktop { .. }) => {
+            eprintln!("Desktop shell tidak dibangun pada biner ini (fitur 'desktop' nonaktif). Jalankan `rubhysant serve` lalu buka http://127.0.0.1:8787 di browser.");
             1
         }
-        Cmd::Catalog { json } => cmd_catalog(json),
-        Cmd::Scramble { puzzle, len, seed } => cmd_scramble(&puzzle, len, seed),
-        Cmd::Solve { puzzle, seed, len, moves } => cmd_solve(&puzzle, seed, len, moves),
-        Cmd::Bench { iters } => cmd_bench(iters),
-        Cmd::ExportFixtures { out } => cmd_export_fixtures(&out),
-        Cmd::Manager { cmd } => cmd_manager(cmd),
+        Some(Cmd::Catalog { json }) => cmd_catalog(json),
+        Some(Cmd::Scramble { puzzle, len, seed }) => cmd_scramble(&puzzle, len, seed),
+        Some(Cmd::Solve { puzzle, seed, len, moves }) => cmd_solve(&puzzle, seed, len, moves),
+        Some(Cmd::Bench { iters }) => cmd_bench(iters),
+        Some(Cmd::ExportFixtures { out }) => cmd_export_fixtures(&out),
+        Some(Cmd::Manager { cmd }) => cmd_manager(cmd),
     };
     if code != 0 {
         std::process::exit(code);
@@ -187,11 +189,110 @@ fn free_addr(preferred: &str) -> String {
     }
 }
 
+fn cmd_desktop_default() -> i32 {
+    #[cfg(feature = "desktop")]
+    {
+        cmd_desktop("127.0.0.1:8787".to_string(), default_data_dir(), false)
+    }
+    #[cfg(not(feature = "desktop"))]
+    {
+        eprintln!("RUBHYSANT: tidak ada perintah. Jalankan `rubhysant --help`, atau `rubhysant serve` lalu buka http://127.0.0.1:8787 di browser.");
+        2
+    }
+}
+
+fn desktop_log_path(data_dir: &PathBuf) -> PathBuf {
+    let dir = if data_dir.as_os_str().is_empty() { default_data_dir() } else { data_dir.clone() };
+    let _ = std::fs::create_dir_all(&dir);
+    dir.join("desktop.log")
+}
+
+fn desktop_log(path: &PathBuf, msg: &str) {
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let line = format!("[{secs}] {msg}\n");
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = f.write_all(line.as_bytes());
+    }
+    let _ = std::io::stderr().write_all(line.as_bytes());
+}
+
+fn show_desktop_error(title: &str, msg: &str) {
+    #[cfg(target_os = "linux")]
+    {
+        for (bin, args) in [
+            ("zenity", vec!["--error", "--title", title, "--text", msg]),
+            ("kdialog", vec!["--title", title, "--error", msg]),
+            ("xmessage", vec!["-center", msg]),
+        ] {
+            if std::process::Command::new(bin).args(&args).status().is_ok() {
+                return;
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let safe = msg.replace('\\', "\\\\").replace('"', "\\\"");
+        let safe_title = title.replace('"', "\\\"");
+        let script = format!("display alert \"{safe_title}\" message \"{safe}\" as critical");
+        let _ = std::process::Command::new("osascript").arg("-e").arg(script).status();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let safe = msg.replace('\'', "''");
+        let safe_title = title.replace('\'', "''");
+        let script = format!("Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('{safe}','{safe_title}','OK','Error')");
+        let _ = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &script]).status();
+    }
+    let _ = (title, msg);
+}
+
+fn open_in_browser(url: &str) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        return std::process::Command::new("xdg-open").arg(url).status().map(|s| s.success()).unwrap_or(false);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return std::process::Command::new("open").arg(url).status().map(|s| s.success()).unwrap_or(false);
+    }
+    #[cfg(target_os = "windows")]
+    {
+        return std::process::Command::new("cmd").args(["/C", "start", "", url]).status().map(|s| s.success()).unwrap_or(false);
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    {
+        let _ = url;
+        false
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn display_available() -> bool {
+    let has = |k: &str| std::env::var(k).map(|v| !v.trim().is_empty()).unwrap_or(false);
+    has("DISPLAY") || has("WAYLAND_DISPLAY")
+}
+
+#[cfg(not(target_os = "linux"))]
+fn display_available() -> bool {
+    true
+}
+
 #[cfg(feature = "desktop")]
 fn cmd_desktop(addr: String, data_dir: PathBuf, no_seed: bool) -> i32 {
+    let log_path = desktop_log_path(&data_dir);
+    let log = |m: &str| desktop_log(&log_path, m);
+    log(&format!("RUBHYSANT desktop mulai (versi {}, data {})", env!("CARGO_PKG_VERSION"), data_dir.display()));
+    if !display_available() {
+        let msg = "Tidak ada sesi grafis (DISPLAY/Wayland kosong). Jalankan dari desktop, atau pakai `rubhysant serve` lalu buka http://127.0.0.1:8787 di browser.";
+        log(msg);
+        eprintln!("{msg}");
+        show_desktop_error("RUBHYSANT Desktop", msg);
+        return 1;
+    }
     let addr = free_addr(&addr);
     let url = format!("http://{}", addr);
     let server_addr = addr.clone();
+    let data_for_server = data_dir.clone();
     let server = std::thread::spawn(move || {
         let rt = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
             Ok(rt) => rt,
@@ -201,7 +302,7 @@ fn cmd_desktop(addr: String, data_dir: PathBuf, no_seed: bool) -> i32 {
             }
         };
         rt.block_on(async move {
-            let state = rubhysant_server::AppState::new(Some(data_dir), !no_seed);
+            let state = rubhysant_server::AppState::new(Some(data_for_server), !no_seed);
             if let Err(e) = rubhysant_server::serve(state, &server_addr).await {
                 eprintln!("server desktop berhenti: {e}");
             }
@@ -218,17 +319,35 @@ fn cmd_desktop(addr: String, data_dir: PathBuf, no_seed: bool) -> i32 {
         std::thread::sleep(Duration::from_millis(100));
     }
     if !ready {
-        eprintln!("server tertanam tidak merespons di {}", url);
+        let msg = format!("server tertanam tidak merespons di {url}");
+        log(&msg);
+        eprintln!("{msg}");
+        show_desktop_error("RUBHYSANT Desktop", &msg);
         return 1;
     }
+    log(&format!("server tertanam siap di {url}"));
     outln!("RUBHYSANT desktop → {}", url);
     let result = rubhysant_desktop::run(&url, "RUBHYSANT — Semesta Rubik yang Hidup");
     let _ = server;
     match result {
-        Ok(()) => 0,
+        Ok(()) => {
+            log("jendela desktop ditutup");
+            0
+        }
         Err(e) => {
+            log(&format!("desktop gagal: {e}"));
             eprintln!("{e}");
-            1
+            let fallback = open_in_browser(&url);
+            log(&format!("fallback browser: {}", if fallback { "dibuka" } else { "tidak tersedia" }));
+            let msg = if fallback {
+                format!("{e}\n\nRUBHYSANT tetap berjalan di {url} dan dibuka di browser bawaan. Tekan Ctrl+C di terminal untuk berhenti.")
+            } else {
+                format!("{e}\n\nServer tetap berjalan di {url}. Buka alamat itu di browser, atau tekan Ctrl+C untuk berhenti.")
+            };
+            show_desktop_error("RUBHYSANT Desktop", &msg);
+            loop {
+                std::thread::sleep(Duration::from_secs(3600));
+            }
         }
     }
 }

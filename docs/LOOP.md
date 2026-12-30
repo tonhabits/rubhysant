@@ -1100,3 +1100,41 @@ Next: owner reported a P0 desktop app bug (auto-close without a window) —
 reproduce from the Linux release archive under xvfb-run, fix the root cause,
 add a release-archive desktop smoke test to the workflow and cut a patch
 release.
+
+### v0.4.1+6 cycle note (2026-12-30) — P0 desktop fix
+
+Owner reported the v0.4.1 desktop app opened then auto-closed without ever
+showing a window. Reproduced against the published Linux archive: the archive
+is complete (binary + 36-file `web/` bundle + README + SHA256SUMS, and the
+server embeds `web/`/`docs/`), but (1) `rubhysant` with no subcommand printed
+clap help and exited 2 — the likely double-click launch path — and (2)
+`rubhysant desktop` with `DISPLAY=` panicked inside GTK init and aborted with
+exit 134 and only raw stderr; with a real display under `xvfb-run` the old
+binary did stay alive and create a window after ~6–8 s of first-run seeding.
+
+This cycle makes the no-argument binary open the desktop shell by default,
+detects a missing graphical session before GTK starts (clean exit 1 + clear
+message, no panic), writes timestamped `<data-dir>/desktop.log` for every
+start/error, catches tao/wry failures with WebKitGTK/WebView2 hints, shows a
+native error dialog when possible, opens the embedded server in the default
+browser and keeps the server alive as a fallback, and calls
+`window.set_visible(true)` while holding the WebView handle in the event loop.
+
+`scripts/smoke-desktop.sh` now extracts the release archive and verifies the
+binary and web assets, runs both no-arg and `desktop` launches under
+`xvfb-run` (window present in the X tree via `xwininfo`, alive ≥ 8 s, internal
+`/api/version` ok, `/` 200), and checks the headless failure path (non-zero,
+clear DISPLAY message, `desktop.log`, no panic). The release workflow runs the
+smoke on the Linux archive before upload, verifies the Windows zip contents and
+`rubhysant.exe --version`, and attaches per-archive `.sha256` files. Version
+bumped to 0.4.2; release notes in `docs/RELEASE-v0.4.2.md`.
+
+Verification: local archive `scripts/smoke-desktop.sh` OK (window present on
+`:99` for noargs and desktop, alive ≥ 8 s, server ok, headless failure loud and
+non-panicking); `cargo check -p rubhysant-cli`; `cargo test -p rubhysant-core`
+23 passed; `cargo test -p rubhysant-server` 50 passed; `node
+scripts/smoke-ui.mjs --room-flow` 11 routes + room-flow + room-duo +
+solo-witness + play-a11y; release workflow v0.4.2 smoke green.
+
+Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
+source #6 LiveOps calendar), and the Manager data-dir picker remains open.

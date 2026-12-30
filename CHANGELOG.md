@@ -4,6 +4,26 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.2] — 2026-12-30
+
+### Fixed
+
+- **Desktop app opens on a no-argument launch and never exits silently**: the
+  release binary required a subcommand, so double-clicking it printed clap help
+  and exited with code 2 ("opens then auto-closes"); a headless `desktop` launch
+  also panicked inside GTK init (exit 134) with only raw stderr. `rubhysant`
+  with no subcommand now opens the desktop app, missing `DISPLAY`/`WAYLAND_DISPLAY`
+  is reported cleanly before GTK starts (exit 1, clear message), every start
+  appends to `<data-dir>/desktop.log`, GTK/WebKit/WebView2 errors are caught
+  with install hints, an error dialog is shown when a display exists, and the
+  embedded server falls back to the default browser while staying alive.
+- **Release-archive desktop smoke**: `scripts/smoke-desktop.sh` extracts the
+  Linux archive, verifies binary + `web/` assets, runs both no-arg and `desktop`
+  launches under `xvfb-run` (window present in the X tree, alive ≥ 8 s, internal
+  `/api/version` ok and `/` 200) and checks the loud headless failure path; the
+  release workflow runs it before upload, verifies Windows archive contents and
+  emits per-archive `.sha256` files.
+
 ## [Unreleased]
 
 ### Added

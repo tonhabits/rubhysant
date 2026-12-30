@@ -1204,17 +1204,25 @@ mod tests {
         let rid = v["room"]["id"].as_str().unwrap().to_string();
         let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
         assert_eq!(s, StatusCode::OK);
-        // Backdate the race clock by a full second in *both* clocks (the second
+        // Backdate the race clock by five seconds in *both* clocks (the second
         // timestamp and the millisecond one), so the server-observed elapsed time
-        // is ~1000 ms no matter where the wall clock sits when the finish lands.
+        // is ~5000 ms no matter where the wall clock sits when the finish lands.
         // Backdating only `started_at` used to leave the clamp at the mercy of a
         // second boundary the rest of the test happened to cross.
-        backdate_room(&state, &rid, 1_000);
+        //
+        // The margin is 5 s rather than 1 s because the assertion is a reading of
+        // the wall clock: the full suite in parallel once stored 981 ms for a race
+        // backdated exactly 1 000 ms (the two `SystemTime::now()` reads disagreed by
+        // 19 ms on a loaded box), which turned a knife-edge `>= 1_000` red at random.
+        // The invariant under test is "the 9000 ms claim is clamped to what the
+        // server watched", not a specific millisecond, so the floor keeps a full
+        // second of slack below the backdated span.
+        backdate_room(&state, &rid, 5_000);
         let proof = room_proof(&state, &rid);
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&token), Some(json!({"tokens": proof, "time_ms": 9000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let stored = v["room"]["members"].as_array().unwrap().iter().find_map(|m| m["time_ms"].as_u64()).expect("member row");
-        assert!(stored >= 1_000, "the finish keeps the second the server has seen, got {}: {}", stored, v);
+        assert!(stored >= 4_000, "the finish keeps the seconds the server has seen, got {}: {}", stored, v);
         assert!(stored < 9_000, "a 9000 ms claim is clamped to the race clock, got {}: {}", stored, v);
     }
 
