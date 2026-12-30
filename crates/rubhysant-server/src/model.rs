@@ -423,6 +423,13 @@ pub struct RoomMember {
     /// one, exactly like a solver-assisted finish. Legacy rows default to paced.
     #[serde(default = "paced_default")]
     pub paced: bool,
+    /// True when the finish's moves were streamed to the server as they landed
+    /// and the log matches the submitted tokens token-for-token, so the pace is
+    /// one the server watched instead of a number in the request body. A finish
+    /// without a witness is not paced, however convincing its time claim looks.
+    /// Legacy rows default to witnessed.
+    #[serde(default = "paced_default")]
+    pub witnessed: bool,
 }
 
 fn paced_default() -> bool {
@@ -443,6 +450,7 @@ impl Default for RoomMember {
             target_ms: 0,
             assisted: false,
             paced: true,
+            witnessed: true,
         }
     }
 }

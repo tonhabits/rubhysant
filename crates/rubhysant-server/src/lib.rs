@@ -2205,6 +2205,7 @@ mod tests {
             assert_eq!(s, StatusCode::OK, "{:?}", v);
             let sid = v["session"]["id"].as_str().unwrap().to_string();
             let proof = session_proof(&state, &sid);
+            stream_moves(&app, &token, &sid, &proof).await;
             let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 4500}))).await;
             assert_eq!(s, StatusCode::OK, "{:?}", v);
             assert_eq!(v["paced"], json!(true), "the lap is paced: {:?}", v);
@@ -2234,6 +2235,7 @@ mod tests {
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid);
+        stream_moves(&app, &token, &sid, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 4500}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(32), "a new day pays the race prize again: {:?}", v["rewards"]);
@@ -2693,9 +2695,17 @@ mod tests {
         let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().unwrap();
         assert_eq!(row["finished"], true, "{:?}", row);
         assert_eq!(row["paced"], false, "a 1 ms claim for {} moves is not a pace: {:?}", proof.len(), row);
-        // The host finishes slower but honestly.
+        // The host plays the same board through a room session and streams the
+        // moves as they land, so the server watches the pace itself.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&host), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        stream_moves(&app, &host, &sid, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": proof, "time_ms": 8_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == host_id.as_str()).cloned().unwrap();
+        assert_eq!(row["witnessed"], true, "the streamed moves are a witness: {:?}", row);
+        assert_eq!(row["paced"], true, "a watched, human-paced finish is paced: {:?}", row);
         let ranking: Vec<String> = v["room"]["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
         assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "an honest finisher outranks an impossible pace: {:?}", ranking);
         // The impossible-pace finish is still a finish, and a rematch clears it.
@@ -2703,6 +2713,87 @@ mod tests {
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().unwrap();
         assert_eq!(row["paced"], true, "a rematch resets the pace mark: {:?}", row);
+    }
+
+    /// A race board is public to the room, so a proven finish is not yet a played
+    /// one: a racer could read the board, solve it offline, wait out
+    /// `moves * 80 ms` and post the solution for a paced-looking win. The pace of
+    /// a race is the span the server watched the moves land in, so an offline
+    /// solve - no stream, or a stream that disagrees with the submission - is not
+    /// a paced finish, ranks behind every watched one and pays no race prize.
+    #[tokio::test]
+    async fn an_offline_solve_cannot_be_a_witnessed_race_win() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, host_id) = register("witness_host").await;
+        let (guest, guest_id) = register("witness_guest").await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Saksi", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        // Ten seconds into the race, so a padded claim is not the thing being tested.
+        backdate_room(&state, &rid, 10000);
+        let proof = room_proof(&state, &rid);
+
+        // The guest solves the public board offline and posts the real solution
+        // with a believable 8 s claim, streaming nothing at all.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&guest), Some(json!({"moves": proof, "elapsed_ms": 8_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["witnessed"], json!(false), "nothing was streamed: {:?}", v);
+        assert_eq!(v["paced"], json!(false), "an unwatched solve is not paced: {:?}", v);
+        assert_eq!(v["room_progress"]["counted"], json!(false), "an unwatched race cannot count: {:?}", v["room_progress"]);
+        assert_eq!(v["room_progress"]["prize_paid"], json!(false), "{:?}", v["room_progress"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "no race credits without a witness: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["xp"], json!(2), "only the practice consolation: {:?}", v["rewards"]);
+
+        // The host plays the same board on the board: the streamed moves are the
+        // witness, so the honest race still counts and wins the round.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&host), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        stream_moves(&app, &host, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&host), Some(json!({"moves": proof, "elapsed_ms": 9_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["witnessed"], json!(true), "{:?}", v);
+        assert_eq!(v["paced"], json!(true), "{:?}", v);
+        assert_eq!(v["room_progress"]["counted"], json!(true), "{:?}", v["room_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!(28), "a watched, clean race pays the prize: {:?}", v["rewards"]);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        let ranking: Vec<String> = room["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "the watched finish outranks the offline solve: {:?}", ranking);
+
+        // A stream that only covers part of the submission is not a witness either.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        backdate_room(&state, &rid, 10000);
+        let proof = room_proof(&state, &rid);
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        stream_moves(&app, &guest, &sid, &proof[..1].to_vec()).await;
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"tokens": proof, "time_ms": 8_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().unwrap();
+        assert_eq!(row["witnessed"], false, "one streamed move does not witness the whole solve: {:?}", row);
+        assert_eq!(row["paced"], false, "{:?}", row);
     }
 
     /// The result card names who asked the solver for help in the race round, so

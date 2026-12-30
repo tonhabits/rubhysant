@@ -891,3 +891,48 @@ room-flow + room-duo.
 
 Next: cut v0.4.1 with the accumulated fairness fixes and per-move submission,
 then review the Manager and consumer inbox (currently 0 open items).
+
+### v0.4.1+1 cycle note (2026-12-30)
+
+The previous cycle made the *solo* record need a pace the server watched, and its
+own next-candidate line pointed at the race next door. Evidence from
+`room_finish` and the room arm of `session_complete`: both computed `paced` from
+the time the finish claimed (clamped by the race clock), and the race board is
+published in `GET /api/rooms` to everyone in the room as soon as the gun fires.
+A racer could therefore read the board, solve it with the bundled solver, sleep
+`moves * 80 ms`, and post the proven solution: `assisted: false`, `paced: true`,
+rank #1, and a full race prize (up to eight a day). v0.4.1's `witnessed` never
+reached this path at all.
+
+This cycle gives a race finish the same witness a solo record has.
+`RoomMember.witnessed` records whether one of the player's sessions in the round
+streamed a move log matching the submitted tokens token-for-token
+(`room_witness_ms`), `paced` is now that witness measured on the server's clock
+from the race start, and the room finish endpoint reads the same helper, so a
+finish posted without a stream - or with a stream that covers only part of the
+solve - is `witnessed: false, paced: false`. Such a finish still exists, still
+pays its practice consolation, but it ranks behind every paced finish, does not
+`counted` in `room_progress` and pays no race credits. A start and a rematch
+reset both marks, and the Play page streams moves in a race too, so an honest
+race is untouched. The live-watch list and the result card now tag it
+`Langkah tidak terekam` instead of claiming an impossible pace.
+
+Verification: 49 server tests (new
+`an_offline_solve_cannot_be_a_witnessed_race_win`: an offline solve streamed
+nothing -> `witnessed: false`, 2 XP, 0 credits, `counted: false`; the same board
+streamed -> `witnessed: true`, `paced: true`, 28 XP + 16 credits, rank #1; a
+one-token stream against the full submission -> neither witnessed nor paced;
+`impossible_pace_cannot_win_a_room_race` and
+`a_room_race_prize_is_a_daily_allowance` now stream their moves instead of
+relying on the claim), 23 core tests, release build, `node --check` on play.js
+and i18n.js, smoke-ui 11 routes + room-flow + room-duo, and a live release
+probe: the 21-move offline solve of the public race board came back
+`witnessed: false, paced: false, xp: 3, credits: 0` through both `/finish` and a
+room session, while the streamed racer got `witnessed: true, paced: true, 32 XP
++ 19 credits` and rank #1.
+
+Next: the same witness for the *room* is now only as strong as the stream it
+reads, so a bot that streams the solve it computed offline one token at a time
+at 80 ms per move still looks human - per-move move validation (the stream's
+board state must advance) is the remaining answer, then the Manager and the
+consumer inbox (0 open items again this cycle).

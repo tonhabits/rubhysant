@@ -1408,6 +1408,10 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 let full_xp = 20 + diff * 4;
                 let full_credits = 10 + diff * 3;
                 let rid = sess.ref_id.clone().unwrap_or_default();
+                // Same witness rule as the finish endpoint: the pace of a race is
+                // the span the server watched the race board's moves land in, not
+                // the number the finish reports.
+                let watched_ms = st.rooms.get(&rid).and_then(|r| room_witness_ms(st, r, &user.id, &moves));
                 let room = st.rooms.get_mut(&rid).ok_or_else(|| ApiError::conflict("Room sudah tidak tersedia."))?;
                 if room.status != "racing" {
                     return Err(ApiError::conflict("Balapan tidak sedang berlangsung."));
@@ -1426,9 +1430,12 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 let room_elapsed_ms = elapsed_since_ms(room.started_at, room.started_at_ms, at, at_ms);
                 m.finished = true;
                 m.time_ms = elapsed_ms.min(room_elapsed_ms.max(1));
-                // Re-check the pace against the time that is actually stored, since a
-                // room finish is clamped to the race clock, not to the session clock.
-                paced = m.time_ms >= move_count as u64 * MIN_MS_PER_MOVE;
+                // The pace comes from the stream the server watched, measured from
+                // the start gun: a race board is public to the room, so a claim on
+                // its own can always be a solution solved offline and posted after
+                // waiting out `moves * 80 ms`.
+                m.witnessed = watched_ms.is_some();
+                paced = matches!(watched_ms, Some(ms) if ms >= move_count as u64 * MIN_MS_PER_MOVE);
                 m.paced = paced;
                 m.moves = move_count;
                 m.progress = 100;
@@ -2414,6 +2421,37 @@ pub fn prune_stale_rooms(st: &mut UniverseState, at: i64) -> usize {
 /// take at a human pace behind every paced finish, then the fastest time, then
 /// live progress. Shared by the server view and the client so a room board and a
 /// result card cannot disagree.
+/// The span the server watched a racer's moves land, in milliseconds from the
+/// start gun. `Some(ms)` only when one of that player's sessions in this round
+/// streamed a move log that matches the submitted tokens token-for-token: the
+/// race board is public to the room, so without this a racer could read it,
+/// solve it offline and post the proven solution after waiting out
+/// `moves * MIN_MS_PER_MOVE` for a paced-looking win. No stream, or a stream
+/// that disagrees with the submission, leaves the finish without a witness.
+pub fn room_witness_ms(st: &UniverseState, room: &Room, user_id: &str, tokens: &[String]) -> Option<u64> {
+    if tokens.is_empty() || room.started_at_ms <= 0 {
+        return None;
+    }
+    let mut best: Option<u64> = None;
+    for s in st.sessions.values() {
+        if s.mode != "room" || s.user_id != user_id || s.ref_id.as_deref() != Some(room.id.as_str()) {
+            continue;
+        }
+        if s.seed != room.seed {
+            continue;
+        }
+        if s.move_log.len() != tokens.len() || !s.move_log.iter().zip(tokens.iter()).all(|(m, t)| &m.token == t) {
+            continue;
+        }
+        let last = s.move_log.last().map(|m| m.at_ms).unwrap_or(0);
+        let ms = (last - room.started_at_ms).max(0) as u64;
+        if best.map_or(true, |b| ms > b) {
+            best = Some(ms);
+        }
+    }
+    best
+}
+
 pub fn room_ranking(r: &Room) -> Vec<String> {
     let mut ms: Vec<&RoomMember> = r.members.iter().collect();
     ms.sort_by(|a, b| {
@@ -2514,11 +2552,11 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
         let id = st.next_id("room");
         let code = format!("{:04X}", seed_from(&["room-code", &id, &at.to_string()]) & 0xffff);
         let seed = seed_from(&["room", &id, &at.to_string()]);
-        let mut members = vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true }];
+        let mut members = vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true, witnessed: true }];
         if simulated {
             let bots: Vec<User> = st.users.values().filter(|b| b.simulated).take(2).cloned().collect();
             for b in bots {
-                members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false, paced: true });
+                members.push(RoomMember { user_id: b.id, name: b.display_name, ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: true, target_ms: 0, assisted: false, paced: true, witnessed: true });
             }
         }
         let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan."))?;
@@ -2563,7 +2601,7 @@ fn join_room_inner(st: &mut UniverseState, id: &str, u: &User, at: i64) -> Resul
         if room.members.len() >= 8 {
             return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
         }
-        room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true });
+        room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: false, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true, witnessed: true });
     }
     let rc = room.clone();
     Ok(room_view(st, &rc))
@@ -2689,6 +2727,7 @@ pub async fn room_start(State(state): State<AppState>, headers: HeaderMap, Path(
             m.moves = 0;
             m.assisted = false;
             m.paced = true;
+            m.witnessed = true;
             if m.simulated {
                 m.target_ms = base + i as u64 * 5_000 + (room.seed.wrapping_mul(i as u64 + 7) % 9_000);
             }
@@ -2764,6 +2803,10 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         }
         let move_count = tokens.len() as u32;
         let elapsed_ms = elapsed_since_ms(started_at, started_at_ms, at, at_ms);
+        // The race clock only bounds the *claim*; the pace is what the server
+        // watched. A finish with no matching move stream (or one posted at the
+        // gun from an offline solve) is still a finish, but it cannot be paced.
+        let watched_ms = st.rooms.get(&id).and_then(|r| room_witness_ms(st, r, &u.id, &tokens));
         let room = st.rooms.get_mut(&id).ok_or_else(|| ApiError::not_found("Room tidak ditemukan."))?;
         let m = room.members.iter_mut().find(|m| m.user_id == u.id).ok_or_else(|| ApiError::forbidden("Kamu bukan anggota room ini."))?;
         if m.finished {
@@ -2776,7 +2819,11 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         // A proven solve can still be an impossible pace: posting an offline
         // solution at the gun caps the stored time at ~1 ms for ~20 moves. That
         // finish exists, but it ranks behind every paced finish from here on.
-        m.paced = m.time_ms >= move_count as u64 * MIN_MS_PER_MOVE;
+        // The pace is measured on the moves the server watched land, so waiting
+        // out `moves * 80 ms` and then posting the solution is not a paced win
+        // either - it has no witness at all.
+        m.witnessed = watched_ms.is_some();
+        m.paced = matches!(watched_ms, Some(ms) if ms >= move_count as u64 * MIN_MS_PER_MOVE);
         m.assisted = claimed_assisted || round_solver;
         refresh_room(room, at);
         let rc = room.clone();
@@ -2836,7 +2883,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                     puzzle_id: pid,
                     seed,
                     status: "waiting".into(),
-                    members: vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true }],
+                    members: vec![RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true, witnessed: true }],
                     created_at: at,
                     started_at: 0,
                     started_at_ms: 0,
@@ -2856,7 +2903,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                 if room.members.len() >= 8 {
                     return Err(ApiError::conflict("Room sudah penuh (maksimal 8 penjelajah)."));
                 }
-                room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true });
+                room.members.push(RoomMember { user_id: u.id.clone(), name: u.display_name.clone(), ready: true, progress: 0, finished: false, time_ms: 0, moves: 0, simulated: false, target_ms: 0, assisted: false, paced: true, witnessed: true });
             }
             refresh_room(room, at);
             room.clone()
@@ -2899,6 +2946,7 @@ pub async fn room_rematch(State(state): State<AppState>, headers: HeaderMap, Pat
             m.target_ms = 0;
             m.assisted = false;
             m.paced = true;
+            m.witnessed = true;
             m.ready = m.user_id == host;
         }
         room.round_solver.clear();

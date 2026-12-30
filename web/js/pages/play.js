@@ -504,13 +504,25 @@ export async function renderPlay(view, param, query) {
     }
     roomChatEl.scrollTop = roomChatEl.scrollHeight;
   }
+  // A race finish is only a paced finish when the server watched the moves land;
+  // an offline solve with a plausible time is tagged as unwatched, not as a pace
+  // that is merely too fast.
+  function paceTag(m) {
+    if (m.witnessed === false) return t('play.notWitnessed');
+    return m.paced === false ? t('play.notPaced') : '';
+  }
+  function paceTitle(m) {
+    if (m.assisted) return 'Diselesaikan dengan bantuan solver';
+    if (m.witnessed === false) return 'Langkah balapan ini tidak terekam di server';
+    return m.paced === false ? 'Waktu tidak wajar untuk jumlah langkahnya' : '';
+  }
   function renderRoomMembers() {
     if (!roomLiveEl || !latestRoom) return;
     clear(roomLiveEl);
     const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
     for (const m of members) {
-      roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : ''), title: m.assisted ? 'Diselesaikan dengan bantuan solver' : (m.paced === false ? 'Waktu tidak wajar untuk jumlah langkahnya' : '') },
-        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? ' (kamu)' : '') + (m.simulated ? ' · arsiparis' : '') + (m.assisted ? ' · solver' : '') + (m.paced === false ? ' · ' + t('play.notPaced') : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
+      roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : ''), title: paceTitle(m) },
+        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? ' (kamu)' : '') + (m.simulated ? ' · arsiparis' : '') + (m.assisted ? ' · solver' : '') + (paceTag(m) ? ' · ' + paceTag(m) : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
         h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
         h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
     }
@@ -925,7 +937,7 @@ export async function renderPlay(view, param, query) {
     if (mode === 'room' && latestRoom) {
       const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
       parts.push('<div class="eyebrow" style="margin:12px 0 6px">KLASEMEN ROOM</div><div class="room-results">' +
-        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + (m.paced === false ? ' <span class="rr-tag">' + esc(t('play.notPaced')) + '</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
+        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + (paceTag(m) ? ' <span class="rr-tag">' + esc(paceTag(m)) + '</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
         '</div>');
       const solverNames = (latestRoom.round_solver_names?.length
         ? latestRoom.round_solver_names

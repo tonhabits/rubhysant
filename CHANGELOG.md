@@ -180,7 +180,34 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
-Nothing yet. Every cycle appends its change here before the next release.
+### Fixed
+
+- **A room race needs a witness, not just a claim**: the race board is public to
+  the room once the gun fires, so a racer could read it, solve it offline with
+  the bundled solver, wait out `moves * 80 ms` and post the proven solution for a
+  paced-looking win and a full race prize - v0.4.1 only made the *solo* record
+  require a pace the server watched. `RoomMember.witnessed` is now true only
+  when one of that player's sessions in the round streamed a move log matching
+  the submitted tokens (`POST /api/sessions/{id}/move`), and `RoomMember.paced`
+  follows the span the server watched from the race start, so a finish posted
+  without that stream (through `POST /api/rooms/{id}/finish`, or a session that
+  streamed nothing or a shorter log) is `witnessed: false, paced: false`: it
+  stays a finish, ranks behind every paced finish, does not `counted` in
+  `room_progress` and pays only the practice consolation (a tenth of the XP, no
+  credits). A start and a rematch reset both marks, and the Play page streams
+  moves in a race too, so an honest race is unaffected. The live-watch list and
+  the result card now tag an unwatched finish `Langkah tidak terekam` /
+  `Moves not witnessed` instead of calling it an impossible pace. Verification:
+  new server test `an_offline_solve_cannot_be_a_witnessed_race_win` (offline
+  solve -> `witnessed: false`, 2 XP, no credits, no `counted`; the same board
+  streamed -> `witnessed: true`, 28 XP + 16 credits, rank #1),
+  `impossible_pace_cannot_win_a_room_race` and
+  `a_room_race_prize_is_a_daily_allowance` now stream their moves, 49 server +
+  23 core tests, release build, `node --check` on play.js and i18n.js, smoke-ui
+  11 routes + room-flow + room-duo, and a live release probe: the exploit that
+  used to win a race came back `witnessed: false, paced: false, xp: 3, credits:
+  0` while the streamed racer took `witnessed: true, paced: true, 32 XP + 19
+  credits` and rank #1.
 
 ## [0.4.0] — 2026-12-30
 
