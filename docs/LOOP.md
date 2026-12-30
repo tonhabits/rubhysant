@@ -1078,3 +1078,25 @@ Next: insight cycle #1's other findings are still unused - source #3 (a
 step-by-step coach instead of only a solver answer) and source #4 (new event
 formats from the WCA 2026 survey) - and the Manager data-dir picker and the
 consumer inbox (0 open items) stay open.
+
+### v0.4.1+5 cycle note (2026-12-30)
+
+Insight cycle #2, from source #3 in `docs/INSIGHTS.md` (TwistyCube and the
+Twistwise/Twistly coach apps): learners need guidance step by step, not only a
+solver that plays the whole answer at once. The Play Lab now has a **Belajar** /
+**Learn** button that asks the solver once and opens a coach panel showing
+`Langkah i dari N` and the next move. **Terapkan langkah berikutnya** applies
+exactly one move and advances the panel, and the live region announces the
+applied step plus the next move; the session stays solver-assisted (no record)
+and any manual move, undo, redo or reset exits Learn mode.
+
+Verification: release build, `node --input-type=module --check` on play.js and
+i18n.js, `node --check scripts/smoke-ui.mjs`, and
+`node scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
+`solo-witness` (11 moves, 11 accepted flushes) + `play-a11y` (Belajar step
+1→1, live region, Baca papan, 3 palette buttons).
+
+Next: owner reported a P0 desktop app bug (auto-close without a window) —
+reproduce from the Linux release archive under xvfb-run, fix the root cause,
+add a release-archive desktop smoke test to the workflow and cut a patch
+release.

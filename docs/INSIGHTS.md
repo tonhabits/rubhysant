@@ -100,3 +100,13 @@ keputusan di bagian bawah.
   undo/redo/reset/terpecahkan. Diverifikasi dengan `node --input-type=module
   --check`, smoke UI, dan tes server. Siklus berikutnya: eksplorasi coach/tutorial
   (sumber #3) atau event format baru (sumber #4).
+- **2026-12-30 — siklus insight #2 (v0.4.1+5)**: sumber #3 (TwistyCube, Twistwise,
+  Twistly) menunjukkan pemain belajar butuh bimbingan bertahap, bukan hanya
+  jawaban solver sekali jalan. Dipilih: **Mode Belajar** di Play — tombol
+  **Belajar** meminta solusi sekali, panel menampilkan langkah berikutnya dan
+  tombol **Terapkan langkah berikutnya** yang menjalankan tepat satu langkah,
+  lalu maju ke langkah berikutnya; sesi tetap ditandai dibantu solver dan
+  keluar otomatis saat pemain bergerak manual/undo/redo/reset. Diverifikasi
+  smoke UI `play-a11y` (Belajar → satu langkah → panel maju → keluar) dan cek
+  sintaks. Siklus berikutnya: sumber #4 (format event baru dari survei WCA)
+  atau sumber #6 (kalender LiveOps).

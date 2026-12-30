@@ -8,6 +8,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Learn mode on the Play Lab**: a **Belajar** / **Learn** button asks the
+  solver once and opens a step-by-step coach panel instead of auto-playing the
+  whole answer. It shows `Langkah i dari N` and the next move; **Terapkan
+  langkah berikutnya** applies exactly one move and advances the count, with
+  the live region announcing each applied step and the next move. The session
+  is still marked solver-assisted (no record), and any manual move, undo, redo
+  or reset exits Learn mode. Driven by `docs/INSIGHTS.md` source #3 (TwistyCube
+  and cube-coach apps). Verification: smoke UI `play-a11y` now opens Learn
+  mode, applies one step, checks the move count and next-step text, and closes
+  it.
 - **Screen-reader play on the Play Lab**: the WebGL board is not readable, so
   Play now keeps a polite live region (`role="status" aria-live="polite"`) that
   announces every played move with a board summary (moves, stickers in place,

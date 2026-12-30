@@ -116,6 +116,7 @@ export async function renderPlay(view, param, query) {
   const moveGridEl = h('div', { class: 'move-grid' });
   const lensListEl = h('div', { class: 'lens-list' });
   const telemetryEl = h('div', { class: 'telemetry' });
+  const coachBox = h('div', { class: 'coach-box hidden' });
   const historyEl = h('div', { class: 'history' });
   const skinRowEl = h('div', { class: 'skin-row' });
   const autoBtn = h('button', { class: 'btn btn-sm btn-ghost', onClick: () => toggleAuto() }, t('play.auto'));
@@ -131,6 +132,7 @@ export async function renderPlay(view, param, query) {
     h('div', { class: 'divider' }),
     h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h4', {}, t('play.telemetry')), h('button', { class: 'btn btn-sm btn-soft', title: t('play.readBoard'), 'aria-label': t('play.readBoard'), onClick: () => announce(boardSummary()) }, t('play.readBoard'))),
     telemetryEl,
+    coachBox,
     h('div', { class: 'divider' }),
     h('h4', {}, t('play.history')),
     historyEl,
@@ -186,6 +188,8 @@ export async function renderPlay(view, param, query) {
   let bindingRace = false;
   const ROOM_RANK = { waiting: 0, racing: 1, finished: 2 };
   let lastWaitToastAt = 0;
+  let coach = null;
+  let coachBusy = false;
   function updateRoom(r) {
     if (!r) return;
     if (latestRoom && r.id === latestRoom.id) {
@@ -665,6 +669,7 @@ export async function renderPlay(view, param, query) {
   function doToken(token, opts = {}) {
     if (finished || disposed) return false;
     if (blockIfRoomWaiting()) return false;
+    if (coach && !opts.fromCoach) stopCoach(false);
     let moves;
     try { moves = engine.parseToken(token); } catch (e) {
       toast(t('toast.error'), e.message || String(e), 'error');
@@ -754,6 +759,7 @@ export async function renderPlay(view, param, query) {
   function undo() {
     if (finished || mode === 'replay' || !history.length) return;
     if (blockIfRoomWaiting()) return;
+    if (coach) stopCoach(false);
     redoStack.push(history.pop());
     state = rebuildState();
     renderer.setState(state);
@@ -767,6 +773,7 @@ export async function renderPlay(view, param, query) {
   function redo() {
     if (finished || mode === 'replay' || !redoStack.length) return;
     if (blockIfRoomWaiting()) return;
+    if (coach) stopCoach(false);
     const item = redoStack.pop();
     let moves;
     try { moves = engine.parseToken(item.token); } catch { return; }
@@ -785,6 +792,7 @@ export async function renderPlay(view, param, query) {
   }
 
   function resetLocal() {
+    if (coach) stopCoach(false);
     clearTimeout(streamTimer);
     streamTimer = null;
     streamLog = '';
@@ -873,6 +881,71 @@ export async function renderPlay(view, param, query) {
     }
   }
 
+  // ── Learn mode: follow the solver one step at a time ──────────────────
+  function stopCoach(say = true) {
+    if (!coach) return;
+    coach = null;
+    renderCoach();
+    if (say) announce(t('play.coachStopped'));
+  }
+  async function startCoach() {
+    if (finished || mode === 'replay' || !session || !puzzle.solver || coachBusy) return;
+    if (blockIfRoomWaiting()) return;
+    if (coach) { renderCoach(); return; }
+    coachBusy = true;
+    toast(t('play.solving'), '', 'info', 2200);
+    try {
+      const res = await api.post('/sessions/' + session.id + '/solve', { moves: history.map((x) => x.token) });
+      const sol = res.solution || [];
+      if (!sol.length) { toast(t('play.coachTitle'), 'Puzzle sudah terpecahkan.', 'info'); return; }
+      assisted = true;
+      coach = { items: sol, index: 0 };
+      renderCoach();
+      announce(t('play.coachSay', { i: 1, n: sol.length, move: sol[0].label || sol[0].token }));
+    } catch (e) {
+      toast(t('toast.error'), e.message || t('play.noSolver'), 'error');
+      sound.error();
+    } finally {
+      coachBusy = false;
+      renderCoach();
+    }
+  }
+  function coachStep() {
+    if (!coach || coachBusy || finished) return;
+    const item = coach.items[coach.index];
+    if (!item) return;
+    coachBusy = true;
+    renderCoach();
+    const ok = doToken(item.token, { ms: 160, label: item.label, fromCoach: true });
+    coachBusy = false;
+    if (!ok) { renderCoach(); return; }
+    if (coach && coach.index < coach.items.length) coach.index += 1;
+    renderCoach();
+    const next = coach?.items[coach.index];
+    announce(`${item.label || item.token}. ${boardSummary()}` + (next ? ' ' + t('play.coachSay', { i: coach.index + 1, n: coach.items.length, move: next.label || next.token }) : ''));
+  }
+  function renderCoach() {
+    clear(coachBox);
+    if (!coach) { coachBox.classList.add('hidden'); return; }
+    coachBox.classList.remove('hidden');
+    const n = coach.items.length;
+    const i = coach.index;
+    coachBox.appendChild(h('h4', {}, t('play.coachTitle')));
+    coachBox.appendChild(h('p', { class: 'small muted', style: { margin: '4px 0' } }, t('play.coachIntro')));
+    if (i >= n) {
+      coachBox.appendChild(h('div', { class: 'small', role: 'status' }, t('play.coachDone')));
+    } else {
+      const item = coach.items[i];
+      const move = item.label || item.token;
+      coachBox.appendChild(h('div', { class: 'small' }, t('play.coachStep', { i: i + 1, n })));
+      coachBox.appendChild(h('div', { class: 'coach-move' }, t('play.coachNextMove', { move })));
+      const applyBtn = h('button', { class: 'btn btn-sm btn-primary', 'aria-label': t('play.coachApply'), onClick: () => coachStep() }, t('play.coachApply'));
+      applyBtn.disabled = coachBusy;
+      coachBox.appendChild(applyBtn);
+    }
+    coachBox.appendChild(h('button', { class: 'btn btn-sm btn-ghost', 'aria-label': t('play.coachExit'), onClick: () => stopCoach() }, t('play.coachExit')));
+  }
+
   async function share() {
     const url = location.origin + '/#/play/' + puzzle.id;
     const text = 'RUBHYSANT — ' + L(puzzle, 'name') + ' (' + puzzle.dim + 'D · ' + puzzle.size_label + ') ' + url;
@@ -883,6 +956,7 @@ export async function renderPlay(view, param, query) {
   function onSolved() {
     if (finished) return;
     finished = true;
+    if (coach) { coach.index = coach.items.length; renderCoach(); }
     stopTimer();
     const timeMs = elapsed();
     timerEl.textContent = fmtTime(timeMs);
@@ -1056,13 +1130,14 @@ export async function renderPlay(view, param, query) {
     const undoBtn = h('button', { class: 'btn btn-sm', onClick: undo }, icon('undo') + '<span>' + t('play.undo') + '</span>');
     const resetBtn = h('button', { class: 'btn btn-sm', onClick: reset }, icon('reset') + '<span>' + t('play.reset') + '</span>');
     solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, icon('solve') + '<span>' + t('play.solve') + '</span>');
+    const coachBtn = h('button', { class: 'btn btn-sm btn-soft', 'aria-label': t('play.coach'), onClick: () => { sound.click(); startCoach(); } }, icon('book') + '<span>' + t('play.coach') + '</span>');
     const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, icon('share') + '<span>' + t('play.share') + '</span>');
     const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pengaturan', 'aria-label': 'Pengaturan', onClick: () => openSettingsModal('physics') }, icon('settings'));
     const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pintasan keyboard (?)', 'aria-label': 'Pintasan keyboard', onClick: () => openShortcutsModal() }, icon('keyboard'));
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);
-    if (puzzle.solver) actionsBox.appendChild(solverBtn);
+    if (puzzle.solver) { actionsBox.appendChild(solverBtn); actionsBox.appendChild(coachBtn); }
     actionsBox.appendChild(shareBtn);
     actionsBox.appendChild(setBtn);
     actionsBox.appendChild(keyBtn);

@@ -175,6 +175,10 @@ The **Solver** button asks the server for a solution from the current state and 
 
 Use it to learn how a puzzle moves — then reset and solve it yourself for the record.
 
+### Learn mode
+
+Press **Belajar** / **Learn** in the Play Lab to follow the solution one step at a time instead of watching the Solver play it all at once. The panel shows `Langkah 1 dari N` and the next move; **Terapkan langkah berikutnya** / **Apply next step** plays just that move and advances the count, so you can read what each turn does on the board before moving on. The session is still marked solver-assisted (no personal record), and any manual move, undo, redo or reset exits Learn mode. Screen readers hear each applied step and the next move through the live region. This mode follows the cube-coach finding in `docs/INSIGHTS.md` (source #3).
+
 ## Tips for higher dimensions
 
 1. **Start with 2⁴ (Tesseract 2⁴).** Every axis has length 2, so each face is a single 2×2 block; it is the friendliest 4D puzzle.

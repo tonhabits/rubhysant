@@ -543,6 +543,34 @@ async function main() {
             if (!/moves/.test(enText) || !/stickers/.test(enText)) a11yProblems.push('the English board summary was not English: ' + JSON.stringify(enText.slice(0, 120)));
           }
           await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+          // Learn mode: fetch the solver once, then apply exactly one step per click.
+          const loadedCoach = waitLoad();
+          await cdp.send('Page.navigate', { url: base + '/?smoke=coach#/play/cube-2' });
+          await loadedCoach;
+          const coachReady = await waitForSolo(`document.querySelector('button[aria-label="Belajar"]') !== null`);
+          if (!coachReady) a11yProblems.push('the Play page has no Belajar button');
+          else {
+            await evaluate(cdp, `document.querySelector('button[aria-label="Belajar"]').click()`);
+            const coachOpen = await waitForSolo(`!document.querySelector('.coach-box')?.classList.contains('hidden')`, 8000);
+            if (!coachOpen) a11yProblems.push('Learn mode did not open its panel');
+            else {
+              const stepBefore = await evaluate(cdp, `document.querySelector('.coach-box')?.innerText || ''`);
+              const apply = await evaluate(cdp, `(() => { const b = document.querySelector('button[aria-label="Terapkan langkah berikutnya"]'); if (!b) return false; b.click(); return true; })()`);
+              if (!apply) a11yProblems.push('Learn mode has no apply-step button');
+              else {
+                await sleep(450);
+                const after = await evaluate(cdp, `(() => ({ moves: document.querySelectorAll('.hud-box')[1]?.querySelector('b')?.textContent || '', text: document.querySelector('.coach-box')?.innerText || '' }))()`);
+                if (after.moves !== '1') a11yProblems.push('Learn mode did not apply exactly one move: ' + JSON.stringify(after.moves));
+                if (!/Langkah 2|Selesai/.test(after.text)) a11yProblems.push('Learn mode did not advance to the next step: ' + JSON.stringify(after.text.slice(0, 80)));
+                if (stepBefore === after.text) a11yProblems.push('Learn mode panel did not change after a step');
+                await evaluate(cdp, `document.querySelector('button[aria-label="Keluar dari mode belajar"]')?.click()`);
+                await sleep(120);
+                const hidden = await evaluate(cdp, `document.querySelector('.coach-box')?.classList.contains('hidden')`);
+                if (!hidden) a11yProblems.push('Learn mode panel did not close');
+                a11yNotes.push('Belajar step 1→' + after.moves);
+              }
+            }
+          }
           a11yNotes.push('live region + Baca papan + ' + palette.total + ' palette buttons');
         }
       }
