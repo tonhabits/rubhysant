@@ -772,3 +772,25 @@ folder (each copyable) and a copyable launch command for the active build,
 refreshing after install/switch. Verification: `node --input-type=module
 --check web/js/pages/manager.js`, smoke-ui 11 routes + room-flow + room-duo with
 no page errors, 44 server + 23 core tests on the combined tree.
+
+### v0.4.0+5 cycle note (2026-12-30)
+
+The previous note left the uncapped consolation count open: every practice lap
+(hand-drawn free board, same-day free repeat, own/repeat/assisted expedition,
+own/repeat/assisted event, repeat/assisted trial, repeat/assisted daily run)
+paid a tenth of the prize per clear with no cap, so a script could loop one
+solved board forever (2 XP a second on a hand-drawn cube-3). This cycle adds
+`User.consolation_day` / `consolation_count` and a `claim_consolation` helper
+that caps consolation payments at `MAX_CONSOLATIONS_PER_DAY` (10) per UTC day;
+past the budget a practice lap pays 0 XP and 0 credits, and the free 1 XP floor
+only applies when a consolation was actually paid. Auditing the branches also
+found an assisted or impossibly paced trial clear still paid the first-clear
+prize (quartered if assisted, or the full prize and credits when merely
+unpaced) even though the trial stayed uncleared; it now pays the once-a-day
+consolation, no credits, and reports `consolation_paid` in `trial_progress`.
+Verification: 45 server tests (new `practice_consolations_stop_after_the_daily_budget`:
+ten hand-drawn cube-3 clears pay 2 XP / 0 credits each, the next two pay 0/0),
+23 core tests, release build, smoke-ui 11 routes + room-flow + room-duo.
+
+Next: per-move submission as the real answer to client-side solving, then a
+result-card review of an assisted finish.

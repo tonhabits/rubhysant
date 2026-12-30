@@ -6,6 +6,26 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Practice consolations have a daily budget**: every consolation (a tenth of the
+  prize, no credits) — hand-drawn free boards, same-day free repeats, own,
+  repeat, assisted or unpaced expeditions, own/repeat/assisted events,
+  repeat/assisted trials and repeat/assisted daily runs — was paid per clear with
+  no cap in *count*, so a script could loop one solved board forever (2 XP a
+  second on a hand-drawn cube-3, 7 XP on an own event, and so on).
+  `User.consolation_day` / `User.consolation_count` now cap consolation payments
+  at `MAX_CONSOLATIONS_PER_DAY` (10) per UTC day; past the budget a practice lap
+  pays 0 XP and 0 credits, and the 1 XP floor for a free lap only applies when
+  the consolation was actually paid. Also fixed the trial branch: an assisted or
+  impossibly paced trial clear no longer pays the first-clear prize or credits
+  (it pays the once-a-day consolation, quartered if assisted, and leaves the
+  trial uncleared); `trial_progress` reports `consolation_paid`. Verification:
+  new server test `practice_consolations_stop_after_the_daily_budget` (ten
+  hand-drawn cube-3 clears pay 2 XP / 0 credits each, the next two pay 0 XP / 0
+  credits), 45 server + 23 core tests, release build, `scripts/smoke-ui.mjs`
+  11 routes + room-flow + room-duo.
+
 ### Added
 
 - **Manager location & data card**: `#/manager` now renders a **Lokasi & Data**

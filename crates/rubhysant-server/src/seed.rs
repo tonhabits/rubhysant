@@ -45,6 +45,8 @@ fn bot(
         expeditions_cleared: Vec::new(),
         daily: HashMap::new(),
         free_prize_day: HashMap::new(),
+        consolation_day: String::new(),
+        consolation_count: 0,
         notifications: Vec::new(),
     }
 }

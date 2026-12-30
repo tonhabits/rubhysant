@@ -118,6 +118,14 @@ pub struct User {
     /// prize; one prize per puzzle per UTC day makes a replay a practice lap.
     #[serde(default)]
     pub free_prize_day: HashMap<String, String>,
+    /// UTC day and count of consolation payments (a tenth of a prize) already
+    /// paid today. Practice laps only ever pay a small consolation, and capping
+    /// how many of them pay anything stops a script from looping one solved
+    /// board for endless XP.
+    #[serde(default)]
+    pub consolation_day: String,
+    #[serde(default)]
+    pub consolation_count: u32,
     #[serde(default)]
     pub notifications: Vec<Notification>,
 }
@@ -549,6 +557,8 @@ pub struct ChatMessage {
 
 /// Current on-disk universe schema version. Older files are migrated on load
 /// after a backup copy is written next to them.
+pub const MAX_CONSOLATIONS_PER_DAY: u32 = 10;
+
 pub const SCHEMA_VERSION: u32 = 2;
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

@@ -2128,6 +2128,37 @@ mod tests {
         assert_eq!(v["free_progress"]["prize_paid"], json!(true), "{:?}", v["free_progress"]);
     }
 
+    /// A practice lap is a courtesy, not an income: the consolation (a tenth of
+    /// the prize, no credits) stops after `MAX_CONSOLATIONS_PER_DAY` payments, so a
+    /// script cannot loop one solved hand-drawn board for endless XP.
+    #[tokio::test]
+    async fn practice_consolations_stop_after_the_daily_budget() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "loop_farmer", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let budget = crate::model::MAX_CONSOLATIONS_PER_DAY;
+        for i in 0..(budget + 2) {
+            let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-3", "mode": "free", "scramble_len": 1, "seed": 424242}))).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            assert_eq!(v["session"]["custom_board"], json!(true), "{:?}", v["session"]);
+            let sid = v["session"]["id"].as_str().unwrap().to_string();
+            let proof = session_proof(&state, &sid);
+            backdate_session(&state, &sid, 600_000);
+            let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 3000}))).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            let xp = v["rewards"]["xp"].as_u64().unwrap();
+            let credits = v["rewards"]["credits"].as_u64().unwrap();
+            assert_eq!(credits, 0, "a hand-drawn board never pays credits: {:?}", v["rewards"]);
+            if i < budget {
+                assert_eq!(xp, 2, "consolation #{} still pays a tenth: {:?}", i + 1, v["rewards"]);
+            } else {
+                assert_eq!(xp, 0, "consolation #{} is past the daily budget: {:?}", i + 1, v["rewards"]);
+            }
+        }
+    }
+
     #[tokio::test]
     async fn impossible_pace_cannot_write_a_personal_record() {
         let state = AppState::new(None, true);
