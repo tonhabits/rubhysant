@@ -1994,3 +1994,54 @@ against `SHA256SUMS-packages`/per-archive `.sha256` and re-run through
 
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.
+
+### v0.4.6+3 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `3f15623` made the live activity
+feed and the stored notifications translatable, and its own note named the
+remaining server-written text — "rank titles (`rank_for`), API error messages
+and the seeded Archivists' chat". Reading the code, `rank_for` returns six
+Indonesian titles and nothing else carried a key: `public_user.rank`, the
+completion `rewards.rank`, the XP ladder's `rank_title`, and the level-up
+notification's `vars.rank` (which `notifText()` would have translated *if* it
+had ever been a key). So an English-mode player read `Pengembara Baru ·
+Penjelajah` under their name on the profile, `Lv 3 · Penjelajah` on the Play
+result card, `Title: Penjelajah` in the bell, and `Penjelajah` on the XP ladder.
+The Arena's event standings also printed a hard-coded `arsiparis` tag next to a
+simulated row.
+
+This cycle gives the rank title a key. `rank_key_for(level)` in
+`crates/rubhysant-server/src/lib.rs` names the same six bands as `rank_for`,
+`public_user` and the completion rewards report `rank_key` beside `rank`, the XP
+ladder reports `rank_title_key` beside `rank_title`, and the level-up
+notification sets its `rank` var to the key so `notifText()` translates it while
+the stored `Gelar: …` sentence stays as the fallback. `rank.*` joins both
+dictionaries (1188 keys each), `rankText()` in `web/js/i18n.js` renders the key
+or falls back to the sentence, the profile head and the Play result card call
+it, and the Arena's simulated tag goes through `arena.room.archivist`.
+`scripts/check-i18n.mjs` now scans the Rust server for every `rank.*` key and
+fails when either dictionary is missing one — proved by deleting
+`rank.legend` from `en`: `rank.legend exists in id but not in en` and
+`missing en string for rank title 'rank.legend'` — and the `profile-lang` smoke
+step now asserts the English profile title line reads the translated rank, which
+failed with `the English Profile shows no translated rank title: "Pengembara
+Baru · Pengembara"` when `rankText` was made to ignore the key.
+
+Verification: `cargo test -p rubhysant-server` 55 passed (new
+`rank_titles_carry_a_translatable_key`: `public_user.rank_key`, a level-up whose
+`rewards.rank_key` and notification `vars.rank` are `rank.explorer` with the
+Indonesian fallback kept, and the XP ladder row), `cargo test -p
+rubhysant-core` 23 passed, `cargo build --release -p rubhysant-cli`,
+`node scripts/check-i18n.mjs` (1188 keys id/en, 914 literal `t()` keys, 31
+notification keys, 5 activity keys and 6 rank keys resolve), `node
+--input-type=module --check` on i18n.js / profile.js / play.js / arena.js,
+`node --check scripts/smoke-ui.mjs scripts/check-i18n.mjs`, and `node
+scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
+solo-witness + play-a11y + every page language step, with profile-lang now
+reporting `rank "Pengembara Baru · Wanderer"`.
+
+Next: the rest of the server-written text — API error messages (`ApiError`
+strings the client shows in toasts) and the seeded Archivists' chat in the
+Commons channel — then insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA
+event formats or #6 LiveOps calendar), and the Manager data-dir picker. The
+owner inbox is still at 0 open items in this worktree.

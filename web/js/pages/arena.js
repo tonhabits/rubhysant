@@ -190,7 +190,7 @@ export async function renderArena(view, param, query) {
         (ev.leaderboard || []).length ? h('div', { style: { marginTop: '12px' } },
           h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, t('arena.ev.standings')),
           h('div', { class: 'col', style: { gap: '4px' } }, ...ev.leaderboard.slice(0, 5).map((r) => h('div', { class: 'row', style: { justifyContent: 'space-between', fontSize: '12.5px' } },
-            h('span', {}, h('b', { class: 'mono', style: { marginRight: '8px', color: 'var(--amber)' } }, '#' + r.rank), r.name, r.simulated ? h('span', { class: 'tag', style: { marginLeft: '6px' } }, 'arsiparis') : null),
+            h('span', {}, h('b', { class: 'mono', style: { marginRight: '8px', color: 'var(--amber)' } }, '#' + r.rank), r.name, r.simulated ? h('span', { class: 'tag', style: { marginLeft: '6px' } }, t('arena.room.archivist')) : null),
             h('span', { class: 'mono muted' }, t('arena.ev.standingsRow', { n: r.completed, time: fmtTime(r.total_time_ms) })),
           ))),
         ) : null,

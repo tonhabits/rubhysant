@@ -8,6 +8,27 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **Rank titles follow the language toggle**: the rank a level unlocks
+  (`Pengembara` → `Penjelajah` → `Arsitek Dimensi` → `Penjaga Prisma` →
+  `Arsiparis` → `Legenda Semesta`) was server-written text with no key, so an
+  English-mode player read `Pengembara Baru · Penjelajah` under their name, saw
+  `Lv 3 · Penjelajah` on the Play result card, read `Gelar: Penjelajah` in the
+  level-up notification and `Rank title` rows on the XP ladder in Indonesian.
+  Every shape that reports a rank now reports its key next to the sentence —
+  `rank_key` in `public_user` and in the completion rewards, `rank_title_key`
+  on the XP ladder, and the level-up notification carries the key in its own
+  `rank` var, which `notifText()` already translates — with `rank.*` in both
+  dictionaries (1188 keys each) and `rankText()` in `web/js/i18n.js` rendering
+  the title in the current language while the Indonesian string stays as the
+  fallback for old clients. `scripts/check-i18n.mjs` now also scans the Rust
+  server for every `rank.*` key the server can emit and fails when either
+  dictionary is missing one (proved by deleting `rank.legend` from `en`:
+  `rank.legend exists in id but not in en`), a new server test
+  `rank_titles_carry_a_translatable_key` locks the four shapes, and the
+  `profile-lang` smoke step now also asserts the English profile title line reads
+  `Wanderer` (proved by making `rankText` ignore the key: the run failed with
+  `the English Profile shows no translated rank title`). The Arena's simulated
+  rows also stopped printing a hard-coded `arsiparis` tag in English mode.
 - **The live activity feed follows the language toggle**: the Observatory's
   "Aktivitas Semesta" rows and the WebSocket activity broadcasts were written
   server-side as one Indonesian sentence (`Andi menaklukkan Kubus 3×3 dalam 3.0

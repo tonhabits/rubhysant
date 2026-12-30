@@ -5,7 +5,7 @@
 
 import { api } from '../api.js';
 import { app, puzzleById, trialForPuzzle, ownedItems } from '../store.js';
-import { t, L, getLang } from '../i18n.js';
+import { t, L, getLang, rankText } from '../i18n.js';
 import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, starsHtml, orderRoomMembers } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
@@ -1028,9 +1028,9 @@ export async function renderPlay(view, param, query) {
     parts.push('<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">' +
       '<div class="stat-card"><b>+' + (rw.xp || 0) + '</b><small>XP</small></div>' +
       '<div class="stat-card"><b>+' + (rw.credits || 0) + '</b><small>' + t('common.credits') + '</small></div>' +
-      '<div class="stat-card"><b>Lv ' + (rw.level || app.user?.level || 1) + '</b><small>' + esc(rw.rank || app.user?.rank || '') + '</small></div>' +
+      '<div class="stat-card"><b>Lv ' + (rw.level || app.user?.level || 1) + '</b><small>' + esc(rankText(rw) || rankText(app.user || {})) + '</small></div>' +
       '</div>');
-    if (rw.level_up) parts.push('<p style="color:var(--green);margin:0 0 10px">' + t('play.levelUp') + '<b>' + esc(rw.rank || '') + '</b></p>');
+    if (rw.level_up) parts.push('<p style="color:var(--green);margin:0 0 10px">' + t('play.levelUp') + '<b>' + esc(rankText(rw)) + '</b></p>');
     for (const a of res.achievements || []) {
       parts.push('<div class="notif-item unread" style="margin-bottom:6px"><b>🏆 ' + esc(L(a, 'name')) + '</b><small>' + esc(L(a, 'desc')) + ' (+' + a.xp + ' XP)</small></div>');
     }

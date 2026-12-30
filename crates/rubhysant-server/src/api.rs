@@ -4,7 +4,7 @@ use crate::model::*;
 use crate::{
     add_notification_keyed, auth, auth_opt, daily_puzzle, deliver_feedback_webhook, elapsed_since_ms, enrich_puzzle,
     evaluate_achievements, feedback_webhook_url, iso, level_for, now, now_ms, online_counts, palette_for, public_user,
-    rank_for, refresh_room,
+    rank_for, rank_key_for, refresh_room,
     today_utc, ApiError, AppState, Note,
 };
 use argon2::{
@@ -1658,7 +1658,10 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             level_up = true;
             let bonus = level_after as u64 * 25;
             user.credits += bonus;
-            notes.push(Note::new("level", "notif.level.up", json!({"level": level_after, "rank": rank_for(level_after), "bonus": bonus}), format!("Naik ke Level {}!", level_after), format!("Gelar: {}. Bonus {} Kredit Prisma.", rank_for(level_after), bonus)));
+            // `vars.rank` is the rank *key*, not the Indonesian title: notifText()
+            // translates a var that is itself a dictionary key, so the level-up
+            // notification reads its title in the player's language too.
+            notes.push(Note::new("level", "notif.level.up", json!({"level": level_after, "rank": rank_key_for(level_after), "bonus": bonus}), format!("Naik ke Level {}!", level_after), format!("Gelar: {}. Bonus {} Kredit Prisma.", rank_for(level_after), bonus)));
         }
         for n in &notes {
             add_notification_keyed(&mut user, &n.kind, &n.key, n.vars.clone(), &n.title, &n.body, at);
@@ -1700,7 +1703,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "paced": paced,
             "witnessed": witnessed,
             "custom_board": sess.custom_board,
-            "rewards": {"xp": xp, "credits": credits, "level_up": level_up, "level": level_after, "rank": rank_for(level_after)},
+            "rewards": {"xp": xp, "credits": credits, "level_up": level_up, "level": level_after, "rank": rank_for(level_after), "rank_key": rank_key_for(level_after)},
             "achievements": new_ach,
             "trial_progress": trial_progress_out,
             "daily_progress": daily_progress_out,
@@ -1777,6 +1780,7 @@ pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap
                         "xp": u.xp,
                         "level": level_for(u.xp),
                         "rank_title": rank_for(level_for(u.xp)),
+                        "rank_title_key": rank_key_for(level_for(u.xp)),
                         "solves": u.stats.solves,
                     })
                 })

@@ -195,7 +195,7 @@ Response:
   "achievement_defs": [AchievementDef], "server_time": 1766900000 }
 ```
 
-`User` fields: `id, username, display_name, title, bio, is_guest, simulated, is_owner, xp, level, rank, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, expeditions_cleared [expedition_id], daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, key, vars, title, body, created_at, read}]`. `is_owner` is true for the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
+`User` fields: `id, username, display_name, title, bio, is_guest, simulated, is_owner, xp, level, rank, rank_key, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, expeditions_cleared [expedition_id], daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, key, vars, title, body, created_at, read}]`. `is_owner` is true for the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
 
 ### `PATCH /api/me`
 
@@ -281,7 +281,7 @@ Response:
   "run": { "id": "run_00001", "user_id", "user_name", "puzzle_id", "mode", "ref_id", "challenge_id",
            "time_ms", "moves", "assisted", "recorded": true, "paced": true, "simulated": false,
            "scramble": [...], "solution": [...], "created_at", "stars" },
-  "rewards": { "xp": 35, "credits": 16, "level_up": false, "level": 2, "rank": "Pengembara" },
+  "rewards": { "xp": 35, "credits": 16, "level_up": false, "level": 2, "rank": "Pengembara", "rank_key": "rank.wanderer" },
   "achievements": [AchievementDef...],
   "trial_progress": { "trial_id", "stars", "best_time_ms", "best_moves", "first_clear", "counted", "paced", "witnessed", "consolation_paid" },
   "daily_progress": { "date", "counted": true, "first_clear": true, "prize_paid": true, "assisted": false, "paced": true, "best_time_ms", "best_moves" },
@@ -302,7 +302,7 @@ Query: `scope` = `alltime` (default) | `weekly` | `daily` | `trial` | `event` | 
 
 Run-based scopes return `{ "scope", "puzzle_id", "ref_id", "rows": [{ "rank", "run_id", "user_id", "name", "title", "simulated", "time_ms", "moves", "puzzle_id", "puzzle_name", "mode", "stars", "created_at", "created_iso" }] }` — best run per user; assisted runs and unrecorded practice runs (`recorded: false`) are excluded.
 
-`scope=xp` returns `{ "scope": "xp", "rows": [{ "rank", "user_id", "name", "title", "simulated", "xp", "level", "rank_title", "solves" }] }` (guests excluded).
+`scope=xp` returns `{ "scope": "xp", "rows": [{ "rank", "user_id", "name", "title", "simulated", "xp", "level", "rank_title", "rank_title_key", "solves" }] }` (guests excluded). `rank_title` is the Indonesian sentence, `rank_title_key` the language-neutral key the client renders through `rankText()`; every other shape that reports a rank (`User.rank` + `User.rank_key`, the completion rewards, the `rank` var of a `notif.level.up` notification) follows the same rule.
 
 ### `GET /api/runs/{id}/replay`
 

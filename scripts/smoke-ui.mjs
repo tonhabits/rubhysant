@@ -908,6 +908,13 @@ async function main() {
           if (!low.includes(w)) profileProblems.push('the English Profile is missing ' + JSON.stringify(w));
         }
         profileNotes.push('page ' + text.length + ' chars');
+        // The rank title next to the player's own title is server-written: it used
+        // to stay Indonesian in English mode even once every label was translated.
+        const rankLine = await evaluate(cdp, `document.querySelector('.profile-title')?.innerText || ''`);
+        if (!/Wanderer|Explorer|Dimensional Architect|Prism Guardian|Archivist|Universe Legend/.test(rankLine)) {
+          profileProblems.push('the English Profile shows no translated rank title: ' + JSON.stringify(rankLine));
+        }
+        profileNotes.push('rank ' + JSON.stringify(rankLine));
       }
       // The edit modal carries the profile field labels and aria labels.
       const opened = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('button')].find((x) => /edit profile/i.test(x.innerText || '')); if (!b) return false; b.click(); return true; })()`);

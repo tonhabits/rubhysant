@@ -124,6 +124,20 @@ pub fn rank_for(level: u32) -> &'static str {
     }
 }
 
+/// The rank title as a language-neutral key. `rank_for` keeps the Indonesian
+/// sentence as the stored fallback; the web client renders the key through
+/// `rankText()` so the title follows the language toggle.
+pub fn rank_key_for(level: u32) -> &'static str {
+    match level {
+        0..=2 => "rank.wanderer",
+        3..=5 => "rank.explorer",
+        6..=9 => "rank.architect",
+        10..=14 => "rank.guardian",
+        15..=19 => "rank.archivist",
+        _ => "rank.legend",
+    }
+}
+
 fn hsl_hex(h: f64, s: f64, l: f64) -> String {
     let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
     let hp = (h.rem_euclid(360.0)) / 60.0;
@@ -191,6 +205,7 @@ pub fn public_user(u: &User) -> Value {
         "xp": u.xp,
         "level": level,
         "rank": rank_for(level),
+        "rank_key": rank_key_for(level),
         "xp_to_next": next.saturating_sub(u.xp),
         "xp_for_next": next,
         "credits": u.credits,
@@ -2354,6 +2369,60 @@ mod tests {
         assert_eq!(row["vars"]["time"], json!("30.0"), "{:?}", row);
         assert_eq!(row["puzzle_id"], json!("cube-2"), "{:?}", row);
         assert!(row["text"].as_str().unwrap().contains("menaklukkan"), "the fallback sentence stays: {:?}", row);
+    }
+
+    /// A rank title is server-written text: the level-up notification, the
+    /// completion rewards, `public_user` and the XP ladder all carried the
+    /// Indonesian sentence only, so an English-mode player read `Gelar:
+    /// Penjelajah` in the bell and `Penjelajah` under the level chip. Every one
+    /// of those shapes now reports the key next to the sentence, and the client
+    /// renders it through rankText(). The keys are gated by check-i18n.mjs.
+    #[tokio::test]
+    async fn rank_titles_carry_a_translatable_key() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "rank_lang", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // public_user reports the sentence and the key.
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["user"]["rank"], json!("Pengembara"), "{:?}", v["user"]);
+        assert_eq!(v["user"]["rank_key"], json!("rank.wanderer"), "{:?}", v["user"]);
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+
+        // One XP short of level 3: a free cube-2 clear levels the player up and
+        // the title becomes Penjelajah - announced by key, not by sentence.
+        state.write(|st| {
+            if let Some(u) = st.users.get_mut(&uid) {
+                u.xp = 479;
+            }
+        });
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = play_one_move_board(&app, &state, &token, &sid).await;
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["level_up"], json!(true), "{:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["rank"], json!("Penjelajah"), "{:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["rank_key"], json!("rank.explorer"), "{:?}", v["rewards"]);
+
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let notes = v["user"]["notifications"].as_array().unwrap().clone();
+        let up = notes.iter().find(|n| n["key"] == json!("notif.level.up")).expect("a level-up notification");
+        assert_eq!(up["vars"]["rank"], json!("rank.explorer"), "the new title travels as a key: {:?}", up);
+        assert!(up["body"].as_str().unwrap().contains("Penjelajah"), "the stored fallback keeps the sentence: {:?}", up);
+
+        // The XP ladder carries the same pair for every row.
+        let (s, v) = call(&app, "GET", "/api/leaderboards?scope=xp", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["rows"].as_array().unwrap().iter().find(|r| r["user_id"] == json!(uid)).expect("the player on the xp ladder").clone();
+        assert_eq!(row["rank_title"], json!("Penjelajah"), "{:?}", row);
+        assert_eq!(row["rank_title_key"], json!("rank.explorer"), "{:?}", row);
     }
 
     /// The free board is drawn server-side, but the moves only arrive with the

@@ -14,6 +14,7 @@ const DICT = {
     'toast.feedbackSent': 'Masukan terkirim ke inbox pemilik',
     'auth.login': 'Masuk', 'auth.register': 'Daftar', 'auth.guest': 'Tamu', 'auth.submit.login': 'Masuk ke Semesta', 'auth.submit.register': 'Buat Akun Penjelajah', 'auth.submit.guest': 'Masuk sebagai Tamu',
     'common.online': 'online', 'common.credits': 'Kredit Prisma', 'common.xp': 'XP', 'common.level': 'Level', 'common.rank': 'Peringkat',
+    'rank.wanderer': 'Pengembara', 'rank.explorer': 'Penjelajah', 'rank.architect': 'Arsitek Dimensi', 'rank.guardian': 'Penjaga Prisma', 'rank.archivist': 'Arsiparis', 'rank.legend': 'Legenda Semesta',
     'common.play': 'Mainkan', 'common.open': 'Buka', 'common.close': 'Tutup', 'common.cancel': 'Batal', 'common.save': 'Simpan', 'common.send': 'Kirim', 'ui.yes': 'Ya',
     'common.loading': 'Memuat semesta…', 'common.empty': 'Belum ada apa-apa di sini.', 'common.all': 'Semua', 'common.search': 'Cari…',
     'common.free': 'Gratis', 'common.owned': 'Dimiliki', 'common.equip': 'Pasang', 'common.equipped': 'Terpasang', 'common.acquire': 'Ambil', 'common.publish': 'Terbitkan',
@@ -503,6 +504,7 @@ const DICT = {
     'toast.feedbackSent': 'Feedback sent to owner inbox',
     'auth.login': 'Sign in', 'auth.register': 'Register', 'auth.guest': 'Guest', 'auth.submit.login': 'Enter the Universe', 'auth.submit.register': 'Create Explorer Account', 'auth.submit.guest': 'Enter as Guest',
     'common.online': 'online', 'common.credits': 'Prism Credits', 'common.xp': 'XP', 'common.level': 'Level', 'common.rank': 'Rank',
+    'rank.wanderer': 'Wanderer', 'rank.explorer': 'Explorer', 'rank.architect': 'Dimensional Architect', 'rank.guardian': 'Prism Guardian', 'rank.archivist': 'Archivist', 'rank.legend': 'Universe Legend',
     'common.play': 'Play', 'common.open': 'Open', 'common.close': 'Close', 'common.cancel': 'Cancel', 'common.save': 'Save', 'common.send': 'Send', 'ui.yes': 'Yes',
     'common.loading': 'Loading universe…', 'common.empty': 'Nothing here yet.', 'common.all': 'All', 'common.search': 'Search…',
     'common.free': 'Free', 'common.owned': 'Owned', 'common.equip': 'Equip', 'common.equipped': 'Equipped', 'common.acquire': 'Acquire', 'common.publish': 'Publish',
@@ -1027,6 +1029,16 @@ export function notifText(n, field = 'title', defs = []) {
     if (def) { vars.name = L(def, 'name'); vars.desc = L(def, 'desc'); }
   }
   return t(key, vars);
+}
+
+// A rank title is written by the server as a language-neutral key next to the
+// Indonesian string (`rank` / `rank_key`, and a reward or notification that
+// carries the key in its own var); render the key in the current language and
+// fall back to the stored sentence when the key is missing.
+export function rankText(u) {
+  const key = u && (u.rank_key || u.rank_title_key);
+  if (key && (DICT[lang]?.[key] !== undefined || DICT.id[key] !== undefined)) return t(key);
+  return (u && (u.rank || u.rank_title)) || '';
 }
 
 // A live-activity row carries a language-neutral key and the values the

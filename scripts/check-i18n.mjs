@@ -99,6 +99,9 @@ const rsFiles = [];
 // `act.*` is the same idea one layer over: the live activity feed the server
 // broadcasts and returns in GET /api/universe, rendered by activityText().
 const actKeys = new Map();
+// `rank.*` is the same idea for the rank title the server writes next to the
+// Indonesian one (`rank_key`), rendered by rankText().
+const rankKeys = new Map();
 for (const file of rsFiles) {
   const text = fs.readFileSync(file, 'utf8');
   for (const m of text.matchAll(/"(notif\.[A-Za-z0-9_.]+)"/g)) {
@@ -108,6 +111,15 @@ for (const file of rsFiles) {
   for (const m of text.matchAll(/"(act\.[A-Za-z0-9_.]+)"/g)) {
     const key = m[1];
     if (!actKeys.has(key)) actKeys.set(key, path.relative(root, file));
+  }
+  for (const m of text.matchAll(/"(rank\.[A-Za-z0-9_.]+)"/g)) {
+    const key = m[1];
+    if (!rankKeys.has(key)) rankKeys.set(key, path.relative(root, file));
+  }
+}
+for (const [key, file] of rankKeys) {
+  for (const lang of ['id', 'en']) {
+    if (!dicts[lang].has(key)) problems.push(`missing ${lang} string for rank title '${key}' used in ${file}`);
   }
 }
 for (const [key, file] of actKeys) {
@@ -136,4 +148,4 @@ if (problems.length) {
   console.error(`i18n check failed: ${problems.length} problem(s)`);
   process.exit(1);
 }
-console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys and ${actKeys.size} activity keys resolve`);
+console.log(`i18n ok: ${dicts.id.size} keys in id and ${dicts.en.size} in en, ${used.size} literal t() keys all resolve, ${serverKeys.size} server notification keys, ${actKeys.size} activity keys and ${rankKeys.size} rank keys resolve`);
