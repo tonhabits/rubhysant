@@ -126,6 +126,14 @@ pub struct User {
     pub consolation_day: String,
     #[serde(default)]
     pub consolation_count: u32,
+    /// UTC day and count of full room-race prizes already paid today. A race is
+    /// the social mode, but a room can be opened, started and rematched by one
+    /// account alone, so the prize is bounded like the free-board prize: past
+    /// the daily allowance a race is a practice lap.
+    #[serde(default)]
+    pub room_prize_day: String,
+    #[serde(default)]
+    pub room_prize_count: u32,
     #[serde(default)]
     pub notifications: Vec<Notification>,
 }
@@ -558,6 +566,9 @@ pub struct ChatMessage {
 /// Current on-disk universe schema version. Older files are migrated on load
 /// after a backup copy is written next to them.
 pub const MAX_CONSOLATIONS_PER_DAY: u32 = 10;
+
+/// How many room races pay the full prize per UTC day.
+pub const MAX_ROOM_PRIZES_PER_DAY: u32 = 8;
 
 pub const SCHEMA_VERSION: u32 = 2;
 

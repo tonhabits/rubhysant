@@ -2160,6 +2160,71 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_room_race_prize_is_a_daily_allowance() {
+        // A room can be opened, started and rematched by one account alone, so an
+        // uncapped race prize was an XP and credit faucet: race a one-member room
+        // in a loop and level up in seconds. The prize is a daily allowance now.
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "solo_racer", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&token), Some(json!({"puzzle_id": "cube-3", "name": "Latihan", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        assert_eq!(v["room"]["members"].as_array().unwrap().len(), 1, "the hole was a one-member room: {:?}", v["room"]);
+        let budget = crate::model::MAX_ROOM_PRIZES_PER_DAY;
+        for lap in 0..(budget + 2) {
+            let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            state.write(|st| {
+                if let Some(r) = st.rooms.get_mut(&rid) {
+                    r.started_at_ms -= 600_000;
+                }
+            });
+            let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-3", "mode": "room", "room_id": rid}))).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            let sid = v["session"]["id"].as_str().unwrap().to_string();
+            let proof = session_proof(&state, &sid);
+            let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 4500}))).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            assert_eq!(v["paced"], json!(true), "the lap is paced: {:?}", v);
+            assert_eq!(v["room_progress"]["counted"], json!(true), "{:?}", v["room_progress"]);
+            if lap < budget {
+                assert_eq!(v["rewards"]["xp"], json!(32), "lap #{} pays the race prize: {:?}", lap + 1, v["rewards"]);
+                assert_eq!(v["rewards"]["credits"], json!(19), "{:?}", v["rewards"]);
+                assert_eq!(v["room_progress"]["prize_paid"], json!(true), "{:?}", v["room_progress"]);
+            } else {
+                assert_eq!(v["rewards"]["xp"], json!(3), "lap #{} past the allowance pays a consolation: {:?}", lap + 1, v["rewards"]);
+                assert_eq!(v["rewards"]["credits"], json!(0), "a practice lap pays no credits: {:?}", v["rewards"]);
+                assert_eq!(v["room_progress"]["prize_paid"], json!(false), "{:?}", v["room_progress"]);
+            }
+            let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&token), None).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+        }
+        // A new UTC day opens the allowance again.
+        state.write(|st| {
+            if let Some(u) = st.users.values_mut().find(|u| u.username == "solo_racer") {
+                u.room_prize_day = "2001-01-01".into();
+            }
+        });
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        state.write(|st| {
+            if let Some(r) = st.rooms.get_mut(&rid) {
+                r.started_at_ms -= 600_000;
+            }
+        });
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-3", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 4500}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(32), "a new day pays the race prize again: {:?}", v["rewards"]);
+    }
+
+    #[tokio::test]
     async fn impossible_pace_cannot_write_a_personal_record() {
         let state = AppState::new(None, true);
         let app = build_router(state.clone());

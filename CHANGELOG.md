@@ -8,6 +8,24 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A room race prize is a daily allowance**: a room can be opened, started and
+  rematched by one account alone, and the race prize was uncapped, so a single
+  player could loop a one-member room for `20 + 4·difficulty` XP and
+  `10 + 3·difficulty` credits per lap forever (32 XP + 19 credits on a cube-3)
+  and level up in seconds. `User.room_prize_day` / `room_prize_count` now allow
+  `MAX_ROOM_PRIZES_PER_DAY` (8) full clean, paced race prizes per UTC day; every
+  later race — and any assisted or unpaced finish — is a practice lap that pays
+  the once-a-day consolation (no credits), and the completion reports
+  `room_progress: {room_id, counted, prize_paid, races_today, assisted, paced}`.
+  The result card chips a practice race (`Jatah hadiah balapan hari ini habis`
+  or `Tidak masuk rekor` for assisted/unpaced). Verification: new server test
+  `a_room_race_prize_is_a_daily_allowance` (eight laps pay 32 XP + 19 credits
+  with `prize_paid: true`, the next two pay 3 XP + 0 credits with
+  `prize_paid: false`, and a new UTC day opens the allowance again), 46 server +
+  23 core tests, release build, `node --input-type=module --check` on i18n.js
+  and play.js, `scripts/smoke-ui.mjs` 11 routes + room-flow + room-duo.
+
+
 - **Practice consolations have a daily budget**: every consolation (a tenth of the
   prize, no credits) — hand-drawn free boards, same-day free repeats, own,
   repeat, assisted or unpaced expeditions, own/repeat/assisted events,

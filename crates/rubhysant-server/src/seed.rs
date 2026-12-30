@@ -47,6 +47,8 @@ fn bot(
         free_prize_day: HashMap::new(),
         consolation_day: String::new(),
         consolation_count: 0,
+        room_prize_day: String::new(),
+        room_prize_count: 0,
         notifications: Vec::new(),
     }
 }

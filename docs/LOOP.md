@@ -794,3 +794,23 @@ ten hand-drawn cube-3 clears pay 2 XP / 0 credits each, the next two pay 0/0),
 
 Next: per-move submission as the real answer to client-side solving, then a
 result-card review of an assisted finish.
+
+### v0.4.0+6 cycle note (2026-12-30)
+
+The previous cycles capped consolations and the free-board prize, and this one
+closed the same door on the social mode: a room can be opened, started and
+rematched by one account alone, and the room branch of `session_complete` paid
+`20 + 4·difficulty` XP and `10 + 3·difficulty` credits per lap with no cap, so a
+single player could loop a one-member room for 32 XP + 19 credits every few
+seconds. `User.room_prize_day` / `room_prize_count` now allow
+`MAX_ROOM_PRIZES_PER_DAY` (8) full clean, paced race prizes per UTC day; later
+races, and any assisted or unpaced finish, are practice laps that pay only the
+once-a-day consolation and no credits. The completion reports `room_progress`
+and the result card chips the practice race. Verification: 46 server tests (new
+`a_room_race_prize_is_a_daily_allowance`: eight laps pay 32 XP + 19 credits,
+the next two pay 3 XP + 0 credits, a new UTC day opens the allowance), 23 core
+tests, release build, `node --input-type=module --check` on i18n.js and play.js,
+smoke-ui 11 routes + room-flow + room-duo.
+
+Next: per-move submission as the real answer to client-side solving, then a
+result-card review of an assisted finish.

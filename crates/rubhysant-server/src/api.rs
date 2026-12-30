@@ -1029,6 +1029,20 @@ impl ClonedMoves for Result<Vec<rubhysant_core::Move>, String> {
 }
 
 /// Consolation payments are a small courtesy for a practice lap, not an income:
+/// A full room-race prize is an income too, so it follows the free-board rule:
+/// at most `MAX_ROOM_PRIZES_PER_DAY` full prizes per UTC day.
+fn claim_room_prize(user: &mut User, day: &str) -> bool {
+    if user.room_prize_day != day {
+        user.room_prize_day = day.to_string();
+        user.room_prize_count = 0;
+    }
+    if user.room_prize_count >= MAX_ROOM_PRIZES_PER_DAY {
+        return false;
+    }
+    user.room_prize_count += 1;
+    true
+}
+
 /// at most `MAX_CONSOLATIONS_PER_DAY` of them pay anything per UTC day.
 fn claim_consolation(user: &mut User, day: &str) -> bool {
     if user.consolation_day != day {
@@ -1102,6 +1116,8 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         let mut expedition_progress_out: Option<Value> = None;
         let mut free_progress_out: Option<Value> = None;
         let mut free_budget_spent = false;
+        let mut room_consolation_paid = false;
+        let mut room_progress_out: Option<Value> = None;
         match sess.mode.as_str() {
             "trial" => {
                 let tid = sess.trial_id.clone().or_else(|| sess.ref_id.clone()).unwrap_or_default();
@@ -1317,8 +1333,8 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 }));
             }
             "room" => {
-                xp = 20 + diff * 4;
-                credits = 10 + diff * 3;
+                let full_xp = 20 + diff * 4;
+                let full_credits = 10 + diff * 3;
                 let rid = sess.ref_id.clone().unwrap_or_default();
                 let room = st.rooms.get_mut(&rid).ok_or_else(|| ApiError::conflict("Room sudah tidak tersedia."))?;
                 if room.status != "racing" {
@@ -1348,6 +1364,42 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 m.assisted = assisted;
                 refresh_room(room, at);
                 room_broadcast = Some(room.clone());
+                // A race is the social mode, but its prize is still an income, and
+                // a room can be opened, started and rematched by one account alone:
+                // without a bound a single player looped a one-member room for
+                // 32 XP + 19 credits per lap, forever, and levelled up in seconds.
+                // The race prize is now a daily allowance like the free-board prize:
+                // the day's first MAX_ROOM_PRIZES_PER_DAY clean, paced races pay in
+                // full and anything after that - a solver-assisted or impossibly
+                // paced finish, or the race past the budget - is a practice lap that
+                // pays only the once-a-day consolation.
+                let day = today_utc(at);
+                let counted = !assisted && paced;
+                let race_prize = counted && claim_room_prize(&mut user, &day);
+                if race_prize {
+                    xp = full_xp;
+                    credits = full_credits;
+                } else {
+                    room_consolation_paid = claim_consolation(&mut user, &day);
+                    xp = if room_consolation_paid { full_xp / 10 } else { 0 };
+                    credits = 0;
+                    let why = if assisted {
+                        "dibantu solver"
+                    } else if !paced {
+                        "waktu tidak wajar"
+                    } else {
+                        "jatah hadiah balapan hari ini habis"
+                    };
+                    notes.push(("room".into(), format!("Balapan latihan ({})", why), "Hadiah penuh untuk balapan bersih dan wajar, dibatasi per hari.".into()));
+                }
+                room_progress_out = Some(json!({
+                    "room_id": rid,
+                    "counted": counted,
+                    "prize_paid": race_prize,
+                    "races_today": user.room_prize_count,
+                    "assisted": assisted,
+                    "paced": paced,
+                }));
             }
             _ => {
                 // A free session may carry a `seed` and a `scramble_len` the player
@@ -1413,7 +1465,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         // A free practice lap pays a tenth of the prize and no credits, which for a
         // 3x3 leaves a quarter of 2 XP after the solver cut: a token 1 XP keeps the
         // result card from reading "+0 XP" for a run that was finished fairly.
-        if xp == 0 && sess.mode == "free" && !free_budget_spent {
+        if (xp == 0 && sess.mode == "free" && !free_budget_spent) || (xp == 0 && sess.mode == "room" && room_consolation_paid) {
             xp = 1;
         }
         user.xp += xp;
@@ -1485,6 +1537,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "event_progress": event_progress_out,
             "expedition_progress": expedition_progress_out,
             "free_progress": free_progress_out,
+            "room_progress": room_progress_out,
             "user": public_user(&user),
             "season": season_view(st, Some(&user)),
         }))
