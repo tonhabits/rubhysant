@@ -1141,3 +1141,35 @@ release was re-cut as v0.4.3 (workflow smoke green).
 
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.
+
+### v0.4.3+1 cycle note (2026-12-30)
+
+The previous cycle made `recorded` require a pace the server watched, but every
+prize tier still paid on `paced` alone. `paced` falls back to the finish's
+`elapsed_ms >= moves * 80 ms` claim when nothing was streamed, and a claim can be
+satisfied by waiting: a script could open a board, wait out the clock and post
+an offline solution to collect the free-board prize, daily prize, trial stars,
+event challenge/bonus and expedition clear (1380 XP and 586 credits a day on
+the free boards alone) without ever streaming a move.
+
+This cycle derives `watched = witnessed && paced` in `session_complete` and
+requires it for every counted tier: trial clears, daily prize/best, event
+challenge + bonus, expedition clear and the free-board prize. An unstreamed or
+mismatched run pays only the bounded practice consolation (`counted: false`, a
+tenth of the XP, no credits), and the `*_progress` payloads now carry
+`witnessed` so the client can tell "waktu tidak wajar" from "langkah tidak
+terekam"; the result card chips the latter. Tests that only needed a clean
+reward now play a one-move board through the real move stream
+(`play_one_move_board`), and the new
+`an_unwatched_solve_cannot_take_the_prize` test proves unstreamed free, daily and
+trial clears pay a tenth with `counted: false, witnessed: false`, leave the
+prize/trial/daily best untouched, and the same boards streamed take the full
+prizes.
+
+Verification: `cargo test -p rubhysant-server` 52 passed; `cargo test -p
+rubhysant-core` 23 passed; release build; `node --input-type=module --check` on
+play.js/i18n.js/observatory.js; `node scripts/smoke-ui.mjs --room-flow` 11
+routes + room-flow + room-duo + solo-witness + play-a11y.
+
+Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
+source #6 LiveOps calendar), and the Manager data-dir picker remains open.

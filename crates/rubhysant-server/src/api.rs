@@ -1232,6 +1232,12 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     } else {
         elapsed_ms >= move_count as u64 * MIN_MS_PER_MOVE
     };
+    // A prize is an income, so it follows the rule a record already follows: only
+    // a pace the server watched pays. A completion that arrives with no stream at
+    // all is a solution solved off the board with a plausible claim stapled to it
+    // - the server has no idea when those moves landed, so it cannot be the reason
+    // a challenge completes, a trial earns its stars, or a board pays its prize.
+    let watched = witnessed && paced;
     let mut room_broadcast: Option<Room> = None;
     let out = state.write(|st| -> Result<Value, ApiError> {
         let sess = st.sessions.get(&id).cloned().ok_or_else(|| ApiError::not_found("Sesi tidak ditemukan"))?;
@@ -1265,8 +1271,8 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     1
                 };
                 let day = today_utc(at);
-                if assisted || !paced {
-                    // A solver-assisted (or impossibly paced) clear is not a trial clear:
+                if assisted || !watched {
+                    // A solver-assisted (or unwatched) clear is not a trial clear:
                     // no stars, no best time/moves, the trial stays uncleared, and it pays
                     // only the once-a-day consolation instead of the first-clear prize.
                     let paid = claim_consolation(&mut user, &day);
@@ -1278,6 +1284,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         "trial_id": t.id,
                         "assisted": assisted,
                         "paced": paced,
+                        "witnessed": witnessed,
                         "counted": false,
                         "consolation_paid": paid,
                         "stars": cur.map(|e| e.stars).unwrap_or(0),
@@ -1310,7 +1317,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     if move_count < e.best_moves {
                         e.best_moves = move_count;
                     }
-                    trial_progress_out = Some(json!({"trial_id": t.id, "counted": true, "paced": true, "consolation_paid": consolation_paid, "stars": e.stars, "best_time_ms": e.best_time_ms, "best_moves": e.best_moves, "first_clear": first}));
+                    trial_progress_out = Some(json!({"trial_id": t.id, "counted": true, "paced": true, "witnessed": true, "consolation_paid": consolation_paid, "stars": e.stars, "best_time_ms": e.best_time_ms, "best_moves": e.best_moves, "first_clear": first}));
                 }
             }
             "daily" => {
@@ -1322,7 +1329,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // to improve a personal best pays a tenth of the XP and no credits, and
                 // an assisted or impossibly paced clear pays the same consolation
                 // without touching the day's record.
-                let counted = !assisted && paced;
+                let counted = !assisted && watched;
                 let first_clear = counted && !user.daily.contains_key(&date);
                 if counted {
                     let consolation_paid = !first_clear && claim_consolation(&mut user, &date);
@@ -1341,7 +1348,13 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         notes.push(("daily".into(), "Tantangan Harian diulang".into(), format!("Waktu {} — {} langkah. Hadiah penuh hanya untuk penyelesaian bersih pertama hari ini.", fmt_time(elapsed_ms), move_count)));
                     }
                 } else {
-                    let why = if assisted { "dibantu solver" } else { "waktu tidak wajar" };
+                    let why = if assisted {
+                        "dibantu solver"
+                    } else if !paced {
+                        "waktu tidak wajar"
+                    } else {
+                        "langkah tidak terekam"
+                    };
                     xp = if claim_consolation(&mut user, &date) { base_xp / 10 } else { 0 };
                     credits = 0;
                     notes.push(("daily".into(), format!("Tantangan Harian selesai ({})", why), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
@@ -1354,6 +1367,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     "prize_paid": first_clear,
                     "assisted": assisted,
                     "paced": paced,
+                    "witnessed": witnessed,
                     "best_time_ms": cur.map(|e| e.best_time_ms).unwrap_or(u64::MAX),
                     "best_moves": cur.map(|e| e.best_moves).unwrap_or(u32::MAX),
                 }));
@@ -1374,7 +1388,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // challenge once and collected the challenge prize *and* the event
                 // bonus (216 XP, 148 credits on a cube-2), then published another.
                 let own_event = ev.created_by.as_deref() == Some(user.id.as_str());
-                let clean = !assisted && paced && !own_event;
+                let clean = !assisted && watched && !own_event;
                 let day = today_utc(at);
                 if clean {
                     let first = !user.event_progress.get(&ev.id).map(|p| p.completed.contains(&ch.id)).unwrap_or(false);
@@ -1403,8 +1417,10 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         "event buatanmu sendiri"
                     } else if assisted {
                         "dibantu solver"
-                    } else {
+                    } else if !paced {
                         "waktu tidak wajar"
+                    } else {
+                        "langkah tidak terekam"
                     };
                     xp = if claim_consolation(&mut user, &day) { ch.reward_xp / 10 } else { 0 };
                     credits = 0;
@@ -1417,6 +1433,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     "total_time_ms": ep.total_time_ms,
                     "bonus_claimed": ep.bonus_claimed,
                     "own_event": own_event,
+                    "witnessed": witnessed,
                     "counted": clean,
                 }));
             }
@@ -1434,7 +1451,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // and 24 credits per click on a 7x7).
                 let own = ex.as_ref().map(|e| e.author_id == user.id).unwrap_or(false);
                 let first = ex.is_some() && !user.expeditions_cleared.iter().any(|x| x == &xid);
-                let counted = ex.is_some() && !own && first && !assisted && paced;
+                let counted = ex.is_some() && !own && first && !assisted && watched;
                 if counted {
                     xp = full;
                     credits = 8 + diff * 2;
@@ -1451,6 +1468,8 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         "dibantu solver"
                     } else if !paced {
                         "waktu tidak wajar"
+                    } else if !witnessed {
+                        "langkah tidak terekam"
                     } else {
                         "sudah pernah ditaklukkan"
                     };
@@ -1462,6 +1481,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     "expedition_id": xid,
                     "counted": counted,
                     "own_board": own,
+                    "witnessed": witnessed,
                     "first_clear": counted,
                     "completions": st.expeditions.iter().find(|e| e.id == xid).map(|e| e.completions).unwrap_or(0),
                 }));
@@ -1561,7 +1581,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // paced clear of a puzzle per UTC day; a replay the same day is a
                 // practice lap that pays a tenth of the XP and no credits (it may
                 // still improve `stats.best`).
-                let counted = !assisted && paced && !sess.custom_board;
+                let counted = !assisted && watched && !sess.custom_board;
                 let first_today = counted && user.free_prize_day.get(&sess.puzzle_id).map(|d| d.as_str() != date.as_str()).unwrap_or(true);
                 if sess.custom_board {
                     let paid = claim_consolation(&mut user, &date);
@@ -1580,6 +1600,8 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         "dibantu solver"
                     } else if !paced {
                         "waktu tidak wajar"
+                    } else if !witnessed {
+                        "langkah tidak terekam"
                     } else {
                         "hadiah hari ini sudah diklaim"
                     };
@@ -1593,6 +1615,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     "prize_paid": first_today,
                     "assisted": assisted,
                     "paced": paced,
+                    "witnessed": witnessed,
                 }));
             }
         }

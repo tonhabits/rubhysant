@@ -38,6 +38,25 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A prize needs a pace the server watched, not a time claim**: `recorded` already
+  required `witnessed`, but every reward tier still paid full prizes on
+  `paced` alone, so a script could open a board, wait out `moves * 80 ms`, and
+  post an offline solution with no move stream to collect the free-board prize,
+  daily prize, trial stars, event challenge/bonus and expedition clear (1380 XP
+  and 586 credits a day on the free boards alone). Completion now derives
+  `watched = witnessed && paced` and requires it for every counted tier; an
+  unstreamed or mismatched run pays only the bounded practice consolation
+  (`counted: false`, a tenth of the XP, no credits). `trial_progress`,
+  `daily_progress`, `event_progress`, `expedition_progress` and
+  `free_progress` now report `witnessed`, and the result card chips
+  `Langkah tidak terekam` / `Moves not witnessed`. Verification: new server test
+  `an_unwatched_solve_cannot_take_the_prize` (unstreamed free/daily/trial clears
+  pay a tenth, `counted: false`, `witnessed: false`, no credits and leave the
+  prize/trial/daily best untouched; the same boards streamed take the full
+  prizes), 52 server + 23 core tests.
+
 ### Added
 
 - **Learn mode on the Play Lab**: a **Belajar** / **Learn** button asks the

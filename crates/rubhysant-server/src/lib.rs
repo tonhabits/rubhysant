@@ -1965,12 +1965,9 @@ mod tests {
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&clean_token), Some(json!({"mode": "daily"}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let clean_sid = v["session"]["id"].as_str().unwrap().to_string();
-        state.write(|st| {
-            if let Some(sess) = st.sessions.get_mut(&clean_sid) {
-                sess.scramble.clear();
-            }
-        });
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", clean_sid), Some(&clean_token), Some(json!({"moves": [], "elapsed_ms": 1200}))).await;
+        let clean_proof = play_one_move_board(&app, &state, &clean_token, &clean_sid).await;
+        backdate_session(&state, &clean_sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", clean_sid), Some(&clean_token), Some(json!({"moves": clean_proof, "elapsed_ms": 1200}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["run"]["assisted"], false, "{:?}", v);
         let (s, me) = call(&app, "GET", "/api/me", Some(&clean_token), None).await;
@@ -2032,6 +2029,35 @@ mod tests {
                 r.started_at -= ms / 1000;
             }
         });
+    }
+
+    /// Play a session the way the browser does on the smallest board there is:
+    /// give it a one-move scramble, stream the one move that solves it and return
+    /// the proof. A prize now needs a pace the server watched, so a test that is
+    /// not measuring the pace still has to stream something; a one-move board has
+    /// no gap to measure, which keeps these tests about the rewards.
+    async fn play_one_move_board(app: &Router, state: &AppState, token: &str, sid: &str) -> Vec<Value> {
+        use rubhysant_core::{canonical_token, find_puzzle, parse_token, scramble_tokens, Puzzle};
+        let (puzzle_id, seed) = state.read(|st| {
+            let s = st.sessions.get(sid).expect("session exists");
+            (s.puzzle_id.clone(), s.seed)
+        });
+        let def = find_puzzle(&puzzle_id).expect("puzzle def");
+        let puzzle = Puzzle::new(def.kind.clone()).expect("puzzle builds");
+        // One generator move as the answer; the scramble is its inverse, so the
+        // board is solved by the one move without needing an automated solver
+        // (the daily puzzle has none).
+        let answer = scramble_tokens(&puzzle, 1, seed.wrapping_add(7)).remove(0);
+        let mv = parse_token(&puzzle, &answer).expect("generator token parses").remove(0);
+        let scr = canonical_token(&mv.inverse());
+        state.write(|st| {
+            if let Some(s) = st.sessions.get_mut(sid) {
+                s.scramble = vec![scr];
+            }
+        });
+        let proof = vec![json!(answer)];
+        stream_moves(app, state, token, sid, &proof).await;
+        proof
     }
 
     /// The moves that solve a session's own scramble, computed locally from the
@@ -2496,6 +2522,7 @@ mod tests {
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(state, &sid);
         backdate_session(state, &sid, 600_000);
+        stream_moves(app, state, token, &sid, &proof).await;
         let (s, v) = call(app, "POST", &format!("/api/sessions/{}/complete", sid), Some(token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         v
@@ -2572,9 +2599,9 @@ mod tests {
         let base_xp = 25 + diff * 4;
         let base_credits = 15 + diff * 3;
         let sid = v["session"]["id"].as_str().unwrap().to_string();
-        state.write(|st| { if let Some(sess) = st.sessions.get_mut(&sid) { sess.scramble.clear(); } });
+        let proof = play_one_move_board(&app, &state, &token, &sid).await;
         backdate_session(&state, &sid, 600_000);
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": [], "elapsed_ms": 1200}))).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1200}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(base_xp), "first daily clear pays the prize: {:?}", v["rewards"]);
         assert_eq!(v["rewards"]["credits"], json!(base_credits), "{:?}", v["rewards"]);
@@ -2588,9 +2615,9 @@ mod tests {
         let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let sid2 = v["session"]["id"].as_str().unwrap().to_string();
-        state.write(|st| { if let Some(sess) = st.sessions.get_mut(&sid2) { sess.scramble.clear(); } });
+        let proof2 = play_one_move_board(&app, &state, &token, &sid2).await;
         backdate_session(&state, &sid2, 600_000);
-        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": [], "elapsed_ms": 900}))).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": proof2, "elapsed_ms": 900}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(base_xp / 10), "a repeat daily pays a consolation: {:?}", v["rewards"]);
         assert_eq!(v["rewards"]["credits"], json!(0), "a repeat daily pays no credits: {:?}", v["rewards"]);
@@ -2628,6 +2655,7 @@ mod tests {
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(state, &sid);
         backdate_session(state, &sid, 600_000);
+        stream_moves(app, state, token, &sid, &proof).await;
         let (s, v) = call(app, "POST", &format!("/api/sessions/{}/complete", sid), Some(token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         v
@@ -2659,6 +2687,7 @@ mod tests {
         let sid = v["session"]["id"].as_str().unwrap().to_string();
         let proof = session_proof(&state, &sid);
         backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &author, &sid, &proof).await;
         let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&author), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         assert_eq!(v["rewards"]["xp"], json!(2), "an own-board clear pays a tenth: {:?}", v["rewards"]);
@@ -3594,6 +3623,114 @@ mod tests {
         assert_eq!(s, StatusCode::OK);
         let (s, _) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&token), Some(json!({"moves": proof}))).await;
         assert_eq!(s, StatusCode::CONFLICT, "a finished session takes no more moves");
+    }
+
+    /// A prize is an income, so it needs the same pace a record needs: one the
+    /// server watched. A completion that streams nothing is a solution solved off
+    /// the board with a plausible claim stapled to it - the claim can be satisfied
+    /// by waiting, so every puzzle in the catalog (1380 XP and 586 credits a day on
+    /// the free boards alone) could be collected by a script that never played.
+    #[tokio::test]
+    async fn an_unwatched_solve_cannot_take_the_prize() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "unwatched", "password": "probesahaja123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // 1. Free board, solved offline, no stream, a padded claim: it still pays a
+        // practice consolation (the run is real), but the puzzle's prize stays unclaimed.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["witnessed"], json!(false), "nothing was streamed: {:?}", v);
+        assert_eq!(v["free_progress"]["counted"], json!(false), "an unwatched run cannot count: {:?}", v["free_progress"]);
+        assert_eq!(v["free_progress"]["prize_paid"], json!(false), "an unwatched run cannot take the prize: {:?}", v["free_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!(2), "a tenth of the 20 XP free prize as a consolation: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "no credits without a watched pace: {:?}", v["rewards"]);
+        let claimed = state.read(|st| st.users.values().find(|u| u.username == "unwatched").map(|u| u.free_prize_day.clone()).unwrap_or_default());
+        assert!(claimed.is_empty(), "the day's free prize is still there to be earned: {:?}", claimed);
+
+        // 2. A trial clear posted with no stream earns no stars and clears nothing.
+        let trial = rubhysant_core::trials_ref().iter().find(|t| t.puzzle_id == "cube-2").cloned().expect("cube-2 trial");
+        let tid = trial.id.clone();
+        state.write(|st| {
+            for u in st.users.values_mut() {
+                for req in &trial.requires {
+                    u.progress.entry(req.clone()).or_insert(TrialProgress { stars: 1, best_time_ms: 60_000, best_moves: 40, cleared_at: 0 });
+                }
+            }
+        });
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "trial", "trial_id": tid.clone()}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 60_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["trial_progress"]["counted"], json!(false), "an unwatched trial clear does not count: {:?}", v["trial_progress"]);
+        assert_eq!(v["trial_progress"]["stars"], 0, "an unwatched clear earns no stars: {:?}", v["trial_progress"]);
+        assert_eq!(v["trial_progress"]["witnessed"], json!(false), "{:?}", v["trial_progress"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["progress"].get(&tid).is_none(), "an unwatched clear leaves the trial uncleared: {:?}", me["user"]["progress"]);
+
+        // 3. The daily board: the same claim, the same tenth, and the day's prize and
+        // personal best stay unwritten.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let diff = v["puzzle"]["difficulty"].as_u64().expect("difficulty");
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = play_one_move_board_no_stream(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 60_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["daily_progress"]["counted"], json!(false), "an unwatched daily clear does not count: {:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["prize_paid"], json!(false), "{:?}", v["daily_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!((25 + diff * 4) / 10), "a tenth of the daily prize: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "{:?}", v["rewards"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(me["user"]["daily"].as_object().unwrap().is_empty(), "an unwatched daily clear writes no personal best: {:?}", me["user"]["daily"]);
+
+        // 4. The same daily board played the way the browser plays it - one move,
+        // streamed - pays the prize it just held back.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = play_one_move_board(&app, &state, &token, &sid).await;
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 60_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["daily_progress"]["counted"], json!(true), "a watched daily clear counts: {:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["prize_paid"], json!(true), "{:?}", v["daily_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!(25 + diff * 4), "{:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(15 + diff * 3), "{:?}", v["rewards"]);
+    }
+
+    /// The same one-move board, but without streaming it: the shape of a script
+    /// that solved the board off the server and posted the answer.
+    fn play_one_move_board_no_stream(state: &AppState, sid: &str) -> Vec<Value> {
+        use rubhysant_core::{canonical_token, find_puzzle, parse_token, scramble_tokens, Puzzle};
+        let (puzzle_id, seed) = state.read(|st| {
+            let s = st.sessions.get(sid).expect("session exists");
+            (s.puzzle_id.clone(), s.seed)
+        });
+        let def = find_puzzle(&puzzle_id).expect("puzzle def");
+        let puzzle = Puzzle::new(def.kind.clone()).expect("puzzle builds");
+        let answer = scramble_tokens(&puzzle, 1, seed.wrapping_add(11)).remove(0);
+        let mv = parse_token(&puzzle, &answer).expect("generator token parses").remove(0);
+        let scr = canonical_token(&mv.inverse());
+        state.write(|st| {
+            if let Some(s) = st.sessions.get_mut(sid) {
+                s.scramble = vec![scr];
+            }
+        });
+        vec![json!(answer)]
     }
 
 }
