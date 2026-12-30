@@ -2274,5 +2274,17 @@ README, runs the release workflow (Linux desktop smoke + Windows archive
 check), and re-verifies the downloaded archives with
 `scripts/smoke-desktop.sh`.
 
+CI run `52814824395` on `bda3ea7` and release workflow run `52814829486`
+succeeded (as did CI on `3e4a9cc` and `7a02acf`). Downloaded assets verified:
+linux sha256 `14c8d789461bf0a69deaa6736cb8228827877b8a12609e9ba1a2c7f95299e7e9`,
+windows sha256 `bd3e0136eda0fa4f7808cb377f07dc8d7d6dc808384567f43236701dc9d8cade`
+(match `SHA256SUMS-packages` and per-archive `.sha256`);
+`scripts/smoke-desktop.sh` on the downloaded archives reported
+`smoke-desktop: OK` (36 web files, `rubhysant 0.4.8`, noargs + desktop window
+on `:99` alive >= 8 s, Windows archive files ok). `node scripts/smoke-ui.mjs
+--room-flow` against the downloaded official Linux binary passed 11 routes +
+room-flow + room-duo + solo-witness + play-a11y (with the LiveOps schedule
+checks) + every language step including `title-lang`.
+
 Next: the Manager data-dir picker and a weekly event history line in the
 Observatory.

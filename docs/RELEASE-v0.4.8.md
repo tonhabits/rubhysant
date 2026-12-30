@@ -48,7 +48,28 @@ the stable data directory is untouched.
   play-a11y (now asserting `Reset harian` in Indonesian and `Daily reset` in
   English on the LiveOps schedule card) + all language steps including
   `title-lang`.
-- CI and release workflow on `v0.4.8`: pending publication.
+- CI run `52814824395` on `bda3ea7` succeeded (Ubuntu tests + UI smoke,
+  Windows tests); CI runs `52810080794` (`3e4a9cc`) and `52808362705` (`7a02acf`)
+  also succeeded.
+- GitHub release workflow run `52814829486` succeeded: Linux desktop smoke green
+  before upload, Windows archive contents + `rubhysant.exe --version` green,
+  attach job uploaded the archives, per-archive `.sha256` and
+  `SHA256SUMS-packages`.
+- Published assets verified from the downloaded release (2026-12-30):
+  `rubhysant-v0.4.8-linux-x86_64.tar.gz` sha256
+  `14c8d789461bf0a69deaa6736cb8228827877b8a12609e9ba1a2c7f95299e7e9`,
+  `rubhysant-v0.4.8-windows-x86_64.zip` sha256
+  `bd3e0136eda0fa4f7808cb377f07dc8d7d6dc808384567f43236701dc9d8cade`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh linux.tar.gz windows.zip` on the downloaded assets:
+  `archive files ok: 36 web files`, `rubhysant 0.4.8`,
+  `windows archive files ok`, `noargs: window present on :99`,
+  `noargs: alive >= 8s, server ... ok`, `desktop: window present on :99`,
+  `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
+- `node scripts/smoke-ui.mjs --room-flow` against the downloaded official
+  v0.4.8 Linux binary: 11 routes + room-flow + room-duo + solo-witness +
+  play-a11y (with the LiveOps schedule `Reset harian` / `Daily reset` checks)
+  + all language steps including `title-lang`, `smoke-ui: 11 routes ok`.
 
 ## Assets
 
