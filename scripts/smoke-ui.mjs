@@ -729,6 +729,49 @@ async function main() {
     if (fbProblems.length) failures.push('feedback-lang: ' + fbProblems.join(', '));
   }
 
+  // The Arena follows the language toggle too: its tabs, leaderboard columns,
+  // event cards and room controls used to render in Indonesian whatever
+  // language the app was set to. All three tabs are checked.
+  if (runRoomFlow && routes.includes('arena')) {
+    const arenaProblems = [];
+    const arenaNotes = [];
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const tabs = [
+        { tab: 'boards', idLeft: /(Papan Peringkat|Room Langsung|Harian|Mingguan|Sepanjang Masa|Peringkat XP|Semua puzzle|Penjelajah|Gelar|Penaklukan|Jadilah yang pertama)/i, want: ['leaderboards', 'daily', 'weekly', 'all-time', 'xp ranking'] },
+        { tab: 'events', idLeft: /(Buat Event|Belum ada event|Buat event komunitas|KLASEMEN EVENT|Gabung Event)/i, want: ['create event'] },
+        { tab: 'rooms', idLeft: /(Room Langsung|Buat Room|Belum ada room|Arsiparis|Salin kode room|Quick Match mencari|Nama room|Kode room|Kirim pesan)/i, want: ['create room', 'quick match'] },
+      ];
+      for (const { tab, idLeft, want } of tabs) {
+        const loadedArena = waitLoad();
+        await cdp.send('Page.navigate', { url: base + '/?smoke=arena-' + tab + '#/arena?tab=' + tab });
+        await loadedArena;
+        const end = Date.now() + 8000;
+        let text = '';
+        while (Date.now() < end) {
+          text = await evaluate(cdp, `document.querySelector('#view')?.innerText || ''`);
+          if (text.length > 120 && want.every((w) => text.toLowerCase().includes(w))) break;
+          await sleep(120);
+        }
+        if (!text) { arenaProblems.push('the Arena ' + tab + ' tab rendered no text'); continue; }
+        // innerText joins block elements without a separator, so the markers are
+        // matched as case-insensitive substrings, not \b words.
+        const left = text.match(idLeft);
+        if (left) arenaProblems.push('the English Arena ' + tab + ' tab still shows Indonesian text: ' + JSON.stringify(left[0]));
+        const low = text.toLowerCase();
+        for (const w of want) {
+          if (!low.includes(w)) arenaProblems.push('the English Arena ' + tab + ' tab is missing ' + JSON.stringify(w));
+        }
+        arenaNotes.push(tab + ' ' + text.length + ' chars');
+      }
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+    } catch (err) {
+      arenaProblems.push('arena language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'arena-lang', heading: arenaNotes.join(' · ') || 'Arena follows the language toggle', ok: arenaProblems.length === 0, problems: arenaProblems });
+    if (arenaProblems.length) failures.push('arena-lang: ' + arenaProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

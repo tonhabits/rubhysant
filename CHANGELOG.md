@@ -8,6 +8,27 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Arena follows the language toggle too**: the lobby — leaderboards,
+  seasonal events and live rooms — was still written in Indonesian literals
+  behind 78 `t()` calls, so an English-mode player read `Papan Peringkat`,
+  `Room Langsung`, `Harian/Mingguan/Sepanjang Masa`, `Semua puzzle`,
+  `Penjelajah`, `Gelar`, `Penaklukan`, `Belum ada run`, the whole event card
+  (`● AKTIF`, `SEGERA`, `resmi/komunitas`, `n peserta`, `Hadiah`, `Ulangi`,
+  `Gabung Event`, `★ Bonus tuntas diklaim`, `KLASEMEN EVENT`), the create-event
+  modal (`Buat Event Komunitas`, field labels, placeholders, `Terbitkan
+  Event`), and the room controls (status chips, `Buat Room`, `Nama room`,
+  `Kode room`, `Quick Match mencari …`, `n nyata`, `n/m siap`, `Ronde n`,
+  `Salin kode room`, `Tonton Langsung`, the chat box, `(kamu)`, `arsiparis`,
+  `Balapan!`, `Main Lagi`). Those ~70 strings now live in both dictionaries
+  behind `arena.*` keys (709 keys in each language, 613 literal `t()` keys
+  resolve) and go through `t()`/`t(key, vars)`; the room status chips keep a
+  key table instead of a translated-at-import string, and the shared
+  `play.you` / `play.archivist` / `play.playAgain` / `play.assistedTitle` keys
+  are reused instead of duplicated. A new `arena-lang` smoke step loads all
+  three Arena tabs in English and fails when any of them still shows an
+  Indonesian label or is missing the English ones (`Leaderboards`, `Daily`,
+  `Weekly`, `All-Time`, `XP Ranking`, `Create Event`, `Create Room`, `Quick
+  Match`).
 - **The Masukan board follows the language toggle too**: the consumer feedback
   page — the surface the whole developer/consumer loop is fed from — rendered
   every label in Indonesian whatever language the app was set to: hero eyebrow

@@ -1485,3 +1485,66 @@ Next: the same pass for the last pages that still carry Indonesian literals
 `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
 Manager data-dir picker and the consumer inbox (0 open items again this cycle)
 stay open.
+
+### v0.4.5+5 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `b0fd872` made the Masukan board
+follow the language toggle (`feedback-lang` now asserts an English feedback page
+carries no Indonesian label), and its own note listed the pages that still carry
+Indonesian literals. Auditing `web/js/pages/arena.js` before this cycle found
+the largest of them and the one a player hits right after the Play Lab: 78
+`t()` calls against **72 hard-coded Indonesian literals** — the status chip
+table (`Menunggu`, `Balapan`, `Selesai`), the tab labels (`Papan Peringkat`,
+`Room Langsung`), the leaderboard chrome (`Semua puzzle`, `Penjelajah`, `Gelar`,
+`Penaklukan`, `Belum ada run`, `Jadilah yang pertama …`), the whole event card
+(`● AKTIF`, `SEGERA`, `BERAKHIR`, `resmi`, `komunitas`, `n peserta`, `Hadiah …`,
+`Ulangi`, `Main`, `Gabung Event`, `✓ Terdaftar …`, `★ Bonus tuntas diklaim`,
+`Total waktu: …`, `KLASEMEN EVENT`), the create-event modal (title, four field
+labels, two placeholders, `Terbitkan Event`, both toasts), and the room
+controls (`Buat Room`, `Quick Match`, `Nama room`, `Kode room`, `Quick Match
+mencari room terbuka …`, `n nyata`, `n/m siap`, `Ronde n`, `Salin kode room`,
+`Kode disalin`, `Tonton Langsung: …`, the chat placeholder/aria, `(kamu)`,
+`arsiparis`, `Balapan!`, `Main Lagi`). An English-mode player read an
+Indonesian Arena.
+
+This cycle moves it into both dictionaries: 638 → 709 keys per language
+(`arena.*`), with the dynamic labels (`{n} hari lagi`, `{n} peserta`, `Hadiah
+{xp} XP · {credits} {creditsLabel}`, `✓ Terdaftar · {done}/{total} tantangan`,
+`{n} tantangan · {time}`, `Kode room: {code}`, `{n} nyata`, `{ready}/{total}
+siap`, `Ronde {n}`, `Tonton Langsung: {name}`) built through `t(key, vars)`
+instead of concatenation. `STATUS_CHIP` now stores key names and is translated
+at render time (a translated-at-import table would freeze the language), the
+English mode reuses the existing `play.you` / `play.archivist` /
+`play.playAgain` / `play.assistedTitle` keys instead of duplicating them, and
+the `innerHTML` chips escape through `esc()`.
+
+The verification is the point of the cycle, not the strings.
+`scripts/smoke-ui.mjs` has a new `arena-lang` step that visits all three Arena
+tabs in English (`#/arena?tab=boards`, `?tab=events`, `?tab=rooms`) and fails
+when the rendered `#view` still shows an Indonesian label (`Papan Peringkat`,
+`Room Langsung`, `Harian`, `Semua puzzle`, `Penjelajah`, `Buat Event`,
+`Belum ada event`, `KLASEMEN EVENT`, `Buat Room`, `Arsiparis`, `Salin kode
+room`, `Quick Match mencari`, `Kode room`, …) or is missing the English ones
+(`Leaderboards`, `Daily`, `Weekly`, `All-Time`, `XP Ranking`, `Create Event`,
+`Create Room`, `Quick Match`). It was proved against the tree with
+`RUBHYSANT_WEB_DIR=web`: hard-coding `'Buat Event'` back into the events tab
+made the run fail with `the English Arena events tab still shows Indonesian
+text: "Buat Event", the English Arena events tab is missing "create event"`,
+and restoring the key made it pass again.
+
+Verification: `node scripts/check-i18n.mjs` (709 keys in id and 709 in en, 613
+literal `t()` keys all resolve), `node --input-type=module --check` on
+`web/js/pages/arena.js` and `web/js/i18n.js`, `node --check scripts/smoke-ui.mjs`,
+`cargo test -p rubhysant-core` 23 passed, `cargo test -p rubhysant-server` 52
+passed, `cargo build --release -p rubhysant-cli`, and `node
+scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
+solo-witness (11 moves, 11 accepted flushes) + play-a11y (Belajar step 1→1) +
+codex-lang + manager-lang + feedback-lang + `arena-lang` (boards 1676 chars ·
+events 1588 chars · rooms 1188 chars).
+
+Next: the last pages that still carry Indonesian literals (`studio.js` 63 lines /
+65 literals, `bazaar.js` 30 / 43, `profile.js` 27 / 42, `commons.js` 21 / 26,
+`observatory.js` 18 / 20, `ladder.js` 4 / 4), then insight cycle #3 from
+`docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
+Manager data-dir picker and the consumer inbox (0 open items again this cycle —
+this worktree has no data/universe.json) stay open.

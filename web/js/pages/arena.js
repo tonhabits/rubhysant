@@ -6,7 +6,7 @@ import { t, L, getLang } from '../i18n.js';
 import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers } from '../ui.js';
 import { sound } from '../audio.js';
 
-const STATUS_CHIP = { waiting: ['cyan', 'Menunggu'], racing: ['amber', 'Balapan'], finished: ['green', 'Selesai'] };
+const STATUS_CHIP = { waiting: ['cyan', 'arena.status.waiting'], racing: ['amber', 'arena.status.racing'], finished: ['green', 'arena.status.finished'] };
 
 export async function renderArena(view, param, query) {
   let tab = query.tab || 'boards';
@@ -42,7 +42,7 @@ export async function renderArena(view, param, query) {
 
   function renderTabs() {
     clear(tabsEl);
-    const defs = [['boards', 'Papan Peringkat', 'trophy'], ['events', 'Event', 'bolt'], ['rooms', 'Room Langsung', 'users']];
+    const defs = [['boards', t('arena.boards'), 'trophy'], ['events', t('arena.events'), 'bolt'], ['rooms', t('arena.rooms'), 'users']];
     for (const [id, label, ico] of defs) {
       tabsEl.appendChild(h('button', {
         class: 'tab ' + (tab === id ? 'active' : ''),
@@ -75,7 +75,7 @@ export async function renderArena(view, param, query) {
     if (disposed || tab !== 'boards') return;
     clear(contentEl);
 
-    const scopeTabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Rentang papan peringkat', style: { marginBottom: '12px' } });
+    const scopeTabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('arena.scopeAria'), style: { marginBottom: '12px' } });
     wireTablist(scopeTabs);
     for (const [id, label] of [['daily', t('arena.daily')], ['weekly', t('arena.weekly')], ['alltime', t('arena.alltime')], ['xp', t('arena.xp')]]) {
       scopeTabs.appendChild(h('button', {
@@ -87,8 +87,8 @@ export async function renderArena(view, param, query) {
     }
     const filters = h('div', { class: 'row wrap', style: { marginBottom: '12px' } }, scopeTabs);
     if (boardScope === 'alltime' || boardScope === 'weekly') {
-      const sel = h('select', { style: { width: '220px' }, 'aria-label': 'Filter puzzle papan peringkat', onChange: () => { boardPuzzle = sel.value; loadBoards(); } },
-        h('option', { value: '' }, 'Semua puzzle'),
+      const sel = h('select', { style: { width: '220px' }, 'aria-label': t('arena.puzzleFilterAria'), onChange: () => { boardPuzzle = sel.value; loadBoards(); } },
+        h('option', { value: '' }, t('arena.allPuzzles')),
         ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === boardPuzzle }, p.dim + 'D · ' + L(p, 'name'))),
       );
       filters.appendChild(sel);
@@ -98,10 +98,10 @@ export async function renderArena(view, param, query) {
     const rows = boardData.rows || [];
     const card = h('div', { class: 'card', style: { overflow: 'hidden' } });
     if (!rows.length) {
-      card.appendChild(h('div', { class: 'empty', style: { margin: '14px' } }, h('b', {}, 'Belum ada run'), 'Jadilah yang pertama menaklukkan papan ini.'));
+      card.appendChild(h('div', { class: 'empty', style: { margin: '14px' } }, h('b', {}, t('arena.noRuns')), t('arena.noRunsLead')));
     } else if (boardScope === 'xp') {
       const table = h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, 'Penjelajah'), h('th', { scope: 'col' }, 'Gelar'), h('th', { scope: 'col' }, 'Level'), h('th', { scope: 'col' }, 'XP'), h('th', { scope: 'col' }, 'Penaklukan'))),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, t('arena.col.explorer')), h('th', { scope: 'col' }, t('arena.col.title')), h('th', { scope: 'col' }, 'Level'), h('th', { scope: 'col' }, 'XP'), h('th', { scope: 'col' }, t('arena.col.solves')))),
         h('tbody', {}, ...rows.map((r) => h('tr', { class: (r.rank <= 3 ? 'top' + r.rank : '') + ' ' + (r.user_id === app.user?.id ? 'me' : '') },
           h('td', { class: 'rank' }, '#' + r.rank),
           h('td', {}, h('div', { class: 'row' }, h('span', { class: 'sigil sm', html: sigil(r.user_id) }), h('b', {}, r.name), r.simulated ? h('span', { class: 'tag' }, 'arsiparis') : null)),
@@ -114,7 +114,7 @@ export async function renderArena(view, param, query) {
       card.appendChild(table);
     } else {
       const table = h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, 'Penjelajah'), h('th', { scope: 'col' }, 'Puzzle'), h('th', { scope: 'col' }, t('common.time')), h('th', { scope: 'col' }, t('common.moves')), h('th', { scope: 'col' }, 'Mode'), h('th', { scope: 'col' }, ''))),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '#'), h('th', { scope: 'col' }, t('arena.col.explorer')), h('th', { scope: 'col' }, t('arena.col.puzzle')), h('th', { scope: 'col' }, t('common.time')), h('th', { scope: 'col' }, t('common.moves')), h('th', { scope: 'col' }, t('arena.col.mode')), h('th', { scope: 'col' }, ''))),
         h('tbody', {}, ...rows.map((r) => h('tr', { class: (r.rank <= 3 ? 'top' + r.rank : '') + ' ' + (r.user_id === app.user?.id ? 'me' : '') },
           h('td', { class: 'rank' }, '#' + r.rank),
           h('td', {}, h('div', { class: 'row' }, h('span', { class: 'sigil sm', html: sigil(r.user_id) }), h('div', {}, h('b', { style: { display: 'block', fontSize: '13px' } }, r.name), h('small', { class: 'muted' }, r.title || '')), r.simulated ? h('span', { class: 'tag' }, 'arsiparis') : null)),
@@ -144,28 +144,28 @@ export async function renderArena(view, param, query) {
     const head = h('div', { class: 'row wrap', style: { justifyContent: 'space-between', marginBottom: '12px' } },
       h('div', { class: 'row wrap' },
         h('span', { class: 'chip amber' }, t('obs.season') + ': ' + L(season, 'title')),
-        h('span', { class: 'chip' }, (season?.days_left ?? 0) + ' hari lagi'),
+        h('span', { class: 'chip' }, t('arena.daysLeft', { n: season?.days_left ?? 0 })),
       ),
-      h('button', { class: 'btn btn-primary btn-sm', onClick: openCreateEvent }, icon('plus') + '<span>Buat Event</span>'),
+      h('button', { class: 'btn btn-primary btn-sm', onClick: openCreateEvent }, icon('plus') + '<span>' + esc(t('arena.createEvent')) + '</span>'),
     );
     contentEl.appendChild(head);
     if (!events.length) {
-      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Belum ada event'), 'Buat event komunitas pertamamu.'));
+      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, t('arena.noEvents')), t('arena.noEventsLead')));
       return;
     }
     const now = eventsData?.server_time || app.serverTime;
     for (const ev of events) {
-      const statusChip = ev.status === 'active' ? h('span', { class: 'chip green' }, '● AKTIF') : ev.status === 'upcoming' ? h('span', { class: 'chip cyan' }, 'SEGERA') : h('span', { class: 'chip' }, 'BERAKHIR');
+      const statusChip = ev.status === 'active' ? h('span', { class: 'chip green' }, t('arena.ev.active')) : ev.status === 'upcoming' ? h('span', { class: 'chip cyan' }, t('arena.ev.soon')) : h('span', { class: 'chip' }, t('arena.ev.ended'));
       const timeLeft = ev.status === 'active' ? ev.ends_at - now : ev.status === 'upcoming' ? ev.starts_at - now : 0;
       const card = h('div', { class: 'card event-card', style: { '--ev': ev.accent } },
         h('div', { class: 'event-top' },
           h('div', {},
-            h('div', { class: 'row wrap', style: { marginBottom: '6px' } }, statusChip, h('span', { class: 'chip' }, ev.kind === 'official' ? 'resmi' : 'komunitas'), h('span', { class: 'chip' }, ev.participants + ' peserta')),
+            h('div', { class: 'row wrap', style: { marginBottom: '6px' } }, statusChip, h('span', { class: 'chip' }, ev.kind === 'official' ? t('arena.ev.official') : t('arena.ev.community')), h('span', { class: 'chip' }, t('arena.ev.participants', { n: ev.participants }))),
             h('h3', { class: 'event-title' }, L(ev, 'title')),
           ),
           h('div', { style: { textAlign: 'right' } },
             ev.status === 'active' ? h('div', { class: 'mono small', style: { color: 'var(--amber)' } }, '⏱ ' + fmtTime(Math.max(0, timeLeft))) : null,
-            h('div', { class: 'small muted' }, 'Hadiah ' + ev.reward_xp + ' XP · ' + ev.reward_credits + ' ' + t('common.credits')),
+            h('div', { class: 'small muted' }, t('arena.ev.reward', { xp: ev.reward_xp, credits: ev.reward_credits, creditsLabel: t('common.credits') })),
           ),
         ),
         h('p', { class: 'event-desc' }, L(ev, 'description')),
@@ -178,20 +178,20 @@ export async function renderArena(view, param, query) {
               h('small', {}, L(ch, 'puzzle_name') + ' · ' + ch.par_moves + ' ' + t('common.moves') + ' · ' + fmtTime(ch.par_time_ms) + ' · +' + ch.reward_xp + ' XP'),
             ),
             ev.status === 'active'
-              ? h('button', { class: 'btn btn-sm btn-soft', onClick: () => app.go('#/play/' + ch.puzzle_id + '?mode=event&event=' + ev.id + '&challenge=' + ch.id) }, done ? 'Ulangi' : 'Main')
+              ? h('button', { class: 'btn btn-sm btn-soft', onClick: () => app.go('#/play/' + ch.puzzle_id + '?mode=event&event=' + ev.id + '&challenge=' + ch.id) }, done ? t('arena.ev.repeat') : t('arena.ev.play'))
               : null,
           );
         })),
         h('div', { class: 'row wrap', style: { marginTop: '4px' } },
-          ev.joined ? h('span', { class: 'chip green' }, '✓ Terdaftar · ' + (ev.my_completed || []).length + '/' + (ev.challenges || []).length + ' tantangan') : h('button', { class: 'btn btn-sm btn-primary', onClick: () => joinEvent(ev.id) }, 'Gabung Event'),
-          ev.bonus_claimed ? h('span', { class: 'chip amber' }, '★ Bonus tuntas diklaim') : null,
-          h('span', { class: 'small muted' }, 'Total waktu: ' + fmtTime(ev.my_total_time_ms || 0)),
+          ev.joined ? h('span', { class: 'chip green' }, t('arena.ev.registered', { done: (ev.my_completed || []).length, total: (ev.challenges || []).length })) : h('button', { class: 'btn btn-sm btn-primary', onClick: () => joinEvent(ev.id) }, t('arena.ev.join')),
+          ev.bonus_claimed ? h('span', { class: 'chip amber' }, t('arena.ev.bonus')) : null,
+          h('span', { class: 'small muted' }, t('arena.ev.totalTime', { time: fmtTime(ev.my_total_time_ms || 0) })),
         ),
         (ev.leaderboard || []).length ? h('div', { style: { marginTop: '12px' } },
-          h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'KLASEMEN EVENT'),
+          h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, t('arena.ev.standings')),
           h('div', { class: 'col', style: { gap: '4px' } }, ...ev.leaderboard.slice(0, 5).map((r) => h('div', { class: 'row', style: { justifyContent: 'space-between', fontSize: '12.5px' } },
             h('span', {}, h('b', { class: 'mono', style: { marginRight: '8px', color: 'var(--amber)' } }, '#' + r.rank), r.name, r.simulated ? h('span', { class: 'tag', style: { marginLeft: '6px' } }, 'arsiparis') : null),
-            h('span', { class: 'mono muted' }, r.completed + ' tantangan · ' + fmtTime(r.total_time_ms)),
+            h('span', { class: 'mono muted' }, t('arena.ev.standingsRow', { n: r.completed, time: fmtTime(r.total_time_ms) })),
           ))),
         ) : null,
       );
@@ -202,40 +202,40 @@ export async function renderArena(view, param, query) {
   async function joinEvent(id) {
     try {
       const res = await api.post('/events/' + id + '/join');
-      toast('Event', 'Kamu bergabung dengan ' + L(res.event, 'title') + '.', 'success');
+      toast('Event', t('arena.ev.joined', { title: L(res.event, 'title') }), 'success');
       sound.click();
       await loadEvents();
     } catch (e) { toast(t('toast.error'), e.message, 'error'); }
   }
 
   function openCreateEvent() {
-    const title = h('input', { type: 'text', id: 'ev-title', placeholder: 'mis. Turnamen Tesseract Sabtu', maxlength: '60' });
-    const desc = h('textarea', { id: 'ev-desc', placeholder: 'Deskripsi event…', maxlength: '400' });
+    const title = h('input', { type: 'text', id: 'ev-title', placeholder: t('arena.ev.titlePh'), maxlength: '60' });
+    const desc = h('textarea', { id: 'ev-desc', placeholder: t('arena.ev.descPh'), maxlength: '400' });
     const puzzleSel = h('select', { id: 'ev-puzzle' }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, p.dim + 'D · ' + L(p, 'name'))));
     const hours = h('input', { type: 'number', id: 'ev-hours', min: '1', max: '168', value: '72' });
-    const chTitle = h('input', { type: 'text', id: 'ev-challenge', placeholder: 'Judul tantangan (opsional)', maxlength: '60' });
+    const chTitle = h('input', { type: 'text', id: 'ev-challenge', placeholder: t('arena.ev.challengePh'), maxlength: '60' });
     const body = h('div', {},
-      h('div', { class: 'field' }, h('label', { for: 'ev-title' }, 'Judul event'), title),
-      h('div', { class: 'field' }, h('label', { for: 'ev-desc' }, 'Deskripsi'), desc),
+      h('div', { class: 'field' }, h('label', { for: 'ev-title' }, t('arena.ev.title')), title),
+      h('div', { class: 'field' }, h('label', { for: 'ev-desc' }, t('arena.ev.desc')), desc),
       h('div', { class: 'form-grid' },
         h('div', { class: 'field' }, h('label', { for: 'ev-puzzle' }, 'Puzzle'), puzzleSel),
-        h('div', { class: 'field' }, h('label', { for: 'ev-hours' }, 'Durasi (jam)'), hours),
+        h('div', { class: 'field' }, h('label', { for: 'ev-hours' }, t('arena.ev.duration')), hours),
       ),
-      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'ev-challenge' }, 'Judul tantangan'), chTitle),
+      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'ev-challenge' }, t('arena.ev.challengeTitle')), chTitle),
     );
     openModal({
-      title: 'Buat Event Komunitas', body,
+      title: t('arena.ev.createTitle'), body,
       actions: [
         { label: t('common.cancel'), kind: 'btn-ghost', onClick: (close) => close() },
         {
-          label: 'Terbitkan Event', kind: 'btn-primary',
+          label: t('arena.ev.publish'), kind: 'btn-primary',
           onClick: async (close) => {
             try {
               const res = await api.post('/events', {
                 title: title.value.trim(), description: desc.value.trim(), puzzle_id: puzzleSel.value,
                 duration_hours: parseInt(hours.value, 10) || 72, challenge_title: chTitle.value.trim() || undefined,
               });
-              toast('Event diterbitkan', L(res.event, 'title'), 'success');
+              toast(t('arena.ev.published'), L(res.event, 'title'), 'success');
               close();
               await loadEvents();
             } catch (e) { toast(t('toast.error'), e.message, 'error'); }
@@ -256,7 +256,7 @@ export async function renderArena(view, param, query) {
     let cur = room;
     const membersEl = h('div', { class: 'room-live' });
     const chatEl = h('div', { class: 'room-chat' });
-    const chatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke room…', 'aria-label': 'Tulis pesan ke room', maxlength: '300', autocomplete: 'off' });
+    const chatInput = h('input', { type: 'text', placeholder: t('arena.room.chatPh'), 'aria-label': t('arena.room.chatAria'), maxlength: '300', autocomplete: 'off' });
     const seen = new Set();
     const msgs = [];
     const renderChat = () => {
@@ -269,8 +269,8 @@ export async function renderArena(view, param, query) {
       clear(membersEl);
       const list = orderRoomMembers(cur.members, cur.ranking);
       for (const m of list) {
-        membersEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? 'Diselesaikan dengan bantuan solver' : '' },
-          h('span', { class: 'rm-name' }, m.name + (m.simulated ? ' · arsiparis' : '') + (m.assisted ? ' · solver' : '') + (m.ready && cur.status === 'waiting' ? ' ✓' : '')),
+        membersEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? t('play.assistedTitle') : '' },
+          h('span', { class: 'rm-name' }, m.name + (m.simulated ? t('play.archivist') : '') + (m.assisted ? ' · solver' : '') + (m.ready && cur.status === 'waiting' ? ' ✓' : '')),
           h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
           h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
       }
@@ -289,14 +289,14 @@ export async function renderArena(view, param, query) {
     const offChat = app.on('room_chat', (ev) => { if (ev.room_id === cur.id) append(ev.message); });
     const body = h('div', {},
       h('div', { class: 'row wrap', style: { marginBottom: '8px' } },
-        h('button', { class: 'chip-btn', title: 'Salin kode room', 'aria-label': 'Salin kode room ' + cur.code, onClick: async () => { const ok = await copyText(cur.code); toast(ok ? 'Kode disalin' : 'Gagal menyalin', ok ? 'Kode room: ' + cur.code : 'Salin manual: ' + cur.code, ok ? 'success' : 'error'); } }, 'Kode ' + cur.code),
+        h('button', { class: 'chip-btn', title: t('arena.room.copyCode'), 'aria-label': t('arena.room.copyCode') + ' ' + cur.code, onClick: async () => { const ok = await copyText(cur.code); toast(ok ? t('arena.room.codeCopied') : t('arena.room.copyFailed'), ok ? t('arena.room.codeToast', { code: cur.code }) : t('arena.room.copyManual', { code: cur.code }), ok ? 'success' : 'error'); } }, t('arena.room.codeLabel', { code: cur.code })),
         h('span', { class: 'chip' }, cur.puzzle_name || cur.puzzle_id),
         h('span', { class: 'small muted' }, 'host ' + cur.host_name),
       ),
       membersEl,
-      h('div', { class: 'room-chat-wrap' }, chatEl, h('div', { class: 'room-chat-form' }, chatInput, h('button', { class: 'btn btn-sm btn-soft', title: 'Kirim pesan', 'aria-label': 'Kirim pesan', onClick: send }, h('span', { html: icon('send') })))),
+      h('div', { class: 'room-chat-wrap' }, chatEl, h('div', { class: 'room-chat-form' }, chatInput, h('button', { class: 'btn btn-sm btn-soft', title: t('arena.room.send'), 'aria-label': t('arena.room.send'), onClick: send }, h('span', { html: icon('send') })))),
     );
-    openModal({ title: 'Tonton Langsung: ' + cur.name, body, wide: true, onClose: () => { offRoom(); offChat(); } });
+    openModal({ title: t('arena.room.watchTitle', { name: cur.name }), body, wide: true, onClose: () => { offRoom(); offChat(); } });
   }
 
   function renderRooms() {
@@ -304,24 +304,24 @@ export async function renderArena(view, param, query) {
     const rooms = roomsData?.rooms || [];
     const me = app.user?.id;
 
-    const puzzleSel = h('select', { style: { width: '190px' }, 'aria-label': 'Puzzle room' }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, p.dim + 'D · ' + L(p, 'name'))));
-    const nameIn = h('input', { type: 'text', placeholder: 'Nama room', 'aria-label': 'Nama room', maxlength: '40', style: { width: '170px' } });
+    const puzzleSel = h('select', { style: { width: '190px' }, 'aria-label': t('arena.room.puzzleAria') }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, p.dim + 'D · ' + L(p, 'name'))));
+    const nameIn = h('input', { type: 'text', placeholder: t('arena.room.namePh'), 'aria-label': t('arena.room.nameAria'), maxlength: '40', style: { width: '170px' } });
     const simChk = h('input', { type: 'checkbox', checked: true, style: { width: '16px', height: '16px' } });
-    const codeIn = h('input', { type: 'text', placeholder: 'Kode room', 'aria-label': 'Kode room untuk bergabung', maxlength: '8', style: { width: '110px', textTransform: 'uppercase' } });
+    const codeIn = h('input', { type: 'text', placeholder: t('arena.room.codePh'), 'aria-label': t('arena.room.codeAria'), maxlength: '8', style: { width: '110px', textTransform: 'uppercase' } });
     const quickBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: async () => {
       try {
         const res = await api.post('/rooms/quick', { puzzle_id: puzzleSel.value });
-        toast(res.created ? 'Quick Match dibuat' : 'Quick Match', res.room.name + ' · kode ' + res.room.code, 'success');
+        toast(res.created ? t('arena.room.quickCreated') : 'Quick Match', t('arena.room.toastRoom', { name: res.room.name, code: res.room.code }), 'success');
         sound.click();
         app.go('#/play/' + res.room.puzzle_id + '?mode=room&room=' + res.room.id);
       } catch (e) { toast(t('toast.error'), e.message, 'error'); }
     } }, icon('bolt') + '<span>' + t('arena.quick') + '</span>');
     const joinCodeBtn = h('button', { class: 'btn btn-sm', onClick: async () => {
       const code = codeIn.value.trim().toUpperCase();
-      if (!code) { toast('Kode room', 'Masukkan kode room terlebih dahulu.', 'info'); return; }
+      if (!code) { toast(t('arena.room.codePh'), t('arena.room.needCode'), 'info'); return; }
       try {
         const res = await api.post('/rooms/join-code', { code });
-        toast('Bergabung', res.room.name, 'success');
+        toast(t('arena.room.joined'), res.room.name, 'success');
         sound.click();
         app.go('#/play/' + res.room.puzzle_id + '?mode=room&room=' + res.room.id);
       } catch (e) { toast(t('toast.error'), e.message, 'error'); }
@@ -330,7 +330,7 @@ export async function renderArena(view, param, query) {
     const createRoom = async () => {
       try {
         const res = await api.post('/rooms', { puzzle_id: puzzleSel.value, name: nameIn.value.trim() || undefined, simulated: simChk.checked });
-        toast('Room dibuat', res.room.name + ' · kode ' + res.room.code, 'success');
+        toast(t('arena.room.created'), t('arena.room.toastRoom', { name: res.room.name, code: res.room.code }), 'success');
         sound.click();
         await loadRooms();
       } catch (e) { toast(t('toast.error'), e.message, 'error'); }
@@ -339,40 +339,41 @@ export async function renderArena(view, param, query) {
     const createBar = h('div', { class: 'card pad', style: { marginBottom: '12px' } },
       h('div', { class: 'row wrap' },
         puzzleSel, nameIn,
-        h('label', { class: 'row small muted', style: { gap: '6px' } }, simChk, 'Arsiparis'),
+        h('label', { class: 'row small muted', style: { gap: '6px' } }, simChk, t('arena.room.archivist')),
         h('button', { class: 'btn btn-primary btn-sm', onClick: createRoom }, icon('plus') + '<span>' + t('arena.createRoom') + '</span>'),
         quickBtn,
       ),
       h('div', { class: 'row wrap', style: { marginTop: '8px' } }, codeIn, joinCodeBtn,
-        h('span', { class: 'small muted' }, 'Quick Match mencari room terbuka untuk puzzle ini, atau membuat room baru untuk pemain nyata.')),
+        h('span', { class: 'small muted' }, t('arena.room.quickLead'))),
     );
     contentEl.appendChild(createBar);
 
     if (!rooms.length) {
-      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Belum ada room'), t('arena.noRooms')));
+      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, t('arena.room.none')), t('arena.noRooms')));
       return;
     }
     for (const r of rooms) {
       const isMember = (r.members || []).some((m) => m.user_id === me);
       const isHost = r.host_id === me;
-      const [chipCls, chipLabel] = STATUS_CHIP[r.status] || ['cyan', r.status];
+      const [chipCls, chipKey] = STATUS_CHIP[r.status] || ['cyan', null];
+      const chipLabel = chipKey ? t(chipKey) : r.status;
       const realCount = (r.members || []).filter((m) => !m.simulated).length;
       const card = h('div', { class: 'card room-card' },
         h('div', { class: 'room-top' },
           h('div', {},
             h('b', {}, r.name),
-            h('div', { class: 'small muted' }, (r.puzzle_name || r.puzzle_id) + ' · ' + (r.size_label || '') + ' · host ' + r.host_name + ' · kode ', h('button', { class: 'chip-btn', title: 'Salin kode room', 'aria-label': 'Salin kode room ' + r.code, style: { padding: '1px 7px' }, onClick: async () => { const ok = await copyText(r.code); toast(ok ? 'Kode disalin' : 'Gagal menyalin', ok ? 'Kode room: ' + r.code : 'Salin manual: ' + r.code, ok ? 'success' : 'error'); sound.click(); } }, h('span', { class: 'mono', style: { color: 'var(--cyan)' } }, r.code))),
+            h('div', { class: 'small muted' }, (r.puzzle_name || r.puzzle_id) + ' · ' + (r.size_label || '') + ' · host ' + r.host_name + ' · ' + t('arena.room.codePh').toLowerCase() + ' ', h('button', { class: 'chip-btn', title: t('arena.room.copyCode'), 'aria-label': t('arena.room.copyCode') + ' ' + r.code, style: { padding: '1px 7px' }, onClick: async () => { const ok = await copyText(r.code); toast(ok ? t('arena.room.codeCopied') : t('arena.room.copyFailed'), ok ? t('arena.room.codeToast', { code: r.code }) : t('arena.room.copyManual', { code: r.code }), ok ? 'success' : 'error'); sound.click(); } }, h('span', { class: 'mono', style: { color: 'var(--cyan)' } }, r.code))),
           ),
           h('div', { class: 'row wrap', style: { gap: '6px' } },
-            h('span', { class: 'chip' }, realCount + ' nyata'),
-            r.status === 'waiting' ? h('span', { class: 'chip' }, (r.members || []).filter((m) => m.ready).length + '/' + (r.members || []).length + ' siap') : null,
-            r.round ? h('span', { class: 'chip' }, 'Ronde ' + (r.round + 1)) : null,
+            h('span', { class: 'chip' }, t('arena.room.real', { n: realCount })),
+            r.status === 'waiting' ? h('span', { class: 'chip' }, t('arena.room.readyCount', { ready: (r.members || []).filter((m) => m.ready).length, total: (r.members || []).length })) : null,
+            r.round ? h('span', { class: 'chip' }, t('arena.room.round', { n: r.round + 1 })) : null,
             h('span', { class: 'chip ' + chipCls }, chipLabel),
           ),
         ),
-        h('div', { class: 'room-members' }, ...orderRoomMembers(r.members, r.ranking).map((m) => h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? 'Diselesaikan dengan bantuan solver' : '' },
+        h('div', { class: 'room-members' }, ...orderRoomMembers(r.members, r.ranking).map((m) => h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? t('play.assistedTitle') : '' },
           h('span', { class: 'sigil sm', html: sigil(m.user_id) }),
-          h('span', { class: 'rm-name' }, m.name, m.user_id === me ? ' (kamu)' : '', m.simulated ? ' · arsiparis' : '', m.assisted ? ' · solver' : '', m.ready && r.status === 'waiting' ? ' ✓' : ''),
+          h('span', { class: 'rm-name' }, m.name, m.user_id === me ? t('play.you') : '', m.simulated ? t('play.archivist') : '', m.assisted ? ' · solver' : '', m.ready && r.status === 'waiting' ? ' ✓' : ''),
           h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
           h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%'),
         ))),
@@ -381,10 +382,10 @@ export async function renderArena(view, param, query) {
           !isMember && r.status !== 'finished' ? h('button', { class: 'btn btn-sm btn-primary', onClick: () => roomAction(r.id, 'join') }, t('arena.join')) : null,
           isMember && r.status === 'waiting' ? h('button', { class: 'btn btn-sm', onClick: () => roomAction(r.id, 'ready', { ready: !(r.members || []).find((m) => m.user_id === me)?.ready }) }, t('arena.ready')) : null,
           isHost && r.status === 'waiting' ? h('button', { class: 'btn btn-sm btn-soft', onClick: () => roomAction(r.id, 'start') }, icon('bolt') + '<span>' + t('arena.start') + '</span>') : null,
-          isMember && r.status === 'racing' ? h('button', { class: 'btn btn-sm btn-primary', onClick: () => app.go('#/play/' + r.puzzle_id + '?mode=room&room=' + r.id) }, icon('play') + '<span>Balapan!</span>') : null,
+          isMember && r.status === 'racing' ? h('button', { class: 'btn btn-sm btn-primary', onClick: () => app.go('#/play/' + r.puzzle_id + '?mode=room&room=' + r.id) }, icon('play') + '<span>' + esc(t('arena.room.raceCta')) + '</span>') : null,
           r.status === 'racing' ? h('button', { class: 'btn btn-sm btn-ghost', onClick: () => openRoomWatch(r) }, icon('eye') + '<span>' + t('arena.watchLive') + '</span>') : null,
           isHost && r.status === 'finished' ? h('button', { class: 'btn btn-sm btn-soft', onClick: () => roomAction(r.id, 'rematch') }, icon('refresh') + '<span>' + t('arena.rematch') + '</span>') : null,
-          isMember && r.status === 'finished' ? h('button', { class: 'btn btn-sm', onClick: () => app.go('#/play/' + r.puzzle_id + '?mode=room&room=' + r.id) }, 'Main Lagi') : null,
+          isMember && r.status === 'finished' ? h('button', { class: 'btn btn-sm', onClick: () => app.go('#/play/' + r.puzzle_id + '?mode=room&room=' + r.id) }, t('play.playAgain')) : null,
           isMember ? h('button', { class: 'btn btn-sm btn-ghost', onClick: () => roomAction(r.id, 'leave') }, t('arena.leave')) : null,
         ),
       );
