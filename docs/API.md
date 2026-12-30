@@ -326,7 +326,22 @@ Run-based scopes return `{ "scope", "puzzle_id", "ref_id", "rows": [{ "rank", "r
 
 `{ "events": [EventView...], "season": SeasonView, "server_time": 1766900000 }`
 
-`EventView`: `id, title, title_en, description, description_en, kind ("official"|"community"), starts_at, ends_at, accent, challenges [{id, title, title_en, puzzle_id, puzzle_name, puzzle_name_en, accent, difficulty, dim, size_label, seed, par_moves, par_time_ms, reward_credits, reward_xp, completed}], reward_credits, reward_xp, official, created_by, participants, joined, my_completed, my_total_time_ms, bonus_claimed, status ("upcoming"|"active"|"ended"), leaderboard [{rank, user_id, name, title, simulated, completed, total_time_ms}]`.
+`EventView`: `id, title, title_en, description, description_en, kind ("official"|"community"|"weekly"), starts_at, ends_at, accent, challenges [{id, title, title_en, puzzle_id, puzzle_name, puzzle_name_en, accent, difficulty, dim, size_label, seed, par_moves, par_time_ms, reward_credits, reward_xp, completed}], reward_credits, reward_xp, official, created_by, participants, joined, my_completed, my_total_time_ms, bonus_claimed, status ("upcoming"|"active"|"ended"), leaderboard [{rank, user_id, name, title, simulated, completed, total_time_ms}]`.
+
+### The official weekly board
+
+Every UTC week the server publishes one official event of its own: `id`
+`evt-weekly-<week index>`, `kind: "weekly"`, a Monday-00:00-UTC window of seven
+days, one challenge drawn from the catalogue rotation (`cube-3`, `hyper-24`,
+`mosaic-4`, `torus-3`, `hyper-25`) with a server-drawn scramble, and the same
+`title` / `title_en` pair ("Sprint Mingguan: …" / "Weekly Sprint: …") the seeded
+official events. The board is drawn on the first server boot or the first
+`GET /api/events` of the week, so a universe that runs for weeks never ends up
+with an empty Events tab; only the last four weekly boards are kept. Weekly
+challenges follow the same reward and record rules as any other event
+(`counted` needs a clean, watched, paced clear of someone else's board). The
+reset window is published by `GET /api/rules` (`weekly_event_reset_day:
+"monday"`, `weekly_event_reset_utc_hour: 0`).
 
 ### `POST /api/events`
 

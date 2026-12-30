@@ -739,7 +739,9 @@ async function main() {
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
       const tabs = [
         { tab: 'boards', idLeft: /(Papan Peringkat|Room Langsung|Harian|Mingguan|Sepanjang Masa|Peringkat XP|Semua puzzle|Penjelajah|Gelar|Penaklukan|Jadilah yang pertama)/i, want: ['leaderboards', 'daily', 'weekly', 'all-time', 'xp ranking'] },
-        { tab: 'events', idLeft: /(Buat Event|Belum ada event|Buat event komunitas|KLASEMEN EVENT|Gabung Event)/i, want: ['create event'] },
+        // The weekly official board is always live, so its English title proves
+        // the event card renders `title_en` rather than the Indonesian `title`.
+        { tab: 'events', idLeft: /(Buat Event|Belum ada event|Buat event komunitas|KLASEMEN EVENT|Gabung Event|Sprint Mingguan)/i, want: ['create event', 'weekly sprint'] },
         { tab: 'rooms', idLeft: /(Room Langsung|Buat Room|Belum ada room|Arsiparis|Salin kode room|Quick Match mencari|Nama room|Kode room|Kirim pesan)/i, want: ['create room', 'quick match'] },
       ];
       for (const { tab, idLeft, want } of tabs) {

@@ -387,6 +387,9 @@ pub async fn rules() -> Json<Value> {
         "max_room_prizes_per_day": MAX_ROOM_PRIZES_PER_DAY,
         "free_prizes_per_puzzle_per_day": 1,
         "daily_reset_utc_hour": 0,
+        // The official weekly board is drawn at 00:00 UTC every Monday.
+        "weekly_event_reset_day": "monday",
+        "weekly_event_reset_utc_hour": 0,
         // The conditions a run has to meet to write a personal record, in the
         // order the completion code checks them.
         "record_requires": ["clean", "server_board", "catalogue_length", "watched_pace", "paced"],
@@ -1884,6 +1887,10 @@ pub async fn daily(State(state): State<AppState>, headers: HeaderMap) -> Json<Va
 
 pub async fn events_list(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
     let me = auth_opt(&state, &headers);
+    // A server left running for weeks still publishes its official weekly
+    // board on the first read of the new UTC week.
+    let at = now();
+    state.write(|st| crate::seed::ensure_weekly_event(st, at));
     let v = state.read(|st| {
         let mut evs: Vec<&Event> = st.events.iter().collect();
         evs.sort_by_key(|e| {

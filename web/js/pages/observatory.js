@@ -198,7 +198,7 @@ export async function renderObservatory(view) {
           h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, t('obs.eyebrow.events')),
           ...(universe.events || []).length
             ? (universe.events || []).map((ev) => h('div', { class: 'row', style: { justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid var(--line)' } },
-                h('span', { class: 'small' }, ev.title),
+                h('span', { class: 'small' }, L(ev, 'title')),
                 h('span', { class: 'chip amber' }, t('obs.event.challenges', { n: ev.challenges }))))
             : [h('div', { class: 'small muted' }, t('obs.event.none'))],
           h('button', { class: 'btn btn-sm btn-ghost', style: { marginTop: '8px' }, onClick: () => app.go('#/arena?tab=events') }, t('obs.openArena')),

@@ -2184,3 +2184,64 @@ downloaded official Linux binary passed 11 routes + all language steps
 Next: the Archivists' role titles are still Indonesian data on simulated users
 (`Penjaga Fajar`, `Kurir Prisma`, `Penenun Mosaik` …), then insight cycle #3
 from `docs/INSIGHTS.md` and the Manager data-dir picker.
+
+### v0.4.7+1 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `7a02acf` (the Archivists' role
+titles, left uncommitted in this worktree by a concurrent thread and committed
+here after `58` server tests, `23` core tests, `check-i18n.mjs` and the full
+`smoke-ui --room-flow` run all passed) closed the last *server-written* title
+string, but three things around it were still wrong.
+
+1. Two hard-coded Indonesian literals survived the whole i18n sweep:
+   `h('span', { class: 'tag' }, 'arsiparis')` in `web/js/pages/arena.js` (the XP
+   ranking *and* the standings), so an English player still read `arsiparis`
+   next to every Archivist. Both now go through `t('arena.room.archivist')`.
+2. The Observatory's event rows printed `ev.title` while the server has been
+   shipping `title_en` all along (`event_view` has both), so English mode read
+   `Ziarah Penteract` in the events card. The row now uses `L(ev, 'title')`,
+   the same helper the Arena event cards already used.
+3. The bigger one — a LiveOps hole — was found by reading the events code: the
+   only official events in the universe are the three seeded ones
+   (`evt-equinox` ends `now + 5 days`, `evt-klein` `now + 2 days`,
+   `evt-penteract` `now + 10 days`), and nothing creates another. After ten
+   days of uptime the Events tab is community-only. `docs/INSIGHTS.md` sources
+   #4 (WCA's 2026 community event survey: players want a steady stream of
+   formats) and #6 (AppMagic: puzzle revenue is driven by event LiveOps and
+   living leaderboards) both name that exact gap.
+
+This cycle adds an official weekly board. `seed::ensure_weekly_event` (called
+on boot and on the first `GET /api/events` of the week) draws one event per UTC
+week: id `evt-weekly-<week index>`, a Monday-00:00-UTC seven-day window, one
+challenge from the catalogue rotation (`cube-3`, `hyper-24`, `mosaic-4`,
+`torus-3`, `hyper-25`) with a server-drawn scramble, `title` / `title_en` in
+both languages, three Archivists already on the board, and only the last four
+weekly boards kept so a year of uptime does not hoard fifty events. Weekly
+clears go through the same event branch as any other event, so the record rule
+(`counted` needs a clean, watched, paced clear) applies unchanged.
+`GET /api/rules` publishes the reset window, `docs/API.md` documents the board,
+and the `arena-lang` smoke step now asserts the English Events tab reads
+`Weekly Sprint`.
+
+Verification: `cargo test -p rubhysant-server` 59 passed (new
+`weekly_official_event_rolls_with_the_utc_week`: Monday boundary, window,
+`title`/`title_en`, catalogue puzzle and par, no duplicate in the same week, a
+new id the next week, the four-week prune, and a legacy `universe.json` getting
+its board), `cargo test -p rubhysant-core` 23 passed, release build 0.4.7,
+`node scripts/check-i18n.mjs` (1306 keys id/en), `node --input-type=module
+--check` on `arena.js` / `observatory.js`, `node --check scripts/smoke-ui.mjs`,
+`node scripts/smoke-ui.mjs --room-flow` (11 routes + room-flow + room-duo +
+solo-witness + play-a11y + every language step, `arena-lang events 1922 chars`
+now requiring `weekly sprint`), and a live release-server probe on a fresh data
+dir: `GET /api/events` listed `evt-weekly-2973` (kind `weekly`, official,
+`Sprint Mingguan: Torus 3×3×3` / `Weekly Sprint: Torus 3×3×3`, window
+1798416000–1799020800 = Monday to Monday), `POST /api/events/evt-weekly-2973/join`
+returned 200, an event session dealt the catalogue-length 28-token board, and
+`GET /api/rules` returned `weekly_event_reset_day: "monday"`.
+
+Shipped as this cycle's commit.
+
+Next: the Manager data-dir picker, a weekly event history line in the
+Observatory (so a player sees what last week's board was), then per-move
+submission as the real answer to client-side solving. The owner inbox is still
+at 0 open items in this worktree.

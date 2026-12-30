@@ -4,7 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [0.4.7] — 2026-12-30
+## [Unreleased]
 
 ### Fixed
 
@@ -24,6 +24,31 @@ application archives plus the pinned WASM core and web bundle.
   a new server test `archivists_titles_carry_a_translatable_key` locks the
   seeded keys, the backfill and that a player-typed title is never claimed, and
   a new `title-lang` smoke step reads the XP ranking in English then Indonesian.
+- **The Arena's Archivist tag and the Observatory's event list follow the
+  language toggle**: the `arsiparis` tag on the XP ranking and the standings was
+  a hard-coded Indonesian literal, and the Observatory's event rows printed the
+  Indonesian `title` instead of the `title_en` the server already sends. The tag
+  now goes through `t('arena.room.archivist')` and the row through `L(ev,
+  'title')`.
+
+### Added
+
+- **An official weekly board (LiveOps cadence)**: the three seeded official
+  events all end inside ten days of the seed, so a universe that kept running
+  had no official event left at all. `seed::ensure_weekly_event` draws one
+  weekly sprint per UTC week — same catalogue rotation every Monday 00:00 UTC,
+  a server-drawn scramble, `title` / `title_en` in both languages and a few
+  Archivists already on the board — and prunes weekly boards older than four
+  weeks. It runs on server boot and on the first `GET /api/events` of the week,
+  so a server left up for weeks still publishes one. `GET /api/rules` now
+  publishes the reset window (`weekly_event_reset_day`, `weekly_event_reset_utc_hour`),
+  `docs/API.md` documents the board, and the `arena-lang` smoke step asserts the
+  English event card reads `Weekly Sprint`.
+
+## [0.4.7] — 2026-12-30
+
+### Fixed
+
 - **The Archivists' chat follows the language toggle**: the five seeded lines
   in the Commons live chat (`Selamat pagi, semesta. Prisma bersinar terang hari
   ini.`, `Ada yang mau balapan di room Sprint Harian? …`) were stored as bare

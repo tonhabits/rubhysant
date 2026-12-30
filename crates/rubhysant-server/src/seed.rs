@@ -2,7 +2,7 @@
 
 use crate::model::*;
 use rubhysant_core::{
-    catalog, scramble_tokens, seed_from, solve_tokens, trials, Rng,
+    catalog, find_puzzle, scramble_tokens, seed_from, solve_tokens, trials, Rng,
 };
 use serde_json::json;
 use std::collections::HashMap;
@@ -152,6 +152,75 @@ fn seed_chat(id: &str, user_id: &str, name: &str, title: &str, seed: (&str, &str
         at,
         simulated: true,
     }
+}
+
+// ── Weekly official event rotation ──────────────────────────────────────
+// Every seeded official event ends inside ten days of the seed, so a universe
+// that keeps running was left with no official event at all. Each UTC week the
+// server now draws one weekly sprint from the catalogue and publishes it as an
+// official event (docs/INSIGHTS.md sources #4 event formats and #6 LiveOps).
+
+/// Catalogue puzzles the weekly sprint rotates through, one per UTC week.
+pub const WEEKLY_ROTATION: [&str; 5] = ["cube-3", "hyper-24", "mosaic-4", "torus-3", "hyper-25"];
+
+/// How many finished weekly boards stay in the state before the oldest go.
+pub const WEEKLY_KEEP: i64 = 4;
+
+/// Monday 00:00 UTC of the week `ts` falls in. 1970-01-01 was a Thursday, so a
+/// shift of three days puts the week boundary on a Monday.
+pub fn week_monday(ts: i64) -> i64 {
+    (ts + 3 * 86_400).div_euclid(604_800) * 604_800 - 3 * 86_400
+}
+
+/// The id of the official weekly event for the week `ts` falls in.
+pub fn weekly_event_id(ts: i64) -> String {
+    format!("evt-weekly-{}", week_monday(ts).div_euclid(604_800))
+}
+
+/// Make sure the UTC week `at` falls in has its official weekly board. Returns
+/// the event it drew, or `None` when that week already has one.
+pub fn ensure_weekly_event(st: &mut UniverseState, at: i64) -> Option<Event> {
+    let monday = week_monday(at);
+    let week = monday.div_euclid(604_800);
+    let eid = weekly_event_id(at);
+    if st.events.iter().any(|e| e.id == eid) {
+        return None;
+    }
+    let pid = WEEKLY_ROTATION[(week.rem_euclid(WEEKLY_ROTATION.len() as i64)) as usize];
+    let d = find_puzzle(pid)?;
+    let ev = Event {
+        id: eid.clone(),
+        title: format!("Sprint Mingguan: {}", d.name),
+        title_en: format!("Weekly Sprint: {}", d.name_en),
+        description: format!("Papan resmi minggu ini: {}. Satu papan, satu minggu, satu papan peringkat. Selesaikan bersih dan terekam untuk merebut tempat.", d.name),
+        description_en: format!("This week's official board: {}. One board, one week, one leaderboard. Finish clean and watched to take a place on it.", d.name_en),
+        kind: "weekly".into(),
+        starts_at: monday,
+        ends_at: monday + 604_800,
+        accent: d.accent.clone(),
+        challenges: vec![EventChallenge {
+            id: format!("ch-weekly-{}", week),
+            title: format!("Tantangan Mingguan: {}", d.name),
+            title_en: format!("Weekly Challenge: {}", d.name_en),
+            puzzle_id: pid.to_string(),
+            seed: seed_from(&["weekly-event", &eid, pid]),
+            par_moves: d.par_moves,
+            par_time_ms: d.par_time_ms as u64,
+            reward_credits: 40 + d.difficulty as u64 * 6,
+            reward_xp: 60 + d.difficulty as u64 * 8,
+        }],
+        reward_credits: 80 + d.difficulty as u64 * 8,
+        reward_xp: 120 + d.difficulty as u64 * 10,
+        official: true,
+        created_by: None,
+        participants: st.users.values().filter(|u| u.simulated).take(3).map(|u| u.id.clone()).collect(),
+    };
+    st.events.push(ev.clone());
+    // Keep the state bounded: weekly boards older than WEEKLY_KEEP weeks are
+    // dropped, so a universe that runs for a year does not hoard 52 events.
+    let cutoff = monday - WEEKLY_KEEP * 604_800;
+    st.events.retain(|e| e.kind != "weekly" || e.ends_at > cutoff);
+    Some(ev)
 }
 
 pub fn seed_state(now: i64) -> UniverseState {

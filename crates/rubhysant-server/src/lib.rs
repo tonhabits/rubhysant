@@ -654,6 +654,11 @@ impl AppState {
         };
         migrate_state(&mut st, data_dir.as_ref());
         ensure_owner(&mut st);
+        // A universe that keeps running still gets an official board each UTC
+        // week; the three seeded events all end inside ten days of the seed.
+        if !st.users.is_empty() {
+            seed::ensure_weekly_event(&mut st, at);
+        }
         let (hub, _) = broadcast::channel(512);
         let web_dir = std::env::var("RUBHYSANT_WEB_DIR").ok().map(PathBuf::from).filter(|p| p.exists());
         let state = Self {
@@ -1641,6 +1646,61 @@ mod tests {
         migrate_state(&mut legacy, None);
         assert_eq!(legacy.users["u_halcyon"].title_key, "bot.title.halcyon");
         assert!(legacy.users["u_1"].title_key.is_empty(), "a title a player typed must not be claimed by a seed key");
+    }
+
+    #[test]
+    fn weekly_official_event_rolls_with_the_utc_week() {
+        // 1970-01-01 was a Thursday, so the Monday of that week is 1969-12-29.
+        assert_eq!(seed::week_monday(0), -259_200);
+        // Every seeded official event has ended by 2027, so a universe that
+        // keeps running needs a board of its own each UTC week.
+        let at: i64 = 1_800_000_000;
+        let monday = seed::week_monday(at);
+        assert_eq!(monday % 604_800, seed::week_monday(0).rem_euclid(604_800), "the week starts on a Monday");
+        assert!(monday <= at && at < monday + 604_800);
+
+        let mut st = seed::seed_state(now());
+        let ev = seed::ensure_weekly_event(&mut st, at).expect("the first read of a week draws its board");
+        assert_eq!(ev.kind, "weekly");
+        assert!(ev.official, "the weekly board is an official event");
+        assert_eq!(ev.starts_at, monday, "the board opens at 00:00 UTC on Monday");
+        assert_eq!(ev.ends_at, monday + 604_800, "and closes a week later");
+        assert!(ev.title.starts_with("Sprint Mingguan: "), "{:?}", ev.title);
+        assert!(ev.title_en.starts_with("Weekly Sprint: "), "{:?}", ev.title_en);
+        assert!(ev.description_en.contains("leaderboard"), "{:?}", ev.description_en);
+        assert_eq!(ev.challenges.len(), 1);
+        let ch = &ev.challenges[0];
+        let def = rubhysant_core::find_puzzle(&ch.puzzle_id).expect("the weekly puzzle is a catalogue board");
+        assert_ne!(ch.seed, 0);
+        assert_eq!(ch.par_moves, def.par_moves);
+        assert!(ch.reward_credits > 0 && ch.reward_xp > 0);
+        assert!(ev.participants.len() <= 3, "a few Archivists join the weekly board");
+
+        // The same week is never drawn twice, and the next week gets its own id.
+        assert!(seed::ensure_weekly_event(&mut st, at + 3_600).is_none());
+        assert_eq!(st.events.iter().filter(|e| e.id == ev.id).count(), 1);
+        let next = seed::ensure_weekly_event(&mut st, at + 604_800).expect("the next week draws its own board");
+        assert_ne!(next.id, ev.id);
+
+        // The state stays bounded: only the last WEEKLY_KEEP + 1 weekly boards
+        // survive, so a year of uptime does not hoard fifty events.
+        for w in 2..=(seed::WEEKLY_KEEP + 2) {
+            seed::ensure_weekly_event(&mut st, at + w * 604_800);
+        }
+        let weekly = st.events.iter().filter(|e| e.kind == "weekly").count() as i64;
+        assert_eq!(weekly, seed::WEEKLY_KEEP + 1);
+        assert!(st.events.iter().any(|e| e.id == seed::weekly_event_id(at + (seed::WEEKLY_KEEP + 2) * 604_800)));
+
+        // A universe.json written before the rotation existed gets its board
+        // on the first read rather than an empty Events tab.
+        let mut legacy: UniverseState = serde_json::from_value(json!({
+            "users": {"u_1": {"id": "u_1", "username": "andi", "display_name": "Andi"}},
+            "usernames": {}, "tokens": {}, "chat": []
+        }))
+        .unwrap();
+        assert!(legacy.events.is_empty());
+        assert!(seed::ensure_weekly_event(&mut legacy, at).is_some());
+        assert!(legacy.events.iter().any(|e| e.official && e.kind == "weekly"));
     }
 
     #[tokio::test]
