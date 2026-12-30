@@ -25,6 +25,8 @@ application archives plus the pinned WASM core and web bundle.
   prize/trial/daily best untouched; the same boards streamed take the full
   prizes), 52 server + 23 core tests.
 
+## [0.4.3] — 2026-12-30
+
 ### Added
 
 - **Learn mode on the Play Lab**: a **Belajar** / **Learn** button asks the
@@ -45,6 +47,16 @@ application archives plus the pinned WASM core and web bundle.
   board state aloud on demand. The console, keyboard shortcuts and move palette
   already work without a mouse. Driven by `docs/INSIGHTS.md` source #1/#2
   (screen-reader-first daily puzzles, WCAG 2.2 AA keyboard/spoken patterns).
+
+- **In-app fairness rules card**: `GET /api/rules` publishes the constants the
+  completion code actually branches on (`min_ms_per_move`, daily consolation
+  and room-prize allowances, free prize cadence, UTC reset hour, and the list of
+  conditions a record requires); `/api/version` advertises the `rules` feature
+  and the Observatory renders an **Aturan & Keadilan** / **Rules & Fair Play**
+  card from that endpoint, so a player who hits a prize cap can read why instead
+  of guessing. Verification: new server test
+  `rules_endpoint_publishes_the_enforced_numbers`, smoke UI observatory check
+  (80 ms, 10, 8 shown, no undefined/NaN).
 
 ### Fixed
 
@@ -113,41 +125,6 @@ application archives plus the pinned WASM core and web bundle.
   used to win a race came back `witnessed: false, paced: false, xp: 3, credits:
   0` while the streamed racer took `witnessed: true, paced: true, 32 XP + 19
   credits` and rank #1.
-
-## [0.4.3] — 2026-12-30
-
-### Added
-
-- **Learn mode on the Play Lab**: a **Belajar** / **Learn** button asks the
-  solver once and opens a step-by-step coach panel instead of auto-playing the
-  whole answer. It shows `Langkah i dari N` and the next move; **Terapkan
-  langkah berikutnya** applies exactly one move and advances the count, with
-  the live region announcing each applied step and the next move. The session
-  is still marked solver-assisted (no record), and any manual move, undo, redo
-  or reset exits Learn mode. Driven by `docs/INSIGHTS.md` source #3 (TwistyCube
-  and cube-coach apps). Verification: smoke UI `play-a11y` now opens Learn
-  mode, applies one step, checks the move count and next-step text, and closes
-  it.
-- **Screen-reader play on the Play Lab**: the WebGL board is not readable, so
-  Play now keeps a polite live region (`role="status" aria-live="polite"`) that
-  announces every played move with a board summary (moves, stickers in place,
-  cycles, order, parity), plus undo, redo, reset and the solved result. A
-  **Baca papan** / **Read board** button in the telemetry panel reads the current
-  board state aloud on demand. The console, keyboard shortcuts and move palette
-  already work without a mouse. Driven by `docs/INSIGHTS.md` source #1/#2
-  (screen-reader-first daily puzzles, WCAG 2.2 AA keyboard/spoken patterns).
-
-- **In-app fairness rules card**: `GET /api/rules` publishes the constants the
-  completion code actually branches on (`min_ms_per_move`, daily consolation
-  and room-prize allowances, free prize cadence, UTC reset hour, and the list of
-  conditions a record requires); `/api/version` advertises the `rules` feature
-  and the Observatory renders an **Aturan & Keadilan** / **Rules & Fair Play**
-  card from that endpoint, so a player who hits a prize cap can read why instead
-  of guessing. Verification: new server test
-  `rules_endpoint_publishes_the_enforced_numbers`, smoke UI observatory check
-  (80 ms, 10, 8 shown, no undefined/NaN).
-
-### Fixed
 
 - **Desktop app opens on a no-argument launch and never exits silently**: the
   release binary required a subcommand, so double-clicking it printed clap help
