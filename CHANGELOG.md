@@ -4,7 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [0.4.6] — 2026-12-30
+## [0.4.7] — 2026-12-30
 
 ### Fixed
 
@@ -69,6 +69,11 @@ application archives plus the pinned WASM core and web bundle.
   `Wanderer` (proved by making `rankText` ignore the key: the run failed with
   `the English Profile shows no translated rank title`). The Arena's simulated
   rows also stopped printing a hard-coded `arsiparis` tag in English mode.
+
+## [0.4.6] — 2026-12-30
+
+### Fixed
+
 - **The live activity feed follows the language toggle**: the Observatory's
   "Aktivitas Semesta" rows and the WebSocket activity broadcasts were written
   server-side as one Indonesian sentence (`Andi menaklukkan Kubus 3×3 dalam 3.0

@@ -2158,3 +2158,18 @@ standings and in a chat line's `title`), then insight cycle #3 from
 `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar), then the
 Manager data-dir picker. The owner inbox is still at 0 open items in this
 worktree.
+
+### v0.4.7 release note (2026-12-30)
+
+Three more i18n fixes landed on main after the v0.4.6 tag: rank titles
+(`5287d81`), API errors (`5d11f5d`) and the Archivists' archived chat
+(`422a491`). Per the owner directive they ship directly in release artifacts:
+version 0.4.7 in Cargo.toml/Cargo.lock/web/index.html, CHANGELOG `[0.4.7]`
+(those three bullets split out of the 0.4.6 entry), docs/RELEASE-v0.4.7.md,
+README current release, release workflow tag v0.4.7, then downloaded assets
+verified against `SHA256SUMS-packages`/per-archive `.sha256` and re-run through
+`scripts/smoke-desktop.sh`.
+
+Next: the Archivists' role titles are still Indonesian data on simulated users
+(`Penjaga Fajar`, `Kurir Prisma`, `Penenun Mosaik` …), then insight cycle #3
+from `docs/INSIGHTS.md` and the Manager data-dir picker.
