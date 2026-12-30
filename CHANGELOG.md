@@ -8,6 +8,23 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Manager follows the language toggle too**: the release manager — the
+  page used to install, reinstall and switch release versions — was written
+  entirely in Indonesian literals (13 `t()` calls in 416 lines). Every eyebrow,
+  card title, lead paragraph, status chip (`Versi aktif`, `Skema data`,
+  `Terpasang: n`, `Memasang …`), location row (`Home manager`, `Folder versi
+  terpasang`, `Data pengguna`), the copy and launch-command buttons, the ten
+  room cards, the release rows (`Pasang`, `Pasang ulang`, `Jadikan aktif`,
+  `Catatan rilis`, `Unduh Linux`, `Terpasang/tersedia/● BERJALAN`), the docs
+  panel and both success toasts now live in `web/js/i18n.js` behind `mgr.*` keys
+  (502 keys in each language, 409 literal `t()` keys resolve); the room cards
+  reuse the existing `nav.*` labels. A new `manager-lang` smoke step reloads
+  `#/manager` in English (with the repository markdown panel excluded, since
+  that is documentation, not chrome) and fails when the rendered page still
+  shows an Indonesian label (`PEMILIH VERSI`, `LOKASI & DATA`, `Jadikan aktif`,
+  `Catatan rilis`, `Pasang`, `Unduh Linux`, `tanpa GitHub`, …) or is missing the
+  English ones (`Version Picker`, `Locations & Data`, `3D / WebGL Preview`,
+  `In-App Docs`, `No GitHub needed`, `Data safe`, `Open Play Lab`).
 - **The Codex follows the language toggle too**: the universe encyclopedia was
   written in one language only — every section heading, paragraph, table header,
   table note, list item, callout and the side navigation were Indonesian

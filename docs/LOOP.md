@@ -1361,3 +1361,62 @@ releases), then the remaining pages' hard-coded strings and insight cycle #3
 from `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar).
 The Manager data-dir picker and the consumer inbox (0 open items again this
 cycle) stay open.
+
+### v0.4.5+3 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `353240e` made the Codex follow
+the language toggle (`codex-lang` now asserts an English Codex carries no
+Indonesian heading), and its own note named the Manager as the largest remaining
+offender. Auditing `web/js/pages/manager.js` before this cycle confirmed it: 13
+`t()` calls in 416 lines and every user-visible string hard-coded in Indonesian
+— the hero (`MANAGER RILIS`, `Manajer Versi & Semesta`, the lead paragraph), the
+three card eyebrows and titles, the status chips (`Versi aktif v…`, `API v…`,
+`Skema data v…`, `Terpasang: n`, `Memasang …`), the location rows (`Versi
+manager aktif`, `Home manager`, `Folder versi terpasang`, `Data pengguna (tidak
+disentuh)`, `Folder versi aktif` and its note), the copy and launch-command
+buttons and their toasts, the ten room cards with their labels and descriptions,
+the release rows (`Pasang`, `Pasang ulang`, `Jadikan aktif`, `Catatan rilis`,
+`● BERJALAN`, `● AKTIF DI MANAGER`, `terpasang`, `tersedia`, `Unduh Linux`,
+`Unduh Windows`), the docs panel (`Memuat dokumen…`, `Dokumen tidak tersedia`)
+and both success toasts. The owner installs and switches releases from exactly
+this page, and in English mode it read entirely Indonesian.
+
+This cycle moves it into both dictionaries: 422 → 502 keys per language
+(`mgr.*`), and the page now builds every string through `t()` — the room cards
+reuse the existing `nav.*` labels, the descriptions become `mgr.route.<route>`
+keys translated at render time, and the dynamic chips (`Versi aktif v{version}`,
+`Data: {dir}`, `Memasang {tag}…`, the install/switch toasts) use `t(key, vars)`
+instead of concatenation. Inline `html:` strings are escaped with `esc()`, like
+the rest of the app.
+
+The verification is the point of the cycle, not the strings. `scripts/smoke-ui.mjs`
+has a new `manager-lang` step that reloads `#/manager` with the app switched to
+English (cloning `.manager-grid` and dropping `.mgr-doc-body`, because the docs
+panel renders the repository markdown, which is documentation, not chrome) and
+fails when the rendered page still shows an Indonesian label (`PEMILIH VERSI`,
+`LOKASI & DATA`, `PRATINJAU 3D`, `Jadikan aktif`, `Catatan rilis`, `Pasang`,
+`Unduh Linux`, `tanpa GitHub`, …) or is missing the English ones (`Version
+Picker`, `Locations & Data`, `3D / WebGL Preview`, `In-App Docs`, `No GitHub
+needed`, `Data safe`, `Open Play Lab`). It was proved twice against a rebuilt
+release binary: hard-coding `'PEMILIH VERSI'` back into `manager.js` made the run
+fail with `the English Manager still shows Indonesian text: "PEMILIH VERSI", the
+English Manager is missing "version picker"`, and putting the Indonesian string
+into the `en` dictionary instead failed the same way. The first attempt at the
+gate did not fire — `innerText` joins block elements without a separator
+(`…versi…PEMILIH VERSIReleases`), so the trailing `\b` in the marker regex could
+never match; the markers are now case-insensitive substrings.
+
+Verification: `node scripts/check-i18n.mjs` (502 keys in id and 502 in en, 409
+literal `t()` keys all resolve), `node --input-type=module --check` on
+`web/js/pages/manager.js`, `web/js/i18n.js` and `scripts/smoke-ui.mjs`,
+`cargo test -p rubhysant-core` 23 passed, `cargo test -p rubhysant-server` 52
+passed, `cargo build --release -p rubhysant-cli`, `node scripts/smoke-ui.mjs
+--room-flow`: 11 routes + room-flow + room-duo + solo-witness (11 moves, 11
+accepted flushes) + play-a11y (Belajar step 1→1) + `codex-lang` (English Codex
+· 10 681 chars) + `manager-lang` (English Manager · 2 148 chars).
+
+Next: the same pass for the remaining pages (`observatory.js`, `arena.js`,
+`feedback.js` still carry hard-coded Indonesian), then insight cycle #3 from
+`docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
+Manager data-dir picker and the consumer inbox (0 open items again this cycle)
+stay open.

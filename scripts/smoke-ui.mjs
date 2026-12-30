@@ -647,6 +647,45 @@ async function main() {
     if (codexProblems.length) failures.push('codex-lang: ' + codexProblems.join(', '));
   }
 
+  // The Manager follows the language toggle too: the release manager used to
+  // render every label in Indonesian whatever language the app was set to.
+  if (runRoomFlow && routes.includes('manager')) {
+    const mgrProblems = [];
+    let mgrNote = '';
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const loadedMgr = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=manager#/manager' });
+      await loadedMgr;
+      const end = Date.now() + 8000;
+      let text = '';
+      while (Date.now() < end) {
+        // The in-app docs panel renders the repository markdown (Indonesian), so
+        // it is dropped: this check is about the Manager's own chrome.
+        text = await evaluate(cdp, `(() => { const root = document.querySelector('.manager-grid'); if (!root) return ''; const copy = root.cloneNode(true); copy.querySelectorAll('.mgr-doc-body').forEach((n) => n.remove()); return copy.innerText || ''; })()`);
+        if (text.length > 400 && !/Memuat versi/.test(text)) break;
+        await sleep(120);
+      }
+      if (!text) mgrProblems.push('the Manager rendered no text');
+      else {
+        // innerText joins block elements without a separator ("…versi…PEMILIH VERSIReleases"),
+        // so the markers are matched as case-insensitive substrings, not \b words.
+        const idLeft = text.match(/(PEMILIH VERSI|LOKASI & DATA|PRATINJAU 3D|DOKUMENTASI IN-APP|Versi Rilis|Ganti Versi|Jadikan aktif|Catatan rilis|Unduh Linux|Unduh Windows|Belum ada daftar versi|tanpa GitHub|data aman|Memasang|Pasang ulang|Pasang|Salin perintah|Terpasang:|Versi aktif)/i);
+        if (idLeft) mgrProblems.push('the English Manager still shows Indonesian text: ' + JSON.stringify(idLeft[0]));
+        const low = text.toLowerCase();
+        for (const want of ['version picker', 'locations & data', '3d / webgl preview', 'in-app docs', 'no github needed', 'data safe', 'open play lab']) {
+          if (!low.includes(want)) mgrProblems.push('the English Manager is missing ' + JSON.stringify(want));
+        }
+        mgrNote = 'English Manager · ' + text.length + ' chars';
+      }
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+    } catch (err) {
+      mgrProblems.push('manager language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'manager-lang', heading: mgrNote || 'Manager follows the language toggle', ok: mgrProblems.length === 0, problems: mgrProblems });
+    if (mgrProblems.length) failures.push('manager-lang: ' + mgrProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);
