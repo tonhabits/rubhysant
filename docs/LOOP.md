@@ -1253,5 +1253,13 @@ first `smoke-ui --room-flow` run caught a flaky fixed-sleep read of the live
 region (`the English board summary was not English: ""`); the smoke now polls
 up to 2 s for the spoken text and two consecutive runs passed.
 
+Release workflow run `52706844394` succeeded; downloaded assets verified:
+linux sha256 `f74789dfd34a5efb0ef02396e0b2ce6e9536a45176c35ab9b2ce0bbfbd0a5566`,
+windows sha256 `7fe275b6e3a89526da463deec54c7e083beb4a59f309c4a0affd98eb706f5aea`
+(match `SHA256SUMS-packages` and per-archive `.sha256`);
+`scripts/smoke-desktop.sh` on the downloaded archives reported
+`smoke-desktop: OK` (36 web files, `rubhysant 0.4.5`, noargs + desktop window
+on `:99` alive >= 8 s, Windows archive files ok).
+
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.

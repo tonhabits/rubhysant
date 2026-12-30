@@ -40,7 +40,21 @@ the literal heading `studio.replay` in Indonesian and English alike
 - `cargo build --release -p rubhysant-cli` clean.
 - `node scripts/smoke-ui.mjs --room-flow`: 11 routes + room-flow + room-duo +
   solo-witness + play-a11y; two consecutive runs green after the wait fix.
-- Release workflow and published-asset verification: pending publication.
+- GitHub release workflow run `52706844394` succeeded: Linux desktop smoke
+  green before upload, Windows archive contents + `rubhysant.exe --version`
+  green, attach job uploaded the archives, per-archive `.sha256` and
+  `SHA256SUMS-packages`.
+- Published assets verified from the downloaded release (2026-12-30):
+  `rubhysant-v0.4.5-linux-x86_64.tar.gz` sha256
+  `f74789dfd34a5efb0ef02396e0b2ce6e9536a45176c35ab9b2ce0bbfbd0a5566`,
+  `rubhysant-v0.4.5-windows-x86_64.zip` sha256
+  `7fe275b6e3a89526da463deec54c7e083beb4a59f309c4a0affd98eb706f5aea`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh linux.tar.gz windows.zip` on the downloaded assets:
+  `archive files ok: 36 web files`, `rubhysant 0.4.5`,
+  `windows archive files ok`, `noargs: window present on :99`,
+  `noargs: alive >= 8s, server ... ok`, `desktop: window present on :99`,
+  `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
 
 ## Assets
 
