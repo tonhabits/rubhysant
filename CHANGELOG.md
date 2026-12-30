@@ -4,6 +4,24 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **The Play Lab speaks one language, not two**: switching the app to English
+  left the primary gameplay page half Indonesian — telemetry labels (`Stiker`,
+  `Di tempat`, `Siklus`, `Orde`, `Mesin`), the move-mode chips
+  (`Semua/Sederhana/Kompleks`), group names (`Putar Pandangan`, `Lebar`,
+  `Irisan`), the room panel (waiting/ready hints, copy-code toast, chat labels),
+  the result card (`KLASEMEN ROOM`, `Naik level!`, `Main Lagi`, `Kembali ke
+  Arena`, `Ujian Berikutnya`), the replay controls and the toasts were hard-coded
+  strings, while the page around them used `t()`. Those 70 strings now live in
+  both dictionaries (`web/js/i18n.js`, 294 keys each, all literal `t()` keys
+  resolve) and the `play-a11y` smoke step reloads the Play page in English and
+  fails when the rendered page still carries an Indonesian label
+  (`Stiker/Siklus/Orde/Paritas/Mesin/Di tempat/Semua/Sederhana/Kompleks/...`)
+  or when the telemetry does not read `Stickers`, `In place` and `Engine`.
+
 ## [0.4.5] — 2026-12-30
 
 ### Fixed

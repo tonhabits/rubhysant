@@ -563,6 +563,11 @@ async function main() {
             const enText = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
             if (!/moves/.test(enText) || !/stickers/.test(enText)) a11yProblems.push('the English board summary was not English: ' + JSON.stringify(enText.slice(0, 120)));
           }
+          // The whole Play page follows the language toggle, not just the spoken text.
+          const enBody = await evaluate(cdp, `document.querySelector('.play-layout')?.innerText || ''`);
+          const idLeft = enBody.match(/\b(Stiker|Siklus|Orde|Paritas|Mesin|Di tempat|Semua|Sederhana|Kompleks|Hadiah|Tanggal|tersedia|meditasi|Palet bawaan|Laporkan Bug|klasemen)\b/i);
+          if (idLeft) a11yProblems.push('the English Play page still shows Indonesian text: ' + JSON.stringify(idLeft[0]));
+          if (!/stickers/i.test(enBody) || !/in place/i.test(enBody) || !/engine/i.test(enBody)) a11yProblems.push('the English Play page telemetry is not English: ' + JSON.stringify(enBody.slice(0, 120)));
           await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
           // Learn mode: fetch the solver once, then apply exactly one step per click.
           const loadedCoach = waitLoad();

@@ -1263,3 +1263,46 @@ on `:99` alive >= 8 s, Windows archive files ok).
 
 Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
 source #6 LiveOps calendar), and the Manager data-dir picker remains open.
+
+### v0.4.5+1 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `d67362f` closed the missing-key
+class (`scripts/check-i18n.mjs`, 220 keys per language, 138 literal `t()` keys
+resolved, 294 after this cycle), and its own note admitted the gate only proves
+keys exist — not that hard-coded Indonesian sitting in page bodies is
+translated. Auditing `web/js/pages/play.js` before this cycle found **33 lines**
+(≈70 user-visible strings) that never went through `t()`: telemetry labels
+(`Stiker`, `Di tempat`, `Siklus`, `Orde`, `Paritas`, `Siklus maks`, `Mesin`),
+the move-mode chips (`Semua/Sederhana/Kompleks`), extra group names
+(`Putar Pandangan`, `Lebar`, `Irisan`, `Seksi`), the room panel
+(`Menunggu pemain siap…`, `Siap`, `Papan terkunci…`, copy-code toast, chat
+labels, `(kamu)`, `arsiparis`), the result card (`KLASEMEN ROOM`,
+`Naik level! Gelar baru:`, `Main Lagi`, `Kembali ke Arena`,
+`Ujian Berikutnya →`, `Bagikan`), the replay controls, the error card and nine
+toasts. A player who switched the app to English therefore read a mixed-language
+Play Lab on the product's primary surface.
+
+This cycle gives those strings real bilingual entries (`play.*` keys in both
+dictionaries, 220 → 294 keys) and replaces every literal in the page with
+`t()`/`L()`, so the whole surface follows the language toggle. The verification
+is the point: the `play-a11y` step in `scripts/smoke-ui.mjs` now reads the
+rendered `.play-layout` text in English and fails if any Indonesian label is
+still visible (`Stiker|Siklus|Orde|Paritas|Mesin|Di tempat|Semua|Sederhana|Kompleks|Hadiah|Tanggal|tersedia|meditasi|Palet bawaan|Laporkan Bug|klasemen`)
+or if the telemetry does not read `Stickers`, `In place` and `Engine` — tested
+case-insensitively because the panel is styled uppercase. Along the way the run
+also caught that `node --check file.js` treats the file as CommonJS and silently
+accepts an unbalanced parenthesis that the browser rejects; the gate for these
+files is now `node --input-type=module --check < file`.
+
+Verification: `node scripts/check-i18n.mjs` (294 keys in id and 294 in en, 219
+literal `t()` keys all resolve), `node --input-type=module --check` on play.js
+and i18n.js, `cargo test -p rubhysant-core` 23 passed, `cargo test -p
+rubhysant-server` 52 passed, release build, `node scripts/smoke-ui.mjs
+--room-flow` 11 routes + room-flow + room-duo + solo-witness (11 moves, 11
+accepted flushes) + play-a11y (live region, Baca papan, 3 palette buttons,
+English body + telemetry).
+
+Next: the same hard-coded pass for the other pages (Manager and Codex are the
+largest other offenders), insight cycle #3 from `docs/INSIGHTS.md` (source #4
+WCA event formats or #6 LiveOps calendar), and the Manager data-dir picker.
+The owner inbox is at 0 open items again this cycle.

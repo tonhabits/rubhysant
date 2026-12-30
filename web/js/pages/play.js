@@ -85,7 +85,7 @@ export async function renderPlay(view, param, query) {
     infoBox,
   );
 
-  const canvas = h('canvas', { role: 'application', 'aria-label': puzzle.name + ' — gunakan tombol gerakan atau konsol gerakan' });
+  const canvas = h('canvas', { role: 'application', 'aria-label': t('play.canvasAria', { name: L(puzzle, 'name') }) });
   const modeChip = h('span', { class: 'chip cyan' }, t(MODE_LABEL[mode] || 'play.free'));
   const puzzleChip = h('span', { class: 'chip' }, puzzle.dim + 'D · ' + puzzle.size_label);
   const timerEl = h('b', {}, '0.00s');
@@ -102,7 +102,7 @@ export async function renderPlay(view, param, query) {
     ),
   );
 
-  const consoleInput = h('input', { type: 'text', placeholder: t('play.console'), 'aria-label': 'Konsol gerakan', autocomplete: 'off', spellcheck: 'false' });
+  const consoleInput = h('input', { type: 'text', placeholder: t('play.console'), 'aria-label': t('play.consoleAria'), autocomplete: 'off', spellcheck: 'false' });
   const consoleBox = h('div', { class: 'move-console' }, h('span', {}, '›'), consoleInput);
   const actionsBox = h('div', { class: 'play-actions' });
   const hudBottom = h('div', { class: 'play-hud-bottom' }, consoleBox, actionsBox);
@@ -157,12 +157,12 @@ export async function renderPlay(view, param, query) {
     });
   } catch (e) {
     stage.appendChild(h('div', { class: 'empty', style: { position: 'absolute', inset: '20px', zIndex: '5' } },
-      h('b', {}, 'WebGL2 tidak tersedia'), 'Peramban ini tidak dapat menjalankan renderer dimensi. Coba peramban modern dengan WebGL2.'));
+      h('b', {}, t('play.webglUnavailable')), t('play.webglHint')));
     return () => {};
   }
   if (!renderer.ok) {
     stage.appendChild(h('div', { class: 'empty', style: { position: 'absolute', inset: '20px', zIndex: '5' } },
-      h('b', {}, 'WebGL2 tidak tersedia'), 'Peramban ini tidak dapat menjalankan renderer dimensi. Coba peramban modern dengan WebGL2.'));
+      h('b', {}, t('play.webglUnavailable')), t('play.webglHint')));
     return () => {};
   }
   renderer.applySettings(settings);
@@ -220,9 +220,9 @@ export async function renderPlay(view, param, query) {
     if (now - lastWaitToastAt > 1500) {
       lastWaitToastAt = now;
       if (latestRoom && latestRoom.status === 'racing') {
-        toast('Menyiapkan balapan…', 'Sesi balapan baru sedang disiapkan.', 'info', 1600);
+        toast(t('play.roomPreparingTitle'), t('play.roomPreparingBody'), 'info', 1600);
       } else {
-        toast('Balapan belum dimulai', 'Tunggu host memulai balapan.', 'info', 1800);
+        toast(t('play.roomNotStartedTitle'), t('play.roomNotStartedBody'), 'info', 1800);
       }
     }
     return true;
@@ -261,16 +261,16 @@ export async function renderPlay(view, param, query) {
     const m = engine.metrics(state);
     clear(telemetryEl);
     const items = [
-      [fmtNum(m.stickers), 'Stiker'],
-      [fmtNum(m.in_place), 'Di tempat'],
-      [fmtNum(m.cycles), 'Siklus'],
-      [fmtNum(m.order), 'Orde'],
-      [m.parity > 0 ? 'genap' : 'ganjil', 'Paritas'],
-      [fmtNum(m.max_cycle), 'Siklus maks'],
+      [fmtNum(m.stickers), t('play.tel.stickers')],
+      [fmtNum(m.in_place), t('play.tel.inPlace')],
+      [fmtNum(m.cycles), t('play.tel.cycles')],
+      [fmtNum(m.order), t('play.tel.order')],
+      [m.parity > 0 ? t('play.say.even') : t('play.say.odd'), t('play.tel.parity')],
+      [fmtNum(m.max_cycle), t('play.tel.maxCycle')],
     ];
     for (const [v, k] of items) telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, v), h('small', {}, k)));
     telemetryEl.appendChild(h('div', { class: 'tel-item' }, fpsEl, h('small', {}, 'FPS')));
-    telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, engine._wasm ? 'WASM' : 'JS'), h('small', {}, 'Mesin')));
+    telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, engine._wasm ? 'WASM' : 'JS'), h('small', {}, t('play.tel.engine'))));
   }
   function updateHistory() {
     clear(historyEl);
@@ -317,7 +317,7 @@ export async function renderPlay(view, param, query) {
     lensInputs.clear();
     const planes = renderer.lensPlanes();
     if (!planes.length) {
-      lensListEl.appendChild(h('div', { class: 'small muted' }, 'Puzzle ini hidup di ruang 2D/3D — tidak ada lensa rotasi.'));
+      lensListEl.appendChild(h('div', { class: 'small muted' }, t('play.lensNone')));
       return;
     }
     for (const [i, j] of planes) {
@@ -379,7 +379,7 @@ export async function renderPlay(view, param, query) {
   function buildExtras() {
     const extras = [];
     if (engine.family === 'hypercube' && puzzle.dim === 3) {
-      extras.push({ key: 'Putar Pandangan', items: [
+      extras.push({ key: t('play.viewGroup'), items: [
         { label: 'X', action: () => renderer.rotateView(0, 1) }, { label: "X'", action: () => renderer.rotateView(0, -1) },
         { label: 'Y', action: () => renderer.rotateView(1, 1) }, { label: "Y'", action: () => renderer.rotateView(1, -1) },
         { label: 'Z', action: () => renderer.rotateView(2, 1) }, { label: "Z'", action: () => renderer.rotateView(2, -1) },
@@ -388,7 +388,7 @@ export async function renderPlay(view, param, query) {
       const uniform3 = dims.length === 3 && dims.every((d) => d === 3);
       if (uniform3) {
         extras.push({ key: 'Macro 3×3', items: [
-          { label: 'Seksi', action: () => doMacro(['R', 'U', "R'", "U'"]) },
+          { label: t('play.macroSexy'), action: () => doMacro(['R', 'U', "R'", "U'"]) },
           { label: 'Sune', action: () => doMacro(['R', 'U', "R'", 'U', 'R', 'U2', "R'"]) },
           { label: 'T-Perm', action: () => doMacro(['R', 'U', "R'", "U'", "R'", 'F', 'R2', "U'", "R'", "U'", 'R', 'U', "R'", 'F']) },
           { label: 'Superflip', action: () => doMacro(['U', 'R2', 'F', 'B', 'R', 'B2', 'R', 'U2', 'L', 'B2', 'R', "U'", "D'", 'R2', 'F', "R'", 'L', 'B2', 'U2', 'F2']) },
@@ -401,7 +401,7 @@ export async function renderPlay(view, param, query) {
           wide.push({ label: f + 'w', action: () => doToken(f + 'w') });
           wide.push({ label: f + "w'", action: () => doToken(f + "w'") });
         }
-        extras.push({ key: 'Lebar', items: wide });
+        extras.push({ key: t('play.wideGroup'), items: wide });
       }
       if (uniform && dims[0] >= 5 && dims[0] % 2 === 1) {
         const slices = [];
@@ -409,7 +409,7 @@ export async function renderPlay(view, param, query) {
           slices.push({ label: f, action: () => doToken(f) });
           slices.push({ label: f + "'", action: () => doToken(f + "'") });
         }
-        extras.push({ key: 'Irisan', items: slices });
+        extras.push({ key: t('play.sliceGroup'), items: slices });
       }
     }
     return extras;
@@ -421,7 +421,7 @@ export async function renderPlay(view, param, query) {
 
   function renderMoveGrid() {
     clear(moveGridEl);
-    if (!activeGroup) { moveGridEl.appendChild(h('div', { class: 'small muted' }, 'Tidak ada generator.')); return; }
+    if (!activeGroup) { moveGridEl.appendChild(h('div', { class: 'small muted' }, t('play.noGenerator'))); return; }
     for (const g of byGroup.get(activeGroup) || []) {
       moveGridEl.appendChild(h('button', {
         class: 'move-btn', title: g.token || g.label,
@@ -443,7 +443,7 @@ export async function renderPlay(view, param, query) {
   }
   function renderMoveMode() {
     clear(moveModeEl);
-    for (const [id, label] of [['all', 'Semua'], ['simple', 'Sederhana'], ['complex', 'Kompleks']]) {
+    for (const [id, label] of [['all', t('play.modeAll')], ['simple', t('play.modeSimple')], ['complex', t('play.modeComplex')]]) {
       moveModeEl.appendChild(h('button', {
         class: 'chip-btn ' + (moveMode === id ? 'active' : ''),
         onClick: () => { moveMode = id; sound.click(); renderMoveMode(); renderMoveGroups(); },
@@ -457,7 +457,7 @@ export async function renderPlay(view, param, query) {
   function renderSkins() {
     clear(skinRowEl);
     const def = h('button', {
-      class: 'skin-dot ' + (!app.activeSkinColors ? 'active' : ''), title: 'Palet bawaan',
+      class: 'skin-dot ' + (!app.activeSkinColors ? 'active' : ''), title: t('play.defaultPalette'),
       style: { background: 'linear-gradient(135deg, ' + (palette[0] || '#5ef2ff') + ', ' + (palette[1] || '#ff4fd8') + ', ' + (palette[2] || '#ffc857') + ')' },
       onClick: () => { app.activeSkinColors = null; renderer.setSkin(null); renderSkins(); sound.click(); },
     });
@@ -536,9 +536,9 @@ export async function renderPlay(view, param, query) {
     return m.paced === false ? t('play.notPaced') : '';
   }
   function paceTitle(m) {
-    if (m.assisted) return 'Diselesaikan dengan bantuan solver';
-    if (m.witnessed === false) return 'Langkah balapan ini tidak terekam di server';
-    return m.paced === false ? 'Waktu tidak wajar untuk jumlah langkahnya' : '';
+    if (m.assisted) return t('play.assistedTitle');
+    if (m.witnessed === false) return t('play.notWitnessedTitle');
+    return m.paced === false ? t('play.notPacedTitle') : '';
   }
   function renderRoomMembers() {
     if (!roomLiveEl || !latestRoom) return;
@@ -546,7 +546,7 @@ export async function renderPlay(view, param, query) {
     const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
     for (const m of members) {
       roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : ''), title: paceTitle(m) },
-        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? ' (kamu)' : '') + (m.simulated ? ' · arsiparis' : '') + (m.assisted ? ' · solver' : '') + (paceTag(m) ? ' · ' + paceTag(m) : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
+        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? t('play.you') : '') + (m.simulated ? t('play.archivist') : '') + (m.assisted ? ' · solver' : '') + (paceTag(m) ? ' · ' + paceTag(m) : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
         h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
         h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
     }
@@ -579,15 +579,15 @@ export async function renderPlay(view, param, query) {
     const me = (latestRoom.members || []).find((m) => m.user_id === app.user?.id);
     const members = latestRoom.members || [];
     const readyCount = members.filter((m) => m.ready).length;
-    const label = st === 'waiting' ? 'Menunggu pemain siap… (' + readyCount + '/' + members.length + ' siap)' : st === 'racing' ? 'Balapan berlangsung!' : 'Balapan selesai';
+    const label = st === 'waiting' ? t('play.roomStatusWaiting', { ready: readyCount, total: members.length }) : st === 'racing' ? t('room.racing') : t('room.finished');
     roomStatusEl.appendChild(h('span', { class: 'chip ' + (st === 'racing' ? 'amber' : st === 'finished' ? 'green' : 'cyan') }, label));
     if (st === 'waiting') {
-      if (isHost) roomStatusEl.appendChild(h('button', { class: 'btn btn-sm btn-primary', onClick: startRoom }, h('span', { html: icon('bolt') }), 'Mulai'));
-      else roomStatusEl.appendChild(h('button', { class: 'btn btn-sm ' + (me?.ready ? 'btn-soft' : ''), onClick: toggleReady }, me?.ready ? 'Siap ✓' : 'Siap'));
+      if (isHost) roomStatusEl.appendChild(h('button', { class: 'btn btn-sm btn-primary', onClick: startRoom }, h('span', { html: icon('bolt') }), t('room.start')));
+      else roomStatusEl.appendChild(h('button', { class: 'btn btn-sm ' + (me?.ready ? 'btn-soft' : ''), onClick: toggleReady }, me?.ready ? t('play.readyCheck') : t('room.ready')));
     } else if (st === 'finished' && isHost) {
       roomStatusEl.appendChild(h('button', { class: 'btn btn-sm btn-primary', onClick: () => rematch() }, h('span', { html: icon('refresh') }), 'Rematch'));
     }
-    const hint = st === 'waiting' ? 'Papan terkunci sampai host memulai balapan.' : st === 'finished' ? 'Balapan selesai — tunggu host memulai rematch.' : 'Timer dimulai pada langkah pertamamu.';
+    const hint = st === 'waiting' ? t('play.roomHintWaiting') : st === 'finished' ? t('play.roomHintFinished') : t('play.roomHintRacing');
     roomStatusEl.appendChild(h('div', { class: 'small muted', style: { width: '100%' } }, hint));
     renderRoomMembers();
   }
@@ -610,7 +610,7 @@ export async function renderPlay(view, param, query) {
       infoBox.appendChild(h('p', {}, run.user_name + ' · ' + fmtTime(run.time_ms) + ' · ' + run.moves + ' ' + t('common.moves')));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Mode'), h('span', {}, run.mode)));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Puzzle'), h('span', {}, L(puzzle, 'name'))));
-      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Tanggal'), h('span', {}, new Date(run.created_at * 1000).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'id-ID'))));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, t('play.dateLabel')), h('span', {}, new Date(run.created_at * 1000).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'id-ID'))));
       return;
     }
     infoBox.appendChild(h('h3', {}, L(puzzle, 'name')));
@@ -619,7 +619,7 @@ export async function renderPlay(view, param, query) {
       infoBox.appendChild(h('div', { class: 'divider' }));
       infoBox.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' ' + t('common.moves')), h('span', { class: 'chip' }, fmtTime(trial.par_time_ms))));
       infoBox.appendChild(h('p', { style: { marginTop: '8px' } }, L(trial, 'brief')));
-      infoBox.appendChild(h('div', { class: 'small muted' }, 'Hadiah: ' + trial.reward_xp + ' XP · ' + trial.reward_credits + ' ' + t('common.credits')));
+      infoBox.appendChild(h('div', { class: 'small muted' }, t('play.rewardLabel') + trial.reward_xp + ' XP · ' + trial.reward_credits + ' ' + t('common.credits')));
     }
     if (event) {
       infoBox.appendChild(h('div', { class: 'divider' }));
@@ -631,19 +631,19 @@ export async function renderPlay(view, param, query) {
       infoBox.appendChild(h('div', { class: 'divider' }));
       infoBox.appendChild(h('h3', {}, expedition.title));
       infoBox.appendChild(h('p', {}, expedition.description));
-      infoBox.appendChild(h('div', { class: 'small muted' }, 'oleh ' + expedition.author_name + ' · par ' + expedition.par_moves + ' ' + t('common.moves') + ' / ' + fmtTime(expedition.par_time_ms)));
+      infoBox.appendChild(h('div', { class: 'small muted' }, t('play.byAuthor', { name: expedition.author_name }) + ' · ' + t('play.par').toLowerCase() + ' ' + expedition.par_moves + ' ' + t('common.moves') + ' / ' + fmtTime(expedition.par_time_ms)));
     }
     if (room) {
       infoBox.appendChild(h('div', { class: 'divider' }));
       infoBox.appendChild(h('h3', {}, room.name));
-      infoBox.appendChild(h('p', {}, 'Kode ',
-        h('button', { class: 'chip-btn', title: 'Salin kode room', 'aria-label': 'Salin kode room ' + room.code, style: { padding: '1px 7px' }, onClick: async () => { const ok = await copyText(room.code); toast(ok ? 'Kode disalin' : 'Gagal menyalin', ok ? 'Kode room: ' + room.code : 'Salin manual: ' + room.code, ok ? 'success' : 'error'); } }, h('span', { class: 'mono', style: { color: 'var(--cyan)' } }, room.code)),
+      infoBox.appendChild(h('p', {}, t('play.codeLabel') + ' ',
+        h('button', { class: 'chip-btn', title: t('play.copyRoomCodeTitle'), 'aria-label': t('play.copyRoomCodeAria', { code: room.code }), style: { padding: '1px 7px' }, onClick: async () => { const ok = await copyText(room.code); toast(ok ? t('play.codeCopied') : t('play.copyFailed'), ok ? t('play.roomCodeToast', { code: room.code }) : t('play.manualCopy', { code: room.code }), ok ? 'success' : 'error'); } }, h('span', { class: 'mono', style: { color: 'var(--cyan)' } }, room.code)),
         ' · host ' + room.host_name));
       roomStatusEl = h('div', { class: 'room-status row wrap' });
       roomLiveEl = h('div', { class: 'room-live' });
       roomChatEl = h('div', { class: 'room-chat' });
-      roomChatInput = h('input', { type: 'text', placeholder: 'Tulis pesan ke room…', 'aria-label': 'Tulis pesan ke room', maxlength: '300', autocomplete: 'off' });
-      const sendBtn = h('button', { class: 'btn btn-sm btn-soft', title: 'Kirim pesan', 'aria-label': 'Kirim pesan', onClick: () => sendRoomChat() }, h('span', { html: icon('send') }));
+      roomChatInput = h('input', { type: 'text', placeholder: t('play.chatPlaceholder'), 'aria-label': t('play.chatAria'), maxlength: '300', autocomplete: 'off' });
+      const sendBtn = h('button', { class: 'btn btn-sm btn-soft', title: t('play.sendMessage'), 'aria-label': t('play.sendMessage'), onClick: () => sendRoomChat() }, h('span', { html: icon('send') }));
       roomChatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); sendRoomChat(); } });
       infoBox.appendChild(roomStatusEl);
       infoBox.appendChild(roomLiveEl);
@@ -654,14 +654,14 @@ export async function renderPlay(view, param, query) {
     if (mode === 'free') {
       infoBox.appendChild(h('div', { class: 'divider' }));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Par'), h('span', {}, puzzle.par_moves + ' ' + t('common.moves') + ' · ' + fmtTime(puzzle.par_time_ms))));
-      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Solver'), h('span', {}, puzzle.solver ? 'tersedia' : 'meditasi')));
-      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Stiker'), h('span', {}, fmtNum(puzzle.sticker_count))));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Solver'), h('span', {}, puzzle.solver ? t('play.solverAvailable') : t('play.solverMeditation'))));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, t('play.tel.stickers')), h('span', {}, fmtNum(puzzle.sticker_count))));
     }
     infoBox.appendChild(h('div', { class: 'divider' }));
     infoBox.appendChild(h('button', {
       class: 'btn btn-sm btn-ghost', style: { width: '100%' },
-      onClick: () => openFeedbackModal({ kind: 'bug', title: 'Masukan untuk ' + L(puzzle, 'name') }),
-    }, h('span', { html: icon('flag') }), 'Laporkan Bug / Masukan'));
+      onClick: () => openFeedbackModal({ kind: 'bug', title: t('play.feedbackFor', { name: L(puzzle, 'name') }) }),
+    }, h('span', { html: icon('flag') }), t('play.report')));
   }
   renderInfo();
 
@@ -853,7 +853,7 @@ export async function renderPlay(view, param, query) {
       updateRoom(res.room);
       lastRound = res.room.round || 0;
       await newSession();
-      toast('Rematch dimulai', 'Scramble baru siap — semoga beruntung!', 'success');
+      toast(t('play.rematchTitle'), t('play.rematchBody'), 'success');
     } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
   }
 
@@ -866,7 +866,7 @@ export async function renderPlay(view, param, query) {
     try {
       const res = await api.post('/sessions/' + session.id + '/solve', { moves: history.map((x) => x.token) });
       const sol = res.solution || [];
-      if (!sol.length) { toast('Solver', 'Puzzle sudah terpecahkan.', 'info'); return; }
+      if (!sol.length) { toast('Solver', t('play.alreadySolved'), 'info'); return; }
       assisted = true;
       for (const item of sol) {
         if (finished || disposed) break;
@@ -897,7 +897,7 @@ export async function renderPlay(view, param, query) {
     try {
       const res = await api.post('/sessions/' + session.id + '/solve', { moves: history.map((x) => x.token) });
       const sol = res.solution || [];
-      if (!sol.length) { toast(t('play.coachTitle'), 'Puzzle sudah terpecahkan.', 'info'); return; }
+      if (!sol.length) { toast(t('play.coachTitle'), t('play.alreadySolved'), 'info'); return; }
       assisted = true;
       coach = { items: sol, index: 0 };
       renderCoach();
@@ -950,7 +950,7 @@ export async function renderPlay(view, param, query) {
     const url = location.origin + '/#/play/' + puzzle.id;
     const text = 'RUBHYSANT — ' + L(puzzle, 'name') + ' (' + puzzle.dim + 'D · ' + puzzle.size_label + ') ' + url;
     const ok = await copyText(text);
-    toast(ok ? t('toast.copied') : 'Bagikan', text, ok ? 'success' : 'info');
+    toast(ok ? t('toast.copied') : t('play.share'), text, ok ? 'success' : 'info');
   }
 
   function onSolved() {
@@ -996,7 +996,7 @@ export async function renderPlay(view, param, query) {
       }
       showResult(res, timeMs);
     } catch (e) {
-      toast(t('toast.error'), e.message || 'Run ditolak server.', 'error');
+      toast(t('toast.error'), e.message || t('play.runRejected'), 'error');
       sound.error();
     }
   }
@@ -1030,13 +1030,13 @@ export async function renderPlay(view, param, query) {
       '<div class="stat-card"><b>+' + (rw.credits || 0) + '</b><small>' + t('common.credits') + '</small></div>' +
       '<div class="stat-card"><b>Lv ' + (rw.level || app.user?.level || 1) + '</b><small>' + esc(rw.rank || app.user?.rank || '') + '</small></div>' +
       '</div>');
-    if (rw.level_up) parts.push('<p style="color:var(--green);margin:0 0 10px">⬆ Naik level! Gelar baru: <b>' + esc(rw.rank || '') + '</b></p>');
+    if (rw.level_up) parts.push('<p style="color:var(--green);margin:0 0 10px">' + t('play.levelUp') + '<b>' + esc(rw.rank || '') + '</b></p>');
     for (const a of res.achievements || []) {
       parts.push('<div class="notif-item unread" style="margin-bottom:6px"><b>🏆 ' + esc(L(a, 'name')) + '</b><small>' + esc(L(a, 'desc')) + ' (+' + a.xp + ' XP)</small></div>');
     }
     if (mode === 'room' && latestRoom) {
       const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
-      parts.push('<div class="eyebrow" style="margin:12px 0 6px">KLASEMEN ROOM</div><div class="room-results">' +
+      parts.push('<div class="eyebrow" style="margin:12px 0 6px">' + t('play.roomStandings') + '</div><div class="room-results">' +
         members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + (paceTag(m) ? ' <span class="rr-tag">' + esc(paceTag(m)) + '</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
         '</div>');
       const solverNames = (latestRoom.round_solver_names?.length
@@ -1049,16 +1049,16 @@ export async function renderPlay(view, param, query) {
     const actions = [];
     if (mode === 'room' && room) {
       if (latestRoom?.host_id === app.user?.id) actions.push({ label: 'Rematch', kind: 'btn-primary', onClick: (close) => { close(); rematch(); } });
-      else actions.push({ label: 'Main Lagi', kind: 'btn-primary', onClick: (close) => { close(); newSession(); } });
-      actions.push({ label: 'Kembali ke Arena', kind: '', onClick: (close) => { close(); app.go('#/arena?tab=rooms'); } });
+      else actions.push({ label: t('play.playAgain'), kind: 'btn-primary', onClick: (close) => { close(); newSession(); } });
+      actions.push({ label: t('play.backToArena'), kind: '', onClick: (close) => { close(); app.go('#/arena?tab=rooms'); } });
       actions.push({ label: t('common.close'), kind: 'btn-ghost', onClick: (close) => close() });
     } else {
       if (mode === 'trial' && trial) {
         const next = (app.catalog?.trials || []).find((x) => x.requires?.includes(trial.id));
-        if (next) actions.push({ label: 'Ujian Berikutnya →', kind: 'btn-primary', onClick: (close) => { close(); app.go('#/play/' + next.puzzle_id + '?mode=trial&trial=' + next.id); } });
+        if (next) actions.push({ label: t('play.nextTrial'), kind: 'btn-primary', onClick: (close) => { close(); app.go('#/play/' + next.puzzle_id + '?mode=trial&trial=' + next.id); } });
       }
-      actions.push({ label: 'Main Lagi', kind: mode === 'trial' ? '' : 'btn-primary', onClick: (close) => { close(); newSession(); } });
-      actions.push({ label: 'Bagikan', kind: 'btn-ghost', onClick: () => { share(); } });
+      actions.push({ label: t('play.playAgain'), kind: mode === 'trial' ? '' : 'btn-primary', onClick: (close) => { close(); newSession(); } });
+      actions.push({ label: t('play.share'), kind: 'btn-ghost', onClick: () => { share(); } });
       actions.push({ label: t('common.close'), kind: 'btn-ghost', onClick: (close) => close() });
     }
     openModal({ title: t('play.solved'), body: parts.join(''), actions });
@@ -1117,12 +1117,12 @@ export async function renderPlay(view, param, query) {
   let solverBtn;
   if (mode === 'replay') {
     clear(hudBottom);
-    progressEl = h('input', { type: 'range', min: '0', max: String(solution.length), step: '1', value: '0', 'aria-label': 'Posisi langkah replay', onInput: () => { stopReplay(); setReplayIndex(parseInt(progressEl.value, 10) || 0); } });
+    progressEl = h('input', { type: 'range', min: '0', max: String(solution.length), step: '1', value: '0', 'aria-label': t('play.replayPos'), onInput: () => { stopReplay(); setReplayIndex(parseInt(progressEl.value, 10) || 0); } });
     stepLabel = h('span', { class: 'mono small muted' }, '0/' + solution.length);
     playBtn = h('button', { class: 'btn btn-primary btn-sm', onClick: toggleReplay, html: icon('play') + '<span>Play</span>' });
-    const backBtn = h('button', { class: 'btn btn-sm', 'aria-label': 'Langkah sebelumnya', onClick: () => { stopReplay(); setReplayIndex(replayIdx - 1); } }, '◀');
-    const fwdBtn = h('button', { class: 'btn btn-sm', 'aria-label': 'Langkah berikutnya', onClick: () => { stopReplay(); stepReplay(); } }, '▶');
-    const speedSel = h('select', { style: { width: '84px' }, 'aria-label': 'Kecepatan replay', onChange: () => { replaySpeed = parseInt(speedSel.value, 10); if (replayPlaying) { stopReplay(); toggleReplay(); } } },
+    const backBtn = h('button', { class: 'btn btn-sm', 'aria-label': t('play.prevStep'), onClick: () => { stopReplay(); setReplayIndex(replayIdx - 1); } }, '◀');
+    const fwdBtn = h('button', { class: 'btn btn-sm', 'aria-label': t('play.nextStep'), onClick: () => { stopReplay(); stepReplay(); } }, '▶');
+    const speedSel = h('select', { style: { width: '84px' }, 'aria-label': t('play.replaySpeed'), onChange: () => { replaySpeed = parseInt(speedSel.value, 10); if (replayPlaying) { stopReplay(); toggleReplay(); } } },
       h('option', { value: '900' }, '0.5×'), h('option', { value: '520', selected: true }, '1×'), h('option', { value: '220' }, '2×'));
     hudBottom.appendChild(h('div', { class: 'move-console', style: { gap: '10px' } }, playBtn, backBtn, fwdBtn, progressEl, stepLabel, speedSel));
     setReplayIndex(0);
@@ -1133,8 +1133,8 @@ export async function renderPlay(view, param, query) {
     solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, icon('solve') + '<span>' + t('play.solve') + '</span>');
     const coachBtn = h('button', { class: 'btn btn-sm btn-soft', 'aria-label': t('play.coach'), onClick: () => { sound.click(); startCoach(); } }, icon('book') + '<span>' + t('play.coach') + '</span>');
     const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, icon('share') + '<span>' + t('play.share') + '</span>');
-    const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pengaturan', 'aria-label': 'Pengaturan', onClick: () => openSettingsModal('physics') }, icon('settings'));
-    const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: 'Pintasan keyboard (?)', 'aria-label': 'Pintasan keyboard', onClick: () => openShortcutsModal() }, icon('keyboard'));
+    const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.settingsAria'), 'aria-label': t('play.settingsAria'), onClick: () => openSettingsModal('physics') }, icon('settings'));
+    const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.shortcutsTitle'), 'aria-label': t('play.shortcutsAria'), onClick: () => openShortcutsModal() }, icon('keyboard'));
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);
@@ -1200,7 +1200,7 @@ export async function renderPlay(view, param, query) {
       widePending = true;
       clearTimeout(wideTimer);
       wideTimer = setTimeout(() => { widePending = false; }, 1800);
-      toast('Gerakan lebar', 'Tekan huruf wajah (R/L/U/D/F/B) untuk Rw/Lw/…', 'info', 1800);
+      toast(t('play.wideMoveTitle'), t('play.wideMoveBody'), 'info', 1800);
       return;
     }
     if ((lower === 'm' || lower === 'e' || lower === 's') && puzzle.dim === 3 && engine.family === 'hypercube') {
@@ -1222,7 +1222,7 @@ export async function renderPlay(view, param, query) {
         tok = face + modS;
       } else {
         const [axis] = FACE_MAP[face];
-        if (axis >= engine.dim) { toast('Wajah tidak tersedia', 'Puzzle ini ' + engine.dim + 'D.', 'error'); return; }
+        if (axis >= engine.dim) { toast(t('play.faceUnavailable'), t('play.thisPuzzleDim', { dim: engine.dim }), 'error'); return; }
         const [b, c] = engine.defaultPlaneForFace(axis);
         tok = face + '(' + axisLetter(b) + axisLetter(c) + ')' + modS;
       }
@@ -1287,12 +1287,12 @@ function renderError(view, e, mode) {
   clear(view);
   const msg = e?.message || String(e);
   const card = h('div', { class: 'card pad fade-up', style: { maxWidth: '560px', margin: '40px auto', textAlign: 'center' } },
-    h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, 'RUANG MAIN'),
-    h('h2', { style: { margin: '0 0 10px' } }, 'Tidak bisa membuka sesi ini'),
+    h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, t('tb.play')),
+    h('h2', { style: { margin: '0 0 10px' } }, t('play.sessionOpenFailed')),
     h('p', { class: 'muted', style: { margin: '0 0 18px' } }, msg),
     h('div', { class: 'row', style: { justifyContent: 'center', flexWrap: 'wrap' } },
-      h('button', { class: 'btn btn-primary', onClick: () => app.go('#/play') }, 'Pilih Dunia Lain'),
-      h('button', { class: 'btn', onClick: () => app.go('#/ladder') }, 'Buka Ladder'),
+      h('button', { class: 'btn btn-primary', onClick: () => app.go('#/play') }, t('play.chooseOtherWorld')),
+      h('button', { class: 'btn', onClick: () => app.go('#/ladder') }, t('play.openLadder')),
       h('button', { class: 'btn btn-ghost', onClick: () => app.go('#/observatory') }, 'Observatorium'),
     ),
   );
