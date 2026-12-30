@@ -543,6 +543,8 @@ async function main() {
             const spoken = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
             if (!/stiker/.test(spoken)) a11yProblems.push('Baca papan did not announce the board: ' + JSON.stringify(spoken.slice(0, 120)));
           }
+          const schedId = await waitForSolo(`document.querySelector('.play-schedule')?.textContent.includes('Reset harian')`, 6000);
+          if (!schedId) a11yProblems.push('LiveOps schedule did not render the Indonesian daily reset');
           const palette = await evaluate(cdp, `(() => {
             const btns = [...document.querySelectorAll('.move-btn')];
             return { total: btns.length, notButtons: btns.filter((b) => b.tagName !== 'BUTTON').length };
@@ -563,6 +565,8 @@ async function main() {
             const enText = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
             if (!/moves/.test(enText) || !/stickers/.test(enText)) a11yProblems.push('the English board summary was not English: ' + JSON.stringify(enText.slice(0, 120)));
           }
+          const schedEn = await waitForSolo(`document.querySelector('.play-schedule')?.textContent.includes('Daily reset')`, 6000);
+          if (!schedEn) a11yProblems.push('LiveOps schedule did not follow the English toggle');
           // The whole Play page follows the language toggle, not just the spoken text.
           const enBody = await evaluate(cdp, `document.querySelector('.play-layout')?.innerText || ''`);
           const idLeft = enBody.match(/\b(Stiker|Siklus|Orde|Paritas|Mesin|Di tempat|Semua|Sederhana|Kompleks|Hadiah|Tanggal|tersedia|meditasi|Palet bawaan|Laporkan Bug|klasemen)\b/i);

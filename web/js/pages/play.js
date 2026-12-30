@@ -78,11 +78,15 @@ export async function renderPlay(view, param, query) {
   // ── DOM skeleton ──────────────────────────────────────────────────────
   const pickList = h('div', { class: 'puzzle-pick' });
   const infoBox = h('div', { class: 'play-info' });
+  const scheduleBox = h('div', { class: 'play-schedule', 'data-liveops': 'schedule' });
   const leftPanel = h('aside', { class: 'play-panel card' },
     h('h4', {}, t('play.puzzles')),
     pickList,
     h('div', { class: 'divider' }),
     infoBox,
+    h('div', { class: 'divider' }),
+    h('h4', {}, t('play.schedule')),
+    scheduleBox,
   );
 
   const canvas = h('canvas', { role: 'application', 'aria-label': t('play.canvasAria', { name: L(puzzle, 'name') }) });
@@ -180,6 +184,8 @@ export async function renderPlay(view, param, query) {
   let assisted = false;
   let sessionDone = false;
   let roomTimer = null;
+  let scheduleTimer = null;
+  let scheduleBase = null;
   let disposed = false;
   let latestRoom = room;
   let lastRound = room?.round || 0;
@@ -309,6 +315,52 @@ export async function renderPlay(view, param, query) {
       cycles: m.cycles, order: m.order, parity: m.parity > 0 ? t('play.say.even') : t('play.say.odd'),
       done: solved ? t('play.say.done') : '',
     });
+  }
+
+  // LiveOps schedule: the UTC daily reset, the running or next community
+  // event and the season countdown read from the server's own clock, so a
+  // player can see when prizes rotate instead of guessing (docs/INSIGHTS.md #6).
+  function fmtCountdown(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    return String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function renderSchedule() {
+    if (!scheduleBase || disposed) return;
+    clear(scheduleBox);
+    const nowAt = scheduleBase.at + (Date.now() - scheduleBase.local) / 1000;
+    const row = (label, value) => h('div', { class: 'kv' }, h('span', { class: 'small muted' }, label), h('span', { class: 'mono small' }, value));
+    scheduleBox.appendChild(row(t('play.schedule.daily'), fmtCountdown(scheduleBase.resetAt - nowAt)));
+    if (scheduleBase.active) scheduleBox.appendChild(row(t('play.schedule.ends'), scheduleBase.active.title + ' · ' + fmtCountdown(scheduleBase.active.endsAt - nowAt)));
+    else if (scheduleBase.upcoming) scheduleBox.appendChild(row(t('play.schedule.starts'), scheduleBase.upcoming.title + ' · ' + fmtCountdown(scheduleBase.upcoming.startsAt - nowAt)));
+    else scheduleBox.appendChild(row(t('arena.events'), t('arena.noEvents')));
+    if (scheduleBase.season) scheduleBox.appendChild(row(t('play.schedule.season'), scheduleBase.season.name + ' · ' + t('arena.daysLeft', { n: scheduleBase.season.daysLeft })));
+    scheduleBox.appendChild(h('a', { href: '#/arena', class: 'small', style: { display: 'inline-block', marginTop: '4px' } }, t('arena.events') + ' →'));
+  }
+  async function loadSchedule() {
+    try {
+      const [rules, ev] = await Promise.all([api.get('/rules'), api.get('/events')]);
+      if (disposed) return;
+      const at = Number(rules.server_time || ev.server_time || Math.floor(Date.now() / 1000));
+      const resetHour = Number(rules.daily_reset_utc_hour ?? 0);
+      const day = 86400;
+      let resetAt = Math.floor(at / day) * day + resetHour * 3600;
+      if (resetAt <= at) resetAt += day;
+      const events = Array.isArray(ev.events) ? ev.events : [];
+      const active = events.find((e) => e.starts_at <= at && at < e.ends_at);
+      const upcoming = events.filter((e) => e.starts_at > at).sort((a, b) => a.starts_at - b.starts_at)[0];
+      const season = ev.season && ev.season.active ? ev.season : null;
+      scheduleBase = {
+        at, local: Date.now(), resetAt,
+        active: active ? { title: L(active, 'title') || active.title || '', endsAt: active.ends_at } : null,
+        upcoming: upcoming ? { title: L(upcoming, 'title') || upcoming.title || '', startsAt: upcoming.starts_at } : null,
+        season: season ? { name: L(season, 'name') || season.name || '', daysLeft: season.days_left || 0 } : null,
+      };
+      renderSchedule();
+      if (!scheduleTimer) scheduleTimer = setInterval(renderSchedule, 1000);
+    } catch {
+      clear(scheduleBox);
+      scheduleBox.appendChild(h('div', { class: 'small muted' }, t('arena.noEvents')));
+    }
   }
 
   // ── Lens sliders ──────────────────────────────────────────────────────
@@ -1257,6 +1309,7 @@ export async function renderPlay(view, param, query) {
   renderer.setState(state);
   buildLens();
   refreshAll();
+  loadSchedule();
   if (mode === 'room' && latestRoom && latestRoom.status === 'racing') {
     const key = roomRaceKey(latestRoom);
     if (sessionRaceKey(session) === key) boundRaceKey = key;
@@ -1273,6 +1326,7 @@ export async function renderPlay(view, param, query) {
     stopTimer();
     stopReplay();
     if (roomTimer) clearTimeout(roomTimer);
+    if (scheduleTimer) clearInterval(scheduleTimer);
     if (wideTimer) clearTimeout(wideTimer);
     if (announceTimer) clearTimeout(announceTimer);
     if (offRoom) offRoom();
