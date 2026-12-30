@@ -2288,3 +2288,19 @@ checks) + every language step including `title-lang`.
 
 Next: the Manager data-dir picker and a weekly event history line in the
 Observatory.
+
+### v0.4.9 cycle note (2026-12-30)
+
+Follow-up to insight cycle #3: the LiveOps schedule card on Play showed the
+running/next event but dropped an event as soon as it ended, so a player could
+not see what board had just closed. The card now also shows the most recent
+ended event from `GET /api/events` with its localized title and end date using
+the existing `play.history` label (`Riwayat` / `History`); no new key or API
+field is needed. Verified with a temporary smoke copy on a copy of the stable
+universe (ended `evt-klein`): `Riwayat` + Indonesian title, then `History` +
+`Klein Knot` in English, `play-a11y` green, 11 routes. Released as v0.4.9 with
+Cargo/Cargo.lock/web version bump, CHANGELOG `[0.4.9]`, docs/RELEASE-v0.4.9.md,
+README, release workflow tag v0.4.9 and downloaded-archive smoke.
+
+Next: the Manager data-dir picker (in progress in the parallel loop) and the
+Observatory weekly event history line.

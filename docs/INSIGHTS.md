@@ -127,3 +127,10 @@ keputusan di bagian bawah.
   dan `node scripts/smoke-ui.mjs --room-flow` (11 route + semua langkah bahasa,
   termasuk `title-lang`). Siklus berikutnya: sumber #4 (format event WCA) atau
   picker data-dir Manager.
+- **2026-12-30 — tindak lanjut siklus insight #3 (v0.4.9)**: kartu Jadwal
+  LiveOps di Play kini juga menampilkan event terakhir yang sudah berakhir dari
+  `GET /api/events` (judul terlokalisasi + tanggal selesai, label `play.history`
+  yang sudah ada, tanpa key baru). Diverifikasi dengan salinan smoke sementara
+  pada universe yang punya event berakhir (`Riwayat` + judul Indonesia, lalu
+  `History` + `Klein Knot` dalam bahasa Inggris); `play-a11y` dan 11 route
+  hijau.

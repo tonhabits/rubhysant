@@ -4,6 +4,21 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.9] — 2026-12-30
+
+### Added
+
+- **The LiveOps schedule remembers the last board that ended**: the Play
+  schedule card added in v0.4.8 showed the daily reset, the running or next
+  event and the season, but once an event ended it vanished from the card with
+  no trace of what was just played. It now also lists the most recent ended
+  event from `GET /api/events` with its localized title and end date (using the
+  existing `play.history` label, so both dictionaries stay at 1311 keys), and
+  the row follows the language toggle (`Riwayat` / `History`). Verification:
+  temporary smoke copy against a universe with an ended event asserts
+  `Riwayat` + the Indonesian title in Indonesian and `History` + `Klein Knot`
+  in English; `play-a11y` stays green, 11 routes.
+
 ## [0.4.8] — 2026-12-30
 
 ### Fixed
