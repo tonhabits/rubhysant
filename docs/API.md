@@ -296,7 +296,7 @@ Asking the solver is what makes a run assisted, so the server records the use it
 
 ### `POST /api/sessions/{id}/move`
 
-Body: `{ "moves": ["R", "U'"] }` — the moves currently on the board, sent as the player makes them (the Play page debounces and streams the whole history, so an undo simply shortens it).
+Body: `{ "moves": ["R", "U'"] }` — the moves currently on the board, sent as the player makes them (the Play page sends the whole history as each move lands, so an undo simply shortens it).
 
 Response: `{ "accepted": true, "puzzle_id", "logged": 12, "first_move_at_ms", "last_move_at_ms", "witnessed_ms" }`. Every token is validated against the session's puzzle (`400` for an unknown move), only the session owner may stream (`403`), and a completed session is closed (`409`). The server keeps its own arrival clock for each move: the shared prefix with the previous stream keeps its original stamp, and new tokens are stamped now, so an undo followed by a different move is clocked when it actually landed. `witnessed_ms` is the span between the first and last stamped move (`last_move_at_ms - first_move_at_ms`), not the time since the session started; the log is truncated to 4 000 moves.
 

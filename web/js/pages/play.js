@@ -772,7 +772,13 @@ export async function renderPlay(view, param, query) {
   // The server keeps its own arrival clock for the moves it watches land, and only a
   // run it watched at a human pace can become a personal record. The whole history is
   // sent, so an undo simply shortens the server's log.
-  let streamTimer = null;
+  //
+  // Each move is flushed as it lands instead of waiting for 150 ms of quiet: the
+  // server stamps every token in a request with that request's arrival time, so a
+  // trailing debounce collapsed a quick run into one stamp at the end - a 2 s solve
+  // with moves ~110 ms apart was judged an instant burst and lost its record, its
+  // prize and its trial stars. Sending per move keeps the gaps the player really
+  // played; the chain below keeps the requests in order.
   let streamLog = '';
   let streamChain = Promise.resolve();
   function streamPayload() { return JSON.stringify(history.map((x) => x.token)); }
@@ -783,8 +789,6 @@ export async function renderPlay(view, param, query) {
   // ends up holding, and `submitRun` awaits the same chain before it finishes.
   function flushStream() {
     if (mode === 'replay' || !session) return Promise.resolve();
-    clearTimeout(streamTimer);
-    streamTimer = null;
     const payload = streamPayload();
     if (payload === streamLog) return streamChain;
     streamLog = payload;
@@ -800,8 +804,7 @@ export async function renderPlay(view, param, query) {
   }
   function scheduleStream() {
     if (mode === 'replay' || !session || finished) return;
-    clearTimeout(streamTimer);
-    streamTimer = setTimeout(() => { streamTimer = null; flushStream(); }, 150);
+    flushStream();
   }
 
   function scheduleRoomProgress() {
@@ -852,8 +855,6 @@ export async function renderPlay(view, param, query) {
 
   function resetLocal() {
     if (coach) stopCoach(false);
-    clearTimeout(streamTimer);
-    streamTimer = null;
     streamLog = '';
     history = [];
     redoStack = [];

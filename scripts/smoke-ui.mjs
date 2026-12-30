@@ -490,7 +490,11 @@ async function main() {
               inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
               return true;
             })()`);
-            await sleep(220);
+            // A quick player: about 110 ms per move, faster than the old 150 ms
+            // trailing debounce. Every move still has to reach the server as it
+            // lands, or the quick run collapses into one arrival stamp and loses
+            // its record.
+            await sleep(110);
             // The first move can spend a frame or two on the board's first render, so
             // give the spoken update up to a second to land before calling it absent.
             const speakBy = Date.now() + (i === 0 ? 1200 : 0);
@@ -501,8 +505,11 @@ async function main() {
           }
           const endc = Date.now() + 8000;
           while (!watch.complete && Date.now() < endc) await sleep(150);
+          const settleBy = Date.now() + 2000;
+          while (watch.moves.filter((m) => m.body !== undefined).length < tokens.length && Date.now() < settleBy) await sleep(60);
           const streamed = watch.moves.filter((m) => m.status === 200 && /"logged":[1-9]/.test(m.body || '')).length;
           if (!streamed) soloProblems.push('the browser streamed no accepted move');
+          else if (streamed < tokens.length) soloProblems.push('a quick ' + tokens.length + '-move run reached the server in only ' + streamed + ' flushes: ' + JSON.stringify(watch.moves.slice(0, 4).map((m) => (m.body || '').slice(0, 90))));
           if (!watch.complete) soloProblems.push('the page never posted the completion');
           else {
             const c = JSON.parse(watch.complete.body || '{}');

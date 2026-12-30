@@ -4,6 +4,24 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **A quick honest run keeps its record**: the Play page streamed its moves on a
+  150 ms trailing debounce, so a player who moved faster than one move per
+  150 ms had the whole history sent in a single request at the end. The server
+  stamps every token in a request with that request's arrival time, so the run
+  collapsed to a zero-length watched span and was judged `paced: false` — no
+  record, no prize, only the practice consolation. A release probe of the exact
+  play (19 moves over 2 s, ~110 ms apart, one flush at the end) came back
+  `witnessed: true, paced: false, recorded: false, 2 XP, 0 credits`, while the
+  same game streamed as each move landed recorded `paced: true, recorded: true,
+  20 XP, 9 credits`. The stream is now flushed on every move (chained in order,
+  as before), and the `solo-witness` smoke step plays a quick 110 ms-per-move
+  run and requires that every move reached the server as its own accepted
+  flush.
+
 ## [0.4.11] — 2026-12-30
 
 ### Added

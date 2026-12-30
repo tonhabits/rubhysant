@@ -157,20 +157,19 @@ The OpenCode DeepSeek runner stays available as another fallback:
 
 ## Current next candidates
 
-- Server-verified pacing for solo runs: the millisecond `started_at_ms` clamp
-  bounds a solo time by real time since session creation, but the board is
-  client-side, so a script can solve a deterministic board (daily/trial) as fast
-  as it likes. A per-move submission path would be the only real fix.
-- Result-card review of an assisted finish (who used the solver, on which
-  round) instead of only a `solver` tag.
-- Let an assisted finish be reviewed from the result card (who used the solver,
-  on which round) instead of only being tagged.
-- Cap the *count* of practice consolations: a same-day repeat of a free board
-  still pays 2 XP and other modes pay a tenth per clear, so a script can loop a
-  board at a few XP per second with no credits. A one-time courtesy per board
-  per day is the honest fix.
-- More manager polish (in-app install button, data-dir picker).
-- Keep the loop fed with real consumer feedback.
+All four fairness items from the v0.3.0 list are shipped (server-side solver
+mark, watched pace via `POST /api/sessions/{id}/move`, proven room finishes,
+bounded practice consolations, daily/free/room prize allowances, result-card
+solver audit) and the Manager ships install, switch and data-dir pickers.
+
+- A stream that still lies about its own pace: per-move arrival stamps raised
+  the bar, but a script can still stream one token every 81 ms. Nothing short of
+  server-side puzzle state validation per move can beat a bot that is willing to
+  wait; keep it documented rather than pretend otherwise.
+- The next insight cycle from docs/INSIGHTS.md (source #4 WCA event formats or
+  #5 fair/transparent daily rules).
+- Keep the loop fed with real consumer feedback: the owner inbox has been at 0
+  open items for several cycles.
 
 ### v0.2.1 cycle note (2026-12-30)
 
@@ -2436,3 +2435,37 @@ Verification: `cargo test -p rubhysant-server` 63 passed.
 
 Next: per-move submission as the real answer to client-side solving, and the
 next insight cycle from docs/INSIGHTS.md.
+
+### v0.4.11+1 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: the watched-pace work
+(`a71963e`, `fabd8d2`, `334e916`) made the server stamp each streamed token with
+the arrival time of the request that carried it - but the Play page still sent
+its move stream through a 150 ms **trailing debounce** (`scheduleStream` cleared
+and restarted the timer on every move). Every move that landed inside those
+150 ms was flushed together and stamped with a single `at_ms`, so a fast honest
+player lost the gaps they actually played. A release probe of the exact play
+(19 moves over 2 s, one flush at the end) came back `witnessed: true, paced:
+false, recorded: false, 2 XP, 0 credits`; the same game streamed as each move
+landed returned `paced: true, recorded: true, 20 XP, 9 credits` and wrote
+`stats.best`. The `solo-witness` smoke only played at 220 ms per move, slower
+than the debounce, so it never saw the bug.
+
+This cycle flushes the stream on every move instead of waiting for quiet:
+`scheduleStream()` calls `flushStream()` directly, the request chain still
+keeps the server's log in order, and the trailing timer is gone. The
+`solo-witness` smoke now plays a quick 110 ms-per-move game and requires one
+accepted `/move` flush per move (`solo-witness 11 moves · 11 accepted flushes`);
+a batching regression fails that assertion, and the run is still `paced` and
+`recorded` because the server now watches the real gaps. Docs/API.md says the
+Play page sends the history as each move lands.
+
+Verification: `cargo test -p rubhysant-server` 63 passed, `cargo test -p
+rubhysant-core` 23 passed, `cargo build --release -p rubhysant-cli` 0.4.11,
+`node --check web/js/pages/play.js scripts/smoke-ui.mjs`, `node
+scripts/smoke-ui.mjs --room-flow` (11 routes + room-flow + room-duo +
+solo-witness + play-a11y + every language step, `smoke-ui: 11 routes ok`), and
+the live release-server probe above before the fix.
+
+Next: the next insight cycle from docs/INSIGHTS.md, and the loop still needs
+real consumer feedback (owner inbox at 0 open items).
