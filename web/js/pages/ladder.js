@@ -16,18 +16,18 @@ export async function renderLadder(view) {
 
   const hero = h('section', { class: 'card ladder-hero fade-up' },
     h('div', {},
-      h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, 'TANGGA DIMENSI'),
+      h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, t('ladder.eyebrow')),
       h('h1', {}, t('ladder.title')),
       h('p', {}, t('ladder.lead')),
       nextTrial ? h('div', { class: 'row wrap', style: { marginTop: '14px' } },
         h('span', { class: 'chip cyan' }, `${t('ladder.next')}: ${L(nextTrial, 'title')}`),
         h('button', { class: 'btn btn-primary btn-sm', onClick: () => { sound.click(); app.go(`#/play/${nextTrial.puzzle_id}?mode=trial&trial=${nextTrial.id}`); } }, `${icon('play')}<span>${t('ladder.enter')}</span>`),
-      ) : h('div', { class: 'row', style: { marginTop: '14px' } }, h('span', { class: 'chip green' }, 'Semua ujian telah dituntaskan — semesta menunggu musim berikutnya.')),
+      ) : h('div', { class: 'row', style: { marginTop: '14px' } }, h('span', { class: 'chip green' }, t('ladder.allDone'))),
     ),
     h('div', { class: 'ladder-progress' },
       h('div', {}, h('b', {}, `${cleared.length}/${trials.length}`), h('small', {}, t('ladder.cleared'))),
       h('div', {}, h('b', { style: { color: 'var(--amber)' } }, String(totalStars)), h('small', {}, t('ladder.stars'))),
-      h('div', {}, h('b', {}, String(acts.length)), h('small', {}, 'Akta')),
+      h('div', {}, h('b', {}, String(acts.length)), h('small', {}, t('ladder.acts'))),
     ),
   );
 
@@ -64,7 +64,7 @@ export async function renderLadder(view) {
         onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTrial(); } },
       },
         h('div', { class: 'ln-top' },
-          h('span', { class: 'ln-order' }, `UJIAN ${String(tr.order).padStart(2, '0')}${isNext ? ' · BERIKUTNYA' : ''}`),
+          h('span', { class: 'ln-order' }, t(isNext ? 'ladder.trialNext' : 'ladder.trial', { n: String(tr.order).padStart(2, '0') })),
           h('span', { class: 'ln-stars', html: prog ? starsHtml(prog.stars) : unlocked ? '☆☆☆' : icon('lock') }),
         ),
         h('h4', { class: 'ln-name' }, L(tr, 'title')),
@@ -77,7 +77,7 @@ export async function renderLadder(view) {
           h('span', {}, `${tr.par_moves} ${t('common.moves')} · ${fmtTime(tr.par_time_ms)}`),
           h('b', {}, `+${tr.reward_xp} XP`),
         ),
-        prog ? h('div', { class: 'small muted', style: { marginTop: '7px' } }, `Terbaik: ${fmtTime(prog.best_time_ms)} · ${prog.best_moves} ${t('common.moves')}`) : null,
+        prog ? h('div', { class: 'small muted', style: { marginTop: '7px' } }, t('ladder.best', { time: fmtTime(prog.best_time_ms), moves: prog.best_moves })) : null,
       );
       track.appendChild(node);
     }

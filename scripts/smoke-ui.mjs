@@ -942,6 +942,94 @@ async function main() {
     if (profileProblems.length) failures.push('profile-lang: ' + profileProblems.join(', '));
   }
 
+  // The last three pages that still carried Indonesian literals follow the
+  // toggle too: the Dimensional Ladder, the Observatory dashboard and the
+  // Commons hub (with its New Crew modal, which holds labels no page-level text
+  // check can reach).
+  if (runRoomFlow) {
+    const pageChecks = [
+      {
+        name: 'ladder-lang', route: 'ladder', url: '/?smoke=ladder#/ladder',
+        want: ['trials cleared', 'total stars', 'up next', 'enter trial', 'acts'],
+        left: /(Ujian Tuntas|Total Bintang|Masuk Ujian|UJIAN \d|BERIKUTNYA|Terbaik:|Semua ujian telah dituntaskan|\bAkta\b)/i,
+      },
+      {
+        name: 'observatory-lang', route: 'observatory', url: '/?smoke=observatory#/observatory',
+        want: ['simulated worlds', 'daily challenge', 'live feed', 'presence', 'fair play', 'bazaar works'],
+        left: /(Dunia Simulasi|Tantangan Harian|ARUS LANGSUNG|Belum dimainkan|Papan Harian|34 ujian dalam lima akta|Papan peringkat, event|TIER TERBUKA|Lihat Hadiah|Tidak ada event aktif|Buka Arena|Belum ada penjelajah lain| stiker)/i,
+      },
+      {
+        name: 'commons-lang', route: 'commons', url: '/?smoke=commons#/commons',
+        want: ['write transmission', 'live comms', 'crews', 'community expeditions', 'new crew'],
+        left: /(Tulis Transmisi|Comms Langsung|Buat Kru|Tulis pesan ke semesta|Belum ada transmisi|Mulai percakapan pertama|Belum ada kru|Belum ada ekspedisi|Mainkan ekspedisi|Kirim pesan)/i,
+        modal: {
+          open: `(() => { const b = [...document.querySelectorAll('button')].find((x) => /new crew/i.test(x.innerText || '')); if (!b) return false; b.click(); return true; })()`,
+          want: ['crew name', 'motto', 'found crew'],
+          left: /(Nama kru|Motto kru|Dirikan Kru|Belum ada kru)/i,
+        },
+      },
+    ];
+    for (const check of pageChecks) {
+      const problems = [];
+      const notes = [];
+      try {
+        await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+        const loaded = waitLoad();
+        await cdp.send('Page.navigate', { url: base + check.url });
+        await loaded;
+        let text = '';
+        const end = Date.now() + 8000;
+        while (Date.now() < end) {
+          text = await evaluate(cdp, `document.querySelector('#view')?.innerText || ''`);
+          if (text.length > 120 && check.want.every((w) => text.toLowerCase().includes(w))) break;
+          await sleep(120);
+        }
+        if (!text) {
+          problems.push('the ' + check.route + ' page rendered no text');
+        } else {
+          const left = text.match(check.left);
+          if (left) problems.push('the English ' + check.route + ' still shows Indonesian text: ' + JSON.stringify(left[0]));
+          const low = text.toLowerCase();
+          for (const w of check.want) {
+            if (!low.includes(w)) problems.push('the English ' + check.route + ' is missing ' + JSON.stringify(w));
+          }
+          notes.push(check.route + ' ' + text.length + ' chars');
+        }
+        if (check.modal) {
+          const opened = await evaluate(cdp, check.modal.open);
+          if (!opened) {
+            problems.push('the ' + check.route + ' page has no button to open its modal');
+          } else {
+            let modalText = '';
+            const modalEnd = Date.now() + 5000;
+            while (Date.now() < modalEnd) {
+              modalText = await evaluate(cdp, `document.querySelector('#modal-root .modal[role="dialog"]')?.innerText || ''`);
+              if (modalText.length > 20) break;
+              await sleep(120);
+            }
+            if (!modalText) {
+              problems.push('the ' + check.route + ' modal did not open');
+            } else {
+              const modalLeft = modalText.match(check.modal.left);
+              if (modalLeft) problems.push('the English ' + check.route + ' modal still shows Indonesian text: ' + JSON.stringify(modalLeft[0]));
+              const mlow = modalText.toLowerCase();
+              for (const w of check.modal.want) {
+                if (!mlow.includes(w)) problems.push('the English ' + check.route + ' modal is missing ' + JSON.stringify(w));
+              }
+              notes.push('modal ' + modalText.length + ' chars');
+            }
+            await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#modal-root button')].find((x) => /cancel/i.test(x.innerText || '')); if (b) b.click(); })()`);
+          }
+        }
+        await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+      } catch (err) {
+        problems.push(check.name + ' failed: ' + (err?.message || String(err)).slice(0, 200));
+      }
+      results.push({ route: check.name, heading: notes.join(' · ') || check.route + ' follows the language toggle', ok: problems.length === 0, problems });
+      if (problems.length) failures.push(check.name + ': ' + problems.join(', '));
+    }
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

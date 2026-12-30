@@ -8,6 +8,29 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The last three pages follow the language toggle**: the Dimensional Ladder,
+  the Observatory dashboard and the Commons hub still rendered Indonesian
+  literals in English mode — the ladder's eyebrow, `Akta` column, `UJIAN 01 ·
+  BERIKUTNYA` node chip and `Terbaik: …` line; the Observatory's
+  `n stiker` / `permukaan` / `kuad` chips, `Terbaikmu: …`, `Belum dimainkan`,
+  `Papan Harian`, the `LIVE FEED` / `PRESENCE` / `FAIR PLAY` / `EVENT AKTIF`
+  eyebrows, `Belum ada penjelajah lain.`, the four quick-jump blurbs, the whole
+  season banner (`n hari lagi`, `Kumpulkan XP musim …`, `XP musim · Tier n/m ·
+  berikutnya n XP · semua terbuka`, `TIER TERBUKA`, `Lihat Hadiah`) and the
+  events card (`n tantangan`, `Tidak ada event aktif saat ini.`, `Buka Arena →`);
+  and the Commons hub's channel labels (`Pengumuman`, `Strategi`, `Karya`,
+  `Tanya`, `Lore`, `Temuan`), `Buat Kru`, the chat placeholder and aria label,
+  the empty states, `n komentar`, `Kirim pesan`, the transmission modal
+  (`Kanal`, `Tag`, `Judul`, `Isi` and its placeholders), `Transmisi diterbitkan`,
+  the crew card and its modal (`Gabung`, `anggota`, `Buat Kru`, `Nama kru`,
+  `Motto`, `Dirikan Kru`, `Kru didirikan`), the expedition rows (`n dimainkan`,
+  `Mainkan ekspedisi`) and the archivist tag. Those ~90 strings live in both
+  dictionaries behind `ladder.*`, `obs.*` and `commons.*` keys (949 keys in
+  each language, 824 literal `t()` keys resolve), the Commons channel table now
+  holds key names translated at render time, and the dynamic labels go through
+  `t(key, vars)`. Three new smoke steps (`ladder-lang`, `observatory-lang`,
+  `commons-lang` — the last one also opens the New Crew modal) load each page in
+  English and fail on an Indonesian marker or a missing English label.
 - **The Explorer Profile follows the language toggle too**: the profile page —
   statistics, season tiers, inventory, best times, settings switches and the
   edit profile modal — was written in Indonesian literals behind 13 `t()` calls,

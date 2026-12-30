@@ -1732,3 +1732,68 @@ Next: the last pages that still carry Indonesian literals (`commons.js` 26,
 `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
 Manager data-dir picker and the consumer inbox (0 open items again this cycle —
 this worktree has no data/universe.json) stay open.
+
+### v0.4.5+8 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `d375b39` made the Explorer Profile
+follow the language toggle (`profile-lang` fails when an English Profile shows
+an Indonesian label), and its own note listed the last pages still carrying
+Indonesian literals: `commons.js` 26, `observatory.js` 20, `ladder.js` 4.
+Auditing them before this cycle confirmed all three in a 20-line pass:
+`web/js/pages/observatory.js` — the home dashboard every player lands on — still
+hard-coded `n stiker`, `permukaan`/`kuad`, `Terbaikmu: …`, `Belum dimainkan`,
+`Papan Harian`, the `EVENT AKTIF` eyebrow, `n tantangan`, `Tidak ada event aktif
+saat ini.`, `Buka Arena →`, `Belum ada penjelajah lain.`, the four quick-jump
+blurbs (`34 ujian dalam lima akta.`, `Papan peringkat, event, dan room
+langsung.`, `Skin, langit, suara, dan template.`, `Forge ekspedisi dan atelier
+skin.`) and the whole season banner (`n hari lagi` was an inline
+`getLang() === 'en' ? … : …` ternary, then `Kumpulkan XP musim …`,
+`XP musim · Tier n/m · berikutnya n XP · semua terbuka`, `TIER TERBUKA`,
+`Lihat Hadiah`); `commons.js` hard-coded the entire channel table
+(`Pengumuman`, `Strategi`, `Karya`, `Tanya`, `Lore`, `Temuan`), `Buat Kru`, the
+chat placeholder and aria label, both comment/crew/expedition empty states,
+`n komentar`, `Kirim pesan`, the transmission modal (`Kanal`, `Tag`, `Judul`,
+`Isi` and its placeholders), `Transmisi diterbitkan`, `Gabung`, `anggota`,
+`Nama kru`, `Motto`, `Dirikan Kru`, `Kru didirikan`, `n dimainkan` and
+`Mainkan ekspedisi`; `ladder.js` still had `TANGGA DIMENSI`, `Akta`,
+`UJIAN 01 · BERIKUTNYA` and `Terbaik: …`.
+
+This cycle moves them into both dictionaries: 873 → 949 keys per language
+(`ladder.*`, `obs.*`, `commons.*`). The Commons channel table now holds key
+names (`commons.channel.*`) translated at render time — a translated-at-import
+label would freeze the language on the next toggle — the quick-jump cards hold
+`nav.*`/`obs.quick.*` keys, the dynamic labels go through `t(key, vars)`, and
+the Observatory's inline `getLang()` ternary is gone (the now-unused `getLang`
+import went with it).
+
+The verification is the point of the cycle, not the strings.
+`scripts/smoke-ui.mjs` has three new steps — `ladder-lang`,
+`observatory-lang` and `commons-lang`, the last one also clicking **New Crew**
+and reading the modal, which holds labels no page-level text check can reach —
+that load each page in English and fail on an Indonesian marker or a missing
+English label. All three were proved against the tree with
+`RUBHYSANT_WEB_DIR=web` by hard-coding the strings back: `TIER TERBUKA` made it
+fail with `the English observatory still shows Indonesian text: "TIER TERBUKA"`,
+`Buat Kru` with `the English commons still shows Indonesian text: "Buat Kru",
+the English commons is missing "new crew"`, `Dirikan Kru` with `the English
+commons modal still shows Indonesian text: "Dirikan Kru"`, and `Akta` first
+taught the usual lesson — the chip renders uppercase, so the ladder marker
+regex needed the `/i` flag (it passed silently until then) and failed with
+`the English ladder still shows Indonesian text: "AKTA"` once it had one.
+
+Verification: `node scripts/check-i18n.mjs` (949 keys in id and 949 in en, 824
+literal `t()` keys all resolve), `node --input-type=module --check` on
+`web/js/pages/ladder.js`, `observatory.js`, `commons.js` and `i18n.js`,
+`node --check scripts/smoke-ui.mjs`, `cargo test -p rubhysant-core` 23 passed,
+`cargo test -p rubhysant-server` 52 passed, `cargo build --release -p
+rubhysant-cli`, and `node scripts/smoke-ui.mjs --room-flow`: 11 routes +
+room-flow + room-duo + solo-witness (11 moves, 11 accepted flushes) + play-a11y
+(Belajar step 1→1) + codex-lang + manager-lang + feedback-lang + arena-lang +
+studio-lang + bazaar-lang + profile-lang + `ladder-lang` (2 772 chars) +
+`observatory-lang` (2 404 chars) + `commons-lang` (modal 42 chars).
+
+Next: insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or
+#6 LiveOps calendar), the Manager data-dir picker, and a check that the
+server-provided activity/community text (which stays Indonesian in English
+mode) is the only language gap left. The owner inbox is at 0 open items again
+this cycle — this worktree has no data/universe.json.

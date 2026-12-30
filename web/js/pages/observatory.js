@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { app, DEFAULT_PALETTE } from '../store.js';
-import { t, L, getLang } from '../i18n.js';
+import { t, L } from '../i18n.js';
 import { h, icon, toast, fmtTime, fmtNum, timeAgo, sigil, clear, diffHtml } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
@@ -25,8 +25,8 @@ export async function renderObservatory(view) {
     heroCanvas,
     h('div', { class: 'hero-visual-tag' }, h('span', { class: 'chip cyan' }, `${featured.dim}D · ${featured.size_label}`)),
     h('div', { class: 'hero-visual-foot' },
-      h('span', { class: 'chip' }, `${fmtNum(featured.sticker_count)} stiker`),
-      h('span', { class: 'chip violet' }, featured.render_mode === 'billboards' ? 'billboard' : featured.render_mode === 'surface' ? 'permukaan' : 'kuad'),
+      h('span', { class: 'chip' }, t('obs.stickers', { n: fmtNum(featured.sticker_count) })),
+      h('span', { class: 'chip violet' }, t(featured.render_mode === 'billboards' ? 'obs.mode.billboards' : featured.render_mode === 'surface' ? 'obs.mode.surface' : 'obs.mode.quad')),
     ),
   );
   const hero = h('section', { class: 'hero fade-up' },
@@ -69,13 +69,13 @@ export async function renderObservatory(view) {
       h('span', { class: 'chip cyan' }, `${dPuzzle.dim}D · ${dPuzzle.size_label}`),
       h('span', { class: 'chip' }, `${daily.par_moves} ${t('common.moves')}`),
       h('span', { class: 'chip' }, fmtTime(daily.par_time_ms)),
-      myBest ? h('span', { class: 'chip green' }, `Terbaikmu: ${fmtTime(myBest.best_time_ms)} · ${myBest.best_moves} ${t('common.moves')}`) : h('span', { class: 'chip' }, 'Belum dimainkan'),
+      myBest ? h('span', { class: 'chip green' }, t('obs.myBest', { time: fmtTime(myBest.best_time_ms), moves: myBest.best_moves })) : h('span', { class: 'chip' }, t('obs.notPlayed')),
     ),
     h('div', { class: 'history', style: { maxHeight: '58px', marginBottom: '14px' } },
       ...(daily.scramble || []).slice(0, 24).map((s) => h('span', {}, s.label || s.token))),
     h('div', { class: 'daily-actions' },
       h('button', { class: 'btn btn-primary', onClick: () => { sound.click(); app.go(`#/play/${dPuzzle.id}?mode=daily`); } }, `${icon('bolt')}<span>${t('obs.daily.cta')}</span>`),
-      h('button', { class: 'btn', onClick: () => app.go('#/arena?tab=daily') }, `${icon('trophy')}<span>Papan Harian</span>`),
+      h('button', { class: 'btn', onClick: () => app.go('#/arena?tab=daily') }, `${icon('trophy')}<span>${t('obs.dailyBoard')}</span>`),
     ),
   );
 
@@ -95,7 +95,7 @@ export async function renderObservatory(view) {
   renderActivity();
   const activityCard = h('div', { class: 'card pad', style: { marginTop: '14px' } },
     h('div', { class: 'section-head', style: { margin: '0 0 8px' } },
-      h('div', {}, h('div', { class: 'eyebrow' }, 'LIVE FEED'), h('h3', {}, t('obs.activity'))),
+      h('div', {}, h('div', { class: 'eyebrow' }, t('obs.eyebrow.feed')), h('h3', {}, t('obs.activity'))),
       h('span', { class: 'live-dot' }),
     ),
     activityList,
@@ -111,16 +111,16 @@ export async function renderObservatory(view) {
       onlineStrip.appendChild(h('span', { class: 'online-chip', title: u.title },
         h('span', { class: 'sigil', html: sigil(u.id || u.name) }),
         h('span', {}, u.name),
-        u.simulated ? h('span', { class: 'tag' }, 'arsiparis') : null,
+        u.simulated ? h('span', { class: 'tag' }, t('arena.room.archivist')) : null,
       ));
     }
-    if (!list.length) onlineStrip.appendChild(h('span', { class: 'muted small' }, 'Belum ada penjelajah lain.'));
+    if (!list.length) onlineStrip.appendChild(h('span', { class: 'muted small' }, t('obs.noOthers')));
     onlineCount.textContent = `${app.online.count} ${t('common.online')}`;
   };
   renderOnline();
   const onlineCard = h('div', { class: 'card pad' },
     h('div', { class: 'section-head', style: { margin: '0 0 10px' } },
-      h('div', {}, h('div', { class: 'eyebrow' }, 'PRESENCE'), h('h3', {}, t('obs.online'))),
+      h('div', {}, h('div', { class: 'eyebrow' }, t('obs.eyebrow.presence')), h('h3', {}, t('obs.online'))),
       onlineCount,
     ),
     onlineStrip,
@@ -134,7 +134,7 @@ export async function renderObservatory(view) {
   const rulesCard = rules
     ? h('div', { class: 'card pad rules-card', style: { marginTop: '14px' } },
         h('div', { class: 'section-head', style: { margin: '0 0 8px' } },
-          h('div', {}, h('div', { class: 'eyebrow' }, 'FAIR PLAY'), h('h3', {}, t('obs.rules'))),
+          h('div', {}, h('div', { class: 'eyebrow' }, t('obs.eyebrow.fair')), h('h3', {}, t('obs.rules'))),
           h('span', { class: 'chip green' }, t('obs.rules.live')),
         ),
         h('ul', { class: 'rules-list' },
@@ -151,15 +151,15 @@ export async function renderObservatory(view) {
 
   // ── Quick jump ────────────────────────────────────────────────────────
   const quickDefs = [
-    ['stairs', 'Tangga Dimensi', '34 ujian dalam lima akta.', '#/ladder', 'var(--amber)'],
-    ['trophy', 'Arena', 'Papan peringkat, event, dan room langsung.', '#/arena', 'var(--magenta)'],
-    ['bag', 'Bazaar', 'Skin, langit, suara, dan template.', '#/bazaar', 'var(--green)'],
-    ['wand', 'Studio', 'Forge ekspedisi dan atelier skin.', '#/studio', 'var(--violet)'],
+    ['stairs', 'nav.ladder', 'obs.quick.ladder', '#/ladder', 'var(--amber)'],
+    ['trophy', 'nav.arena', 'obs.quick.arena', '#/arena', 'var(--magenta)'],
+    ['bag', 'nav.bazaar', 'obs.quick.bazaar', '#/bazaar', 'var(--green)'],
+    ['wand', 'nav.studio', 'obs.quick.studio', '#/studio', 'var(--violet)'],
   ];
   const quickGrid = h('div', { class: 'quick-grid stagger' },
-    ...quickDefs.map(([ico, name, sub, href, c]) => h('a', { class: 'card hover quick-card', href, style: { '--sc': c } },
+    ...quickDefs.map(([ico, nameKey, subKey, href, c]) => h('a', { class: 'card hover quick-card', href, style: { '--sc': c } },
       h('span', { class: 'qc-ico', html: icon(ico), style: { color: c } }),
-      h('b', {}, name), h('small', {}, sub),
+      h('b', {}, t(nameKey)), h('small', {}, t(subKey)),
       h('span', { class: 'qc-arrow', html: icon('arrowRight') }),
     )));
 
@@ -172,16 +172,16 @@ export async function renderObservatory(view) {
   const pct = nextTier ? Math.max(0, Math.min(100, ((season.xp - prevXp) / Math.max(1, targetXp - prevXp)) * 100)) : 100;
   const seasonBanner = h('section', { class: 'card season-banner' },
     h('div', {},
-      h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, `${t('obs.season')} · ${season?.days_left ?? 0} ${getLang() === 'en' ? 'days left' : 'hari lagi'}`),
+      h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, `${t('obs.season')} · ${t('obs.season.days', { n: season?.days_left ?? 0 })}`),
       h('h3', {}, L(season, 'title')),
-      h('p', {}, L(season, 'description') || 'Kumpulkan XP musim dari setiap run untuk membuka tier hadiah eksklusif.'),
+      h('p', {}, L(season, 'description') || t('obs.season.descDefault')),
       h('div', { class: 'progress', style: { marginTop: '12px', maxWidth: '560px' } }, h('i', { style: { width: `${pct}%` } })),
-      h('div', { class: 'small muted', style: { marginTop: '6px' } }, `${fmtNum(season?.xp || 0)} XP musim · Tier ${unlocked}/${tiers.length}${nextTier ? ` · berikutnya ${nextTier.xp_required} XP` : ' · semua terbuka'}`),
+      h('div', { class: 'small muted', style: { marginTop: '6px' } }, t('obs.season.progress', { xp: fmtNum(season?.xp || 0), done: unlocked, total: tiers.length }) + (nextTier ? t('obs.season.next', { xp: nextTier.xp_required }) : t('obs.season.allOpen'))),
     ),
     h('div', { class: 'sb-right' },
       h('b', {}, `${unlocked}/${tiers.length}`),
-      h('small', {}, 'TIER TERBUKA'),
-      h('div', { style: { marginTop: '10px' } }, h('button', { class: 'btn btn-soft', onClick: () => app.go('#/profile') }, 'Lihat Hadiah')),
+      h('small', {}, t('obs.tierOpen')),
+      h('div', { style: { marginTop: '10px' } }, h('button', { class: 'btn btn-soft', onClick: () => app.go('#/profile') }, t('obs.seeRewards'))),
     ),
   );
 
@@ -194,13 +194,13 @@ export async function renderObservatory(view) {
       h('div', { class: 'col' }, onlineCard,
         rulesCard,
         h('div', { class: 'card pad' },
-          h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, 'EVENT AKTIF'),
+          h('div', { class: 'eyebrow', style: { marginBottom: '8px' } }, t('obs.eyebrow.events')),
           ...(universe.events || []).length
             ? (universe.events || []).map((ev) => h('div', { class: 'row', style: { justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid var(--line)' } },
                 h('span', { class: 'small' }, ev.title),
-                h('span', { class: 'chip amber' }, `${ev.challenges} tantangan`)))
-            : [h('div', { class: 'small muted' }, 'Tidak ada event aktif saat ini.')],
-          h('button', { class: 'btn btn-sm btn-ghost', style: { marginTop: '8px' }, onClick: () => app.go('#/arena?tab=events') }, 'Buka Arena →'),
+                h('span', { class: 'chip amber' }, t('obs.event.challenges', { n: ev.challenges }))))
+            : [h('div', { class: 'small muted' }, t('obs.event.none'))],
+          h('button', { class: 'btn btn-sm btn-ghost', style: { marginTop: '8px' }, onClick: () => app.go('#/arena?tab=events') }, t('obs.openArena')),
         ),
       ),
     ),
