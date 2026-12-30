@@ -4,7 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.8] — 2026-12-30
 
 ### Fixed
 
@@ -44,6 +44,18 @@ application archives plus the pinned WASM core and web bundle.
   publishes the reset window (`weekly_event_reset_day`, `weekly_event_reset_utc_hour`),
   `docs/API.md` documents the board, and the `arena-lang` smoke step asserts the
   English event card reads `Weekly Sprint`.
+- **A LiveOps schedule on the Play page (insight cycle #3)**: a player had no way
+  to see when the daily board and prizes rotate or how long the running event
+  and season last without opening another page and doing the arithmetic. The
+  Play left panel now carries a **Jadwal LiveOps** / **LiveOps schedule** card
+  read from the server's own clock: the next UTC daily reset countdown (from
+  `GET /api/rules` `daily_reset_utc_hour` + `server_time`), the running
+  community event's end countdown or the next upcoming event's start countdown
+  (from `GET /api/events`), and the season's days left, with a link to the
+  Arena. Countdowns tick every second and the interval is cleared when the page
+  is disposed; the five strings live in both dictionaries (1311 keys each) and
+  the `play-a11y` smoke step now asserts **Reset harian** in Indonesian and
+  **Daily reset** after switching to English.
 
 ## [0.4.7] — 2026-12-30
 

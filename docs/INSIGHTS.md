@@ -110,3 +110,20 @@ keputusan di bagian bawah.
   smoke UI `play-a11y` (Belajar → satu langkah → panel maju → keluar) dan cek
   sintaks. Siklus berikutnya: sumber #4 (format event baru dari survei WCA)
   atau sumber #6 (kalender LiveOps).
+- **2026-12-30 — siklus insight #3**: sumber #6 (AppMagic: puzzle adalah mesin
+  retensi kasual yang didorong LiveOps dan leaderboard hidup) dan #5 (reset
+  harian yang transparan lebih dihargai daripada streak yang menghukum).
+  Ditemukan bahwa pemain tidak bisa melihat kapan papan harian dan hadiah
+  berganti, kapan event komunitas berakhir, atau berapa sisa hari musim tanpa
+  membuka halaman lain dan menghitung sendiri. Dipilih: kartu **Jadwal
+  LiveOps** di panel kiri Play yang membaca jam server — hitung mundur reset
+  harian UTC (dari `GET /api/rules` `daily_reset_utc_hour` + `server_time`),
+  hitung mundur event yang sedang berjalan atau event berikutnya (dari
+  `GET /api/events`), dan sisa hari musim, dengan tautan ke Arena; timer 1 detik
+  dibersihkan saat halaman ditutup. Lima string baru ada di kedua kamus (1311
+  key) dan smoke `play-a11y` sekarang mewajibkan teks **Reset harian** lalu
+  **Daily reset** setelah bahasa Inggris. Diverifikasi dengan `node
+  scripts/check-i18n.mjs`, `node --check` pada play.js/i18n.js/smoke-ui.mjs,
+  dan `node scripts/smoke-ui.mjs --room-flow` (11 route + semua langkah bahasa,
+  termasuk `title-lang`). Siklus berikutnya: sumber #4 (format event WCA) atau
+  picker data-dir Manager.

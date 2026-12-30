@@ -2088,7 +2088,7 @@ Indonesian.
 
 Verification: `cargo test -p rubhysant-server` 56 passed, `cargo test -p
 rubhysant-core` 23 passed, `cargo build --release -p rubhysant-cli`,
-`node scripts/check-i18n.mjs` (1289 keys id/en, 916 literal `t()` keys, 31
+`node scripts/check-i18n.mjs` (1289 keys id/en, 921 literal `t()` keys, 31
 notification, 5 activity, 6 rank and 99 API error keys resolve; the gate failed
 as expected when `err.room.full` was renamed in `en`), `node --check` on
 `web/js/i18n.js`, `web/js/api.js` and `scripts/smoke-ui.mjs`, and `node
@@ -2139,7 +2139,7 @@ that match their sentences, and a legacy state with the bare sentence plus one
 player-written line comes out of `migrate_state` with `chat.seed.welcome` and an
 empty key on the player's line), `cargo test -p rubhysant-core` 23 passed,
 `cargo build --release -p rubhysant-cli`, `node scripts/check-i18n.mjs` (1294
-keys id/en, 916 literal `t()` keys, 31 notification, 5 activity, 6 rank, 5
+keys id/en, 921 literal `t()` keys, 31 notification, 5 activity, 6 rank, 5
 archived chat and 99 API error keys resolve; the gate failed as expected when
 `chat.seed.event` was renamed in `en`), `node --input-type=module --check` on
 i18n.js and commons.js, `node --check scripts/check-i18n.mjs scripts/smoke-ui.mjs`,
@@ -2245,3 +2245,34 @@ Next: the Manager data-dir picker, a weekly event history line in the
 Observatory (so a player sees what last week's board was), then per-move
 submission as the real answer to client-side solving. The owner inbox is still
 at 0 open items in this worktree.
+
+### v0.4.8 cycle note (2026-12-30)
+
+Insight cycle #3 (sources #5/#6 in docs/INSIGHTS.md): the app already had a
+weekly official board (3e4a9cc) and a daily board, but a player could not see
+when they rotate. This cycle adds a **Jadwal LiveOps** / **LiveOps schedule**
+card to the Play left panel: a live UTC daily-reset countdown from
+`GET /api/rules` (`daily_reset_utc_hour` + `server_time`), the running event's
+end countdown or the next event's start countdown from `GET /api/events`, and
+the season's days left, plus a link to the Arena. Countdowns tick every second
+and the interval is cleared on dispose; five new keys live in both dictionaries
+(1311 keys each) and the `play-a11y` smoke step asserts `Reset harian` in
+Indonesian and `Daily reset` after switching to English.
+
+Verification: `node scripts/check-i18n.mjs` (1311 id/en keys, 921 literal t(),
+31 notif + 5 act + 6 rank + 5 chat + 12 title + 99 err keys resolve),
+`node --check` on play.js/i18n.js/smoke-ui.mjs, and `node scripts/smoke-ui.mjs
+--room-flow` against a fresh main binary with `RUBHYSANT_WEB_DIR=web` (11 routes
++ room-flow + room-duo + solo-witness + play-a11y with the schedule assertions
++ every language step including `title-lang`).
+
+Per the owner directive the release also ships the fixes already on main after
+v0.4.7: role-title i18n (`7a02acf`) and the official weekly board + Arena
+literals (`3e4a9cc`). v0.4.8 bumps Cargo.toml/Cargo.lock/web/index.html, moves
+the Unreleased changelog into `[0.4.8]`, adds docs/RELEASE-v0.4.8.md, updates
+README, runs the release workflow (Linux desktop smoke + Windows archive
+check), and re-verifies the downloaded archives with
+`scripts/smoke-desktop.sh`.
+
+Next: the Manager data-dir picker and a weekly event history line in the
+Observatory.
