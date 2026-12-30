@@ -6,7 +6,7 @@ and `SHA256SUMS-packages` downloaded for every tag).
 
 ## Result
 
-- **All 10 releases v0.1.0 through v0.4.9**: the Linux `.tar.gz` and Windows
+- **All 12 tags in `web/releases.json` (v0.1.0 through v0.4.9)**: the Linux `.tar.gz` and Windows
   `.zip` hashes in `web/releases.json` match the published
   `SHA256SUMS-packages` assets.
 - **v0.4.3 through v0.4.9** (the releases cut after the owner's release-smoke
@@ -37,5 +37,3 @@ and `SHA256SUMS-packages` downloaded for every tag).
 | v0.2.0 | yes | no (predates) | yes |
 | v0.1.0 | yes | no (predates) | yes |
 
-(Note: v0.2.0, v0.3.0, v0.4.0, v0.2.1, v0.1.0 entries are listed in
-`web/releases.json`; the table above covers every tag present there.)

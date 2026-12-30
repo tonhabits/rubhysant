@@ -2333,5 +2333,15 @@ proof are present from v0.4.3 onward (older releases predate those assets).
 Released as v0.4.10 (Cargo/Cargo.lock/web bump, CHANGELOG `[0.4.10]`,
 docs/RELEASE-v0.4.10.md, README, tag v0.4.10, downloaded-archive smoke).
 
+CI run `52844455753` on `b1359e6` and release workflow run `52844463141`
+succeeded. Downloaded assets verified: linux sha256
+`c70e1877d58c507e52ead83ed67e3b97c5f0f5bf74c6e4ca07a243e45d39e356`, windows
+`51846c41a37b73fb4e05e42a6737d98cb846eb8e8d3b0084e9b126922d59eff9` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.10`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `node scripts/smoke-ui.mjs --room-flow` against the
+downloaded official Linux binary passed 11 routes + all language steps.
+
 Next: the Manager data-dir picker and Observatory weekly history are staged in
 the parallel loop; ship them in the next release once committed.
