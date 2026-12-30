@@ -2413,5 +2413,15 @@ docs/RELEASE-v0.4.11.md, README, release workflow tag v0.4.11, then downloaded
 assets verified against `SHA256SUMS-packages`/per-archive `.sha256` and
 re-run through `scripts/smoke-desktop.sh`.
 
+Addendum to this cycle: re-running `cargo test -p rubhysant-server` after the
+live probe left one red test — `manager_data_dir_guards_reject_bad_paths_before_storing_anything`
+asserted the manager home had *no* stored data directory, which only holds on a
+clean box: the probe's own accepted request had written `data-dir.json` into the
+real manager home (`~/.local/share/rubhysant`), and any developer who had chosen
+a data directory would hit the same failure (the probe artifact is removed). The
+test now captures the stored choice before the bad-path requests and requires it
+to be unchanged afterwards, and passes with a stored data directory present.
+Verification: `cargo test -p rubhysant-server` 63 passed.
+
 Next: per-move submission as the real answer to client-side solving, and the
 next insight cycle from docs/INSIGHTS.md.
