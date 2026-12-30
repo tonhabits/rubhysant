@@ -816,6 +816,69 @@ async function main() {
     if (studioProblems.length) failures.push('studio-lang: ' + studioProblems.join(', '));
   }
 
+  // The Bazaar follows the language toggle too: the category/sort filters, the
+  // item cards and the whole publish modal (labels, placeholders, aria labels)
+  // used to render in Indonesian whatever language the app was set to.
+  if (runRoomFlow && routes.includes('bazaar')) {
+    const bazaarProblems = [];
+    const bazaarNotes = [];
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const loadedBazaar = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=bazaar#/bazaar' });
+      await loadedBazaar;
+      const want = ['popular', 'newest', 'price', 'my collection', 'publish work'];
+      const end = Date.now() + 8000;
+      let text = '';
+      while (Date.now() < end) {
+        text = await evaluate(cdp, `document.querySelector('#view')?.innerText || ''`);
+        if (text.length > 80 && want.every((w) => text.toLowerCase().includes(w))) break;
+        await sleep(120);
+      }
+      if (!text) {
+        bazaarProblems.push('the Bazaar page rendered no text');
+      } else {
+        const left = text.match(/(Koleksi Saya|Terbitkan Karya|Populer|Terbaru|Tidak ada karya ditemukan|Koleksimu masih kosong| diambil|oleh )/i);
+        if (left) bazaarProblems.push('the English Bazaar still shows Indonesian text: ' + JSON.stringify(left[0]));
+        const low = text.toLowerCase();
+        for (const w of want) {
+          if (!low.includes(w)) bazaarProblems.push('the English Bazaar is missing ' + JSON.stringify(w));
+        }
+        bazaarNotes.push('market ' + text.length + ' chars');
+      }
+      // The publish modal carries most of the page's labels, so it is opened and
+      // read too.
+      const opened = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('button')].find((x) => /publish work/i.test(x.innerText || '')); if (!b) return false; b.click(); return true; })()`);
+      if (!opened) {
+        bazaarProblems.push('the Bazaar has no Publish Work button');
+      } else {
+        let modalText = '';
+        const modalEnd = Date.now() + 5000;
+        while (Date.now() < modalEnd) {
+          modalText = await evaluate(cdp, `document.querySelector('#modal-root .modal[role="dialog"]')?.innerText || ''`);
+          if (modalText.length > 60) break;
+          await sleep(120);
+        }
+        if (!modalText) {
+          bazaarProblems.push('the Bazaar publish modal did not open');
+        } else {
+          const modalLeft = modalText.match(/(Jenis karya|Nama karya|Deskripsi singkat|Harga \(Kredit|Enam warna skin|Daftar item)/i);
+          if (modalLeft) bazaarProblems.push('the English Bazaar publish modal still shows Indonesian text: ' + JSON.stringify(modalLeft[0]));
+          const mlow = modalText.toLowerCase();
+          for (const w of ['work type', 'name', 'price (prism credits)', 'six skin colours']) {
+            if (!mlow.includes(w)) bazaarProblems.push('the English Bazaar publish modal is missing ' + JSON.stringify(w));
+          }
+          bazaarNotes.push('publish modal ' + modalText.length + ' chars');
+        }
+      }
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+    } catch (err) {
+      bazaarProblems.push('bazaar language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'bazaar-lang', heading: bazaarNotes.join(' · ') || 'Bazaar follows the language toggle', ok: bazaarProblems.length === 0, problems: bazaarProblems });
+    if (bazaarProblems.length) failures.push('bazaar-lang: ' + bazaarProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

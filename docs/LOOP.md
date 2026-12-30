@@ -1608,3 +1608,62 @@ Next: the last pages that still carry Indonesian literals (`bazaar.js` 43,
 insight cycle #3 from `docs/INSIGHTS.md` (source #4 WCA event formats or #6
 LiveOps calendar). The Manager data-dir picker and the consumer inbox (0 open
 items again this cycle — this worktree has no data/universe.json) stay open.
+
+### v0.4.5+7 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `513f22b` made the Studio and the
+shared dialogs follow the language toggle (`studio-lang` fails when an English
+Studio tab shows an Indonesian label) and its own note listed the pages still
+carrying Indonesian literals, `bazaar.js` first. Auditing `web/js/pages/bazaar.js`
+before this cycle confirmed it: 38 `t()` calls against ~45 hard-coded literals in
+a 298-line page — the whole shop that a player opens right after earning Prism
+Credits. The category tabs (`Langit`, `Suara`, `Paket`), the sort select
+(`Populer`, `Terbaru`, `Harga`), every card's byline and count (`oleh <name> ·
+resmi`, `n diambil`), both empty states and their bodies, the rating chip and
+modal (`Beri rating`, `Beri n bintang`, `Beri rating — <item>`, `Seberapa
+berkesan karya ini bagimu?`, `Rating tersimpan`) and the entire **Publish Work**
+modal — 20 labels, 4 placeholders and 6 aria labels — read Indonesian in English
+mode.
+
+This cycle moves them into both dictionaries: 780 → 832 keys per language
+(`bazaar.*`), the dynamic labels go through `t(key, vars)` (`oleh {name}`,
+`{n} diambil`, `Beri {n} bintang`) instead of concatenation, and the kind table
+holds key names (`KINDS`) translated at render time — a translated-at-import
+label would freeze the language on the next toggle. The two secrets the audit
+also found are fixed in the same pass: the template form used `Panjang kocok`
+while the label read `Panjang kocokan`, so both now come from one key, and the
+publish modal's description field aria label was a different string from its
+label.
+
+The verification is the point of the cycle, not the strings.
+`scripts/smoke-ui.mjs` has a new `bazaar-lang` step that loads `#/bazaar` in
+English, reads the market text and then **clicks Publish Work and reads the
+modal** — the modal holds most of the page's labels and no page-level text check
+could reach it. It fails when the market still shows an Indonesian label
+(`Koleksi Saya`, `Terbitkan Karya`, `Populer`, `Terbaru`, ` diambil`, `oleh `)
+or the modal does (`Jenis karya`, `Nama karya`, `Deskripsi singkat`,
+`Harga (Kredit…`, `Enam warna skin`, `Daftar item`), and when the English ones
+are missing (`Popular`, `Newest`, `Price`, `My Collection`, `Publish Work`,
+`Work type`, `Name`, `Price (Prism Credits)`, `Six skin colours`). It was proved
+against the tree with `RUBHYSANT_WEB_DIR=web`: hard-coding `'oleh ' + name` back
+into the card made the run fail with `the English Bazaar still shows Indonesian
+text: "oleh "`, and hard-coding `'Jenis karya'` back into the kind label made it
+fail with `the English Bazaar publish modal still shows Indonesian text: "Jenis
+karya", the English Bazaar publish modal is missing "work type"`; restoring both
+keys made it pass again.
+
+Verification: `node scripts/check-i18n.mjs` (832 keys in id and 832 in en, 728
+literal `t()` keys all resolve), `node --check web/js/pages/bazaar.js`,
+`web/js/i18n.js` and `scripts/smoke-ui.mjs`, `cargo test -p rubhysant-core` 23
+passed, `cargo test -p rubhysant-server` 52 passed, `cargo build --release -p
+rubhysant-cli`, and `node scripts/smoke-ui.mjs --room-flow`: 11 routes +
+room-flow + room-duo + solo-witness + play-a11y + codex-lang + manager-lang +
+feedback-lang + arena-lang + studio-lang + `bazaar-lang` (market 3345 chars ·
+publish modal 135 chars).
+
+Next: the last pages that still carry Indonesian literals (`profile.js` 42,
+`commons.js` 26, `observatory.js` 20, `ladder.js` 4 — and now `bazaar.js` shows
+`commons.js` is the largest consumer surface left), then insight cycle #3 from
+`docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
+Manager data-dir picker and the consumer inbox (0 open items again this cycle —
+this worktree has no data/universe.json) stay open.

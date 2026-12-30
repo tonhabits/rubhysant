@@ -6,7 +6,9 @@ import { t, L, getLang } from '../i18n.js';
 import { h, icon, toast, openModal, fmtNum, timeAgo, clear, esc } from '../ui.js';
 import { sound } from '../audio.js';
 
-const KIND_LABEL = { skin: 'Skin', skyline: 'Langit', soundscape: 'Suara', pack: 'Paket', template: 'Template' };
+// Kinds hold dictionary keys, not labels: a translated-at-import table would
+// freeze the language on the next toggle.
+const KINDS = ['skin', 'skyline', 'soundscape', 'pack', 'template'];
 const KIND_ICON = { skin: 'palette', skyline: 'sparkles', soundscape: 'volume', pack: 'gem', template: 'layers' };
 
 export async function renderBazaar(view, param, query) {
@@ -40,14 +42,14 @@ export async function renderBazaar(view, param, query) {
     const cats = ['all', 'skin', 'skyline', 'soundscape', 'pack', 'template'];
     const tabs = h('div', { class: 'tabs' });
     for (const c of cats) {
-      tabs.appendChild(h('button', { class: `tab ${category === c ? 'active' : ''}`, onClick: () => { category = c; sound.click(); load(); } }, c === 'all' ? t('common.all') : KIND_LABEL[c]));
+      tabs.appendChild(h('button', { class: `tab ${category === c ? 'active' : ''}`, onClick: () => { category = c; sound.click(); load(); } }, c === 'all' ? t('common.all') : t('bazaar.kind.' + c)));
     }
     const searchIn = h('input', { type: 'text', placeholder: t('common.search'), style: { width: '190px' }, value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(load, 280); } });
     const sortSel = h('select', { style: { width: '150px' }, onChange: () => { sort = sortSel.value; load(); } },
-      h('option', { value: 'popular', selected: sort === 'popular' }, 'Populer'),
-      h('option', { value: 'new', selected: sort === 'new' }, 'Terbaru'),
-      h('option', { value: 'rating', selected: sort === 'rating' }, 'Rating'),
-      h('option', { value: 'price', selected: sort === 'price' }, 'Harga'),
+      h('option', { value: 'popular', selected: sort === 'popular' }, t('bazaar.sort.popular')),
+      h('option', { value: 'new', selected: sort === 'new' }, t('bazaar.sort.new')),
+      h('option', { value: 'rating', selected: sort === 'rating' }, t('bazaar.sort.rating')),
+      h('option', { value: 'price', selected: sort === 'price' }, t('bazaar.sort.price')),
     );
     const mineBtn = h('button', { class: `btn btn-sm ${mineOnly ? 'btn-soft' : ''}`, onClick: () => { mineOnly = !mineOnly; renderFilters(); renderGrid(); } }, `${icon('bag')}<span>${t('bazaar.mine')}</span>`);
     filtersEl.append(tabs, searchIn, sortSel, mineBtn);
@@ -95,7 +97,9 @@ export async function renderBazaar(view, param, query) {
     let items = data?.items || [];
     if (mineOnly) items = items.filter((i) => i.owned);
     if (!items.length) {
-      gridEl.appendChild(h('div', { class: 'empty', style: { gridColumn: '1/-1' } }, h('b', {}, mineOnly ? 'Koleksimu masih kosong' : 'Tidak ada karya ditemukan'), mineOnly ? 'Ambil item di Bazaar atau terbitkan karyamu sendiri.' : 'Coba kata kunci atau kategori lain.'));
+      gridEl.appendChild(h('div', { class: 'empty', style: { gridColumn: '1/-1' } },
+        h('b', {}, t(mineOnly ? 'bazaar.empty.mine.title' : 'bazaar.empty.none.title')),
+        t(mineOnly ? 'bazaar.empty.mine.body' : 'bazaar.empty.none.body')));
       return;
     }
     for (const item of items) {
@@ -119,16 +123,16 @@ export async function renderBazaar(view, param, query) {
         h('div', { class: 'market-body' },
           h('div', { class: 'row', style: { justifyContent: 'space-between' } },
             h('h4', {}, item.name),
-            h('span', { class: 'tag' }, KIND_LABEL[item.kind] || item.kind),
+            h('span', { class: 'tag' }, KINDS.includes(item.kind) ? t('bazaar.kind.' + item.kind) : item.kind),
           ),
           h('p', {}, item.description),
           h('div', { class: 'market-meta' },
-            h('span', {}, `oleh ${item.creator_name}${item.official ? ' · resmi' : ''}`),
+            h('span', {}, `${t('bazaar.by', { name: item.creator_name })}${item.official ? t('bazaar.official') : ''}`),
             h('span', { class: 'stars', title: `${rating} (${item.rating_count})` }, '★'.repeat(Math.round(rating)) + '☆'.repeat(Math.max(0, 5 - Math.round(rating)))),
           ),
           h('div', { class: 'market-meta' },
-            h('span', {}, `${fmtNum(item.downloads)} diambil`),
-            h('button', { class: 'btn btn-sm btn-ghost', style: { padding: '3px 7px' }, title: 'Beri rating', onClick: () => rate(item) }, `★ ${rating || '—'}`),
+            h('span', {}, t('bazaar.downloads', { n: fmtNum(item.downloads) })),
+            h('button', { class: 'btn btn-sm btn-ghost', style: { padding: '3px 7px' }, title: t('bazaar.rate'), onClick: () => rate(item) }, `★ ${rating || '—'}`),
           ),
           foot,
         ),
@@ -143,7 +147,7 @@ export async function renderBazaar(view, param, query) {
       if (res.user) { app.me.user = res.user; app.user = res.user; }
       app.updateChrome();
       app.toastRewards({ rewards: { xp: 0, credits: 0 }, achievements: res.achievements || [] });
-      toast(res.already_owned ? 'Sudah dimiliki' : 'Item diperoleh', item.name, 'success');
+      toast(res.already_owned ? t('bazaar.alreadyOwned') : t('bazaar.acquired'), item.name, 'success');
       sound.reward();
       await app.refreshMe().catch(() => {});
       await load();
@@ -166,10 +170,10 @@ export async function renderBazaar(view, param, query) {
   function rate(item) {
     const stars = h('div', { class: 'row', style: { gap: '6px', fontSize: '26px', cursor: 'pointer' } });
     for (let i = 1; i <= 5; i++) {
-      const b = h('button', { class: 'btn btn-ghost', 'aria-label': 'Beri ' + i + ' bintang', title: i + ' bintang', style: { fontSize: '24px', padding: '2px 6px', color: i <= (item.my_rating || 0) ? 'var(--amber)' : 'var(--muted)' }, onClick: async () => {
+      const b = h('button', { class: 'btn btn-ghost', 'aria-label': t('bazaar.rateStars', { n: i }), title: t('bazaar.rateStarsTitle', { n: i }), style: { fontSize: '24px', padding: '2px 6px', color: i <= (item.my_rating || 0) ? 'var(--amber)' : 'var(--muted)' }, onClick: async () => {
         try {
           await api.post(`/market/${item.id}/rate`, { stars: i });
-          toast('Rating tersimpan', `${item.name}: ${'★'.repeat(i)}`, 'success');
+          toast(t('bazaar.rated'), `${item.name}: ${'★'.repeat(i)}`, 'success');
           sound.click();
           close();
           await load();
@@ -177,30 +181,30 @@ export async function renderBazaar(view, param, query) {
       } }, '★');
       stars.appendChild(b);
     }
-    const m = openModal({ title: `Beri rating — ${item.name}`, body: h('div', {}, h('p', { class: 'muted', style: { marginTop: '0' } }, 'Seberapa berkesan karya ini bagimu?'), stars) });
+    const m = openModal({ title: t('bazaar.rateTitle', { name: item.name }), body: h('div', {}, h('p', { class: 'muted', style: { marginTop: '0' } }, t('bazaar.rateAsk')), stars) });
     const close = m.close;
   }
 
   function openPublish() {
-    const kindSel = h('select', { 'aria-label': 'Jenis karya' }, ...Object.entries(KIND_LABEL).map(([k, v]) => h('option', { value: k }, v)));
-    const nameIn = h('input', { type: 'text', placeholder: 'Nama karya', 'aria-label': 'Nama karya', maxlength: '40' });
-    const descIn = h('textarea', { placeholder: 'Deskripsi singkat…', 'aria-label': 'Deskripsi singkat', maxlength: '300' });
-    const priceIn = h('input', { type: 'number', min: '0', max: '10000', value: '40', 'aria-label': 'Harga (Kredit Prisma)' });
-    const tagsIn = h('input', { type: 'text', placeholder: 'tag1, tag2', 'aria-label': 'Tag' });
+    const kindSel = h('select', { 'aria-label': t('bazaar.f.kind') }, ...KINDS.map((k) => h('option', { value: k }, t('bazaar.kind.' + k))));
+    const nameIn = h('input', { type: 'text', placeholder: t('bazaar.f.name'), 'aria-label': t('bazaar.f.name'), maxlength: '40' });
+    const descIn = h('textarea', { placeholder: t('bazaar.f.descPh'), 'aria-label': t('bazaar.f.descShort'), maxlength: '300' });
+    const priceIn = h('input', { type: 'number', min: '0', max: '10000', value: '40', 'aria-label': t('bazaar.f.price') });
+    const tagsIn = h('input', { type: 'text', placeholder: 'tag1, tag2', 'aria-label': t('bazaar.f.tag') });
     const payloadBox = h('div', { style: { marginTop: '4px' } });
 
     const skinColors = ['#5ef2ff', '#8b7bff', '#ff4fd8', '#ffc857', '#6dffb0', '#ff8a3d'];
     const skyColors = ['#04060f', '#0a1226', '#101b3a'];
     const skyAccent = '#5ef2ff';
-    const sndWave = h('select', { 'aria-label': 'Bentuk gelombang' }, h('option', { value: 'sine' }, 'sine'), h('option', { value: 'triangle' }, 'triangle'), h('option', { value: 'square' }, 'square'), h('option', { value: 'sawtooth' }, 'sawtooth'));
-    const sndHz = h('input', { type: 'number', min: '110', max: '880', value: '392', 'aria-label': 'Frekuensi (Hz)' });
-    const sndTempo = h('input', { type: 'number', min: '40', max: '200', value: '96', 'aria-label': 'Tempo (BPM)' });
-    const sndScale = h('input', { type: 'text', value: '0, 2, 4, 7, 9, 12, 14, 16', 'aria-label': 'Tangga nada' });
-    const tplPuzzle = h('select', { 'aria-label': 'Puzzle template' }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, `${p.dim}D · ${L(p, 'name')}`)));
-    const tplLen = h('input', { type: 'number', min: '1', max: '200', value: '20', 'aria-label': 'Panjang kocok' });
-    const tplPar = h('input', { type: 'number', min: '1', max: '1000', value: '30', 'aria-label': 'Par langkah' });
-    const tplNotes = h('input', { type: 'text', placeholder: 'Catatan template…', 'aria-label': 'Catatan template' });
-    const packItems = h('input', { type: 'text', placeholder: 'mis. skin-aurora, sky-deep-field', 'aria-label': 'Daftar item paket' });
+    const sndWave = h('select', { 'aria-label': t('bazaar.f.wave') }, h('option', { value: 'sine' }, 'sine'), h('option', { value: 'triangle' }, 'triangle'), h('option', { value: 'square' }, 'square'), h('option', { value: 'sawtooth' }, 'sawtooth'));
+    const sndHz = h('input', { type: 'number', min: '110', max: '880', value: '392', 'aria-label': t('bazaar.f.hz') });
+    const sndTempo = h('input', { type: 'number', min: '40', max: '200', value: '96', 'aria-label': t('bazaar.f.tempo') });
+    const sndScale = h('input', { type: 'text', value: '0, 2, 4, 7, 9, 12, 14, 16', 'aria-label': t('bazaar.f.scale') });
+    const tplPuzzle = h('select', { 'aria-label': t('bazaar.f.tplPuzzle') }, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === 'cube-3' }, `${p.dim}D · ${L(p, 'name')}`)));
+    const tplLen = h('input', { type: 'number', min: '1', max: '200', value: '20', 'aria-label': t('bazaar.f.scrambleLen') });
+    const tplPar = h('input', { type: 'number', min: '1', max: '1000', value: '30', 'aria-label': t('bazaar.f.parMoves') });
+    const tplNotes = h('input', { type: 'text', placeholder: t('bazaar.f.tplNotesPh'), 'aria-label': t('bazaar.f.tplNotes') });
+    const packItems = h('input', { type: 'text', placeholder: t('bazaar.f.packPh'), 'aria-label': t('bazaar.f.packItems') });
 
     let skinInputs = [];
     function renderPayload() {
@@ -213,30 +217,30 @@ export async function renderBazaar(view, param, query) {
           row.appendChild(inp);
           return inp;
         });
-        payloadBox.appendChild(h('div', { class: 'field' }, h('label', {}, 'Enam warna skin'), row));
+        payloadBox.appendChild(h('div', { class: 'field' }, h('label', {}, t('bazaar.f.skinColors')), row));
       } else if (kind === 'skyline') {
         const row = h('div', { class: 'swatch-row' });
         const ins = skyColors.map((c) => { const inp = h('input', { type: 'color', value: c }); row.appendChild(inp); return inp; });
         const acc = h('input', { type: 'color', value: skyAccent });
         row.appendChild(acc);
-        payloadBox.appendChild(h('div', { class: 'field' }, h('label', {}, 'Gradien langit (3) + aksen'), row));
+        payloadBox.appendChild(h('div', { class: 'field' }, h('label', {}, t('bazaar.f.skyGradient')), row));
         payloadBox._sky = { ins, acc };
       } else if (kind === 'soundscape') {
         payloadBox.appendChild(h('div', { class: 'form-grid' },
-          h('div', { class: 'field' }, h('label', {}, 'Gelombang'), sndWave),
-          h('div', { class: 'field' }, h('label', {}, 'Nada dasar (Hz)'), sndHz),
-          h('div', { class: 'field' }, h('label', {}, 'Tempo'), sndTempo),
-          h('div', { class: 'field' }, h('label', {}, 'Skala (semitone)'), sndScale),
+          h('div', { class: 'field' }, h('label', {}, t('bazaar.f.wave')), sndWave),
+          h('div', { class: 'field' }, h('label', {}, t('bazaar.f.baseHz')), sndHz),
+          h('div', { class: 'field' }, h('label', {}, t('bazaar.f.tempoLabel')), sndTempo),
+          h('div', { class: 'field' }, h('label', {}, t('bazaar.f.scaleLabel')), sndScale),
         ));
       } else if (kind === 'template') {
         payloadBox.appendChild(h('div', { class: 'form-grid' },
-          h('div', { class: 'field' }, h('label', {}, 'Puzzle'), tplPuzzle),
-          h('div', { class: 'field' }, h('label', {}, 'Panjang kocokan'), tplLen),
-          h('div', { class: 'field' }, h('label', {}, 'Par langkah'), tplPar),
-          h('div', { class: 'field' }, h('label', {}, 'Catatan'), tplNotes),
+          h('div', { class: 'field' }, h('label', {}, t('bazaar.f.puzzle')), tplPuzzle),
+          h('div', { class: 'field' }, h('label', {}, t('bazaar.f.scrambleLen')), tplLen),
+          h('div', { class: 'field' }, h('label', {}, t('bazaar.f.parMoves')), tplPar),
+          h('div', { class: 'field' }, h('label', {}, t('bazaar.f.notes')), tplNotes),
         ));
       } else {
-        payloadBox.appendChild(h('div', { class: 'field' }, h('label', {}, 'Daftar item (dipisah koma)'), packItems));
+        payloadBox.appendChild(h('div', { class: 'field' }, h('label', {}, t('bazaar.f.packList')), packItems));
       }
     }
     kindSel.addEventListener('change', renderPayload);
@@ -244,13 +248,13 @@ export async function renderBazaar(view, param, query) {
 
     const body = h('div', {},
       h('div', { class: 'form-grid' },
-        h('div', { class: 'field' }, h('label', {}, 'Jenis karya'), kindSel),
-        h('div', { class: 'field' }, h('label', {}, 'Nama'), nameIn),
+        h('div', { class: 'field' }, h('label', {}, t('bazaar.f.kind')), kindSel),
+        h('div', { class: 'field' }, h('label', {}, t('bazaar.f.nameShort')), nameIn),
       ),
-      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Deskripsi'), descIn),
+      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, t('bazaar.f.desc')), descIn),
       h('div', { class: 'form-grid' },
-        h('div', { class: 'field' }, h('label', {}, 'Harga (Kredit Prisma)'), priceIn),
-        h('div', { class: 'field' }, h('label', {}, 'Tag'), tagsIn),
+        h('div', { class: 'field' }, h('label', {}, t('bazaar.f.price')), priceIn),
+        h('div', { class: 'field' }, h('label', {}, t('bazaar.f.tag')), tagsIn),
       ),
       payloadBox,
     );
@@ -277,7 +281,7 @@ export async function renderBazaar(view, param, query) {
               if (res.user) { app.me.user = res.user; app.user = res.user; }
               app.updateChrome();
               app.toastRewards({ rewards: { xp: 0, credits: 0 }, achievements: res.achievements || [] });
-              toast('Karya diterbitkan', res.item.name, 'success');
+              toast(t('bazaar.published'), res.item.name, 'success');
               sound.reward();
               close();
               await app.refreshMe().catch(() => {});

@@ -8,6 +8,30 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Bazaar follows the language toggle**: the shop page — the one page a
+  player opens right after earning Prism Credits — was written in Indonesian
+  literals behind 38 `t()` calls, so an English-mode player read `Koleksi Saya`,
+  the category tabs (`Langit`, `Suara`, `Paket`), the sort select
+  (`Populer`, `Terbaru`, `Harga`), every card's `oleh <name> · resmi` and
+  `n diambil`, the empty states (`Koleksimu masih kosong`, `Tidak ada karya
+  ditemukan` and their bodies), the rating chip (`Beri rating`, `Beri n
+  bintang`, `Beri rating — <item>`, `Seberapa berkesan karya ini bagimu?`,
+  `Rating tersimpan`) and the whole **Publish Work** modal (`Jenis karya`,
+  `Nama karya`, `Deskripsi singkat…`, `Harga (Kredit Prisma)`, `Tag`, the
+  soundscape fields `Bentuk gelombang` / `Frekuensi (Hz)` / `Tempo (BPM)` /
+  `Tangga nada`, the template fields `Puzzle template` / `Panjang kocokan` /
+  `Par langkah` / `Catatan template`, `Enam warna skin`, `Gradien langit (3)
+  + aksen`, `Daftar item (dipisah koma)` and both toasts). Those ~45 strings
+  now live in both dictionaries behind `bazaar.*` keys (832 keys in each
+  language, 728 literal `t()` keys resolve) with the dynamic labels built
+  through `t(key, vars)`; the kind table holds key names instead of a
+  translated-at-import label, so the tabs follow a language switch. A new
+  `bazaar-lang` smoke step loads `#/bazaar` in English, reads the market text
+  and opens the publish modal, failing when either still shows an Indonesian
+  label (`Koleksi Saya`, `Terbitkan Karya`, `Populer`, `Terbaru`, ` diambil`,
+  `oleh `, `Jenis karya`, `Harga (Kredit…`, `Enam warna skin`, …) or is missing
+  the English ones (`Popular`, `Newest`, `My Collection`, `Publish Work`,
+  `Work type`, `Name`, `Price (Prism Credits)`, `Six skin colours`).
 - **The Studio follows the language toggle, and so do the shared dialogs**: the
   workshop page — expedition forge, skin atelier, event architect, blueprints
   and the replay theatre — was written in Indonesian literals behind 42 `t()`
