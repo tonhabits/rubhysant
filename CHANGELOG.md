@@ -8,6 +8,27 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Masukan board follows the language toggle too**: the consumer feedback
+  page — the surface the whole developer/consumer loop is fed from — rendered
+  every label in Indonesian whatever language the app was set to: hero eyebrow
+  and lead, the four-step flow strip, the three tabs, the filters and sort
+  options (`Semua status`, `Terbaru`, `Terpopuler`), the search placeholder, the
+  result card (`dukung`, `Kelola`, `Tanggapan pemilik:`, `Riwayat status`), the
+  whole send-feedback modal (field labels, placeholders, aria labels, the
+  technical-info note, the duplicate-suggestion head, both validation toasts,
+  the success dialog and its buttons), the owner manage modal (status/priority
+  labels, delivery chips, `Riwayat perubahan`, both toasts), the owner inbox
+  (stat tiles, `Tandai Semua Dibaca`, `Tampilkan arsip`, the empty state) and
+  the bulk bar (`Terapkan`, `N masukan diperbarui.`, `N dipilih`). Those ~90
+  strings now live in both dictionaries behind `fb.*` keys (638 keys in each
+  language, 543 literal `t()` keys resolve) and go through `t()`/`t(key, vars)`;
+  the GitHub issue body and the Markdown export use the same translated
+  labels instead of a private Indonesian copy. A new `feedback-lang` smoke step
+  reloads `#/feedback` in English and fails when the rendered page still shows
+  an Indonesian label (`MASUKAN KOMUNITAS`, `Kirim Masukan`, `Papan Komunitas`,
+  `Semua status`, `Cari masukan`, `Tulis di aplikasi`, `Belum ada masukan`, …)
+  or is missing the English ones (`Community Feedback`, `Feedback Board & Owner
+  Inbox`, `My Feedback`, `All statuses`, `Send the First Feedback`).
 - **The Manager follows the language toggle too**: the release manager — the
   page used to install, reinstall and switch release versions — was written
   entirely in Indonesian literals (13 `t()` calls in 416 lines). Every eyebrow,

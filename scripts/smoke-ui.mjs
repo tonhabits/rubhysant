@@ -686,6 +686,49 @@ async function main() {
     if (mgrProblems.length) failures.push('manager-lang: ' + mgrProblems.join(', '));
   }
 
+  // The Masukan board follows the language toggle too: the consumer feedback
+  // page - the surface this loop is fed from - used to render every label,
+  // placeholder, empty state and toast in Indonesian whatever the app language.
+  if (runRoomFlow && routes.includes('feedback')) {
+    const fbProblems = [];
+    let fbNote = '';
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const loadedFb = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=feedback#/feedback' });
+      await loadedFb;
+      const end = Date.now() + 8000;
+      // The board renders the hero, then the filters and the list in separate
+      // passes, so poll until every English label is on screen instead of
+      // reading the first frame that happens to be non-empty.
+      const wants = ['community feedback', 'feedback board & owner inbox', 'community board', 'my feedback', 'send feedback', 'all statuses', 'send the first feedback'];
+      let text = '';
+      while (Date.now() < end) {
+        text = await evaluate(cdp, `document.querySelector('#view')?.innerText || ''`);
+        const ready = text.length > 200 && !/Memuat masukan/.test(text) && wants.every((w) => text.toLowerCase().includes(w));
+        if (ready) break;
+        await sleep(120);
+      }
+      if (!text) fbProblems.push('the Masukan board rendered no text');
+      else {
+        // innerText joins block elements without a separator, so the markers are
+        // matched as case-insensitive substrings, not \b words.
+        const idLeft = text.match(/(MASUKAN KOMUNITAS|Papan Masukan|Kirim Masukan|Papan Komunitas|Masukan Saya|Semua status|Cari masukan|Tulis di aplikasi|Masuk inbox pemilik|Ditriase|Status diumumkan|Belum ada masukan|Terbaru|Terpopuler)/i);
+        if (idLeft) fbProblems.push('the English Masukan board still shows Indonesian text: ' + JSON.stringify(idLeft[0]));
+        const low = text.toLowerCase();
+        for (const want of wants) {
+          if (!low.includes(want)) fbProblems.push('the English Masukan board is missing ' + JSON.stringify(want));
+        }
+        fbNote = 'English Masukan board · ' + text.length + ' chars';
+      }
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+    } catch (err) {
+      fbProblems.push('feedback language check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'feedback-lang', heading: fbNote || 'Masukan board follows the language toggle', ok: fbProblems.length === 0, problems: fbProblems });
+    if (fbProblems.length) failures.push('feedback-lang: ' + fbProblems.join(', '));
+  }
+
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
   for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.route.padEnd(12) + r.heading + (r.problems.length ? ' — ' + r.problems.join(', ') : ''));
   if (pageErrors.length) for (const e of pageErrors) console.log('page error: ' + e);

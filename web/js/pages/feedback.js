@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { app } from '../store.js';
 import { h, icon, toast, openModal, timeAgo, clear, esc, copyText, fmtNum } from '../ui.js';
 import { sound } from '../audio.js';
-import { getLang } from '../i18n.js';
+import { getLang, t } from '../i18n.js';
 
 const REPO = 'https://github.com/tonhabits/rubhysant';
 
@@ -39,20 +39,21 @@ const statusMeta = (s) => FEEDBACK_STATUS[s] || FEEDBACK_STATUS.new;
 const prioMeta = (p) => FEEDBACK_PRIORITY[p] || FEEDBACK_PRIORITY.normal;
 const kindLabel = (k) => (getLang() === 'en' ? kindMeta(k).en : kindMeta(k).label);
 const statusLabel = (s) => (getLang() === 'en' ? statusMeta(s).en : statusMeta(s).label);
+const prioLabel = (p) => (getLang() === 'en' ? prioMeta(p).en : prioMeta(p).label);
 
 function deliveryLabel(d) {
   if (!d) return '—';
-  if (d.status === 'delivered') return 'terkirim';
-  if (d.status === 'failed') return 'gagal';
-  if (d.status === 'pending') return 'mengirim…';
-  if (d.status === 'skipped') return 'tidak aktif';
+  if (d.status === 'delivered') return t('fb.delivery.sent');
+  if (d.status === 'failed') return t('fb.delivery.failed');
+  if (d.status === 'pending') return t('fb.delivery.pending');
+  if (d.status === 'skipped') return t('fb.delivery.disabled');
   return '—';
 }
 
 function deliveryDetail(d) {
   if (!d) return '—';
   const parts = [deliveryLabel(d)];
-  if (d.attempts) parts.push(`${d.attempts}x percobaan`);
+  if (d.attempts) parts.push(t('fb.delivery.attempts', { n: d.attempts }));
   if (d.http_status) parts.push(`HTTP ${d.http_status}`);
   if (d.last_attempt_at) parts.push(timeAgo(d.last_attempt_at));
   return parts.join(' · ');
@@ -62,14 +63,14 @@ function deliveryHistory(delivery) {
   const attempts = Array.isArray(delivery?.history) ? delivery.history.slice().reverse() : [];
   if (!attempts.length) return null;
   return h('div', { class: 'fb-manage-history' },
-    h('label', {}, `Riwayat pengiriman webhook (${attempts.length})`),
+    h('label', {}, t('fb.webhookHistory', { n: attempts.length })),
     h('ol', { class: 'fb-history-list' },
       ...attempts.map((a) => h('li', { class: 'fb-history-item' },
         h('span', { class: `fb-history-dot ${a.status === 'failed' ? 'is-failed' : a.status === 'delivered' ? 'is-delivered' : ''}` }),
         h('div', { class: 'fb-history-body' },
           h('div', { class: 'fb-history-head' },
-            h('b', {}, a.status === 'delivered' ? 'terkirim' : a.status === 'failed' ? 'gagal' : (a.status || '—')),
-            a.attempts ? h('span', { class: 'small muted' }, `${a.attempts}x percobaan`) : null,
+            h('b', {}, a.status === 'delivered' ? t('fb.delivery.sent') : a.status === 'failed' ? t('fb.delivery.failed') : (a.status || '—')),
+            a.attempts ? h('span', { class: 'small muted' }, t('fb.delivery.attempts', { n: a.attempts })) : null,
             a.http_status ? h('span', { class: 'small muted' }, `HTTP ${a.http_status}`) : null,
             a.at ? h('span', { class: 'small muted' }, timeAgo(a.at)) : null,
           ),
@@ -82,12 +83,12 @@ function deliveryHistory(delivery) {
 async function retryWebhook(item, onDone) {
   try {
     await api.post(`/feedback/${item.id}/webhook-retry`);
-    toast('Webhook dikirim ulang', 'Status pengiriman akan diperbarui setelah selesai.', 'success');
+    toast(t('fb.webhookRetried'), t('fb.webhookRetriedBody'), 'success');
     sound.click();
     onDone?.();
     return true;
   } catch (e) {
-    toast('Gagal mengirim ulang webhook', e?.message || String(e), 'error');
+    toast(t('fb.webhookRetryFailed'), e?.message || String(e), 'error');
     return false;
   }
 }
@@ -103,7 +104,7 @@ function currentPuzzleId() {
 
 function githubUrl(kind, title, body, contact, page) {
   const template = kind === 'bug' ? 'bug_report.yml' : 'feature_request.yml';
-  const full = `${body}\n\n— ${app.user?.display_name || 'Anonim'}\nHalaman: ${page || currentRoute()}\nKontak: ${contact || '-'}`;
+  const full = `${body}\n\n— ${app.user?.display_name || t('fb.anonymous')}\n${t('fb.md.page')}: ${page || currentRoute()}\n${t('fb.kv.contact')}: ${contact || '-'}`;
   return `${REPO}/issues/new?template=${template}&title=${encodeURIComponent(title)}&body=${encodeURIComponent(full)}`;
 }
 
@@ -135,11 +136,11 @@ function historyList(history) {
       h('div', { class: 'fb-history-body' },
         h('div', { class: 'fb-history-head' },
           h('b', {}, statusLabel(ev.status || 'new')),
-          ev.priority && ev.priority !== 'normal' ? h('span', { class: 'chip ' + prioMeta(ev.priority).chip }, prioMeta(ev.priority).label) : null,
+          ev.priority && ev.priority !== 'normal' ? h('span', { class: 'chip ' + prioMeta(ev.priority).chip }, prioLabel(ev.priority)) : null,
           h('span', { class: 'small muted' }, timeAgo(ev.at || 0)),
         ),
         ev.note ? h('div', { class: 'fb-history-note' }, ev.note) : null,
-        ev.by ? h('div', { class: 'small muted' }, 'oleh ' + ev.by) : null,
+        ev.by ? h('div', { class: 'small muted' }, t('fb.by', { n: ev.by })) : null,
       ),
     )),
   );
@@ -152,7 +153,7 @@ export function openFeedbackModal(opts = {}) {
   const page = currentRoute();
   const puzzleId = currentPuzzleId();
   const kindRow = h('div', { class: 'fb-kind-row' });
-  const titleIn = h('input', { type: 'text', placeholder: 'mis. Tambahkan mode latihan buta / perbaiki gerakan lebar 4D', 'aria-label': 'Judul masukan', maxlength: '120', value: opts.title || '' });
+  const titleIn = h('input', { type: 'text', placeholder: t('fb.titlePlaceholder'), 'aria-label': t('fb.titleAria'), maxlength: '120', value: opts.title || '' });
   const suggestEl = h('div', { class: 'fb-suggest' });
   let existing = [];
   let modal = null;
@@ -160,20 +161,20 @@ export function openFeedbackModal(opts = {}) {
     clear(suggestEl);
     const matches = similarFeedback(titleIn.value, existing);
     if (!matches.length) return;
-    suggestEl.appendChild(h('div', { class: 'fb-suggest-head' }, 'Mungkin sudah ada di papan:'));
+    suggestEl.appendChild(h('div', { class: 'fb-suggest-head' }, t('fb.similar')));
     for (const { item } of matches) {
       suggestEl.appendChild(h('button', { type: 'button', class: 'fb-suggest-item', onClick: () => { modal?.close(); app.go('#/feedback'); } },
         h('span', { class: 'fb-suggest-title' }, item.title),
-        h('span', { class: 'small muted' }, statusLabel(item.status) + ' · ' + (item.votes || 0) + ' dukungan'),
+        h('span', { class: 'small muted' }, statusLabel(item.status) + ' · ' + t('fb.upvotes', { n: item.votes || 0 })),
       ));
     }
   };
   titleIn.addEventListener('input', renderSuggestions);
-  const bodyIn = h('textarea', { placeholder: 'Ceritakan fitur yang kamu inginkan, langkah mereproduksi bug, atau ide yang membuat semesta ini lebih hidup…', 'aria-label': 'Isi masukan', maxlength: '4000', rows: '6' });
+  const bodyIn = h('textarea', { placeholder: t('fb.bodyPlaceholder'), 'aria-label': t('fb.bodyAria'), maxlength: '4000', rows: '6' });
   if (opts.body) bodyIn.value = opts.body;
-  const contactIn = h('input', { type: 'text', placeholder: 'Username, email, atau Discord (opsional)', 'aria-label': 'Kontak (opsional)', maxlength: '120', value: app.user?.username || '' });
+  const contactIn = h('input', { type: 'text', placeholder: t('fb.contactPlaceholder'), 'aria-label': t('fb.contactAria'), maxlength: '120', value: app.user?.username || '' });
   const techChk = h('input', { type: 'checkbox', checked: true, style: { width: '16px', height: '16px' } });
-  const ghBtn = h('button', { class: 'btn btn-sm btn-ghost', type: 'button' }, h('span', { html: icon('globe') }), 'Buka di GitHub');
+  const ghBtn = h('button', { class: 'btn btn-sm btn-ghost', type: 'button' }, h('span', { html: icon('globe') }), t('fb.openGithub'));
   const renderKinds = () => {
     clear(kindRow);
     for (const [k, meta] of Object.entries(FEEDBACK_KINDS)) {
@@ -185,30 +186,30 @@ export function openFeedbackModal(opts = {}) {
   };
   renderKinds();
   const form = h('div', { class: 'fb-form' },
-    h('div', { class: 'field' }, h('label', {}, 'Jenis masukan'), kindRow),
-    h('div', { class: 'field' }, h('label', {}, 'Judul singkat'), titleIn, suggestEl),
-    h('div', { class: 'field' }, h('label', {}, 'Detail'), bodyIn),
-    h('div', { class: 'field' }, h('label', {}, 'Kontak (opsional)'), contactIn),
-    h('label', { class: 'row small muted', style: { gap: '8px', marginTop: '4px' } }, techChk, `Sertakan info teknis (halaman: ${page}${puzzleId ? ', puzzle: ' + puzzleId : ''}, peramban)`),
+    h('div', { class: 'field' }, h('label', {}, t('fb.field.kind')), kindRow),
+    h('div', { class: 'field' }, h('label', {}, t('fb.field.title')), titleIn, suggestEl),
+    h('div', { class: 'field' }, h('label', {}, t('fb.field.detail')), bodyIn),
+    h('div', { class: 'field' }, h('label', {}, t('fb.field.contact')), contactIn),
+    h('label', { class: 'row small muted', style: { gap: '8px', marginTop: '4px' } }, techChk, t('fb.tech', { where: page + (puzzleId ? ', puzzle: ' + puzzleId : '') })),
     h('div', { class: 'fb-form-note' },
       h('span', { html: icon('info') }),
-      h('span', {}, 'Masukan tersimpan di inbox pemilik semesta dan tampil di papan komunitas. Kamu juga bisa membuka issue di GitHub agar bisa dilacak publik.'),
+      h('span', {}, t('fb.formNote')),
     ),
   );
   modal = openModal({
-    title: 'Kirim Masukan ke Pemilik',
+    title: t('fb.modal.title'),
     body: form,
     wide: true,
     actions: [
-      { label: 'Batal', kind: 'btn-ghost', onClick: (close) => close() },
+      { label: t('common.cancel'), kind: 'btn-ghost', onClick: (close) => close() },
       {
-        label: 'Kirim ke Inbox',
+        label: t('fb.submit'),
         kind: 'btn-primary',
         onClick: async (close) => {
           const title = titleIn.value.trim();
           const text = bodyIn.value.trim();
-          if (title.length < 3) { toast('Judul terlalu pendek', 'Minimal 3 karakter.', 'error'); titleIn.focus(); return; }
-          if (text.length < 5) { toast('Detail terlalu pendek', 'Minimal 5 karakter.', 'error'); bodyIn.focus(); return; }
+          if (title.length < 3) { toast(t('fb.titleTooShort'), t('fb.titleTooShortBody'), 'error'); titleIn.focus(); return; }
+          if (text.length < 5) { toast(t('fb.bodyTooShort'), t('fb.bodyTooShortBody'), 'error'); bodyIn.focus(); return; }
           const payload = {
             kind, title, body: text,
             contact: contactIn.value.trim(),
@@ -226,21 +227,21 @@ export function openFeedbackModal(opts = {}) {
             const delivered = res.delivered || {};
             const info = h('div', { class: 'fb-sent' },
               h('div', { class: 'fb-sent-ico', html: icon('check') }),
-              h('h3', {}, 'Masukan terkirim!'),
-              h('p', {}, `Terima kasih — "${title}" sudah masuk ke inbox pemilik semesta${delivered.webhook ? ' dan diteruskan ke webhook notifikasi' : ''}.`),
-              h('p', { class: 'small muted' }, 'Kamu bisa memantau statusnya di papan komunitas. Untuk jejak publik, buka juga sebagai issue GitHub.'),
+              h('h3', {}, t('fb.sent')),
+              h('p', {}, t(delivered.webhook ? 'fb.sentBodyWebhook' : 'fb.sentBody', { title })),
+              h('p', { class: 'small muted' }, t('fb.sentNote')),
             );
             openModal({
-              title: 'Terkirim ke Inbox',
+              title: t('fb.sentTitle'),
               body: info,
               actions: [
-                { label: 'Buka di GitHub', kind: 'btn-ghost', onClick: () => openExternal(gh) },
-                { label: 'Lihat Papan', kind: '', onClick: (c) => { c(); app.go('#/feedback'); } },
-                { label: 'Selesai', kind: 'btn-primary', onClick: (c) => c() },
+                { label: t('fb.openGithub'), kind: 'btn-ghost', onClick: () => openExternal(gh) },
+                { label: t('fb.viewBoard'), kind: '', onClick: (c) => { c(); app.go('#/feedback'); } },
+                { label: t('fb.done'), kind: 'btn-primary', onClick: (c) => c() },
               ],
             });
           } catch (e) {
-            toast('Gagal mengirim', e?.message || String(e), 'error');
+            toast(t('fb.sendFailed'), e?.message || String(e), 'error');
             sound.error();
           }
         },
@@ -248,8 +249,8 @@ export function openFeedbackModal(opts = {}) {
     ],
   });
   ghBtn.addEventListener('click', () => {
-    const title = titleIn.value.trim() || 'Masukan RUBHYSANT';
-    const text = bodyIn.value.trim() || '(tulis detail di sini)';
+    const title = titleIn.value.trim() || t('fb.issueDefaultTitle');
+    const text = bodyIn.value.trim() || t('fb.issueDefaultBody');
     openExternal(githubUrl(kind, title, text, contactIn.value.trim(), page));
   });
   modal.bodyEl.querySelector('.fb-form')?.appendChild(h('div', { class: 'row', style: { marginTop: '10px' } }, ghBtn));
@@ -260,9 +261,9 @@ export function openFeedbackModal(opts = {}) {
 // ── Owner manage modal ──────────────────────────────────────────────────
 
 function openManageModal(item, onSaved) {
-  const statusSel = h('select', { 'aria-label': 'Status masukan' }, ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === item.status }, getLang() === 'en' ? m.en : m.label)));
-  const prioSel = h('select', { 'aria-label': 'Prioritas masukan' }, ...Object.entries(FEEDBACK_PRIORITY).map(([k, m]) => h('option', { value: k, selected: k === item.priority }, getLang() === 'en' ? m.en : m.label)));
-  const noteIn = h('textarea', { rows: '4', maxlength: '1000', 'aria-label': 'Catatan pemilik', placeholder: 'Catatan untuk pengirim (akan muncul di papan & notifikasi)…' });
+  const statusSel = h('select', { 'aria-label': t('fb.manage.statusAria') }, ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === item.status }, getLang() === 'en' ? m.en : m.label)));
+  const prioSel = h('select', { 'aria-label': t('fb.manage.prioAria') }, ...Object.entries(FEEDBACK_PRIORITY).map(([k, m]) => h('option', { value: k, selected: k === item.priority }, getLang() === 'en' ? m.en : m.label)));
+  const noteIn = h('textarea', { rows: '4', maxlength: '1000', 'aria-label': t('fb.manage.noteAria'), placeholder: t('fb.manage.notePlaceholder') });
   noteIn.value = item.owner_note || '';
   const body = h('div', { class: 'fb-manage' },
     h('div', { class: 'fb-manage-head' },
@@ -272,44 +273,44 @@ function openManageModal(item, onSaved) {
     ),
     h('h3', { style: { margin: '8px 0' } }, item.title),
     h('p', { class: 'fb-body', style: { marginBottom: '12px' } }, item.body),
-    h('div', { class: 'kv' }, h('span', {}, 'Kontak'), h('span', {}, item.contact || '—')),
-    h('div', { class: 'kv' }, h('span', {}, 'Halaman'), h('span', { class: 'mono small' }, item.page || '—')),
-    h('div', { class: 'kv' }, h('span', {}, 'Sumber'), h('span', {}, item.source || 'app')),
-    item.delivery ? h('div', { class: 'kv' }, h('span', {}, 'Webhook'), h('span', {}, deliveryDetail(item.delivery))) : null,
+    h('div', { class: 'kv' }, h('span', {}, t('fb.kv.contact')), h('span', {}, item.contact || '—')),
+    h('div', { class: 'kv' }, h('span', {}, t('fb.kv.page')), h('span', { class: 'mono small' }, item.page || '—')),
+    h('div', { class: 'kv' }, h('span', {}, t('fb.kv.source')), h('span', {}, item.source || 'app')),
+    item.delivery ? h('div', { class: 'kv' }, h('span', {}, t('fb.kv.webhook')), h('span', {}, deliveryDetail(item.delivery))) : null,
     item.delivery ? deliveryHistory(item.delivery) : null,
     h('div', { class: 'form-grid', style: { marginTop: '12px' } },
-      h('div', { class: 'field' }, h('label', {}, 'Status'), statusSel),
-      h('div', { class: 'field' }, h('label', {}, 'Prioritas'), prioSel),
+      h('div', { class: 'field' }, h('label', {}, t('fb.field.status')), statusSel),
+      h('div', { class: 'field' }, h('label', {}, t('fb.field.priority')), prioSel),
     ),
-    h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Catatan pemilik'), noteIn),
-    Array.isArray(item.history) && item.history.length ? h('div', { class: 'fb-manage-history' }, h('label', {}, 'Riwayat perubahan'), historyList(item.history)) : null,
+    h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, t('fb.field.ownerNote')), noteIn),
+    Array.isArray(item.history) && item.history.length ? h('div', { class: 'fb-manage-history' }, h('label', {}, t('fb.manage.history')), historyList(item.history)) : null,
   );
   const actions = [
-    { label: 'Buka Issue GitHub', kind: 'btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) },
+    { label: t('fb.openIssue'), kind: 'btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) },
   ];
   if (item.delivery?.configured && item.delivery.status !== 'pending') {
     actions.push({
-      label: 'Kirim Ulang Webhook', kind: 'btn-ghost',
+      label: t('fb.retryWebhook'), kind: 'btn-ghost',
       onClick: async (close) => {
         if (await retryWebhook(item, onSaved)) close();
       },
     });
   }
-  actions.push({ label: 'Batal', kind: 'btn-ghost', onClick: (c) => c() });
+  actions.push({ label: t('common.cancel'), kind: 'btn-ghost', onClick: (c) => c() });
   actions.push({
-    label: 'Simpan & Beri Tahu Pengirim', kind: 'btn-primary',
+    label: t('fb.saveAndNotify'), kind: 'btn-primary',
     onClick: async (close) => {
       try {
         await api.patch(`/feedback/${item.id}`, { status: statusSel.value, priority: prioSel.value, owner_note: noteIn.value.trim(), seen_by_owner: true });
-        toast('Masukan diperbarui', 'Status & catatan tersimpan; pengirim mendapat notifikasi.', 'success');
+        toast(t('fb.updated'), t('fb.updatedBody'), 'success');
         sound.click();
         close();
         onSaved?.();
-      } catch (e) { toast('Gagal menyimpan', e?.message || String(e), 'error'); }
+      } catch (e) { toast(t('fb.saveFailed'), e?.message || String(e), 'error'); }
     },
   });
   openModal({
-    title: 'Kelola Masukan',
+    title: t('fb.manage.title'),
     body,
     wide: true,
     actions,
@@ -317,7 +318,7 @@ function openManageModal(item, onSaved) {
 }
 
 function toMarkdown(items) {
-  return items.map((f) => `### [${kindLabel(f.kind)}] ${f.title}\n- Status: ${statusLabel(f.status)} · Prioritas: ${prioMeta(f.priority).label} · Votes: ${f.votes}\n- Dari: ${f.user_name}${f.contact ? ' (' + f.contact + ')' : ''} · ${new Date(f.created_at * 1000).toISOString()}\n- Halaman: ${f.page || '-'}\n\n${f.body}\n${f.owner_note ? '\n> Catatan pemilik: ' + f.owner_note + '\n' : ''}`).join('\n');
+  return items.map((f) => `### [${kindLabel(f.kind)}] ${f.title}\n- ${t('fb.md.status')}: ${statusLabel(f.status)} · ${t('fb.md.priority')}: ${prioLabel(f.priority)} · Votes: ${f.votes}\n- ${t('fb.md.from')}: ${f.user_name}${f.contact ? ' (' + f.contact + ')' : ''} · ${new Date(f.created_at * 1000).toISOString()}\n- ${t('fb.md.page')}: ${f.page || '-'}\n\n${f.body}\n${f.owner_note ? '\n> ' + t('fb.md.note') + ': ' + f.owner_note + '\n' : ''}`).join('\n');
 }
 
 // ── Feedback page ───────────────────────────────────────────────────────
@@ -336,7 +337,7 @@ export async function renderFeedback(view, param, query) {
   const selected = new Set();
   let selectionSync = () => {};
 
-  const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Masukan' });
+  const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('fb.tabsAria') });
   tabsEl.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const btns = [...tabsEl.querySelectorAll('button')];
@@ -350,25 +351,24 @@ export async function renderFeedback(view, param, query) {
   const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
     h('div', { class: 'row wrap', style: { justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' } },
       h('div', { style: { flex: '1 1 320px' } },
-        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'MASUKAN KOMUNITAS'),
-        h('h1', { style: { marginBottom: '6px' } }, 'Papan Masukan & Inbox Pemilik'),
-        h('p', { class: 'muted', style: { margin: 0, fontSize: '13.5px', maxWidth: '720px' } },
-          'Punya ide fitur, menemukan bug, atau ingin mengusulkan sesuatu? Kirim langsung ke inbox pemilik semesta dari sini — atau buka issue di GitHub agar bisa dilacak publik.'),
+        h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, t('fb.eyebrow')),
+        h('h1', { style: { marginBottom: '6px' } }, t('fb.title')),
+        h('p', { class: 'muted', style: { margin: 0, fontSize: '13.5px', maxWidth: '720px' } }, t('fb.lead')),
       ),
       h('div', { class: 'row wrap', style: { gap: '8px' } },
-        h('button', { class: 'btn btn-primary', onClick: () => openFeedbackModal({ onDone: () => load() }) }, h('span', { html: icon('send') }), 'Kirim Masukan'),
-        h('button', { class: 'btn btn-ghost', onClick: () => openExternal(`${REPO}/issues/new/choose`) }, h('span', { html: icon('globe') }), 'GitHub Issues'),
+        h('button', { class: 'btn btn-primary', onClick: () => openFeedbackModal({ onDone: () => load() }) }, h('span', { html: icon('send') }), t('fb.send')),
+        h('button', { class: 'btn btn-ghost', onClick: () => openExternal(`${REPO}/issues/new/choose`) }, h('span', { html: icon('globe') }), t('fb.githubIssues')),
       ),
     ),
     h('div', { class: 'fb-flow' },
-      h('span', {}, '1 · Tulis di aplikasi'), h('i', {}, '→'), h('span', {}, '2 · Masuk inbox pemilik'), h('i', {}, '→'), h('span', {}, '3 · Ditriase & dikerjakan'), h('i', {}, '→'), h('span', {}, '4 · Status diumumkan'),
+      h('span', {}, t('fb.flow.write')), h('i', {}, '→'), h('span', {}, t('fb.flow.inbox')), h('i', {}, '→'), h('span', {}, t('fb.flow.triage')), h('i', {}, '→'), h('span', {}, t('fb.flow.done')),
     ),
   );
 
   function renderTabs() {
     clear(tabsEl);
-    const defs = [['board', 'Papan Komunitas', 'chat'], ['mine', 'Masukan Saya', 'user']];
-    if (app.me?.is_owner) defs.push(['inbox', 'Inbox Pemilik', 'crown']);
+    const defs = [['board', t('fb.tab.board'), 'chat'], ['mine', t('fb.tab.mine'), 'user']];
+    if (app.me?.is_owner) defs.push(['inbox', t('fb.tab.inbox'), 'crown']);
     for (const [id, label, ico] of defs) {
       const unread = id === 'inbox' ? app.me?.feedback_inbox?.unread || 0 : 0;
       tabsEl.appendChild(h('button', {
@@ -383,7 +383,7 @@ export async function renderFeedback(view, param, query) {
   async function load() {
     if (disposed) return;
     clear(contentEl);
-    contentEl.appendChild(h('div', { class: 'loading' }, h('div', { class: 'spinner' }), 'Memuat masukan…'));
+    contentEl.appendChild(h('div', { class: 'loading' }, h('div', { class: 'spinner' }), t('fb.loading')));
     try {
       const qs = new URLSearchParams();
       if (tab === 'inbox') qs.set('box', 'inbox');
@@ -398,7 +398,7 @@ export async function renderFeedback(view, param, query) {
       render();
     } catch (e) {
       clear(contentEl);
-      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Gagal memuat masukan'), e?.message || String(e)));
+      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, t('fb.loadFailed')), e?.message || String(e)));
     }
   }
 
@@ -408,7 +408,7 @@ export async function renderFeedback(view, param, query) {
       item.votes = f.votes; item.voted = f.voted;
       sound.click();
       render();
-    }).catch((e) => toast('Gagal memilih', e?.message || String(e), 'error'));
+    }).catch((e) => toast(t('fb.voteFailed'), e?.message || String(e), 'error'));
   }
 
   function card(item, ownerView) {
@@ -416,19 +416,19 @@ export async function renderFeedback(view, param, query) {
     const sm = statusMeta(item.status);
     const pm = prioMeta(item.priority);
     const voteBtn = h('button', {
-      class: `fb-vote ${item.voted ? 'on' : ''}`, title: 'Dukung masukan ini',
+      class: `fb-vote ${item.voted ? 'on' : ''}`, title: t('fb.voteTitle'),
       onClick: (e) => { e.stopPropagation(); vote(item); },
-    }, h('span', { class: 'fb-vote-arrow' }, '▲'), h('b', {}, fmtNum(item.votes)), h('small', {}, 'dukung'));
+    }, h('span', { class: 'fb-vote-arrow' }, '▲'), h('b', {}, fmtNum(item.votes)), h('small', {}, t('fb.voteUp')));
     const actions = [];
-    if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-soft', onClick: () => openManageModal(item, () => load()) }, h('span', { html: icon('edit') }), 'Kelola'));
-    if (ownerView && item.delivery?.configured && item.delivery.status === 'failed') actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: () => retryWebhook(item, () => load()) }, h('span', { html: icon('send') }), 'Kirim Ulang Webhook'));
+    if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-soft', onClick: () => openManageModal(item, () => load()) }, h('span', { html: icon('edit') }), t('fb.manage')));
+    if (ownerView && item.delivery?.configured && item.delivery.status === 'failed') actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: () => retryWebhook(item, () => load()) }, h('span', { html: icon('send') }), t('fb.retryWebhook')));
     actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: () => openExternal(item.github_url || githubUrl(item.kind, item.title, item.body, item.contact, item.page)) }, h('span', { html: icon('globe') }), 'GitHub'));
-    if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown([item])); toast(ok ? 'Disalin' : 'Gagal', ok ? 'Markdown masukan disalin.' : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Markdown'));
+    if (app.me?.is_owner) actions.push(h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown([item])); toast(ok ? t('fb.copied') : t('fb.copyFailed'), ok ? t('fb.markdownCopied') : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Markdown'));
     let selectBox = null;
     if (ownerView) {
       selectBox = h('input', {
         type: 'checkbox', class: 'fb-select', checked: selected.has(item.id),
-        'aria-label': `Pilih masukan: ${item.title}`,
+        'aria-label': t('fb.selectItem', { title: item.title }),
         onChange: () => {
           if (selectBox.checked) selected.add(item.id); else selected.delete(item.id);
           selectionSync();
@@ -441,7 +441,7 @@ export async function renderFeedback(view, param, query) {
           selectBox,
           h('span', { class: 'fb-kind-chip' }, h('span', { html: icon(km.icon) }), kindLabel(item.kind)),
           h('span', { class: `chip ${sm.chip}` }, statusLabel(item.status)),
-          item.priority !== 'normal' ? h('span', { class: `chip ${pm.chip}` }, `Prioritas ${pm.label}`) : null,
+          item.priority !== 'normal' ? h('span', { class: `chip ${pm.chip}` }, t('fb.priority', { p: prioLabel(item.priority) })) : null,
           item.source === 'repo' ? h('span', { class: 'chip' }, 'GitHub') : null,
           item.archived ? h('span', { class: 'chip' }, getLang() === 'en' ? 'Archived' : 'Arsip') : null,
           ownerView && item.delivery && item.delivery.status && item.delivery.status !== 'skipped'
@@ -450,16 +450,16 @@ export async function renderFeedback(view, param, query) {
         ),
         h('h3', { class: 'fb-title' }, item.title),
         h('p', { class: 'fb-body' }, item.body),
-        item.owner_note ? h('div', { class: 'fb-owner-note' }, h('b', {}, 'Tanggapan pemilik: '), item.owner_note) : null,
+        item.owner_note ? h('div', { class: 'fb-owner-note' }, h('b', {}, t('fb.ownerNote')), item.owner_note) : null,
         Array.isArray(item.history) && item.history.length > 1 ? h('details', { class: 'fb-history' },
-          h('summary', {}, 'Riwayat status (' + item.history.length + ')'),
+          h('summary', {}, t('fb.historyCount', { n: item.history.length })),
           historyList(item.history),
         ) : null,
         h('div', { class: 'fb-meta' },
           h('span', {}, h('b', {}, item.user_name)),
           h('span', {}, timeAgo(item.created_at)),
           item.page ? h('span', { class: 'mono' }, `#${item.page}`) : null,
-          ownerView && item.contact ? h('span', { class: 'fb-contact' }, `kontak: ${item.contact}`) : null,
+          ownerView && item.contact ? h('span', { class: 'fb-contact' }, t('fb.contact', { c: item.contact })) : null,
           ownerView && item.user_id ? h('span', { class: 'mono small muted' }, item.user_id) : null,
         ),
       ),
@@ -473,16 +473,16 @@ export async function renderFeedback(view, param, query) {
   function buildFilters(includeSort) {
     const kindRow = h('div', { class: 'fb-filter-row' });
     const mk = (k, label) => h('button', { class: 'chip-btn ' + (kindFilter === k ? 'active' : ''), onClick: () => { kindFilter = k; sound.click(); load(); } }, label);
-    kindRow.append(mk('all', 'Semua'), ...Object.entries(FEEDBACK_KINDS).map(([k, m]) => mk(k, kindLabel(k))));
+    kindRow.append(mk('all', t('fb.filter.all')), ...Object.entries(FEEDBACK_KINDS).map(([k, m]) => mk(k, kindLabel(k))));
     const statusSel = h('select', { onChange: () => { statusFilter = statusSel.value; load(); } },
-      h('option', { value: 'all' }, 'Semua status'),
+      h('option', { value: 'all' }, t('fb.filter.allStatus')),
       ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === statusFilter }, getLang() === 'en' ? m.en : m.label)));
-    const searchIn = h('input', { type: 'search', class: 'fb-search', placeholder: 'Cari masukan…', value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 250); } });
+    const searchIn = h('input', { type: 'search', class: 'fb-search', placeholder: t('fb.search'), value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 250); } });
     const controls = [statusSel, searchIn];
     if (includeSort) {
       const sortSel = h('select', { onChange: () => { sort = sortSel.value; load(); } },
-        h('option', { value: 'new', selected: sort === 'new' }, 'Terbaru'),
-        h('option', { value: 'votes', selected: sort === 'votes' }, 'Terpopuler'));
+        h('option', { value: 'new', selected: sort === 'new' }, t('fb.sort.new')),
+        h('option', { value: 'votes', selected: sort === 'votes' }, t('fb.sort.votes')));
       controls.push(sortSel);
     }
     return h('div', { class: 'fb-filters' }, kindRow, h('div', { class: 'row wrap', style: { gap: '8px' } }, ...controls));
@@ -494,28 +494,28 @@ export async function renderFeedback(view, param, query) {
     const counts = data?.counts || {};
     if (tab === 'inbox') {
       const stats = [
-        [counts.new || 0, 'Baru', 'cyan'], [counts.unread || 0, 'Belum dibaca', 'amber'],
-        [counts.open || 0, 'Terbuka', 'violet'], [counts.total || 0, 'Total', ''], [counts.archived || 0, getLang() === 'en' ? 'Archived' : 'Arsip', ''],
+        [counts.new || 0, t('fb.inbox.new'), 'cyan'], [counts.unread || 0, t('fb.inbox.unread'), 'amber'],
+        [counts.open || 0, t('fb.inbox.open'), 'violet'], [counts.total || 0, t('fb.inbox.total'), ''], [counts.archived || 0, t('fb.inbox.archived'), ''],
       ];
       contentEl.appendChild(h('div', { class: 'fb-stats' }, ...stats.map(([v, l, c]) => h('div', { class: `fb-stat ${c}` }, h('b', {}, fmtNum(v)), h('small', {}, l)))));
       contentEl.appendChild(h('div', { class: 'row wrap', style: { justifyContent: 'space-between', marginBottom: '10px', gap: '8px' } },
-        h('span', { class: 'small muted' }, 'Semua masukan dari aplikasi & repo masuk ke sini. Pengirim otomatis mendapat notifikasi saat status berubah.'),
+        h('span', { class: 'small muted' }, t('fb.inbox.note')),
         h('div', { class: 'row wrap', style: { gap: '6px' } },
-          h('button', { class: 'btn btn-sm btn-soft', disabled: !(counts.unread > 0), onClick: async () => { try { await api.post('/feedback/seen'); toast('Inbox diperbarui', 'Semua masukan ditandai sudah dibaca.', 'success'); await app.refreshMe?.().catch(() => {}); load(); } catch (e) { toast('Gagal', e?.message || String(e), 'error'); } } }, h('span', { html: icon('check') }), 'Tandai Semua Dibaca'),
-          h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown(items)); toast(ok ? 'Disalin' : 'Gagal', ok ? (items.length + ' masukan disalin sebagai Markdown.') : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), 'Salin Semua Markdown'),
+          h('button', { class: 'btn btn-sm btn-soft', disabled: !(counts.unread > 0), onClick: async () => { try { await api.post('/feedback/seen'); toast(t('fb.inboxUpdated'), t('fb.inboxUpdatedBody'), 'success'); await app.refreshMe?.().catch(() => {}); load(); } catch (e) { toast(t('fb.copyFailed'), e?.message || String(e), 'error'); } } }, h('span', { html: icon('check') }), t('fb.markAllRead')),
+          h('button', { class: 'btn btn-sm btn-ghost', onClick: async () => { const ok = await copyText(toMarkdown(items)); toast(ok ? t('fb.copied') : t('fb.copyFailed'), ok ? t('fb.allMarkdownCopied', { n: items.length }) : '', ok ? 'success' : 'error'); } }, h('span', { html: icon('copy') }), t('fb.copyAll')),
           h('label', { class: 'row small muted', style: { gap: '6px' } },
-            h('input', { type: 'checkbox', class: 'fb-select', checked: showArchived, 'aria-label': 'Tampilkan masukan yang diarsipkan', onChange: (e) => { showArchived = e.target.checked; load(); } }),
-            getLang() === 'en' ? 'Show archived' : 'Tampilkan arsip'),
+            h('input', { type: 'checkbox', class: 'fb-select', checked: showArchived, 'aria-label': t('fb.showArchivedAria'), onChange: (e) => { showArchived = e.target.checked; load(); } }),
+            t('fb.showArchived')),
         ),
       ));
       contentEl.appendChild(buildFilters(false));
       if (!items.length) {
-        contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, 'Inbox masih kosong'), 'Bagikan tautan aplikasi ini ke komunitas — masukan pertama akan muncul di sini.'));
+        contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, t('fb.inboxEmpty')), t('fb.inboxEmptyBody')));
       } else {
         const visibleIds = new Set(items.map((item) => item.id));
         for (const id of [...selected]) if (!visibleIds.has(id)) selected.delete(id);
         const selectAllBox = h('input', {
-          type: 'checkbox', class: 'fb-select', 'aria-label': 'Pilih semua masukan yang tampil',
+          type: 'checkbox', class: 'fb-select', 'aria-label': t('fb.bulk.selectAllAria'),
           checked: selected.size === items.length,
           onChange: () => {
             if (selectAllBox.checked) for (const item of items) selected.add(item.id);
@@ -523,24 +523,24 @@ export async function renderFeedback(view, param, query) {
             render();
           },
         });
-        const bulkStatusSel = h('select', { 'aria-label': 'Status untuk masukan terpilih' },
-          h('option', { value: '' }, 'Status: tidak diubah'),
+        const bulkStatusSel = h('select', { 'aria-label': t('fb.bulk.statusAria') },
+          h('option', { value: '' }, t('fb.bulk.statusKeep')),
           ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k }, getLang() === 'en' ? m.en : m.label)));
-        const bulkPrioritySel = h('select', { 'aria-label': 'Prioritas untuk masukan terpilih' },
-          h('option', { value: '' }, 'Prioritas: tidak diubah'),
+        const bulkPrioritySel = h('select', { 'aria-label': t('fb.bulk.priorityAria') },
+          h('option', { value: '' }, t('fb.bulk.priorityKeep')),
           ...Object.entries(FEEDBACK_PRIORITY).map(([k, m]) => h('option', { value: k }, getLang() === 'en' ? m.en : m.label)));
         const bulkNoteIn = h('input', {
           type: 'text', class: 'fb-bulk-note', maxlength: '1000',
-          placeholder: 'Catatan pemilik (opsional)…',
-          'aria-label': 'Catatan pemilik untuk masukan terpilih',
+          placeholder: t('fb.bulk.notePlaceholder'),
+          'aria-label': t('fb.bulk.noteAria'),
         });
-        const bulkArchiveSel = h('select', { 'aria-label': 'Arsip untuk masukan terpilih' },
-          h('option', { value: '' }, getLang() === 'en' ? 'Archive: unchanged' : 'Arsip: tidak diubah'),
-          h('option', { value: 'archive' }, getLang() === 'en' ? 'Archive' : 'Arsipkan'),
-          h('option', { value: 'restore' }, getLang() === 'en' ? 'Restore' : 'Pulihkan'));
+        const bulkArchiveSel = h('select', { 'aria-label': t('fb.bulk.archiveAria') },
+          h('option', { value: '' }, t('fb.bulk.archiveKeep')),
+          h('option', { value: 'archive' }, t('fb.bulk.archive')),
+          h('option', { value: 'restore' }, t('fb.bulk.restore')));
         const bulkCountEl = h('span', { class: 'small muted fb-bulk-count' }, '');
-        const bulkApplyBtn = h('button', { class: 'btn btn-sm btn-primary', disabled: selected.size === 0, onClick: applyBulk }, h('span', { html: icon('check') }), 'Terapkan');
-        const bulkClearBtn = h('button', { class: 'btn btn-sm btn-ghost', disabled: selected.size === 0, onClick: () => { selected.clear(); render(); } }, 'Batal');
+        const bulkApplyBtn = h('button', { class: 'btn btn-sm btn-primary', disabled: selected.size === 0, onClick: applyBulk }, h('span', { html: icon('check') }), t('fb.bulk.apply'));
+        const bulkClearBtn = h('button', { class: 'btn btn-sm btn-ghost', disabled: selected.size === 0, onClick: () => { selected.clear(); render(); } }, t('common.cancel'));
         async function applyBulk() {
           if (!selected.size) return;
           const payload = { ids: [...selected] };
@@ -551,25 +551,25 @@ export async function renderFeedback(view, param, query) {
           if (bulkArchiveSel.value === 'archive') payload.archived = true;
           if (bulkArchiveSel.value === 'restore') payload.archived = false;
           if (!payload.status && !payload.priority && !payload.owner_note && typeof payload.archived !== 'boolean') {
-            toast('Pilih perubahan', getLang() === 'en' ? 'Pick a status, priority, owner note or archive action for the selected items.' : 'Tentukan status, prioritas, catatan pemilik, atau arsip untuk masukan terpilih.', 'error');
+            toast(t('fb.bulk.noChange'), t('fb.bulk.noChangeBody'), 'error');
             return;
           }
           bulkApplyBtn.disabled = true;
           try {
             const res = await api.post('/feedback/bulk', payload);
             const n = res.updated ?? 0;
-            toast('Inbox diperbarui', n ? `${n} masukan diperbarui.` : 'Tidak ada perubahan pada masukan terpilih.', 'success');
+            toast(t('fb.inboxUpdated'), n ? t('fb.bulk.done', { n }) : t('fb.bulk.noItems'), 'success');
             sound.click();
             selected.clear();
             app.refreshMe?.().catch(() => {});
             await load();
           } catch (e) {
-            toast('Gagal memperbarui', e?.message || String(e), 'error');
+            toast(t('fb.bulk.failed'), e?.message || String(e), 'error');
             bulkApplyBtn.disabled = false;
           }
         }
-        const bulkBar = h('div', { class: 'fb-bulk-bar', role: 'region', 'aria-label': 'Aksi massal inbox' },
-          h('label', { class: 'row fb-bulk-all', style: { gap: '6px' } }, selectAllBox, `Pilih semua (${items.length})`),
+        const bulkBar = h('div', { class: 'fb-bulk-bar', role: 'region', 'aria-label': t('fb.bulk.label') },
+          h('label', { class: 'row fb-bulk-all', style: { gap: '6px' } }, selectAllBox, t('fb.bulk.selectAll', { n: items.length })),
           bulkStatusSel,
           bulkPrioritySel,
           bulkNoteIn,
@@ -581,7 +581,7 @@ export async function renderFeedback(view, param, query) {
         selectionSync = () => {
           selectAllBox.checked = selected.size === items.length;
           selectAllBox.indeterminate = selected.size > 0 && selected.size < items.length;
-          bulkCountEl.textContent = selected.size ? `${selected.size} dipilih` : '';
+          bulkCountEl.textContent = selected.size ? t('fb.bulk.selected', { n: selected.size }) : '';
           bulkApplyBtn.disabled = selected.size === 0;
           bulkClearBtn.disabled = selected.size === 0;
         };
@@ -595,7 +595,7 @@ export async function renderFeedback(view, param, query) {
     }
     contentEl.appendChild(buildFilters(true));
     if (!items.length) {
-      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, tab === 'mine' ? 'Kamu belum mengirim masukan' : 'Belum ada masukan'), h('button', { class: 'btn btn-primary btn-sm', style: { marginTop: '10px' }, onClick: () => openFeedbackModal({ onDone: () => load() }) }, 'Kirim Masukan Pertama')));
+      contentEl.appendChild(h('div', { class: 'empty' }, h('b', {}, tab === 'mine' ? t('fb.empty.mine') : t('fb.empty.board')), h('button', { class: 'btn btn-primary btn-sm', style: { marginTop: '10px' }, onClick: () => openFeedbackModal({ onDone: () => load() }) }, t('fb.empty.first'))));
       return;
     }
     const list = h('div', { class: 'fb-list' });

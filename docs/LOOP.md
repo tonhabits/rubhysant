@@ -1420,3 +1420,68 @@ Next: the same pass for the remaining pages (`observatory.js`, `arena.js`,
 `docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
 Manager data-dir picker and the consumer inbox (0 open items again this cycle)
 stay open.
+
+### v0.4.5+4 cycle note (2026-12-30)
+
+Critique of the previous cycle with evidence: `6e06b39` made the Manager follow
+the language toggle (`manager-lang` asserts an English Manager carries no
+Indonesian label), and its own note named the remaining pages, `feedback.js`
+among them. Auditing `web/js/pages/feedback.js` before this cycle confirmed it:
+51 lines of Indonesian literals behind only 42 `t()` calls - the hero eyebrow
+and lead, the four-step flow strip (`1 · Tulis di aplikasi` …), the three tabs
+(`Papan Komunitas`, `Masukan Saya`, `Inbox Pemilik`), the filters and sort
+options (`Semua`, `Semua status`, `Cari masukan…`, `Terbaru`, `Terpopuler`),
+the result card (`dukung`, `Kelola`, `Tanggapan pemilik:`, `Riwayat status (n)`,
+`kontak:`), the whole send-feedback modal (field labels, placeholders, aria
+labels, the technical-info note, `Mungkin sudah ada di papan:`, both validation
+toasts, the success dialog, `Kirim ke Inbox`), the owner manage modal (status
+and priority selects, delivery chips and history, `Kelola Masukan`,
+`Simpan & Beri Tahu Pengirim`), the owner inbox (stat tiles, `Tandai Semua
+Dibaca`, `Salin Semua Markdown`, `Tampilkan arsip`, empty state) and the bulk
+bar (`Terapkan`, `N masukan diperbarui.`, `N dipilih`). This is the surface the
+loop is *fed* from - the consumer Masukan board - and in English mode it read
+entirely Indonesian.
+
+This cycle moves it into both dictionaries: 502 -> 638 keys per language
+(`fb.*`), with `prioLabel()` added next to the existing `kindLabel`/
+`statusLabel` so the priority chip, the history rows and the Markdown export
+agree. The page now builds every string through `t()`/`t(key, vars)` - the
+dynamic ones (`Pilih masukan: {title}`, `Prioritas {p}`, `Riwayat status ({n})`,
+`Sertakan info teknis (halaman: {where}, peramban)`, `Pilih semua ({n})`,
+`{n} dipilih`, `{n} masukan diperbarui.`) use vars instead of concatenation -
+and even the GitHub issue body and the Markdown export use the translated
+labels rather than a private Indonesian copy.
+
+The verification is the point of the cycle, not the strings. `scripts/smoke-ui.mjs`
+has a new `feedback-lang` step that reloads `#/feedback` with the app switched
+to English and fails when the rendered `#view` still shows an Indonesian label
+(`MASUKAN KOMUNITAS`, `Papan Masukan`, `Kirim Masukan`, `Papan Komunitas`,
+`Masukan Saya`, `Semua status`, `Cari masukan`, `Tulis di aplikasi`, `Belum ada
+masukan`, `Terbaru`, …) or is missing the English ones (`Community Feedback`,
+`Feedback Board & Owner Inbox`, `My Feedback`, `All statuses`, `Send the First
+Feedback`). It was proved against the published tree with
+`RUBHYSANT_WEB_DIR=web`: hard-coding `'MASUKAN KOMUNITAS'` back into the hero
+made the run fail with `the English Masukan board still shows Indonesian text:
+"MASUKAN KOMUNITAS", the English Masukan board is missing "community feedback"`,
+and restoring the key made it pass again. The first version of the gate also
+taught a lesson that is now baked in: it read the first non-empty
+`#view` frame (406 chars, before the filter row and the empty state had
+rendered) and reported two labels "missing" that were on screen a tick later,
+so the step now polls until every expected English label is present.
+
+Verification: `node scripts/check-i18n.mjs` (638 keys in id and 638 in en, 543
+literal `t()` keys all resolve), `node --input-type=module --check` on
+`web/js/pages/feedback.js`, `web/js/i18n.js` and `scripts/smoke-ui.mjs`,
+`cargo test -p rubhysant-core` 23 passed, `cargo test -p rubhysant-server` 52
+passed, `cargo build --release -p rubhysant-cli`, and `node
+scripts/smoke-ui.mjs --room-flow` twice in a row on the final tree: 11 routes +
+room-flow + room-duo + solo-witness (11 moves, 11 accepted flushes) + play-a11y
+(Belajar step 1→1) + codex-lang + manager-lang + `feedback-lang` (English
+Masukan board · 546 chars).
+
+Next: the same pass for the last pages that still carry Indonesian literals
+(`studio.js` 23 lines, `arena.js` 24, `observatory.js` 12, `commons.js` 11,
+`profile.js` 11, `bazaar.js` 9, `ladder.js` 1), then insight cycle #3 from
+`docs/INSIGHTS.md` (source #4 WCA event formats or #6 LiveOps calendar). The
+Manager data-dir picker and the consumer inbox (0 open items again this cycle)
+stay open.
