@@ -83,6 +83,7 @@ pub enum DataDirError {
     NotAbsolute,
     ParentRef,
     InsideVersions,
+    IsManagerHome,
     NotADirectory,
     Unwritable(String),
     NotSaved(String),
@@ -98,6 +99,7 @@ impl DataDirError {
             DataDirError::NotAbsolute => Some("err.manager.data_dir_absolute"),
             DataDirError::ParentRef => Some("err.manager.data_dir_parent"),
             DataDirError::InsideVersions => Some("err.manager.data_dir_versions"),
+            DataDirError::IsManagerHome => Some("err.manager.data_dir_manager_home"),
             DataDirError::NotADirectory => Some("err.manager.data_dir_file"),
             DataDirError::Unwritable(_) | DataDirError::NotSaved(_) => None,
         }
@@ -110,6 +112,9 @@ impl DataDirError {
             DataDirError::ParentRef => "Path direktori data tidak boleh memuat `..`.".to_string(),
             DataDirError::InsideVersions => {
                 "Direktori data tidak boleh berada di dalam folder versi terpasang.".to_string()
+            }
+            DataDirError::IsManagerHome => {
+                "Direktori data tidak boleh berupa folder manager itu sendiri: universe.json akan tercampur dengan current.json dan folder versi.".to_string()
             }
             DataDirError::NotADirectory => "Path itu adalah sebuah file, bukan direktori.".to_string(),
             DataDirError::Unwritable(e) => format!("Direktori data tidak dapat dipakai: {e}"),
@@ -154,6 +159,11 @@ pub fn validate_data_dir(home: &Path, raw: &str) -> Result<PathBuf, DataDirError
     let versions = home.join("versions");
     if path == versions || path.starts_with(&versions) {
         return Err(DataDirError::InsideVersions);
+    }
+    // The manager home holds `current.json` and `versions/`; user data belongs in
+    // a folder of its own (`<home>/data` by default), never in the home root.
+    if path == home {
+        return Err(DataDirError::IsManagerHome);
     }
     if path.is_file() {
         return Err(DataDirError::NotADirectory);
@@ -441,6 +451,9 @@ mod tests {
         assert!(matches!(super::validate_data_dir(&home, "/tmp/../etc/rubhysant"), Err(super::DataDirError::ParentRef)));
         let inside = home.join("versions").join("v0.4.7");
         assert!(matches!(super::validate_data_dir(&home, &inside.display().to_string()), Err(super::DataDirError::InsideVersions)));
+        // The manager home root holds current.json and versions/, so user data
+        // may not be parked on top of it.
+        assert!(matches!(super::validate_data_dir(&home, &home.display().to_string()), Err(super::DataDirError::IsManagerHome)));
         let file = root.join("not-a-dir.txt");
         std::fs::write(&file, b"x").unwrap();
         assert!(matches!(super::validate_data_dir(&home, &file.display().to_string()), Err(super::DataDirError::NotADirectory)));

@@ -42,6 +42,19 @@ application archives plus the pinned WASM core and web bundle.
   now three-way (`weekly board` / `official` / `community`) through the new
   `arena.ev.weekly` key, and the `arena-lang` smoke step asserts the English
   Events tab reads `weekly board`.
+- **Polling the boards no longer rewrites `universe.json`**: the weekly rollover
+  runs on `GET /api/universe` and `GET /api/events` (so the Observatory shows
+  this week's board without anyone opening the Arena), and it used to take the
+  write lock unconditionally - `AppState::write` marks the state dirty, so every
+  open client's poll made the persist thread rewrite the whole state file every
+  600 ms. `ensure_weekly_board` now reads first and only writes when the UTC week
+  really has no board, and `AppState::is_dirty()` lets the new test
+  `polling_the_boards_does_not_rewrite_the_state_file` fail if that regresses.
+- **The user data directory cannot be the manager folder itself**: `POST
+  /api/manager/data-dir` accepted `<home>` (the folder that holds
+  `current.json` and `versions/`), which would have parked `universe.json` on
+  top of the installed launcher. `validate_data_dir` now refuses it with
+  `err.manager.data_dir_manager_home` before creating or storing anything.
 
 ## [0.4.10] — 2026-12-30
 

@@ -572,9 +572,30 @@ pub async fn docs_get(Path(name): Path<String>) -> Result<Json<Value>, ApiError>
     }
 }
 
+/// Make sure the UTC week `at` falls in has its official weekly board, without
+/// paying for the write when it already does.
+///
+/// `AppState::write` marks the state dirty so the persist thread rewrites
+/// `universe.json`, and the two reads below are polled by every open client -
+/// a poll of a week that already has its board must not turn into a disk write
+/// every six hundred milliseconds. The write lock is only taken when the week
+/// is really missing, which is once per UTC week.
+fn ensure_weekly_board(state: &AppState, at: i64) {
+    let missing = state.read(|st| !st.events.iter().any(|e| e.id == crate::seed::weekly_event_id(at)));
+    if missing {
+        state.write(|st| crate::seed::ensure_weekly_event(st, at));
+    }
+}
+
 pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
     let me = auth_opt(&state, &headers);
     let at = now();
+    // The Observatory is the page that shows the weekly cadence (this week's
+    // official board and, via `weekly_last`, the one that just closed), so the
+    // rollover has to happen here too - not only on the Arena's events read -
+    // or a server that sat through a UTC week boundary would publish neither
+    // until someone happened to open the Events tab.
+    ensure_weekly_board(&state, at);
     let date = today_utc(at);
     let daily_def = daily_puzzle(&date);
     let defs = catalog();
@@ -1969,7 +1990,7 @@ pub async fn events_list(State(state): State<AppState>, headers: HeaderMap) -> J
     // A server left running for weeks still publishes its official weekly
     // board on the first read of the new UTC week.
     let at = now();
-    state.write(|st| crate::seed::ensure_weekly_event(st, at));
+    ensure_weekly_board(&state, at);
     let v = state.read(|st| {
         let mut evs: Vec<&Event> = st.events.iter().collect();
         evs.sort_by_key(|e| {

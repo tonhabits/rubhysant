@@ -687,6 +687,12 @@ impl AppState {
         state
     }
 
+    /// Whether a write has happened since the persist thread last saved the
+    /// state file. Reads that change nothing must leave this false.
+    pub fn is_dirty(&self) -> bool {
+        self.inner.dirty.load(Ordering::SeqCst)
+    }
+
     pub fn read<R>(&self, f: impl FnOnce(&UniverseState) -> R) -> R {
         let guard = self.inner.data.lock().unwrap_or_else(|e| e.into_inner());
         f(&guard)
@@ -1550,11 +1556,13 @@ mod tests {
         // Every bad path is refused with a key, and nothing is written.
         let versions = crate::manager::versions_root();
         let inside_versions = versions.join("v0.4.7").display().to_string();
+        let manager_home = crate::manager::data_home().display().to_string();
         for (path, key) in [
             ("", "err.manager.data_dir_required"),
             ("rubhysant-data", "err.manager.data_dir_absolute"),
             ("/tmp/../etc/rubhysant", "err.manager.data_dir_parent"),
             (inside_versions.as_str(), "err.manager.data_dir_versions"),
+            (manager_home.as_str(), "err.manager.data_dir_manager_home"),
         ] {
             let (s, v) = call(&app, "POST", "/api/manager/data-dir", Some(&token), Some(json!({"path": path}))).await;
             assert_eq!(s, StatusCode::BAD_REQUEST, "path {path:?} must be rejected: {:?}", v);
@@ -1774,10 +1782,45 @@ mod tests {
             active
         );
 
+        // The dashboard is the page that shows the cadence, so its own read must
+        // roll the week over: a server that sat through a UTC week boundary
+        // cannot wait for someone to open the Arena's Events tab before the
+        // Observatory shows this week's board or last week's result.
+        let at = now();
+        let this_week = seed::weekly_event_id(at);
+        let last_week = seed::weekly_event_id(at - 604_800);
+        state.write(|st| {
+            seed::ensure_weekly_event(st, at - 604_800);
+            st.events.retain(|e| e.id != this_week);
+        });
+        assert!(
+            state.read(|st| st.events.iter().all(|e| e.id != this_week)),
+            "this week's board is missing before the dashboard is read"
+        );
+        let (s, v) = call(&app, "GET", "/api/universe", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(
+            v["events"].as_array().unwrap().iter().any(|e| e["id"] == json!(this_week) && e["kind"] == "weekly"),
+            "a dashboard read draws this week's official board: {:?}",
+            v["events"]
+        );
+        assert_eq!(
+            v["weekly_last"]["id"],
+            json!(last_week),
+            "and the board that just closed becomes the history line: {:?}",
+            v["weekly_last"]
+        );
+        assert!(v["weekly_last"]["leader"].is_null(), "nobody played it yet");
+
         // Last week's board, with the account that took it.
         let last_id = state.write(|st| {
             let at_last = now() - 604_800;
-            let ev = seed::ensure_weekly_event(st, at_last).expect("last week draws its own board");
+            let ev = st
+                .events
+                .iter()
+                .find(|e| e.id == last_week)
+                .cloned()
+                .expect("last week's board is on file");
             let ch = ev.challenges[0].clone();
             let uid = st.usernames.get("weekly_viewer").cloned().expect("the registered account");
             st.runs.push(Run {
@@ -1815,6 +1858,46 @@ mod tests {
         let (_, v) = call(&app, "GET", "/api/universe", Some(&token), None).await;
         assert_eq!(v["weekly_last"]["id"], json!(last_id));
         assert!(v["weekly_last"]["leader"].is_null(), "{:?}", v["weekly_last"]);
+    }
+
+    #[tokio::test]
+    async fn polling_the_boards_does_not_rewrite_the_state_file() {
+        // `universe` and `events_list` roll the weekly board over, and every open
+        // client polls them. The rollover must therefore stay a no-op once the
+        // week has its board: `AppState::write` marks the state dirty and the
+        // persist thread would rewrite universe.json every 600 ms for a poll.
+        let dir = std::env::temp_dir().join(format!(
+            "rubhysant-poll-{}-{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let state = AppState::new(Some(dir.clone()), true);
+        let app = build_router(state.clone());
+        assert!(!state.is_dirty(), "a fresh state is already on disk");
+
+        // This week's board exists from the seed, so both reads change nothing.
+        let (s, _) = call(&app, "GET", "/api/universe", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "GET", "/api/events", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(
+            !state.is_dirty(),
+            "polling the dashboard and the events list must not dirty the state file"
+        );
+
+        // A week without its board is the case that does write.
+        let this_week = seed::weekly_event_id(now());
+        let _ = state.write(|st| st.events.retain(|e| e.id != this_week));
+        state.save_current();
+        assert!(!state.is_dirty());
+        let (s, v) = call(&app, "GET", "/api/universe", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(
+            v["events"].as_array().unwrap().iter().any(|e| e["id"] == json!(this_week)),
+            "the missing board is drawn: {:?}",
+            v["events"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]
