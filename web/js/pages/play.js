@@ -7,7 +7,7 @@ import { api } from '../api.js';
 import { app, puzzleById, trialForPuzzle, ownedItems } from '../store.js';
 import { t, L, getLang, rankText } from '../i18n.js';
 import { pickLiveops } from '../liveops.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, starsHtml, orderRoomMembers } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, starsHtml, orderRoomMembers, wireTablist } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 import { axisLetter } from '../engine.js';
@@ -118,14 +118,16 @@ export async function renderPlay(view, param, query) {
   const srStatus = h('div', { class: 'sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
   const stage = h('section', { class: 'play-stage' }, canvas, hudTop, hudBottom, burst, srStatus);
 
-  const moveGroupsEl = h('div', { class: 'move-groups' });
+  // The group strip picks which move grid is open, so it is a tablist over one
+  // panel: the buttons used to show the open group only through `.active`.
+  const moveGroupsEl = wireTablist(h('div', { class: 'move-groups', role: 'tablist', 'aria-label': t('play.groupAria') }));
   const moveModeEl = h('div', { class: 'move-mode-row' });
-  const moveGridEl = h('div', { class: 'move-grid' });
+  const moveGridEl = h('div', { class: 'move-grid', role: 'tabpanel', id: 'play-move-grid', tabindex: '0' });
   const lensListEl = h('div', { class: 'lens-list' });
   const telemetryEl = h('div', { class: 'telemetry' });
   const coachBox = h('div', { class: 'coach-box hidden' });
   const historyEl = h('div', { class: 'history' });
-  const skinRowEl = h('div', { class: 'skin-row' });
+  const skinRowEl = h('div', { class: 'skin-row', role: 'group', 'aria-label': t('play.paletteAria') });
   const autoBtn = h('button', { class: 'btn btn-sm btn-ghost', onClick: () => toggleAuto() }, t('play.auto'));
 
   const rightPanel = h('aside', { class: 'play-panel card' },
@@ -498,14 +500,31 @@ export async function renderPlay(view, param, query) {
     }
   }
   function renderMoveGroups() {
+    const hadFocus = moveGroupsEl.contains(document.activeElement);
     clear(moveGroupsEl);
     const visible = groups.filter((k) => moveMode === 'all' || (moveMode === 'simple' ? !isComplexGroup(k) : isComplexGroup(k)));
     if (!visible.includes(activeGroup)) activeGroup = visible[0] || null;
-    for (const k of visible) {
+    let selectedId = null;
+    visible.forEach((k, i) => {
+      const on = k === activeGroup;
+      const id = 'play-group-' + i;
+      if (on) selectedId = id;
       moveGroupsEl.appendChild(h('button', {
-        class: 'move-group-btn ' + (k === activeGroup ? 'active' : ''),
+        class: 'move-group-btn ' + (on ? 'active' : ''),
+        type: 'button',
+        role: 'tab',
+        id,
+        'aria-selected': on ? 'true' : 'false',
+        'aria-controls': 'play-move-grid',
+        tabindex: on ? '0' : '-1',
         onClick: () => { activeGroup = k; renderMoveGroups(); renderMoveGrid(); sound.click(); },
       }, k));
+    });
+    if (selectedId) {
+      moveGridEl.setAttribute('aria-labelledby', selectedId);
+      if (hadFocus) document.getElementById(selectedId)?.focus();
+    } else {
+      moveGridEl.setAttribute('aria-label', t('play.noGenerator'));
     }
     renderMoveGrid();
   }
@@ -527,6 +546,7 @@ export async function renderPlay(view, param, query) {
     clear(skinRowEl);
     const def = h('button', {
       class: 'skin-dot ' + (!app.activeSkinColors ? 'active' : ''), title: t('play.defaultPalette'),
+      type: 'button', 'aria-label': t('play.defaultPalette'), 'aria-pressed': String(!app.activeSkinColors),
       style: { background: 'linear-gradient(135deg, ' + (palette[0] || '#5ef2ff') + ', ' + (palette[1] || '#ff4fd8') + ', ' + (palette[2] || '#ffc857') + ')' },
       onClick: () => { app.activeSkinColors = null; renderer.setSkin(null); renderSkins(); sound.click(); },
     });
@@ -537,6 +557,7 @@ export async function renderPlay(view, param, query) {
       const active = app.activeSkinColors && app.activeSkinColors[0] === colors[0] && app.activeSkinColors.length === colors.length;
       skinRowEl.appendChild(h('button', {
         class: 'skin-dot ' + (active ? 'active' : ''), title: item.name,
+        type: 'button', 'aria-label': L(item, 'name') || t('play.defaultPalette'), 'aria-pressed': String(!!active),
         style: { background: 'linear-gradient(135deg, ' + colors[0] + ', ' + (colors[1] || colors[0]) + ', ' + (colors[2] || colors[1] || colors[0]) + ')' },
         onClick: () => { app.activeSkinColors = colors; renderer.setSkin(colors); renderSkins(); sound.click(); },
       }));

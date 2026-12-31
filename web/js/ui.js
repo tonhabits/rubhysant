@@ -236,7 +236,9 @@ export function wireTablist(el) {
     if (i < 0) return;
     e.preventDefault();
     btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
-    el.querySelector('.tab.active')?.focus();
+    // A strip whose tabs are not `.tab` buttons (the Play move groups) still
+    // keeps the focus on the tab the arrow key moved to.
+    (el.querySelector('[role="tab"][aria-selected="true"]') || el.querySelector('.tab.active'))?.focus();
   });
   return el;
 }

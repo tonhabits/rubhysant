@@ -3690,3 +3690,49 @@ is still paced), then a closer look at the Manager and Play Lab cards for the
 same missing-panel pattern (`aria-pressed` rows outside any tablist). The owner
 inbox is still at 0 open items, so this cycle again chose from the audit and the
 docs rather than from consumer feedback.
+
+### v0.4.32+2 cycle note (2026-12-31)
+
+Critique of the previous cycle with evidence: it named the Manager doc chips and
+the Play Lab cards as the next place to look for the same missing-panel pattern,
+and the Play Lab page carried the worse version of it. In `web/js/pages/play.js`
+the move-group strip (`.move-groups`) was a bare row of buttons whose open group
+lived only in the `.active` class — no `aria-selected`, no tablist, no owner for
+the move grid below — and the palette swatches (`.skin-dot`) were colour-only
+buttons with a `title` and nothing else, so a screen reader announced a stack of
+unnamed "button" entries and could not tell which palette was worn. Both
+controls re-rendered in place on every click, which is also why a keyboard user
+lost the focus after picking a group.
+
+This cycle makes both say what they do. The group strip is a labelled
+`role="tablist"` (`play.groupAria`, `Kelompok gerakan` / `Move groups`) whose
+buttons are `role="tab"` with `id="play-group-<n>"`, `aria-selected`,
+`aria-controls="play-move-grid"` and a roving tabindex, over a
+`role="tabpanel"` move grid that takes its `aria-labelledby` from the selected
+tab; the strip is wired with the shared `wireTablist()` and `renderMoveGroups`
+re-focuses the tab it just selected, so an arrow-key move survives the rebuild.
+The palette row is a labelled `role="group"` (`play.paletteAria`, `Palet warna`
+/ `Colour palette`) whose swatches carry an `aria-label` (the localized item
+name, `Palet bawaan` / `Default palette` for the default) and an `aria-pressed`
+that follows `app.activeSkinColors`. `wireTablist()` in `web/js/ui.js` now looks
+for `[role="tab"][aria-selected="true"]` before `.tab.active`, because a strip
+whose tabs are not `.tab` buttons lost the focus after a click.
+
+Verification: `cargo test -p rubhysant-server` **77 passed**, `cargo test -p
+rubhysant-core` **23 passed**, `node --check` on `play.js`, `ui.js`, `i18n.js`
+and `smoke-ui.mjs`, `node scripts/check-i18n.mjs` (1394 keys in `id` and `en`,
+966 literal `t()` keys resolve) and `node scripts/smoke-ui.mjs --url
+http://127.0.0.1:8993 --room-flow` on the release 0.4.32 binary serving this
+worktree's `web/` over a fresh data directory: `smoke-ui: 11 routes ok` plus
+room-flow, room-duo, solo-witness, play-a11y (`move groups 7 tabs · palette
+swatches 2/2 named · lens sliders 3/3 labelled`) and every language step. The
+new `play-a11y` assertions read the live DOM and would have failed before this
+change: `.move-groups` had no `role`/`aria-label`, no `aria-selected` tab and no
+`#play-move-grid` panel, and both `.skin-dot` buttons had neither `aria-label`
+nor `aria-pressed`.
+
+Next: the Manager doc chips still use `aria-pressed` for a row that opens one
+doc panel (the same tablist pattern), then the per-move submission question (a
+bot that plays slowly enough is still paced). The owner inbox is still at 0 open
+items, so this cycle again chose from the audit and the docs rather than from
+consumer feedback.

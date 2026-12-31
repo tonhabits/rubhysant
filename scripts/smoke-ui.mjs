@@ -603,6 +603,50 @@ async function main() {
           })()`);
           if (!modes.total) a11yProblems.push('no move filter buttons on the Play page');
           else if (modes.pressed !== modes.total || modes.active !== 1) a11yProblems.push('the Play move filter does not report aria-pressed: ' + JSON.stringify(modes));
+          // The group strip picks which move grid is open, so it is a tablist over
+          // one tabpanel; the palette swatches used to be nameless colour dots
+          // whose chosen state lived only in the `.active` class.
+          const groups = await evaluate(cdp, `(() => {
+            const strip = document.querySelector('.move-groups');
+            if (!strip) return null;
+            const tabs = [...strip.querySelectorAll('button')];
+            const panel = document.getElementById('play-move-grid');
+            const sel = tabs.filter((b) => b.getAttribute('aria-selected') === 'true');
+            return {
+              role: strip.getAttribute('role'),
+              label: strip.getAttribute('aria-label') || '',
+              total: tabs.length,
+              wired: tabs.filter((b) => b.getAttribute('role') === 'tab' && b.id && b.getAttribute('aria-controls') === 'play-move-grid' && /^(0|-1)$/.test(b.getAttribute('tabindex') || '')).length,
+              selected: sel.length,
+              roving: tabs.filter((b) => b.getAttribute('tabindex') === '0').length,
+              panel: panel ? panel.getAttribute('role') : null,
+              labelled: panel ? panel.getAttribute('aria-labelledby') : null,
+              selId: sel[0] ? sel[0].id : null,
+            };
+          })()`);
+          if (!groups) a11yProblems.push('the Play move group strip is missing');
+          else if (groups.role !== 'tablist' || !groups.label) a11yProblems.push('the move group strip is not a labelled tablist: ' + JSON.stringify(groups));
+          else if (!groups.total || groups.wired !== groups.total) a11yProblems.push('not every move group is a wired tab: ' + JSON.stringify(groups));
+          else if (groups.selected !== 1 || groups.roving !== 1) a11yProblems.push('the move group strip does not keep exactly one selected tab: ' + JSON.stringify(groups));
+          else if (groups.panel !== 'tabpanel' || groups.labelled !== groups.selId) a11yProblems.push('the move grid is not the panel of the selected group: ' + JSON.stringify(groups));
+          else a11yNotes.push('move groups ' + groups.total + ' tabs');
+          const swatches = await evaluate(cdp, `(() => {
+            const row = document.querySelector('.skin-row');
+            const dots = [...document.querySelectorAll('.skin-dot')];
+            return {
+              group: row ? row.getAttribute('role') : null,
+              rowLabel: row ? (row.getAttribute('aria-label') || '') : null,
+              total: dots.length,
+              named: dots.filter((d) => (d.getAttribute('aria-label') || '').trim().length > 0).length,
+              pressed: dots.filter((d) => /^(true|false)$/.test(d.getAttribute('aria-pressed') || '')).length,
+              on: dots.filter((d) => d.getAttribute('aria-pressed') === 'true').length,
+            };
+          })()`);
+          if (!swatches.total) a11yProblems.push('no palette swatches on the Play page');
+          else if (swatches.group !== 'group' || !swatches.rowLabel) a11yProblems.push('the palette row is not a labelled group: ' + JSON.stringify(swatches));
+          else if (swatches.named !== swatches.total || swatches.pressed !== swatches.total) a11yProblems.push('a palette swatch has no accessible name or pressed state: ' + JSON.stringify(swatches));
+          else if (swatches.on !== 1) a11yProblems.push('the palette row does not mark exactly one swatch active: ' + JSON.stringify(swatches));
+          else a11yNotes.push('palette swatches ' + swatches.named + '/' + swatches.total + ' named');
           // 4D puzzles expose rotation-lens sliders. Their range inputs used to have
           // only a sibling <label> with the axis letters and no for/id, so a screen
           // reader announced an unnamed slider with no degree value.

@@ -8,6 +8,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Play move groups are a real tablist and the palette swatches have names
+  and a pressed state**: the group strip above the move grid showed the open
+  group only through the `.active` class, so a screen reader heard a row of
+  plain buttons and could not tell which grid it owned; the palette swatches
+  were colour-only buttons carrying nothing but a `title`. The strip is now a
+  labelled `role="tablist"` (`Kelompok gerakan` / `Move groups`) whose tabs own
+  `id`, `aria-selected`, `aria-controls="play-move-grid"` and a roving tabindex
+  over a `role="tabpanel"` grid named by the selected tab, wired with the shared
+  `wireTablist()` and re-focusing the tab just chosen; the palette row is a
+  labelled `role="group"` whose swatches carry the localized palette name and an
+  `aria-pressed` that follows the worn palette. `wireTablist()` also falls back
+  to `[role="tab"][aria-selected="true"]` when a strip's tabs are not `.tab`
+  buttons, so an arrow-key move keeps the focus. `play-a11y` smoke asserts both.
 - **The Arena leaderboard scope is a real tablist and the Settings tabs use the
   shared arrow-key wiring**: the scope strip (Daily / Weekly / All-time / XP)
   was a `role="tablist"` with no owning panel, no `aria-controls` and a roving
