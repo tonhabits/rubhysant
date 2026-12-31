@@ -1257,6 +1257,13 @@ async function main() {
         // Replay button that opens the play page in replay mode for that run id.
         const replayBtns = await evaluate(cdp, `[...document.querySelectorAll('#view button')].filter((b) => /^replay$/i.test((b.innerText || '').trim()) && /^Replay: /.test(b.getAttribute('aria-label') || '')).length`);
         if (!replayBtns) profileProblems.push('the English Profile history has no Replay button for its attempts');
+        // The Records card reads like a record table: the header counts how many
+        // boards hold one at all, and every row can be opened to be beaten again.
+        const recordChip = await evaluate(cdp, `[...document.querySelectorAll('#view .chip')].map((c) => (c.innerText || '').trim()).find((x) => /^Records \\d+\\/\\d+ boards$/i.test(x)) || ''`);
+        if (!recordChip) profileProblems.push('the English Profile records card does not count the boards it has a record on');
+        const beatBtns = await evaluate(cdp, `[...document.querySelectorAll('#view button')].filter((b) => /^beat it$/i.test((b.innerText || '').trim()) && /^Beat it: /.test(b.getAttribute('aria-label') || '')).length`);
+        if (!beatBtns) profileProblems.push('the English Profile records card has no button to reopen a board it holds a record on');
+        profileNotes.push('records ' + JSON.stringify(recordChip) + ' · beat buttons ' + beatBtns);
         const pressed = await evaluate(cdp, `[...document.querySelectorAll('#view button[aria-pressed]')].map((b) => b.getAttribute('aria-pressed'))`);
         if (pressed.length < 2) profileProblems.push('the Profile settings toggles do not expose aria-pressed: ' + JSON.stringify(pressed));
         if (pressed.some((v) => v !== 'true' && v !== 'false')) profileProblems.push('a Profile settings toggle has a non-boolean aria-pressed: ' + JSON.stringify(pressed));
@@ -1302,6 +1309,40 @@ async function main() {
           profileNotes.push('edit modal ' + modalText.length + ' chars');
         }
         await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#modal-root button')].find((x) => /cancel/i.test(x.innerText || '')); if (b) b.click(); })()`);
+      }
+      // A record is worth chasing only if the button that chases it really opens
+      // the board: counting the buttons would pass even if the row routed
+      // nowhere, so the check presses the first one and reads what opens.
+      const beatTarget = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#view button')].find((x) => /^beat it$/i.test((x.innerText || '').trim()) && /^Beat it: /.test(x.getAttribute('aria-label') || '')); if (!b) return ''; const name = (b.getAttribute('aria-label') || '').replace(/^Beat it: /, ''); b.click(); return name; })()`);
+      if (!beatTarget) {
+        profileProblems.push('the English Profile records card has no Beat it button to press');
+      } else {
+        let beatHash = '';
+        const beatEnd = Date.now() + 8000;
+        while (Date.now() < beatEnd) {
+          beatHash = await evaluate(cdp, `location.hash || ''`);
+          if (/^#\/play\/[a-z0-9-]+$/i.test(beatHash)) break;
+          await sleep(120);
+        }
+        if (!/^#\/play\/[a-z0-9-]+$/i.test(beatHash)) {
+          profileProblems.push('the Beat it button did not open a board: ' + JSON.stringify(beatHash));
+        } else {
+          // The whole page names every board in its pick list, so the board that
+          // actually opened is read off the live canvas label instead.
+          let canvasLabel = '';
+          const boardEnd = Date.now() + 8000;
+          while (Date.now() < boardEnd) {
+            canvasLabel = await evaluate(cdp, `document.querySelector('#view canvas[role="application"]')?.getAttribute('aria-label') || ''`);
+            if (canvasLabel && canvasLabel.toLowerCase().includes(beatTarget.toLowerCase())) break;
+            await sleep(120);
+          }
+          if (!canvasLabel) {
+            profileProblems.push('the Beat it button opened ' + JSON.stringify(beatHash) + ' with no board canvas');
+          } else if (!canvasLabel.toLowerCase().includes(beatTarget.toLowerCase())) {
+            profileProblems.push('the Beat it button opened ' + JSON.stringify(beatHash) + ' which is not the board it named: ' + JSON.stringify(canvasLabel) + ' vs ' + JSON.stringify(beatTarget));
+          }
+          profileNotes.push('beat ' + JSON.stringify(beatTarget) + ' → ' + beatHash + ' · canvas ' + JSON.stringify(canvasLabel));
+        }
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {

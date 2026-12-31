@@ -8,6 +8,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The Profile record list reads in catalogue order and every record can be
+  chased**: the Best Times card sorted by seconds, so a 2×2 record at 1.8 s
+  always sat above a 5×5 record at nine minutes, the order said nothing about
+  progress, and the twelve-row cut hid the rest. The list now follows the
+  catalogue (2D to 7D) and shows every record, the header carries a
+  `Rekor n/total papan` / `Records n/… boards` chip counting the boards that
+  hold one at all, and each row has a **Kalahkan** / **Beat it** button
+  (`aria-label` `Kalahkan: <papan>`) that opens the board so the record can be
+  beaten. New keys `profile.records.count`, `profile.records.beat` (1399 each).
+  The `profile-lang` smoke now presses that button and requires the live canvas
+  label of the page it opens to name the board the button named — a board
+  router that pointed elsewhere (proved with `#/play/cube-3` hard-coded) fails
+  with `which is not the board it named: "Cube 3×3 — …" vs "Cube 2×2"`.
 - **The result card names the personal best the run just broke**: `stats.best`
   was written server-side but only ever read back from `/api/me`, so the one
   moment a player beats their own record — the result card of the run that did

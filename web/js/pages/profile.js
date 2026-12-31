@@ -135,16 +135,33 @@ export async function renderProfile(view) {
   );
 
   // ── Best times ────────────────────────────────────────────────────────
+  // A record list ordered by seconds could never be read: a 3x3 record at 1.8 s
+  // always sorted above a 7x7 record at nine minutes, so the order said nothing
+  // about a player's progress and never moved when a record was beaten, and the
+  // twelve-row cut hid the rest. The list now follows the catalogue (2D to 7D),
+  // shows every record, and the header counts how many boards hold one at all -
+  // the gap a record table cannot show by listing only the records you have.
+  const catalogPuzzles = app.catalog?.puzzles || [];
+  const catalogIndex = new Map(catalogPuzzles.map((p, i) => [p.id, i]));
+  const recordOrder = (pid) => (catalogIndex.has(pid) ? catalogIndex.get(pid) : Number.MAX_SAFE_INTEGER);
+  const recordEntries = bestEntries.slice().sort((a, b) => recordOrder(a[0]) - recordOrder(b[0]));
   const bestCard = h('div', { class: 'card pad' },
     h('div', { class: 'section-head', style: { margin: '0 0 10px' } },
       h('div', {}, h('div', { class: 'eyebrow' }, 'RECORDS'), h('h3', {}, t('profile.records'))),
+      (recordEntries.length ? h('span', { class: 'chip cyan' }, t('profile.records.count', { n: recordEntries.length, total: catalogPuzzles.length || recordEntries.length })) : null),
     ),
-    bestEntries.length
-      ? h('div', {}, ...bestEntries.slice(0, 12).map(([pid, ms]) => {
+    recordEntries.length
+      ? h('div', {}, ...recordEntries.map(([pid, ms]) => {
           const p = puzzleById(pid);
+          const boardName = p ? L(p, 'name') : pid;
           return h('div', { class: 'kv' },
-            h('span', {}, p ? `${p.dim}D · ${L(p, 'name')}` : pid),
-            h('span', { style: { color: 'var(--cyan)' } }, fmtTime(ms)),
+            h('span', {}, p ? `${p.dim}D · ${boardName}` : pid),
+            h('span', { class: 'row wrap', style: { gap: '6px', alignItems: 'center' } },
+              h('span', { style: { color: 'var(--cyan)' } }, fmtTime(ms)),
+              // The one thing a record is good for: trying to beat it. The board
+              // it was set on is now a click away, named for a screen reader.
+              h('button', { class: 'btn btn-sm btn-soft', 'aria-label': `${t('profile.records.beat')}: ${boardName}`, onClick: () => { sound.click(); app.go(`#/play/${pid}`); } }, `${icon('play')}<span>${t('profile.records.beat')}</span>`),
+            ),
           );
         }))
       : h('div', { class: 'small muted' }, t('profile.records.empty')),

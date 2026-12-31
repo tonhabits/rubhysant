@@ -3836,3 +3836,60 @@ beaten, and a `personal_best` on the race finish (`/api/rooms/{id}/finish` path
 and the Arena room card) is the same line one screen over. The prize-rule lines
 on the card could also be folded behind one expander — the card now carries
 twelve chips and a player reads them once.
+
+---
+
+## Cycle — the Profile record list is a record list
+
+**Critique that chose this cycle.** The previous cycle's note ended with "the
+profile's `stats.best` table still has no way to see which board is closest to
+being beaten", and the worktree already held the half-finished client half of
+that idea (left uncommitted by the concurrent thread in `web/js/pages/profile.js`,
+`web/js/i18n.js` and `scripts/smoke-ui.mjs`). Reading it with the previous
+cycles' habit — check what the code promises against what it proves — found two
+things. First, the card itself: it sorted `stats.best` by seconds, kept the
+first twelve rows and offered no way to act on a record, so a 2×2 record at
+1.8 s always sat above a 5×5 record at nine minutes, the rest of the list was
+cut off, and a record was a number a player could read but not chase. Second,
+and worse, the gate that shipped beside it could not tell a working button from
+a broken one: it counted buttons whose text read `beat it` and whose
+`aria-label` read `Beat it: …`, which passes for a row that routes nowhere or to
+the wrong board.
+
+**What shipped.** The records card now follows the catalogue (2D → 7D) instead
+of the clock, shows every record rather than twelve, carries a
+`Rekor n/total papan` / `Records n/… boards` chip in its head counting how many
+boards hold a record at all, and gives every row a **Kalahkan** / **Beat it**
+button (`aria-label` `Kalahkan: <papan>`) that opens `#/play/<puzzle>` so the
+record is one click from being beaten. New keys `profile.records.count` and
+`profile.records.beat` (1399 in `id` and `en`). The `profile-lang` smoke now
+presses that button instead of counting it: it waits for `#/play/<puzzle>` and
+then requires the **live canvas label** of the page that opened to name the
+board the button named. The first version of that assertion compared the whole
+view text and was wrong — every play page lists every board in its pick list,
+so a row routed to the wrong board still "named" the right one; that was caught
+by deliberately breaking the route, not by reading the diff.
+
+**Verification.** `cargo test -p rubhysant-server` **78 passed**, `cargo test -p
+rubhysant-core` **23 passed**, `node --check` on `web/js/pages/profile.js`,
+`web/js/i18n.js` and `scripts/smoke-ui.mjs`, `node scripts/check-i18n.mjs`
+(1399 keys in `id` and `en`, 972 literal `t()` keys resolve), and
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:8997 --room-flow` on the
+release 0.4.32 binary serving this worktree's `web/` over a fresh data
+directory: `smoke-ui: 11 routes ok` plus room-flow, room-duo, solo-witness,
+play-a11y and every language step, with `profile-lang records "Records 1/34
+boards" · beat buttons 1 · beat "Cube 2×2" → #/play/cube-2 · canvas "Cube 2×2 —
+use the move buttons or the move console"`. The gate was then proved by
+breaking the product on purpose: a copy of `web/` with the row hard-coded to
+`app.go('#/play/cube-3')`, served on a second port, failed with `FAIL
+profile-lang … the Beat it button opened "#/play/cube-3" which is not the board
+it named: "Cube 3×3 — …" vs "Cube 2×2"` (`smoke-ui: 1 failure(s)`), while the
+real build stayed green.
+
+**Next.** The record story still stops at the Profile: the Arena room card and
+`POST /api/rooms/{id}/finish` never report a `personal_best`, so a record set in
+a race is silent, and nothing ranks the boards a player is closest to beating.
+The prize-rule chips on the result card (now twelve) could be folded behind one
+expander. The owner inbox is still at 0 open items, so this cycle again chose
+from the previous cycle's note and the audit rather than from consumer
+feedback.
