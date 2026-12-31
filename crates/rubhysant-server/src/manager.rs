@@ -177,6 +177,71 @@ pub fn validate_data_dir(home: &Path, raw: &str) -> Result<PathBuf, DataDirError
     Ok(path)
 }
 
+/// One diagnostic line from `rubhysant manager doctor`: what was checked,
+/// whether it is ok / a warning / a failure, and the detail to show the user.
+#[derive(Debug, Clone)]
+pub struct DoctorCheck {
+    pub name: &'static str,
+    pub level: &'static str,
+    pub detail: String,
+}
+
+impl DoctorCheck {
+    fn ok(name: &'static str, detail: impl Into<String>) -> Self {
+        Self { name, level: "ok", detail: detail.into() }
+    }
+    fn warn(name: &'static str, detail: impl Into<String>) -> Self {
+        Self { name, level: "warn", detail: detail.into() }
+    }
+    fn fail(name: &'static str, detail: impl Into<String>) -> Self {
+        Self { name, level: "fail", detail: detail.into() }
+    }
+}
+
+/// Read-only-ish health checks for the manager home and the chosen data
+/// directory: every answer is proven with a real path probe instead of assumed.
+/// `doctor_ok` is false when any check failed (warnings keep exit code 0).
+pub fn doctor_checks(home: &Path, data_dir: &Path) -> Vec<DoctorCheck> {
+    let mut out = Vec::new();
+    match fs::create_dir_all(home).and_then(|_| fs::write(home.join(".rubhysant-home-probe"), b"ok")) {
+        Ok(_) => {
+            let _ = fs::remove_file(home.join(".rubhysant-home-probe"));
+            out.push(DoctorCheck::ok("manager-home", format!("{} (dapat ditulis)", home.display())));
+        }
+        Err(e) => out.push(DoctorCheck::fail("manager-home", format!("{} tidak dapat ditulis: {e}", home.display()))),
+    }
+    let choice = data_dir_file_in(home);
+    if choice.exists() {
+        match read_data_dir_in(home) {
+            Some(p) => out.push(DoctorCheck::ok("data-dir-choice", format!("data-dir.json -> {}", p.display()))),
+            None => out.push(DoctorCheck::fail("data-dir-choice", format!("{} tidak dapat dibaca atau rusak", choice.display()))),
+        }
+    } else {
+        out.push(DoctorCheck::ok("data-dir-choice", "bawaan / RUBHYSANT_DATA_DIR (tidak ada data-dir.json)"));
+    }
+    match validate_data_dir(home, &data_dir.display().to_string()) {
+        Ok(dir) => out.push(DoctorCheck::ok("data-dir", format!("{} (dapat ditulis)", dir.display()))),
+        Err(e) => out.push(DoctorCheck::fail("data-dir", e.message())),
+    }
+    let pointer = home.join("current.json");
+    if pointer.exists() {
+        match read_current_in(home) {
+            Some((tag, dir)) if dir.is_dir() => out.push(DoctorCheck::ok("active-version", format!("{tag} -> {}", dir.display()))),
+            Some((tag, dir)) => out.push(DoctorCheck::fail("active-version", format!("{tag} menunjuk {} yang tidak ada", dir.display()))),
+            None => out.push(DoctorCheck::fail("active-version", format!("{} rusak atau tanpa tag", pointer.display()))),
+        }
+    } else {
+        out.push(DoctorCheck::warn("active-version", "belum ada versi aktif (pakai `rubhysant manager install <tag>`)"));
+    }
+    let installed = installed_versions_in(home);
+    out.push(DoctorCheck::ok("versions", if installed.is_empty() { "belum ada versi terpasang".to_string() } else { format!("{} terpasang: {}", installed.len(), installed.join(", ")) }));
+    out
+}
+
+pub fn doctor_ok(checks: &[DoctorCheck]) -> bool {
+    !checks.iter().any(|c| c.level == "fail")
+}
+
 pub fn versions_root() -> PathBuf {
     data_home().join("versions")
 }
@@ -520,6 +585,25 @@ mod tests {
         let err = super::install_with(tag, &base, &home2, &data).expect_err("checksum mismatch must abort");
         assert!(err.contains("sha256 tidak cocok"), "{err}");
         assert!(!home2.join("versions").join(tag).exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn doctor_reports_healthy_home_and_broken_state() {
+        let root = std::env::temp_dir().join(format!("rubhysant-doctor-test-{}-{}", std::process::id(), crate::now_ms()));
+        let home = root.join("home");
+        let data = home.join("data");
+        let checks = super::doctor_checks(&home, &data);
+        assert!(super::doctor_ok(&checks), "a fresh home should have no failures: {:?}", checks);
+        assert!(checks.iter().any(|c| c.name == "active-version" && c.level == "warn"));
+        assert!(checks.iter().any(|c| c.name == "data-dir" && c.level == "ok"));
+        // A corrupt pointer and a corrupt choice file are reported as failures.
+        std::fs::write(home.join("current.json"), b"{not json").unwrap();
+        std::fs::write(super::data_dir_file_in(&home), b"not json").unwrap();
+        let broken = super::doctor_checks(&home, &data);
+        assert!(!super::doctor_ok(&broken));
+        assert!(broken.iter().any(|c| c.name == "active-version" && c.level == "fail"));
+        assert!(broken.iter().any(|c| c.name == "data-dir-choice" && c.level == "fail"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

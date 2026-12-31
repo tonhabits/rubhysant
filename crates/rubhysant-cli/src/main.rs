@@ -127,6 +127,12 @@ enum ManagerCmd {
     Use { tag: String },
     /// Show or move the stable user data directory
     DataDir { path: Option<String> },
+    /// Check the manager home, data directory, active version and manifest
+    Doctor {
+        /// Print the checks as JSON
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn main() {
@@ -594,6 +600,41 @@ fn cmd_manager(cmd: ManagerCmd) -> i32 {
                 }
             },
         },
+        ManagerCmd::Doctor { json } => {
+            let mut checks = rubhysant_server::manager::doctor_checks(&home, &data);
+            match serde_json::from_str::<serde_json::Value>(RELEASES_MANIFEST) {
+                Ok(v) => {
+                    let n = v.get("versions").and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0);
+                    if n > 0 {
+                        checks.push(rubhysant_server::manager::DoctorCheck {
+                            name: "release-manifest", level: "ok", detail: format!("{n} versi di manifest bawaan"),
+                        });
+                    } else {
+                        checks.push(rubhysant_server::manager::DoctorCheck {
+                            name: "release-manifest", level: "fail", detail: "manifest bawaan kosong".to_string(),
+                        });
+                    }
+                }
+                Err(e) => checks.push(rubhysant_server::manager::DoctorCheck {
+                    name: "release-manifest", level: "fail", detail: format!("manifest bawaan rusak: {e}"),
+                }),
+            }
+            let ok = rubhysant_server::manager::doctor_ok(&checks);
+            if json {
+                let rows: Vec<serde_json::Value> = checks.iter().map(|c| serde_json::json!({
+                    "name": c.name, "level": c.level, "detail": c.detail,
+                })).collect();
+                outln!("{}", serde_json::to_string_pretty(&serde_json::json!({"ok": ok, "checks": rows})).unwrap_or_else(|_| "{}".to_string()));
+            } else {
+                outln!("RUBHYSANT manager doctor");
+                for c in &checks {
+                    let tag = match c.level { "ok" => "OK  ", "warn" => "WARN", _ => "FAIL" };
+                    outln!("  [{}] {}: {}", tag, c.name, c.detail);
+                }
+                outln!("{}", if ok { "Semua pemeriksaan penting lulus." } else { "Ada pemeriksaan yang gagal — lihat baris FAIL di atas." });
+            }
+            if ok { 0 } else { 1 }
+        }
         ManagerCmd::Use { tag } => {
             if !rubhysant_server::manager::valid_tag(&tag) {
                 eprintln!("tag rilis tidak valid: {tag}");

@@ -4,7 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.12] — 2026-12-31
 
 ### Added
 
@@ -19,6 +19,19 @@ application archives plus the pinned WASM core and web bundle.
   read from the same counters the completion code branches on, and the Play panel
   shows it under `Hadiah & keadilan` / `Prizes & fair play` before the first move.
   The `play-a11y` smoke step requires the hint in both languages.
+
+- **`rubhysant manager doctor`**: a one-command health check for the manager
+  home, the chosen user data directory, the active-version pointer, installed
+  versions and the bundled release manifest. `manager::doctor_checks(home,
+  data_dir)` proves the manager home and data directory are writable with a real
+  probe, reports a corrupt `data-dir.json` or `current.json` as a failure,
+  warns when no version is active yet, and `--json` prints the checks for
+  scripts; the command exits 1 when any check fails. New unit test
+  `doctor_reports_healthy_home_and_broken_state` covers a fresh home and a
+  corrupt pointer/choice pair. Also includes the test hardening from `944b299`
+  (`manager_data_dir_guards_reject_bad_paths_before_storing_anything` now
+  asserts the stored data-dir choice is unchanged instead of requiring it to be
+  absent, so a developer with a saved choice is not a false failure).
 
 ### Fixed
 

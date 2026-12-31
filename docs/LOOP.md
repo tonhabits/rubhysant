@@ -2517,3 +2517,23 @@ Next: `docs/LOOP-STATUS.md` is stale (it still calls v0.4.0 the latest release
 and lists candidates that shipped cycles ago), and the same up-front
 transparency could cover the event and expedition boards; the loop still needs
 real consumer feedback (owner inbox at 0 open items).
+
+### v0.4.12 cycle note (2026-12-31)
+
+Developer/consumer improvement on the Manager: `rubhysant manager doctor`
+checks the manager home (write probe), the chosen data directory (same
+validation + write probe as the picker), `data-dir.json` and `current.json`
+parsing, the active version folder, installed versions and the bundled release
+manifest; output tags `OK`/`WARN`/`FAIL`, exits 1 on failure, and `--json`
+prints the checks for scripts. Fresh homes get a warning (no active version)
+not a failure. New unit test `doctor_reports_healthy_home_and_broken_state`
+covers healthy and corrupt state (passed: 1 passed, 63 filtered out); CLI
+verified on a fresh home (exit 0, WARN active-version, OK release-manifest 14
+versi, `--json` works) and a corrupt pointer (FAIL active-version, exit 1). Also ships the `944b299` data-dir guard test hardening and the
+v0.4.11 proof commits in the v0.4.12 release artifacts. Also included from the
+parallel loop: `6e551d3` (up-front `prize_state` / `Hadiah & keadilan` on Play)
+and `1558493` (per-move move-stream flush so a quick honest run keeps its
+record).
+
+Next: per-move submission as the real answer to client-side solving, and the
+next insight cycle from docs/INSIGHTS.md.

@@ -15,6 +15,7 @@ rubhysant manager status     # app version, data dir, active/installed versions
 rubhysant manager versions   # release list from web/releases.json + local copies
 rubhysant manager install v0.2.0
 rubhysant manager use v0.1.0
+rubhysant manager doctor     # check home, data dir, active version and manifest
 ```
 
 ## Desktop app
@@ -109,6 +110,17 @@ over it. **Nothing is moved or deleted**: the old directory keeps every file,
 and the running server keeps writing to the directory it already opened until
 it is started again — `GET /api/manager` reports both (`data_dir` for the next
 launch, `running_data_dir` for this process) so the page can say so.
+
+## Health check (`manager doctor`)
+
+`rubhysant manager doctor` checks the manager home is writable, the chosen
+data directory passes the same validation and write probe as the picker (and is
+not inside `versions/` or the manager home itself), `data-dir.json` and
+`current.json` parse cleanly, the active version folder exists, and the bundled
+release manifest lists releases. Each line is tagged `OK`, `WARN` or `FAIL`;
+the command exits 1 when any check fails and `--json` prints the checks for
+scripts. A fresh install with no active version yet reports a warning, not a
+failure.
 
 ## User data safety
 
