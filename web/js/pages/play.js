@@ -1188,7 +1188,11 @@ export async function renderPlay(view, param, query) {
       }
       showResult(res, timeMs);
       const rw = res.rewards || {};
-      announce(t('play.say.result', { time: fmtTime(timeMs), moves: history.length, xp: rw.xp || 0, credits: rw.credits || 0 }));
+      const pb = res.personal_best || null;
+      // A beaten record is the one line a player carries away from a solve, so
+      // it is spoken with the rest of the result, not left in the modal.
+      announce(t('play.say.result', { time: fmtTime(timeMs), moves: history.length, xp: rw.xp || 0, credits: rw.credits || 0 })
+        + (pb && pb.improved ? t('play.say.newBest', { time: fmtTime(pb.time_ms ?? timeMs) }) : ''));
     } catch (e) {
       toast(t('toast.error'), e.message || t('play.runRejected'), 'error');
       sound.error();
@@ -1203,6 +1207,7 @@ export async function renderPlay(view, param, query) {
     const dp = res.daily_progress;
     const rp = res.room_progress;
     const fp = res.free_progress;
+    const pb = res.personal_best || null;
     const parts = [];
     parts.push('<div class="row wrap" style="gap:8px;margin-bottom:12px">' +
       '<span class="chip cyan">' + fmtTime(timeMs) + '</span>' +
@@ -1220,7 +1225,15 @@ export async function renderPlay(view, param, query) {
       (xp2 && xp2.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (fp && fp.prize_paid === false ? '<span class="chip">' + t(fp.counted ? 'play.freeRepeat' : 'play.notRecorded') + '</span>' : '') +
       (rp && rp.prize_paid === false ? '<span class="chip">' + t(rp.counted ? 'play.raceRepeat' : 'play.notRecorded') + '</span>' : '') +
+      (pb && pb.improved ? '<span class="chip green">' + t('play.newBest') + '</span>' : '') +
       '</div>');
+    // The number the player just beat belongs next to the new one, otherwise a
+    // record reads the same as any other time on the card.
+    if (pb && pb.improved) {
+      parts.push('<p style="color:var(--green);margin:0 0 10px">'
+        + esc(pb.previous_ms ? t('play.newBestPrev', { time: fmtTime(pb.previous_ms) }) : t('play.newBestFirst'))
+        + '</p>');
+    }
     parts.push('<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">' +
       '<div class="stat-card"><b>+' + (rw.xp || 0) + '</b><small>XP</small></div>' +
       '<div class="stat-card"><b>+' + (rw.credits || 0) + '</b><small>' + t('common.credits') + '</small></div>' +

@@ -5020,6 +5020,72 @@ mod tests {
         assert_eq!(v["run"]["time_ms"], json!(31_337), "a claim above the watched span is kept: {:?}", v["run"]);
     }
 
+    /// `stats.best` was only ever readable from `/api/me`, so the one moment a
+    /// player actually beats their own record - the result card of the run that
+    /// did it - said nothing about it. The completion now reports the record the
+    /// run walked into: `improved` plus the time it beat, and `null` when the
+    /// board had no record before. A slower or unrecorded run must never claim
+    /// one, and the reported time is the stored personal best, not the claim.
+    #[tokio::test]
+    async fn a_faster_clean_run_reports_the_personal_best_it_broke() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "record_reader", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // A clean, paced, witnessed free clear: the first record on this board.
+        let finish = |claim: u64| {
+            let app = app.clone();
+            let state = state.clone();
+            let token = token.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                let sid = v["session"]["id"].as_str().unwrap().to_string();
+                let proof = session_proof(&state, &sid);
+                backdate_session(&state, &sid, 600_000);
+                stream_moves(&app, &state, &token, &sid, &proof).await;
+                let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": claim}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                assert_eq!(v["recorded"], json!(true), "the run is a record: {:?}", v);
+                v
+            }
+        };
+
+        let first = finish(40_000).await;
+        assert_eq!(first["personal_best"]["improved"], json!(true), "the first record improves on nothing: {:?}", first["personal_best"]);
+        assert_eq!(first["personal_best"]["previous_ms"], json!(null), "there was no record before: {:?}", first["personal_best"]);
+        assert_eq!(first["personal_best"]["puzzle_id"], json!("cube-2"), "{:?}", first["personal_best"]);
+
+        // Faster: the card can say what the player just beat.
+        let second = finish(25_000).await;
+        assert_eq!(second["personal_best"]["improved"], json!(true), "a faster clean run beats the record: {:?}", second["personal_best"]);
+        assert_eq!(second["personal_best"]["previous_ms"], json!(40_000), "the beaten record is named: {:?}", second["personal_best"]);
+        assert_eq!(second["personal_best"]["time_ms"], json!(25_000), "{:?}", second["personal_best"]);
+
+        // Slower: no record was broken, and the stored best still stands.
+        let third = finish(33_000).await;
+        assert_eq!(third["personal_best"]["improved"], json!(false), "a slower run breaks nothing: {:?}", third["personal_best"]);
+        assert_eq!(third["personal_best"]["time_ms"], json!(25_000), "the best stays the best: {:?}", third["personal_best"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", me);
+        assert_eq!(me["user"]["stats"]["best"]["cube-2"], json!(25_000), "the record on the profile agrees: {:?}", me["user"]["stats"]["best"]);
+
+        // A solver-assisted finish is refused the record, so it cannot claim one.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &token, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 5_000, "assisted": true}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(false), "an assisted run is no record: {:?}", v);
+        assert_eq!(v["personal_best"]["improved"], json!(false), "an assisted run claims no record: {:?}", v["personal_best"]);
+        assert_eq!(v["personal_best"]["time_ms"], json!(25_000), "and the record it did not break is still the old one: {:?}", v["personal_best"]);
+    }
+
     /// The same lie the solo board just stopped, one door over: a race finish
     /// carried its own `time_ms`, the race clock only capped that claim, and the
     /// pace that decides the podium is read from the move stream - so a racer who

@@ -3780,3 +3780,59 @@ toggles (Play move filter, Bazaar "my collection", Masukan kind chips) to check
 they announce their state and word their labels. The owner inbox is still at 0
 open items, so this cycle again chose from the audit and the docs rather than
 from consumer feedback.
+
+---
+
+## Cycle — the result card names the personal best
+
+**Critique that chose this cycle.** The last five shipped changes were ARIA
+metadata: Masukan filters, Bazaar filters and colour pickers, Commons channel
+tablist, Play move groups, Manager docs chips. Each made state audible that a
+screen reader could not hear before, but none of them changed what a player
+feels while playing, and the owner inbox is still at 0 open items. The audit
+was asked the other question this time — what does a consumer meet that is
+missing, not mislabelled? The answer was on the result card: `stats.best` is
+written when a run is `recorded`, but the only place it could be read was
+`GET /api/me`, so the card of the run that set the record listed time, moves,
+XP, credits, stars and every prize rule and said nothing about a record.
+
+**What shipped.** `POST /api/sessions/{id}/complete` now carries
+`personal_best: { puzzle_id, improved, time_ms, previous_ms }`. `previous_ms` and
+the stored best are read *before* `stats.best` is written, so `improved` is true
+only when the run is `recorded` **and** its time is below the record that stood;
+a slower, assisted, unpaced, unwitnessed, custom-board or stale run reports
+`improved: false` and cannot claim a record it did not break. The Play result
+card shows a green `Rekor pribadi baru!` chip and the time it beat
+(`Rekor sebelumnya 0:40.0`, or `Rekor pertamamu di puzzle ini.` for a board's
+first record), and the polite live region appends `Rekor pribadi baru: 0:25.0.`
+to the announced result — the same record, told to a screen reader. New
+bilingual keys `play.newBestPrev`, `play.newBestFirst`, `play.say.newBest`
+(1397 each), `docs/API.md` documents the field, and `solo-witness` smoke now
+fails unless a clean browser solve reports the record it broke and both the card
+and the live region name it.
+
+**Verification.** `cargo test -p rubhysant-server` **78 passed** (new
+`a_faster_clean_run_reports_the_personal_best_it_broke` walks four runs: first
+record `improved: true, previous_ms: null`; a faster clean run names the 40 000
+ms it beat; a slower one reports `improved: false` with the best unchanged and
+`/api/me` agreeing; an assisted finish claims none and leaves the old record),
+`cargo test -p rubhysant-core` **23 passed**, `node --check` on
+`web/js/pages/play.js`, `web/js/i18n.js` and `scripts/smoke-ui.mjs`,
+`node scripts/check-i18n.mjs` (1397 keys in `id` and `en`, 970 literal `t()`
+keys resolve). Live probe on the release 0.4.32 binary over a fresh data
+directory: three watched streams printed `improved true, previous_ms null,
+time_ms 2017` → `improved true, previous_ms 2017, time_ms 1822` →
+`improved true, previous_ms 1822, time_ms 1776` with profile best
+`{"cube-2": 1776}`, and a slow-stream run printed `improved false,
+previous_ms 1305, time_ms 1305`. `node scripts/smoke-ui.mjs --url
+http://127.0.0.1:8997 --room-flow`: `smoke-ui: 11 routes ok` plus room-flow,
+room-duo, solo-witness (`11 moves · 11 accepted flushes`) and play-a11y
+(`personal best on the result card · move groups 7 tabs · palette swatches 2/2
+named · lens sliders 3/3 labelled`).
+
+**Next.** The result card is one moment of the record story; the profile's
+`stats.best` table still has no way to see which board is closest to being
+beaten, and a `personal_best` on the race finish (`/api/rooms/{id}/finish` path
+and the Arena room card) is the same line one screen over. The prize-rule lines
+on the card could also be folded behind one expander — the card now carries
+twelve chips and a player reads them once.

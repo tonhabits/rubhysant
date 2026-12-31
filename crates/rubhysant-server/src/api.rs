@@ -2065,6 +2065,12 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         user.stats.solves += 1;
         user.stats.total_moves += move_count as u64;
         user.stats.total_time_ms += elapsed_ms;
+        // The record this run walked into. A player who beats their own time
+        // finds out where they write times down - the result card - instead of
+        // having to open their profile and diff two numbers. Read before the
+        // write: `previous_ms` null means this is the first record on the board.
+        let previous_best = user.stats.best.get(&sess.puzzle_id).copied().filter(|v| *v != u64::MAX);
+        let mut best_now = previous_best;
         // `stats.best` is the personal record and the key that unlocks most
         // achievements, so only a clean run on a server-drawn catalog board
         // writes it.
@@ -2073,7 +2079,17 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             if elapsed_ms < *best {
                 *best = elapsed_ms;
             }
+            best_now = Some(*best);
         }
+        // `improved` is the only thing the result card needs; the two times let
+        // it say what the record was before, so a beaten record is not just a
+        // number but a step forward.
+        let personal_best_out = json!({
+            "puzzle_id": sess.puzzle_id.clone(),
+            "improved": recorded && best_now.is_some_and(|b| previous_best.map_or(true, |p| b < p)),
+            "time_ms": best_now,
+            "previous_ms": previous_best,
+        });
         let level_after = level_for(user.xp);
         let mut level_up = false;
         if level_after > level_before {
@@ -2130,6 +2146,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "expedition_progress": expedition_progress_out,
             "free_progress": free_progress_out,
             "room_progress": room_progress_out,
+            "personal_best": personal_best_out,
             "user": public_user(&user),
             "season": season_view(st, Some(&user)),
         }))

@@ -539,6 +539,11 @@ async function main() {
             else if (!c.witnessed) soloProblems.push('streamed moves were not the submitted ones: ' + JSON.stringify(c.run?.moves));
             else if (!c.paced) soloProblems.push('a human-paced browser solve was judged unpaced');
             else if (!c.recorded) soloProblems.push('a clean, paced, witnessed browser solve did not count as a record');
+            // A record the player never hears about is a record they cannot chase.
+            // The card and the live region both have to name it.
+            else if (!c.personal_best || c.personal_best.improved !== true) soloProblems.push('a clean browser solve broke no personal best: ' + JSON.stringify(c.personal_best));
+            else if (!(c.personal_best.time_ms > 0)) soloProblems.push('the reported personal best carries no time: ' + JSON.stringify(c.personal_best));
+            else if (c.personal_best.previous_ms != null && c.personal_best.previous_ms <= c.personal_best.time_ms) soloProblems.push('the beaten record was not slower than the new one: ' + JSON.stringify(c.personal_best));
           }
           soloNotes.push(tokens.length + ' moves · ' + streamed + ' accepted flushes');
 
@@ -564,6 +569,13 @@ async function main() {
           if (!timerLabel) a11yProblems.push('no labelled role=timer on the Play stage');
           const resultSaid = await waitForSolo(`/Hasil:/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
           if (!resultSaid) a11yProblems.push('the result summary was never announced');
+          // The record the run walked into is spoken with the result, and the card
+          // says what time it beat.
+          const bestSaid = await waitForSolo(`/Rekor pribadi baru:/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
+          if (!bestSaid) a11yProblems.push('the new personal best was not announced: ' + JSON.stringify((await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`)).slice(0, 140)));
+          const bestCard = await waitForSolo(`/Rekor pribadi baru/.test(document.querySelector('.modal')?.innerText || '')`, 3000);
+          if (!bestCard) a11yProblems.push('the result card did not name the new personal best: ' + JSON.stringify((await evaluate(cdp, `document.querySelector('.modal')?.innerText || ''`)).slice(0, 140)));
+          else a11yNotes.push('personal best on the result card');
           if (!firstAnnounce) a11yProblems.push('a played move was not announced');
           else if (!/langkah/.test(firstAnnounce) || !/stiker/.test(firstAnnounce)) a11yProblems.push('the move announcement carried no board summary: ' + JSON.stringify(firstAnnounce.slice(0, 120)));
           const readBtn = await evaluate(cdp, `(() => {

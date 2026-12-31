@@ -6,6 +6,27 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Added
+
+- **The result card names the personal best the run just broke**: `stats.best`
+  was written server-side but only ever read back from `/api/me`, so the one
+  moment a player beats their own record — the result card of the run that did
+  it — said nothing about it. `POST /api/sessions/{id}/complete` now reports
+  `personal_best: { puzzle_id, improved, time_ms, previous_ms }`, read just
+  before the record is written: `improved` is true only for a `recorded` run that
+  beat the stored best, `previous_ms` is the record it beat (`null` for the
+  first one on a board), and `time_ms` is the stored best afterwards. A slower,
+  assisted, unpaced, unwitnessed, custom-board or stale run reports
+  `improved: false` and never claims a record it did not break. The Play result
+  card shows a green `Rekor pribadi baru!` chip plus the time it beat
+  (`Rekor sebelumnya 0:40.0` / `Rekor pertamamu di puzzle ini.`), and the polite
+  live region speaks `Rekor pribadi baru: 0:25.0.` with the rest of the result,
+  so a screen-reader player hears a record too. New keys
+  `play.newBestPrev`, `play.newBestFirst`, `play.say.newBest` (1397 each).
+  `solo-witness` smoke now fails unless a clean browser solve reports the record
+  it broke and both the card and the live region name it; docs/API.md documents
+  the field.
+
 ### Fixed
 
 - **The Manager docs chips are a real tablist**: the in-app docs row was a pile
