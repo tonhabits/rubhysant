@@ -2797,8 +2797,16 @@ and never `v0.4.5`.
 
 Verification: `node --check` on i18n.js, main.js, profile.js and smoke-ui.mjs;
 `node scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI
-and the release workflow on `v0.4.15`; downloaded official archive smoke
-(pending proof commit).
+run `52906223828` on `b7853df` and release workflow run `52906230190`
+succeeded. Downloaded assets verified: linux sha256
+`6226447e656a5663869f880feda8f9198e12af81157af2a95fab44b1d06d8392`, windows
+`8849327e3c20403c315795383915127e8fce3a7c259bd45ae9b19a099d8f4f47` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.15`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps
+(`profile-lang ... version "Version RUBHYSANT v0.4.15"`).
 
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
