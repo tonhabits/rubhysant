@@ -918,6 +918,18 @@ async function main() {
         arenaNotes.push(tab + ' ' + text.length + ' chars');
         const tabWiring = await evaluate(cdp, `(() => { const tl = document.querySelector('#view [role="tablist"]'); const t = tl?.querySelector('[role="tab"][aria-selected="true"]'); const p = document.querySelector('#view [role="tabpanel"]'); if (!tl || !t || !p) return 'missing'; return t.tabIndex + '|' + (t.getAttribute('aria-controls') === p.id) + '|' + (p.getAttribute('aria-labelledby') === t.id); })()`);
         if (tabWiring !== '0|true|true') arenaProblems.push('the Arena ' + tab + ' tablist/tabpanel wiring is ' + tabWiring);
+        // The leaderboard scope strip is a second, nested tablist: it needs its own
+        // labelled strip, a tabpanel owner and a roving tabindex, and an arrow key
+        // must move the scope (which re-reads the board) without losing the focus.
+        if (tab === 'boards') {
+          const scopeWiring = await evaluate(cdp, `(() => { const tl = [...document.querySelectorAll('#view [role="tablist"]')][1]; if (!tl) return 'missing'; const on = tl.querySelector('[role="tab"][aria-selected="true"]'); if (!on) return 'no-selected'; const panel = document.getElementById(on.getAttribute('aria-controls') || ''); if (!panel || panel.getAttribute('role') !== 'tabpanel') return 'no-panel'; const off = [...tl.querySelectorAll('[role="tab"]')].filter((b) => b !== on); return (tl.getAttribute('aria-label') || '') + '|' + (panel.getAttribute('aria-labelledby') === on.id) + '|' + (on.tabIndex === 0) + '|' + off.every((b) => b.tabIndex === -1); })()`);
+          if (!/^.+\|true\|true\|true$/.test(scopeWiring)) arenaProblems.push('the Arena scope strip is ' + scopeWiring);
+          else arenaNotes.push('scope ' + scopeWiring.split('|')[0]);
+          const scopeArrow = await evaluate(cdp, `(() => { const tl = [...document.querySelectorAll('#view [role="tablist"]')][1]; const on = tl?.querySelector('[role="tab"][aria-selected="true"]'); if (!on) return 'missing|'; on.focus(); on.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); const now = document.querySelector('#view [role="tablist"] [data-scope][aria-selected="true"]'); return (on.dataset.scope || '') + '|' + (now?.dataset.scope || '') + '|' + (document.activeElement === now); })()`);
+          const [beforeScope, afterScope, scopeFocus] = scopeArrow.split('|');
+          if (!beforeScope || !afterScope || beforeScope === afterScope || scopeFocus !== 'true') arenaProblems.push('the Arena scope strip did not follow an arrow key: ' + scopeArrow);
+          else arenaNotes.push('scope arrow ' + beforeScope + '>' + afterScope);
+        }
         // The community prize allowance (`MAX_COMMUNITY_PRIZES_PER_DAY`, shared by
         // event challenges and expeditions) is named on the card where a player
         // picks a board, not only after the lap is played.
@@ -1384,6 +1396,12 @@ async function main() {
         if (switches.some((v) => v !== 'true' && v !== 'false')) shellProblems.push('a settings switch has a non-boolean aria-checked: ' + JSON.stringify(switches));
         const tabSem = await evaluate(cdp, `(() => { const tl = document.querySelector('#modal-root [role="tablist"]'); const tab = document.querySelector('#modal-root [role="tab"][aria-selected="true"]'); const panel = document.querySelector('#modal-root [role="tabpanel"]'); if (!tl || !tab || !panel) return 'missing'; return (tl.getAttribute('aria-label') || '') + '|' + (tab.getAttribute('aria-controls') === panel.id) + '|' + (panel.getAttribute('aria-labelledby') === tab.id) + '|' + tab.tabIndex; })()`);
         if (!/^.+\|true\|true\|0$/.test(tabSem)) shellProblems.push('settings tabs lack tablist/tabpanel wiring: ' + tabSem);
+        // Arrow keys are the shared wireTablist() wiring now, so the modal tabs
+        // must follow an arrow key and keep the focus on the tab they moved to.
+        const tabArrow = await evaluate(cdp, `(() => { const tl = document.querySelector('#modal-root [role="tablist"]'); const on = tl?.querySelector('[role="tab"][aria-selected="true"]'); if (!on) return 'missing||'; on.focus(); on.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); const now = document.querySelector('#modal-root [role="tablist"] [role="tab"][aria-selected="true"]'); return (on.id || '') + '|' + (now?.id || '') + '|' + (document.activeElement === now); })()`);
+        const [tabBefore, tabAfter, tabFocus] = tabArrow.split('|');
+        if (!tabBefore || !tabAfter || tabBefore === tabAfter || tabFocus !== 'true') shellProblems.push('the settings tabs did not follow an arrow key: ' + tabArrow);
+        else shellNotes.push('settings arrow ' + tabBefore + '>' + tabAfter);
         shellNotes.push('settings ' + text.length + ' chars · switches ' + switches.length + ' · tabs ' + tabSem);
       }
       const focusRing = await evaluate(cdp, `(() => { for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) { if (r.selectorText && /:focus-visible/.test(r.selectorText) && /button/.test(r.selectorText) && /outline/.test(r.cssText || '')) return (r.cssText || '').slice(0, 80); } } catch {} } return ''; })()`);

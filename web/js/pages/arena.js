@@ -49,6 +49,7 @@ export async function renderArena(view, param, query) {
   async function loadTab() {
     if (disposed) return;
     clear(contentEl);
+    scopeSync = null;
     contentEl.appendChild(h('div', { class: 'loading' }, h('div', { class: 'spinner' }), t('common.loading')));
     try {
       if (tab === 'boards') await loadBoards();
@@ -61,33 +62,60 @@ export async function renderArena(view, param, query) {
   }
 
   // ── Leaderboards ──────────────────────────────────────────────────────
+  // The scope strip is a real tablist: one labelled strip, one selected tab and
+  // one `role="tabpanel"` owner for the board it filters. The strip is built
+  // once and only its state is synced, so a scope change (which re-reads the
+  // board) cannot drop the focus an arrow key just moved there.
+  const SCOPE_TABS = [['daily', 'arena.daily'], ['weekly', 'arena.weekly'], ['alltime', 'arena.alltime'], ['xp', 'arena.xp']];
+  let scopeSync = null;
   async function loadBoards() {
+    if (!scopeSync) {
+      // Drop the loadTab placeholder: from here the panel owns the loading state,
+      // so a scope change re-reads the board without rebuilding the strip.
+      clear(contentEl);
+      const scopeTabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('arena.scopeAria'), style: { marginBottom: '12px' } });
+      wireTablist(scopeTabs);
+      const scopePanel = h('div', { role: 'tabpanel', id: 'arena-scope-panel' });
+      const filterSlot = h('span');
+      for (const [id, key] of SCOPE_TABS) {
+        scopeTabs.appendChild(h('button', {
+          class: 'tab', role: 'tab', id: 'arena-scope-' + id,
+          'aria-controls': 'arena-scope-panel',
+          'aria-selected': 'false', tabindex: '-1',
+          dataset: { scope: id },
+          onClick: () => { if (boardScope === id) return; boardScope = id; sound.click(); loadBoards(); },
+        }, t(key)));
+      }
+      contentEl.append(h('div', { class: 'row wrap', style: { marginBottom: '12px' } }, scopeTabs, filterSlot), scopePanel);
+      scopeSync = () => {
+        for (const b of scopeTabs.querySelectorAll('[role="tab"]')) {
+          const on = b.dataset.scope === boardScope;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+          b.tabIndex = on ? 0 : -1;
+        }
+        scopePanel.setAttribute('aria-labelledby', 'arena-scope-' + boardScope);
+        clear(filterSlot);
+        if (boardScope === 'alltime' || boardScope === 'weekly') {
+          const sel = h('select', { style: { width: '220px' }, 'aria-label': t('arena.puzzleFilterAria'), onChange: () => { boardPuzzle = sel.value; loadBoards(); } },
+            h('option', { value: '' }, t('arena.allPuzzles')),
+            ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === boardPuzzle }, p.dim + 'D · ' + L(p, 'name'))),
+          );
+          filterSlot.append(sel);
+        }
+      };
+    }
+    scopeSync();
+    const panel = contentEl.querySelector('#arena-scope-panel');
+    if (panel) {
+      clear(panel);
+      panel.appendChild(h('div', { class: 'loading' }, h('div', { class: 'spinner' }), t('common.loading')));
+    }
     const qs = new URLSearchParams({ scope: boardScope, limit: '50' });
     if (boardPuzzle && (boardScope === 'alltime' || boardScope === 'weekly')) qs.set('puzzle_id', boardPuzzle);
     boardData = await api.get('/leaderboards?' + qs.toString());
-    if (disposed || tab !== 'boards') return;
-    clear(contentEl);
-
-    const scopeTabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('arena.scopeAria'), style: { marginBottom: '12px' } });
-    wireTablist(scopeTabs);
-    for (const [id, label] of [['daily', t('arena.daily')], ['weekly', t('arena.weekly')], ['alltime', t('arena.alltime')], ['xp', t('arena.xp')]]) {
-      scopeTabs.appendChild(h('button', {
-        class: 'tab ' + (boardScope === id ? 'active' : ''),
-        role: 'tab',
-        'aria-selected': boardScope === id ? 'true' : 'false',
-        tabindex: boardScope === id ? '0' : '-1',
-        onClick: () => { boardScope = id; sound.click(); loadBoards(); },
-      }, label));
-    }
-    const filters = h('div', { class: 'row wrap', style: { marginBottom: '12px' } }, scopeTabs);
-    if (boardScope === 'alltime' || boardScope === 'weekly') {
-      const sel = h('select', { style: { width: '220px' }, 'aria-label': t('arena.puzzleFilterAria'), onChange: () => { boardPuzzle = sel.value; loadBoards(); } },
-        h('option', { value: '' }, t('arena.allPuzzles')),
-        ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === boardPuzzle }, p.dim + 'D · ' + L(p, 'name'))),
-      );
-      filters.appendChild(sel);
-    }
-    contentEl.appendChild(filters);
+    if (disposed || tab !== 'boards' || !panel) return;
+    clear(panel);
 
     const rows = boardData.rows || [];
     const card = h('div', { class: 'card', style: { overflow: 'hidden' } });
@@ -121,7 +149,7 @@ export async function renderArena(view, param, query) {
       );
       card.appendChild(table);
     }
-    contentEl.appendChild(card);
+    panel.appendChild(card);
   }
 
   // ── Events ────────────────────────────────────────────────────────────

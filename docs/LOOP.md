@@ -3641,3 +3641,52 @@ and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1392 keys in `id` and `en`,
 968 literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32
 binary with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed
 (`smoke-ui: 11 routes ok`; `play-a11y lens sliders 3/3 labelled`).
+
+### v0.4.32+1 cycle note (2026-12-31)
+
+Critique of the previous cycle with evidence: its note named the two remaining
+tab strips that only looked like tabs, and both were exactly as described. In
+`web/js/pages/arena.js` the leaderboard scope row was `h('div', { role:
+'tablist', 'aria-label': t('arena.scopeAria') })` over four buttons that carried
+`aria-selected` and a roving tabindex but **no `id`, no `aria-controls` and no
+`role="tabpanel"` anywhere**, so a screen reader announced a tablist that owned
+nothing; the smoke only ever read the first tablist in the view, so the nested
+strip was never checked. And `web/js/settings-ui.js` still carried its own
+byte-different copy of the arrow-key handler (`next.focus(); next.click();`)
+while Studio, Masukan, Commons, Bazaar and Arena already called the shared
+`wireTablist()`. The rebase that started this cycle also showed the tree could
+not reach main at all: the previous cycle's commit was left rebasing on a
+conflicting `docs/LOOP.md`, so this cycle resolved those conflicts (kept the
+v0.4.32 release proof, dropped the older "release pending" duplicate row) and
+pushed `70f5c1c` to main before starting new work.
+
+This cycle's change: the scope strip is a labelled `role="tablist"` whose tabs
+carry `id="arena-scope-<scope>"` and `aria-controls="arena-scope-panel"` over a
+`role="tabpanel"` that names the open scope (`aria-labelledby`), and the strip is
+built once while only its state and the puzzle filter beside it are synced — so
+an arrow-key move keeps the focus on the tab it moved to even though the board is
+re-read from the API. `web/js/settings-ui.js` drops its private handler and calls
+`wireTablist(tabsEl)`. `arena-lang` smoke now asserts the nested strip's
+tablist/tabpanel wiring, its roving tabindex and that an arrow key really moves
+the scope, and `shell-lang` asserts the settings tabs follow an arrow key
+(`set-tab-physics>set-tab-visuals`) and keep the focus.
+
+Verification: `cargo test -p rubhysant-server` **77 passed**, `cargo test -p
+rubhysant-core` **23 passed**, `node --check` on `arena.js`, `settings-ui.js`,
+`smoke-ui.mjs`, `node scripts/check-i18n.mjs` (1392 keys in `id` and `en`, 964
+literal `t()` keys resolve) and `node scripts/smoke-ui.mjs --url
+http://127.0.0.1:8991 --room-flow` on the release 0.4.32 binary serving this
+worktree's `web/` over a fresh data directory: `smoke-ui: 11 routes ok` +
+room-flow + room-duo + solo-witness + play-a11y and every language step, with
+`arena-lang boards 1817 chars · scope Leaderboard range · scope arrow
+alltime>xp`, `shell-lang settings arrow set-tab-physics>set-tab-visuals`. The
+first run of that gate failed on a real regression the change had introduced —
+the loadTab placeholder spinner was never cleared once the panel owned the
+loading state, so the route check read `Arena — still loading` — and the fix
+(`clear(contentEl)` when the strip is built) turned it green.
+
+Next: the per-move submission hardening question (a bot that plays slowly enough
+is still paced), then a closer look at the Manager and Play Lab cards for the
+same missing-panel pattern (`aria-pressed` rows outside any tablist). The owner
+inbox is still at 0 open items, so this cycle again chose from the audit and the
+docs rather than from consumer feedback.

@@ -8,6 +8,17 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Arena leaderboard scope is a real tablist and the Settings tabs use the
+  shared arrow-key wiring**: the scope strip (Daily / Weekly / All-time / XP)
+  was a `role="tablist"` with no owning panel, no `aria-controls` and a roving
+  tabindex that only looked right — it is now a labelled strip whose tabs point
+  at `#arena-scope-panel`, a `role="tabpanel"` that names the open scope, and the
+  strip is built once while only its state (and the puzzle filter beside it) is
+  synced, so moving the scope with an arrow key keeps the focus there while the
+  board is re-read. The Settings modal dropped its private copy of the arrow-key
+  handler and calls the shared `wireTablist()` from `web/js/ui.js`. `arena-lang`
+  smoke now checks the nested strip's tablist/tabpanel wiring and an arrow-key
+  move, and `shell-lang` checks the settings tabs follow an arrow key.
 - **The Bazaar categories are a real tablist and one tablist helper serves the
   whole client**: the last main page still reporting its category row as a pile
   of `aria-pressed` buttons is now a labelled `role="tablist"` (`bazaar.catAria`)
