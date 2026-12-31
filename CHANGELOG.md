@@ -4,6 +4,18 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.19] - 2026-12-31
+
+### Fixed
+
+- **The per-route title keeps the RUBHYSANT tagline**: v0.4.18 replaced
+  `document.title` with `<route heading> — RUBHYSANT`, which dropped the
+  `A Living Rubik Universe` / `Semesta Rubik yang Hidup` tagline the shell
+  smoke step already required. `renderRoute` now sets
+  `<route heading> — <shell.docTitle>` (for example `Explorer Profile —
+  RUBHYSANT — A Living Rubik Universe`), so the route name and the tagline are
+  both present in either language.
+
 ## [0.4.18] - 2026-12-31
 
 ### Added

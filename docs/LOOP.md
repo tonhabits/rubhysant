@@ -2884,3 +2884,18 @@ commit).
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
 release.
+
+### v0.4.19 cycle note (2026-12-31)
+
+v0.4.18 set `document.title` to `<route heading> — RUBHYSANT` and broke the
+existing `shell-lang` requirement that the English title carry `A Living Rubik
+Universe` (CI run `52917104888` failed with `the document title is "Universe —
+RUBHYSANT"`). Fixed in v0.4.19: the title is now `<route heading> —
+<shell.docTitle>`, e.g. `Explorer Profile — RUBHYSANT — A Living Rubik
+Universe`, keeping both the route name and the tagline in either language.
+v0.4.18's published archive is superseded by v0.4.19.
+
+Verification: `node --check web/js/main.js scripts/smoke-ui.mjs`; `node
+scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI and the
+release workflow on `v0.4.19`; downloaded official archive smoke (pending proof
+commit).

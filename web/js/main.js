@@ -423,7 +423,7 @@ async function renderRoute() {
     else a.removeAttribute('aria-current');
   });
   const meta = ROUTE_META[route];
-  document.title = `${t(meta[1])} — RUBHYSANT`;
+  document.title = `${t(meta[1])} — ${t('shell.docTitle')}`;
   const eb = document.getElementById('tb-eyebrow');
   const hd = document.getElementById('tb-heading');
   if (eb) eb.textContent = t(meta[0]);
