@@ -2920,9 +2920,18 @@ selected tab; `shell-lang` smoke requires the label, matching ids and
 `tabIndex 0`.
 
 Verification: `node --check web/js/settings-ui.js scripts/smoke-ui.mjs`; `node
-scripts/check-i18n.mjs` (1358 keys in id and en, 945 literal `t()`); CI and the
-release workflow on `v0.4.20`; downloaded official archive smoke (pending proof
-commit).
+scripts/check-i18n.mjs` (1358 keys in id and en, 945 literal `t()`); CI run
+`52921872712` on `7914322` and release workflow run `52921877570` succeeded
+(CI on the v0.4.19 proof commit `e207ea5` failed only on a transient `403`
+from `api.github.com` in the Manager smoke page). Downloaded assets verified:
+linux sha256 `9920bbf4aa9ab9786766989e5fa903e50d0d6816f1f7cf5fdfa6e9d8e29039b7`,
+windows `02a2f89677c161952c3838e12f4708a87b396529897b2a13ce110d45358d2975`
+(match `SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh`
+on the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.20`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps
+(`shell-lang ... tabs Experience Settings|true|true|0`).
 
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
