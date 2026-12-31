@@ -379,7 +379,7 @@ const DICT = {
     'obs.event.lastWeek': 'Minggu lalu: {title} — juara {winner}.', 'obs.event.lastWeekNoWinner': 'Minggu lalu: {title} — belum ada yang menuntaskan.',
     'commons.eyebrow.hero': 'COMMONS', 'commons.eyebrow.live': 'LANGSUNG', 'commons.eyebrow.crews': 'KRU', 'commons.eyebrow.expeditions': 'EKSPEDISI',
     'commons.channel.pengumuman': 'Pengumuman', 'commons.channel.strategi': 'Strategi', 'commons.channel.karya': 'Karya',
-    'commons.channel.tanya': 'Tanya', 'commons.channel.lore': 'Lore', 'commons.channel.temuan': 'Temuan',
+    'commons.channel.tanya': 'Tanya', 'commons.channel.lore': 'Lore', 'commons.channel.temuan': 'Temuan', 'commons.channelAria': 'Saluran transmisi',
     'commons.chat.placeholder': 'Tulis pesan ke semesta…', 'commons.chat.aria': 'Tulis pesan ke chat publik',
     'commons.chat.notReady': 'Koneksi realtime belum siap.', 'commons.toast.posted': 'Transmisi diterbitkan',
     // The Archivists' archived chat lines, rendered by chatText() from the
@@ -967,7 +967,7 @@ const DICT = {
     'obs.event.lastWeek': 'Last week: {title} — won by {winner}.', 'obs.event.lastWeekNoWinner': 'Last week: {title} — nobody finished it.',
     'commons.eyebrow.hero': 'COMMONS', 'commons.eyebrow.live': 'LIVE', 'commons.eyebrow.crews': 'CREWS', 'commons.eyebrow.expeditions': 'EXPEDITIONS',
     'commons.channel.pengumuman': 'Announcements', 'commons.channel.strategi': 'Strategy', 'commons.channel.karya': 'Works',
-    'commons.channel.tanya': 'Questions', 'commons.channel.lore': 'Lore', 'commons.channel.temuan': 'Findings',
+    'commons.channel.tanya': 'Questions', 'commons.channel.lore': 'Lore', 'commons.channel.temuan': 'Findings', 'commons.channelAria': 'Transmission channels',
     'commons.chat.placeholder': 'Write a message to the universe…', 'commons.chat.aria': 'Write a message to the public chat',
     'commons.chat.notReady': 'The realtime connection is not ready yet.', 'commons.toast.posted': 'Transmission published',
     // The Archivists' archived chat lines, rendered by chatText() from the

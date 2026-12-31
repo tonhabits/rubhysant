@@ -588,6 +588,19 @@ async function main() {
           })()`);
           if (!palette.total) a11yProblems.push('no move palette buttons on the page');
           else if (palette.notButtons) a11yProblems.push(palette.notButtons + ' move palette controls are not real buttons');
+          // The move filter (Semua / Sederhana / Kompleks) is a three-way toggle
+          // that used to show its state only through the `.active` class, so a
+          // screen reader could not tell which filter was in force.
+          const modes = await evaluate(cdp, `(() => {
+            const btns = [...document.querySelectorAll('.move-mode-row .chip-btn')];
+            return {
+              total: btns.length,
+              pressed: btns.filter((b) => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-pressed') === 'false').length,
+              active: btns.filter((b) => b.getAttribute('aria-pressed') === 'true').length,
+            };
+          })()`);
+          if (!modes.total) a11yProblems.push('no move filter buttons on the Play page');
+          else if (modes.pressed !== modes.total || modes.active !== 1) a11yProblems.push('the Play move filter does not report aria-pressed: ' + JSON.stringify(modes));
           // The spoken text follows the player's language: switch the app to English,
           // reload the Play page and read the board there.
           await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
@@ -640,7 +653,7 @@ async function main() {
               }
             }
           }
-          a11yNotes.push('live region + Baca papan + ' + palette.total + ' palette buttons');
+          a11yNotes.push('live region + Baca papan + ' + palette.total + ' palette buttons · filters ' + modes.pressed + '/' + modes.total);
         }
       }
     } catch (err) {
@@ -1111,6 +1124,30 @@ async function main() {
           want: ['crew name', 'motto', 'found crew'],
           left: /(Nama kru|Motto kru|Dirikan Kru|Belum ada kru)/i,
         },
+        // The channel strip filters the board below it, so it is a real tablist:
+        // a labelled container, one selected tab reporting aria-selected, the
+        // panel naming the tab that opened it, and a roving tabindex.
+        probe: {
+          note: 'channels',
+          fail: 'the Commons channel strip is not a labelled tablist',
+          expr: `(() => {
+            const tl = document.querySelector('#view [role="tablist"]');
+            const tabs = tl ? [...tl.querySelectorAll('[role="tab"]')] : [];
+            const sel = tabs.filter((b) => b.getAttribute('aria-selected') === 'true');
+            const panel = document.querySelector('#view [role="tabpanel"]');
+            const roving = tabs.every((b) => b.tabIndex === (b.getAttribute('aria-selected') === 'true' ? 0 : -1));
+            return {
+              ok: !!tl && tabs.length > 1 && sel.length === 1 && !!panel && roving
+                && (tl.getAttribute('aria-label') || '').length > 0
+                && sel[0].getAttribute('aria-controls') === panel.id
+                && panel.getAttribute('aria-labelledby') === sel[0].id,
+              tabs: tabs.length, selected: sel.length, roving, label: tl ? tl.getAttribute('aria-label') : '',
+              controls: sel[0] ? sel[0].getAttribute('aria-controls') : '',
+              panel: panel ? panel.id : '',
+              labelledby: panel ? panel.getAttribute('aria-labelledby') : '',
+            };
+          })()`,
+        },
       },
     ];
     for (const check of pageChecks) {
@@ -1138,6 +1175,11 @@ async function main() {
             if (!low.includes(w)) problems.push('the English ' + check.route + ' is missing ' + JSON.stringify(w));
           }
           notes.push(check.route + ' ' + text.length + ' chars');
+        }
+        if (check.probe) {
+          const probed = await evaluate(cdp, check.probe.expr);
+          if (!probed || !probed.ok) problems.push(check.probe.fail + ': ' + JSON.stringify(probed));
+          else notes.push(check.probe.note + ' ' + probed.tabs + ' · selected ' + probed.selected + ' · ' + probed.label);
         }
         if (check.modal) {
           const opened = await evaluate(cdp, check.modal.open);

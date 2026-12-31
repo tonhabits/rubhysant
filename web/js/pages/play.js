@@ -507,6 +507,7 @@ export async function renderPlay(view, param, query) {
     for (const [id, label] of [['all', t('play.modeAll')], ['simple', t('play.modeSimple')], ['complex', t('play.modeComplex')]]) {
       moveModeEl.appendChild(h('button', {
         class: 'chip-btn ' + (moveMode === id ? 'active' : ''),
+        'aria-pressed': String(moveMode === id),
         onClick: () => { moveMode = id; sound.click(); renderMoveMode(); renderMoveGroups(); },
       }, label));
     }

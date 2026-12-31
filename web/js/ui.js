@@ -223,6 +223,24 @@ export function roomPrizeChip(me) {
     spent ? t('play.prize.room') : t('arena.room.prizeLeft', { n: left }));
 }
 
+// Arrow-key navigation between the buttons of a tablist. A `role="tablist"`
+// strip whose tabs can only be reached by walking every button with Tab is not
+// a tablist to a screen reader, so the strips that already mark their tabs
+// (Arena, Studio, Masukan) share this one wiring instead of one copy each.
+export function wireTablist(el) {
+  if (!el) return el;
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const btns = [...el.querySelectorAll('[role="tab"], button')];
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
+    el.querySelector('.tab.active')?.focus();
+  });
+  return el;
+}
+
 export function fmtTime(ms) {
   if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return '—';
   const v = Number(ms);

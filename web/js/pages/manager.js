@@ -392,6 +392,7 @@ export async function renderManager(view) {
     for (const d of docsList) {
       docChips.appendChild(h('button', {
         class: 'chip-btn' + (d.name === activeDoc ? ' active' : ''),
+        'aria-pressed': String(d.name === activeDoc),
         style: d.name === activeDoc ? { borderColor: 'var(--cyan)', color: 'var(--cyan)' } : null,
         onClick: () => openDoc(d.name),
       }, d.title));

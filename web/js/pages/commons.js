@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app } from '../store.js';
 import { t, L, chatText, titleText } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc, communityPrizeChip } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc, communityPrizeChip, wireTablist } from '../ui.js';
 import { sound } from '../audio.js';
 
 // Key names, translated at render time: a translated-at-import label would
@@ -31,8 +31,9 @@ export async function renderCommons(view, param, query) {
     ),
   );
 
-  const channelTabs = h('div', { class: 'tabs', style: { marginBottom: '12px' } });
-  const postsEl = h('div', {});
+  const channelTabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('commons.channelAria'), style: { marginBottom: '12px' } });
+  wireTablist(channelTabs);
+  const postsEl = h('div', { role: 'tabpanel', id: 'commons-panel' });
   const chatMessages = h('div', { class: 'chat-messages' });
   const chatInput = h('input', { type: 'text', placeholder: t('commons.chat.placeholder'), 'aria-label': t('commons.chat.aria'), maxlength: '500', autocomplete: 'off' });
   const chatForm = h('form', { class: 'chat-form', onSubmit: (e) => { e.preventDefault(); sendChat(); } }, chatInput, h('button', { class: 'btn btn-primary btn-sm', type: 'submit' }, icon('send')));
@@ -73,11 +74,20 @@ export async function renderCommons(view, param, query) {
     clear(channelTabs);
     const all = ['all', ...channels];
     for (const c of all) {
+      const active = channel === c;
       channelTabs.appendChild(h('button', {
-        class: `tab ${channel === c ? 'active' : ''}`,
+        class: `tab ${active ? 'active' : ''}`,
+        role: 'tab',
+        id: 'commons-tab-' + c,
+        'aria-controls': 'commons-panel',
+        'aria-selected': active ? 'true' : 'false',
+        tabindex: active ? '0' : '-1',
         onClick: () => { channel = c; sound.click(); loadPosts(); },
       }, c === 'all' ? t('common.all') : channelLabel(c)));
     }
+    // The channel strip picks which board the posts below belong to, so the
+    // panel has to name the tab that opened it.
+    postsEl.setAttribute('aria-labelledby', 'commons-tab-' + channel);
   }
 
   async function loadPosts() {

@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app } from '../store.js';
 import { t, L, getLang, titleText } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers, communityPrizeChip, roomPrizeChip } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers, communityPrizeChip, roomPrizeChip, wireTablist } from '../ui.js';
 import { sound } from '../audio.js';
 
 const STATUS_CHIP = { waiting: ['cyan', 'arena.status.waiting'], racing: ['amber', 'arena.status.racing'], finished: ['green', 'arena.status.finished'] };
@@ -18,17 +18,6 @@ export async function renderArena(view, param, query) {
   let boardData = null;
   let disposed = false;
 
-  const wireTablist = (el) => {
-    el.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const btns = [...el.querySelectorAll('button')];
-      const i = btns.indexOf(document.activeElement);
-      if (i < 0) return;
-      e.preventDefault();
-      btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
-      el.querySelector('.tab.active')?.focus();
-    });
-  };
   const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Arena' });
   wireTablist(tabsEl);
   const contentEl = h('div', { role: 'tabpanel', id: 'arena-panel', style: { marginTop: '14px' } });
