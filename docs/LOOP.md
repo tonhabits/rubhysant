@@ -3450,3 +3450,17 @@ binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`arena-lang boards
 `play-a11y Belajar step 1→1 · live region + Baca papan + 3 palette buttons`).
 The v0.4.31 artifact rolls up the v0.4.30 changes (race prize chip, `trim_runs`)
 and insight #7 (`75e967c`) with the v0.4.31 rules-card change.
+
+### Masukan filters accessible names + pressed state (2026-12-31)
+
+Follow-up to insight sources #2/#7: the Feedback page's status/sort selects and
+search input had no `aria-label` (search relied on placeholder only), and the
+kind filter chips plus form kind buttons only marked the active choice with a
+CSS class. They now carry bilingual accessible names (`fb.filter.statusAria`,
+`fb.filter.sortAria`, `fb.search`) and `aria-pressed`; `feedback-lang` smoke
+checks the filter names and that exactly one kind chip reports pressed.
+Verification: `node --check` on feedback.js/i18n.js/smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1386 keys in `id` and `en`, 962 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.31 binary with this
+worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `feedback-lang` read `filters 1 · kinds N/N`).

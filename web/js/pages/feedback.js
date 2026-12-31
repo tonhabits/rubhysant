@@ -179,7 +179,7 @@ export function openFeedbackModal(opts = {}) {
     clear(kindRow);
     for (const [k, meta] of Object.entries(FEEDBACK_KINDS)) {
       kindRow.appendChild(h('button', {
-        type: 'button', class: `fb-kind-btn ${kind === k ? 'active' : ''}`, style: { '--kc': meta.color },
+        type: 'button', class: `fb-kind-btn ${kind === k ? 'active' : ''}`, 'aria-pressed': String(kind === k), style: { '--kc': meta.color },
         onClick: () => { kind = k; renderKinds(); sound.click(); },
       }, h('span', { class: 'fb-kind-ico', html: icon(meta.icon) }), kindLabel(k)));
     }
@@ -476,15 +476,15 @@ export async function renderFeedback(view, param, query) {
 
   function buildFilters(includeSort) {
     const kindRow = h('div', { class: 'fb-filter-row' });
-    const mk = (k, label) => h('button', { class: 'chip-btn ' + (kindFilter === k ? 'active' : ''), onClick: () => { kindFilter = k; sound.click(); load(); } }, label);
+    const mk = (k, label) => h('button', { class: 'chip-btn ' + (kindFilter === k ? 'active' : ''), 'aria-pressed': String(kindFilter === k), onClick: () => { kindFilter = k; sound.click(); load(); } }, label);
     kindRow.append(mk('all', t('fb.filter.all')), ...Object.entries(FEEDBACK_KINDS).map(([k, m]) => mk(k, kindLabel(k))));
-    const statusSel = h('select', { onChange: () => { statusFilter = statusSel.value; load(); } },
+    const statusSel = h('select', { 'aria-label': t('fb.filter.statusAria'), onChange: () => { statusFilter = statusSel.value; load(); } },
       h('option', { value: 'all' }, t('fb.filter.allStatus')),
       ...Object.entries(FEEDBACK_STATUS).map(([k, m]) => h('option', { value: k, selected: k === statusFilter }, getLang() === 'en' ? m.en : m.label)));
-    const searchIn = h('input', { type: 'search', class: 'fb-search', placeholder: t('fb.search'), value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 250); } });
+    const searchIn = h('input', { type: 'search', class: 'fb-search', 'aria-label': t('fb.search'), placeholder: t('fb.search'), value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 250); } });
     const controls = [statusSel, searchIn];
     if (includeSort) {
-      const sortSel = h('select', { onChange: () => { sort = sortSel.value; load(); } },
+      const sortSel = h('select', { 'aria-label': t('fb.filter.sortAria'), onChange: () => { sort = sortSel.value; load(); } },
         h('option', { value: 'new', selected: sort === 'new' }, t('fb.sort.new')),
         h('option', { value: 'votes', selected: sort === 'votes' }, t('fb.sort.votes')));
       controls.push(sortSel);

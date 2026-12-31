@@ -4,6 +4,20 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **The Masukan board filters have accessible names and pressed state**: the
+  status select, sort select and search input on the Feedback page had no
+  `aria-label` (the search relied on its placeholder alone), and the kind
+  filter chips plus the feedback-kind buttons reported only a visual `active`
+  class, not `aria-pressed`. All of them now carry accessible names
+  (`fb.filter.statusAria`, `fb.filter.sortAria`, `fb.search`) and
+  `aria-pressed`; `feedback-lang` smoke verifies the filter selects/search names
+  and that exactly one kind chip reports pressed. Follow-up to insight sources
+  #2/#7 in `docs/INSIGHTS.md`.
+
 ## [0.4.31] - 2026-12-31
 
 ### Added

@@ -764,7 +764,22 @@ async function main() {
         }
         const fbTabs = await evaluate(cdp, `(() => { const tl = document.querySelector('#view [role="tablist"]'); const t = tl?.querySelector('[role="tab"][aria-selected="true"]'); const p = document.querySelector('#view [role="tabpanel"]'); if (!tl || !t || !p) return 'missing'; return t.tabIndex + '|' + (t.getAttribute('aria-controls') === p.id) + '|' + (p.getAttribute('aria-labelledby') === t.id); })()`);
         if (fbTabs !== '0|true|true') fbProblems.push('the Masukan tablist/tabpanel wiring is ' + fbTabs);
-        fbNote = 'English Masukan board · ' + text.length + ' chars · tabs ' + fbTabs;
+        const fbA11y = await evaluate(cdp, `(() => {
+          const selects = [...document.querySelectorAll('#view .fb-filters select')];
+          const search = document.querySelector('#view .fb-search');
+          const kinds = [...document.querySelectorAll('#view .fb-filter-row .chip-btn')];
+          return {
+            selects: selects.map((s) => s.getAttribute('aria-label') || ''),
+            search: search ? search.getAttribute('aria-label') || '' : '',
+            kinds: kinds.length,
+            pressed: kinds.filter((b) => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-pressed') === 'false').length,
+            active: kinds.filter((b) => b.getAttribute('aria-pressed') === 'true').length,
+          };
+        })()`);
+        if (!fbA11y.selects.length || fbA11y.selects.some((x) => !x)) fbProblems.push('a Masukan filter select has no accessible name: ' + JSON.stringify(fbA11y.selects));
+        if (!fbA11y.search) fbProblems.push('the Masukan search input has no accessible name');
+        if (!fbA11y.kinds || fbA11y.pressed !== fbA11y.kinds || fbA11y.active !== 1) fbProblems.push('the Masukan kind filter buttons do not report aria-pressed: ' + JSON.stringify(fbA11y));
+        fbNote = 'English Masukan board · ' + text.length + ' chars · tabs ' + fbTabs + ' · filters ' + fbA11y.selects.length + ' · kinds ' + fbA11y.pressed + '/' + fbA11y.kinds;
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {
