@@ -44,3 +44,24 @@ the stable data directory is untouched.
   against the release binary: the closed event's board went from 216 XP / 148
   credits with `counted: true` on v0.4.23 to the consolation only, challenge
   open, no bonus and no board row.
+
+- Downloaded official Linux v0.4.25 binary: `rubhysant 0.4.25`.
+- CI run `52953069098` on `80bea61` succeeded; release workflow run
+  `52953075516` succeeded (Linux desktop smoke before upload, Windows archive
+  contents + `rubhysant.exe --version`, attach job uploaded archives,
+  per-archive `.sha256` and `SHA256SUMS-packages`).
+- Published assets verified from the downloaded release (2026-12-31):
+  `rubhysant-v0.4.25-linux-x86_64.tar.gz` sha256
+  `05462bb9060565a9ac007432d6285dc5a62ca46542ad6155a84ced7266e66fce`,
+  `rubhysant-v0.4.25-windows-x86_64.zip` sha256
+  `d1327ba35779fd392a4c32f60d0966a74f063b0557366b5ea458ee65538de7ca`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh` on the downloaded assets: `archive files ok: 37 web
+  files`, `rubhysant 0.4.25`, `windows archive files ok`, `noargs: window
+  present on :99`, `noargs: alive >= 8s, server ... ok`, `desktop: window
+  present on :99`, `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:18953 --room-flow` against
+  the downloaded official v0.4.25 Linux binary serving a fresh data dir: 11
+  routes + room-flow + room-duo + solo-witness + `play-a11y` + every language
+  step, `studio-lang` accepting the new tab wiring on every tab, `smoke-ui: 11
+  routes ok`.

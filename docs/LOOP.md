@@ -3126,3 +3126,16 @@ Next: the same window question for a *room* round (a member's session created
 before a rematch is already refused by the seed check, but a `leave` + `join`
 after the round closed is not), then per-move submission as the answer to
 client-side solving. The owner inbox is at 0 open items again this cycle.
+
+v0.4.25 proof (2026-12-31): CI run `52953069098` on `80bea61` and release
+workflow run `52953075516` succeeded. Downloaded assets verified: linux sha256
+`05462bb9060565a9ac007432d6285dc5a62ca46542ad6155a84ced7266e66fce`, windows
+`d1327ba35779fd392a4c32f60d0966a74f063b0557366b5ea458ee65538de7ca` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.25`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps
+(`studio-lang` accepted the tab wiring on every tab). v0.4.25 was integrated
+onto main by cherry-picking the parallel loop's `b097ece` and `881ce99` and
+folding its release prep with our Studio tabs fix (`ca36997`).
