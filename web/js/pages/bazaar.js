@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app, DEFAULT_PALETTE } from '../store.js';
 import { t, L, getLang } from '../i18n.js';
-import { h, icon, toast, openModal, fmtNum, timeAgo, clear, esc } from '../ui.js';
+import { h, icon, toast, openModal, fmtNum, timeAgo, clear, esc, wireTablist } from '../ui.js';
 import { sound } from '../audio.js';
 
 // Kinds hold dictionary keys, not labels: a translated-at-import table would
@@ -34,16 +34,46 @@ export async function renderBazaar(view, param, query) {
   );
 
   const filtersEl = h('div', { class: 'row wrap', style: { marginBottom: '12px' } });
-  const gridEl = h('div', { class: 'market-grid' });
+  const gridEl = h('div', { class: 'market-grid', role: 'tabpanel', id: 'bazaar-panel' });
   const contentEl = h('div', {}, filtersEl, gridEl);
+
+  // The category row filters the market grid below it, so it is a real tablist:
+  // one labelled strip, tabs that report aria-selected (not a CSS class alone), a
+  // roving tabindex and a panel that names the tab that opened it. The tabs are
+  // built once and only their state is synced, so refreshing the filters after a
+  // category change cannot steal the keyboard focus the player just moved.
+  const CATS = ['all', 'skin', 'skyline', 'soundscape', 'pack', 'template'];
+  const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('bazaar.catAria') });
+  wireTablist(tabs);
+  const catTabs = new Map();
+  function syncCatTabs() {
+    for (const c of CATS) {
+      const b = catTabs.get(c);
+      const on = category === c;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    }
+    gridEl.setAttribute('aria-labelledby', 'bz-tab-' + category);
+  }
+  for (const c of CATS) {
+    const btn = h('button', {
+      class: 'tab',
+      role: 'tab',
+      id: 'bz-tab-' + c,
+      'aria-controls': 'bazaar-panel',
+      'aria-selected': 'false',
+      tabindex: '-1',
+      onClick: () => { category = c; sound.click(); syncCatTabs(); load(); },
+    }, c === 'all' ? t('common.all') : t('bazaar.kind.' + c));
+    catTabs.set(c, btn);
+    tabs.appendChild(btn);
+  }
+  syncCatTabs();
 
   function renderFilters() {
     clear(filtersEl);
-    const cats = ['all', 'skin', 'skyline', 'soundscape', 'pack', 'template'];
-    const tabs = h('div', { class: 'tabs' });
-    for (const c of cats) {
-      tabs.appendChild(h('button', { class: `tab ${category === c ? 'active' : ''}`, 'aria-pressed': String(category === c), onClick: () => { category = c; sound.click(); load(); } }, c === 'all' ? t('common.all') : t('bazaar.kind.' + c)));
-    }
+    syncCatTabs();
     const searchIn = h('input', { type: 'text', class: 'bz-search', 'aria-label': t('common.search'), placeholder: t('common.search'), style: { width: '190px' }, value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(load, 280); } });
     const sortSel = h('select', { class: 'bz-sort', 'aria-label': t('bazaar.sortAria'), style: { width: '150px' }, onChange: () => { sort = sortSel.value; load(); } },
       h('option', { value: 'popular', selected: sort === 'popular' }, t('bazaar.sort.popular')),

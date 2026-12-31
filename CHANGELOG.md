@@ -4,10 +4,30 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **The Bazaar categories are a real tablist and one tablist helper serves the
+  whole client**: the last main page still reporting its category row as a pile
+  of `aria-pressed` buttons is now a labelled `role="tablist"` (`bazaar.catAria`)
+  whose categories are `role="tab"` with `aria-selected`,
+  `aria-controls="bazaar-panel"` and a roving tabindex, over a `role="tabpanel"`
+  market grid that names the open category; the tabs are built once and only
+  their state is synced, so refreshing the market after a category change no
+  longer drops the keyboard focus. Studio and Masukan dropped their private
+  copies of the arrow-key handler and call the shared `wireTablist()` from
+  `web/js/ui.js`. `bazaar-lang` smoke now fails unless the strip is a labelled
+  tablist with one selected tab, a matching panel and a roving tabindex.
+
 ## [0.4.32] - 2026-12-31
 
 ### Fixed
 
+- **The Play accessibility gate waits for the announcement**: the `play-a11y`
+  screen-reader check read the `role="status"` region the instant the completion
+  response landed, so the same run could pass on a retry and fail on the first
+  try; it now waits for the solved/result text before asserting.
 - **The Commons channel strip is a real tablist and the Play move filter reports
   pressed state**: three cycles in a row named a control for a screen reader,
   and the audit of the rest of the client found the one primary page with no tab

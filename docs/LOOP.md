@@ -3579,3 +3579,50 @@ filters 3/3`, `commons-a11y` both modals labelled, `feedback-lang ... filters 2
 · kinds 5/5`, `bazaar-lang ... filters 6/6 · pressed 1 · colours 6/6`,
 `observatory-lang observatory 3123 chars`, `commons-lang ... channels 7 ·
 selected 1 · Transmission channels`).
+### v0.4.31+2 cycle note (2026-12-31)
+
+Critique of the previous cycle with evidence: it turned the Commons channel strip
+into a real tablist and moved `wireTablist()` into `web/js/ui.js`, and its note
+named the remaining gap itself — "Bazaar's category row is `aria-pressed` but not
+a tablist". Checking the client found that and two things beside it. `web/js/
+pages/bazaar.js` built its category row as `h('div', { class: 'tabs' })` plus
+buttons whose only state was `aria-pressed`, so a screen reader heard six
+independent toggles with no owner for the market grid they filter and the arrow
+keys did nothing; `studio.js` and `feedback.js` still carried byte-identical
+private copies of the arrow-key handler that the last cycle had just made
+shared. And the gate itself was flaky: on the first `smoke-ui --room-flow` run of
+this cycle `play-a11y` reported `the solved result was never announced: ""` and
+passed on the retry, because the check read the `role="status"` region the
+instant the completion response settled while the announcement lands a tick
+later — the same class of second-boundary flake the v0.4.0+7 cycle spent a whole
+cycle on, this time in the test.
+
+This cycle's change: the Bazaar category row is a labelled `role="tablist"`
+(`bazaar.catAria`, "Kategori pasar" / "Market categories") whose categories are
+`role="tab"` with `aria-selected`, `aria-controls="bazaar-panel"` and a roving
+tabindex, over a `role="tabpanel"` market grid that names the open category; the
+tabs are built once and only their state is synced, so a reload after a category
+change can no longer steal the focus the player just moved with the arrow key.
+Studio and Masukan now call the shared `wireTablist()` from `web/js/ui.js`
+instead of their private copies. `bazaar-lang` smoke fails unless the strip is a
+labelled tablist with exactly one selected tab, a matching `aria-labelledby`
+panel and a roving tabindex, and the `play-a11y` announce check polls for the
+announcement the way the result-summary check beside it already does.
+
+Verification: `cargo test -p rubhysant-server` **77 passed**, `cargo test -p
+rubhysant-core` **23 passed**, `node --check` on `bazaar.js`, `studio.js`,
+`feedback.js`, `i18n.js`, `smoke-ui.mjs`, `node scripts/check-i18n.mjs` (1392
+keys in `id` and `en`, 968 literal `t()` keys resolve), and `node
+scripts/smoke-ui.mjs --url http://127.0.0.1:8984 --room-flow` on the release
+0.4.31 binary serving this worktree's `web/` over a fresh data directory: 11
+routes, room-flow, room-duo, solo-witness, play-a11y and every language step,
+with `bazaar-lang market 3345 chars · filters 6 · selected 1 · Market categories
+· publish modal 135 chars · colours 6/6`.
+
+Next: the two remaining tab strips that still only look like tabs — the Settings
+modal's own copy of the arrow-key handler (`web/js/settings-ui.js`) and the
+`arena.scopeAria` leaderboard scope row, which is a tablist without a
+`role="tabpanel"` owner; then the per-move submission hardening question, which
+is now witness-based on both the solo and room paths. The owner inbox is still at
+0 open items, so this cycle again chose from the audit and the docs rather than
+from consumer feedback.

@@ -1005,24 +1005,31 @@ async function main() {
           if (!low.includes(w)) bazaarProblems.push('the English Bazaar is missing ' + JSON.stringify(w));
         }
         const bzA11y = await evaluate(cdp, `(() => {
-          const tabs = [...document.querySelectorAll('#view .tabs .tab')];
+          const tl = document.querySelector('#view [role="tablist"]');
+          const tabs = tl ? [...tl.querySelectorAll('[role="tab"]')] : [];
+          const sel = tabs.filter((b) => b.getAttribute('aria-selected') === 'true');
+          const panel = document.querySelector('#view [role="tabpanel"]');
+          const roving = tabs.every((b) => b.tabIndex === (b.getAttribute('aria-selected') === 'true' ? 0 : -1));
           const search = document.querySelector('#view .bz-search');
           const sort = document.querySelector('#view .bz-sort');
           const mine = [...document.querySelectorAll('#view button')].find((b) => /my collection/i.test(b.innerText || ''));
           return {
             tabs: tabs.length,
-            pressed: tabs.filter((b) => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-pressed') === 'false').length,
-            active: tabs.filter((b) => b.getAttribute('aria-pressed') === 'true').length,
+            selected: sel.length,
+            roving,
+            label: tl ? tl.getAttribute('aria-label') || '' : '',
+            controls: tabs.every((b) => !!panel && b.getAttribute('aria-controls') === panel.id),
+            labelledBy: panel && sel.length === 1 ? panel.getAttribute('aria-labelledby') === sel[0].id : false,
             search: search ? search.getAttribute('aria-label') || '' : '',
             sort: sort ? sort.getAttribute('aria-label') || '' : '',
             mine: mine ? mine.getAttribute('aria-pressed') : null,
           };
         })()`);
-        if (!bzA11y.tabs || bzA11y.pressed !== bzA11y.tabs || bzA11y.active !== 1) bazaarProblems.push('the Bazaar category tabs do not report aria-pressed: ' + JSON.stringify(bzA11y));
+        if (!bzA11y.tabs || bzA11y.selected !== 1 || !bzA11y.label || !bzA11y.controls || !bzA11y.roving || !bzA11y.labelledBy) bazaarProblems.push('the Bazaar category strip is not a labelled tablist: ' + JSON.stringify(bzA11y));
         if (!bzA11y.search) bazaarProblems.push('the Bazaar search input has no accessible name');
         if (!bzA11y.sort) bazaarProblems.push('the Bazaar sort select has no accessible name');
         if (bzA11y.mine !== 'true' && bzA11y.mine !== 'false') bazaarProblems.push('the Bazaar My Collection toggle has no aria-pressed: ' + JSON.stringify(bzA11y.mine));
-        bazaarNotes.push('market ' + text.length + ' chars · filters ' + bzA11y.tabs + '/' + bzA11y.pressed + ' · pressed ' + bzA11y.active);
+        bazaarNotes.push('market ' + text.length + ' chars · filters ' + bzA11y.tabs + ' · selected ' + bzA11y.selected + ' · ' + bzA11y.label);
       }
       // The publish modal carries most of the page's labels, so it is opened and
       // read too.

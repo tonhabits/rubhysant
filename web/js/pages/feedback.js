@@ -4,7 +4,7 @@
 
 import { api } from '../api.js';
 import { app } from '../store.js';
-import { h, icon, toast, openModal, timeAgo, clear, esc, copyText, fmtNum } from '../ui.js';
+import { h, icon, toast, openModal, timeAgo, clear, esc, copyText, fmtNum, wireTablist } from '../ui.js';
 import { sound } from '../audio.js';
 import { getLang, t } from '../i18n.js';
 
@@ -338,15 +338,7 @@ export async function renderFeedback(view, param, query) {
   let selectionSync = () => {};
 
   const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('fb.tabsAria') });
-  tabsEl.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const btns = [...tabsEl.querySelectorAll('button')];
-    const i = btns.indexOf(document.activeElement);
-    if (i < 0) return;
-    e.preventDefault();
-    btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
-    tabsEl.querySelector('.tab.active')?.focus();
-  });
+  wireTablist(tabsEl);
   const contentEl = h('div', { role: 'tabpanel', id: 'fb-panel', style: { marginTop: '14px' } });
   const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
     h('div', { class: 'row wrap', style: { justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' } },

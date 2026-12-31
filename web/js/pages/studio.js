@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app, DEFAULT_PALETTE, ownedItems } from '../store.js';
 import { t, L, getLang } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, clear, esc, confirmDialog } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, clear, esc, confirmDialog, wireTablist } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 
@@ -25,15 +25,7 @@ export async function renderStudio(view, param, query) {
   let replayRuns = [];
 
   const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Studio' });
-  tabsEl.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const btns = [...tabsEl.querySelectorAll('button')];
-    const i = btns.indexOf(document.activeElement);
-    if (i < 0) return;
-    e.preventDefault();
-    btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
-    tabsEl.querySelector('.tab.active')?.focus();
-  });
+  wireTablist(tabsEl);
   const formCol = h('div', { class: 'col' });
   const previewCanvas = h('canvas', { role: 'img', 'aria-label': t('studio.previewAlt') });
   const previewBox = h('div', { class: 'studio-preview' }, previewCanvas);
