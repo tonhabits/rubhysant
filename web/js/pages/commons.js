@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app } from '../store.js';
 import { t, L, chatText, titleText } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, clear, esc, communityPrizeChip } from '../ui.js';
 import { sound } from '../audio.js';
 
 // Key names, translated at render time: a translated-at-import label would
@@ -279,7 +279,10 @@ export async function renderCommons(view, param, query) {
   // ── Expeditions ───────────────────────────────────────────────────────
   async function loadExpeditions() {
     try {
-      const res = await api.get('/expeditions');
+      // The expeditions card is where a player picks someone else's board, and
+      // the community prize allowance (`community_prizes_left`, shared with the
+      // Arena's event challenges) decides whether that lap pays or is practice.
+      const [res] = await Promise.all([api.get('/expeditions'), app.refreshMe?.().catch(() => {}) ?? null]);
       expeditions = res.expeditions || [];
       if (disposed) return;
       renderExpeditions();
@@ -287,6 +290,8 @@ export async function renderCommons(view, param, query) {
   }
   function renderExpeditions() {
     clear(expEl);
+    const allowance = communityPrizeChip(app.me);
+    if (allowance) expEl.appendChild(h('div', { class: 'row wrap', style: { marginBottom: '8px' } }, allowance));
     if (!expeditions.length) { expEl.appendChild(h('div', { class: 'small muted', style: { padding: '8px 0' } }, t('commons.expedition.none'))); return; }
     for (const ex of expeditions.slice(0, 8)) {
       expEl.appendChild(h('div', { class: 'blueprint-row' },

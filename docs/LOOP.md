@@ -3282,3 +3282,21 @@ archive files ok); `smoke-ui --room-flow` against the downloaded official
 binary on a fresh data dir reported `smoke-ui: 11 routes ok`, including
 `studio-lang forge 1441 chars · forge boards left 4 · skin 1517 chars · event
 1531 chars · event boards left 4`.
+
+### v0.4.29 cycle note (2026-12-31)
+
+v0.4.28 bounded the full community prize at `MAX_COMMUNITY_PRIZES_PER_DAY` (6,
+shared by event challenges and expeditions) and published the rest as
+`prize_state.community_prizes_left`, but the only reader was the Play panel's
+prize hint after a board had already been chosen. The Arena events tab and the
+Commons expeditions card now show the allowance before the board is opened via
+a shared `communityPrizeChip()` in `web/js/ui.js`: cyan
+`Hadiah papan komunitas tersisa hari ini: N` while open, the existing amber
+`play.prize.community` when spent, hidden when signed out. Both reads take a
+fresh `GET /api/me` in the same request as the events/expeditions list. One new
+bilingual key `arena.ev.prizeLeft`; `arena-lang` smoke reads `allowance 6` and
+`commons-lang` requires the English chip text.
+
+Verification: `node --check` on the changed JS; `node scripts/check-i18n.mjs`
+(1380 keys in `id` and `en`, 955 literal `t()`); CI and release workflow on
+`v0.4.29` (pending proof commit).

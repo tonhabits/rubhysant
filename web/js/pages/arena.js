@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app } from '../store.js';
 import { t, L, getLang, titleText } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers, communityPrizeChip } from '../ui.js';
 import { sound } from '../audio.js';
 
 const STATUS_CHIP = { waiting: ['cyan', 'arena.status.waiting'], racing: ['amber', 'arena.status.racing'], finished: ['green', 'arena.status.finished'] };
@@ -137,7 +137,12 @@ export async function renderArena(view, param, query) {
 
   // ── Events ────────────────────────────────────────────────────────────
   async function loadEvents() {
-    eventsData = await api.get('/events');
+    // The community prize allowance is shared by every community board and is
+    // spent by playing one, so the number on the card has to come from the same
+    // read as the events list - a cached `app.me` from before the last lap would
+    // still advertise prizes the server will no longer pay.
+    const [ev] = await Promise.all([api.get('/events'), app.refreshMe?.().catch(() => {}) ?? null]);
+    eventsData = ev;
     if (disposed || tab !== 'events') return;
     renderEvents();
   }
@@ -150,6 +155,7 @@ export async function renderArena(view, param, query) {
       h('div', { class: 'row wrap' },
         h('span', { class: 'chip amber' }, t('obs.season') + ': ' + L(season, 'title')),
         h('span', { class: 'chip' }, t('arena.daysLeft', { n: season?.days_left ?? 0 })),
+        communityPrizeChip(app.me),
       ),
       h('button', { class: 'btn btn-primary btn-sm', onClick: openCreateEvent }, icon('plus') + '<span>' + esc(t('arena.createEvent')) + '</span>'),
     );

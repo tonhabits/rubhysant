@@ -191,6 +191,22 @@ export function orderRoomMembers(members, ranking) {
     || (a.finished && b.finished ? a.time_ms - b.time_ms : (b.progress || 0) - (a.progress || 0)));
 }
 
+// The community board prize allowance (`MAX_COMMUNITY_PRIZES_PER_DAY` full
+// prizes per UTC day, shared by event challenges and expeditions), as a chip.
+// The server has published `prize_state.community_prizes_left` since v0.4.28,
+// but the surfaces where a player *picks* a community board - the Arena events
+// list and the Commons expeditions list - never read it, so a spent allowance
+// was announced only after the lap was played. Returns null when signed out or
+// when the answer carries no allowance (an older server), so nothing is shown
+// rather than a wrong zero.
+export function communityPrizeChip(me) {
+  const left = me?.prize_state?.community_prizes_left;
+  if (typeof left !== 'number') return null;
+  const spent = left <= 0;
+  return h('span', { class: `chip ${spent ? 'amber' : 'cyan'}`, 'data-community-left': String(left) },
+    spent ? t('play.prize.community') : t('arena.ev.prizeLeft', { n: left }));
+}
+
 export function fmtTime(ms) {
   if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return '—';
   const v = Number(ms);

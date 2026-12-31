@@ -812,6 +812,15 @@ async function main() {
         arenaNotes.push(tab + ' ' + text.length + ' chars');
         const tabWiring = await evaluate(cdp, `(() => { const tl = document.querySelector('#view [role="tablist"]'); const t = tl?.querySelector('[role="tab"][aria-selected="true"]'); const p = document.querySelector('#view [role="tabpanel"]'); if (!tl || !t || !p) return 'missing'; return t.tabIndex + '|' + (t.getAttribute('aria-controls') === p.id) + '|' + (p.getAttribute('aria-labelledby') === t.id); })()`);
         if (tabWiring !== '0|true|true') arenaProblems.push('the Arena ' + tab + ' tablist/tabpanel wiring is ' + tabWiring);
+        // The community prize allowance (`MAX_COMMUNITY_PRIZES_PER_DAY`, shared by
+        // event challenges and expeditions) is named on the card where a player
+        // picks a board, not only after the lap is played.
+        if (tab === 'events') {
+          const allowance = await evaluate(cdp, `(() => { const el = document.querySelector('#view [data-community-left]'); return el ? el.getAttribute('data-community-left') + '|' + el.textContent : 'missing'; })()`);
+          if (allowance === 'missing') arenaProblems.push('the Arena events tab does not name the community prize allowance');
+          else if (!/community board prizes left today/i.test(allowance)) arenaProblems.push('the Arena events allowance chip reads ' + JSON.stringify(allowance));
+          else arenaNotes.push('allowance ' + allowance.split('|')[0]);
+        }
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {
@@ -1048,7 +1057,7 @@ async function main() {
       },
       {
         name: 'commons-lang', route: 'commons', url: '/?smoke=commons#/commons',
-        want: ['write transmission', 'live comms', 'crews', 'community expeditions', 'new crew'],
+        want: ['write transmission', 'live comms', 'crews', 'community expeditions', 'new crew', 'community board prizes left today'],
         left: /(Tulis Transmisi|Comms Langsung|Buat Kru|Tulis pesan ke semesta|Belum ada transmisi|Mulai percakapan pertama|Belum ada kru|Belum ada ekspedisi|Mainkan ekspedisi|Kirim pesan)/i,
         modal: {
           open: `(() => { const b = [...document.querySelectorAll('button')].find((x) => /new crew/i.test(x.innerText || '')); if (!b) return false; b.click(); return true; })()`,

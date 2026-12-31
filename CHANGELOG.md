@@ -4,6 +4,25 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.29] - 2026-12-31
+
+### Changed
+
+- **The community prize allowance is named before a board is opened**: v0.4.28
+  bounded the full community prize at `MAX_COMMUNITY_PRIZES_PER_DAY` (6 a day,
+  shared by event challenges and expeditions) and published the rest as
+  `prize_state.community_prizes_left`, but the only place that number was read
+  was the Play panel's prize hint — *after* a player had already picked a board
+  from the Arena's events list or the Commons expeditions list. Both surfaces
+  now carry the allowance: a cyan chip `Hadiah papan komunitas tersisa hari
+  ini: N` while prizes remain and the amber `Jatah hadiah papan komunitas hari
+  ini habis — putaran ini latihan.` once the day is spent (the existing
+  `play.prize.community` key), refreshed from `GET /api/me` on the same read as
+  the events/expeditions list so a lap played a moment ago is never advertised
+  as paying again. One new bilingual key (`arena.ev.prizeLeft`), one shared
+  `communityPrizeChip()` helper in `web/js/ui.js`; `arena-lang` and
+  `commons-lang` smoke now require the chip in English.
+
 ## [0.4.28] - 2026-12-31
 
 ### Added
