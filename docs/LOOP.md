@@ -3736,3 +3736,47 @@ doc panel (the same tablist pattern), then the per-move submission question (a
 bot that plays slowly enough is still paced). The owner inbox is still at 0 open
 items, so this cycle again chose from the audit and the docs rather than from
 consumer feedback.
+
+### v0.4.32+3 cycle note (2026-12-31)
+
+Critique of the previous cycle with evidence: its note named the Manager doc
+chips as the last `aria-pressed` row that opens one panel, and that is what the
+code said. `web/js/pages/manager.js` built the docs row as a plain
+`div.row.wrap` whose chips carried only `aria-pressed` and an `.active` class,
+so a screen reader in the Manager met fifty independent toggles with no owner
+for the markdown panel underneath (`docBody` was a bare `div.mgr-doc-body`),
+the arrow keys did nothing, and because `renderDocChips()` ran `clear()` and
+rebuilt the row on every `openDoc()`, a keyboard user lost the focus on the chip
+they had just picked. Meanwhile every other strip in the client (Arena,
+Settings, Commons, Masukan, Studio, Bazaar, Play move groups) had already been
+converted to the same tablist shape with the shared `wireTablist()`.
+
+This cycle's change: the docs row is a `role="tablist"` named by the card
+heading (`aria-labelledby="mgr-docs-title"`), each chip is a `role="tab"` with a
+slugged `id`, `aria-controls="mgr-doc-panel"` and a roving tabindex over a
+`role="tabpanel"` `#mgr-doc-panel`, and the strip is built once while
+`renderDocChips()` only syncs state — so an arrow-key move keeps the focus on
+the tab it moved to even though opening a doc fetches markdown. The panel names
+the tab that opened it and falls back to the card heading when a release note is
+opened from a version row (a document that has no chip). A new `manager-a11y`
+smoke step requires the wiring, exactly one selected tab, one `tabindex="0"`,
+no leftover `aria-pressed`, and an `ArrowRight` move that keeps the focus and
+re-labels the panel; it reads the live DOM and would have failed before this
+change (`.manager-grid` had no tablist at all).
+
+Verification: `cargo test -p rubhysant-server` **77 passed**, `cargo test -p
+rubhysant-core` **23 passed**, `node --input-type=module --check` on
+`web/js/pages/manager.js`, `node --check scripts/smoke-ui.mjs`, `node
+scripts/check-i18n.mjs` (1394 keys in `id` and `en`, 966 literal `t()` keys
+resolve) and `node scripts/smoke-ui.mjs --url http://127.0.0.1:8995 --room-flow`
+on the release 0.4.32 binary serving this worktree's `web/` over a fresh data
+directory: `smoke-ui: 11 routes ok` plus room-flow, room-duo, solo-witness,
+play-a11y and every language step, with `manager-a11y docs tablist 50 tabs ·
+README, LOOP & Panduan · arrow mgr-doc-readme-md>mgr-doc-changelog-md`.
+
+Next: the per-move submission hardening question (a bot that plays slowly
+enough is still paced), then the remaining `aria-pressed` rows that are genuinely
+toggles (Play move filter, Bazaar "my collection", Masukan kind chips) to check
+they announce their state and word their labels. The owner inbox is still at 0
+open items, so this cycle again chose from the audit and the docs rather than
+from consumer feedback.

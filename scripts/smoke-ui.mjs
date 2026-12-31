@@ -860,6 +860,69 @@ async function main() {
     if (mgrProblems.length) failures.push('manager-lang: ' + mgrProblems.join(', '));
   }
 
+  // The Manager's docs row opens one document panel, so it is a tablist and
+  // not a pile of pressed chips: the old row was six `aria-pressed` buttons
+  // with no owner for the panel below and no arrow-key move.
+  if (runRoomFlow && routes.includes('manager')) {
+    const maProblems = [];
+    let maNote = '';
+    try {
+      const loadedMgrA11y = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=manager-a11y#/manager' });
+      await loadedMgrA11y;
+      const end = Date.now() + 8000;
+      let st = null;
+      while (Date.now() < end) {
+        st = await evaluate(cdp, `(() => {
+          const strip = document.querySelector('.manager-grid [role="tablist"]');
+          if (!strip) return null;
+          const tabs = [...strip.querySelectorAll('[role="tab"]')];
+          if (tabs.length < 3) return null;
+          const panel = document.getElementById('mgr-doc-panel');
+          const on = tabs.find((tb) => tb.getAttribute('aria-selected') === 'true');
+          const label = strip.getAttribute('aria-label') || document.getElementById(strip.getAttribute('aria-labelledby') || '')?.textContent || '';
+          return {
+            label: (label || '').trim(),
+            count: tabs.length,
+            selected: tabs.filter((tb) => tb.getAttribute('aria-selected') === 'true').length,
+            on: on?.id || '',
+            wiring: tabs.every((tb) => tb.id && tb.getAttribute('aria-controls') === 'mgr-doc-panel'),
+            panelRole: panel?.getAttribute('role') || '',
+            panelLabel: panel?.getAttribute('aria-labelledby') || '',
+            pressed: tabs.filter((tb) => tb.hasAttribute('aria-pressed')).length,
+            roving: tabs.filter((tb) => tb.tabIndex === 0).length + '|' + tabs.filter((tb) => tb.tabIndex === -1).length,
+          };
+        })()`);
+        if (st && st.selected === 1 && st.panelLabel) break;
+        await sleep(120);
+      }
+      if (!st) maProblems.push('the Manager docs row is not a tablist of at least three tabs');
+      else {
+        if (!st.label) maProblems.push('the docs tablist has no accessible name');
+        if (st.selected !== 1) maProblems.push('the docs tablist has ' + st.selected + ' selected tabs, expected 1');
+        if (!st.wiring) maProblems.push('a docs tab is missing its id or aria-controls="mgr-doc-panel"');
+        if (st.panelRole !== 'tabpanel') maProblems.push('the docs panel is not role="tabpanel" (got ' + JSON.stringify(st.panelRole) + ')');
+        if (st.panelLabel !== st.on) maProblems.push('the docs panel is labelled by ' + JSON.stringify(st.panelLabel) + ', not the selected tab ' + JSON.stringify(st.on));
+        if (st.pressed) maProblems.push(st.pressed + ' docs chips still report aria-pressed');
+        if (st.roving !== '1|' + (st.count - 1)) maProblems.push('the docs tabs do not use a roving tabindex (got ' + st.roving + ')');
+        if (!maProblems.length) {
+          const arrow = await evaluate(cdp, `(() => { const strip = document.querySelector('.manager-grid [role="tablist"]'); const on = strip?.querySelector('[role="tab"][aria-selected="true"]'); if (!on) return 'missing||'; const before = on.id; on.focus(); on.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); return before + '|' + (strip.querySelector('[role="tab"][aria-selected="true"]')?.id || '') + '|' + document.activeElement?.id; })()`);
+          const [before, after, focused] = String(arrow).split('|');
+          await sleep(200);
+          const panelNow = await evaluate(cdp, `document.getElementById('mgr-doc-panel')?.getAttribute('aria-labelledby') || ''`);
+          if (!after || after === before) maProblems.push('ArrowRight did not move the docs tab (' + arrow + ')');
+          if (focused !== after) maProblems.push('the arrow key lost the focus (' + arrow + ')');
+          if (panelNow && panelNow !== after) maProblems.push('the docs panel still names ' + JSON.stringify(panelNow) + ' after the arrow move');
+          maNote = `docs tablist ${st.count} tabs · ${st.label} · arrow ${before}>${after}`;
+        }
+      }
+    } catch (err) {
+      maProblems.push('manager accessibility check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'manager-a11y', heading: maNote || 'Manager docs chips are a real tablist', ok: maProblems.length === 0, problems: maProblems });
+    if (maProblems.length) failures.push('manager-a11y: ' + maProblems.join(', '));
+  }
+
   // The Masukan board follows the language toggle too: the consumer feedback
   // page - the surface this loop is fed from - used to render every label,
   // placeholder, empty state and toast in Indonesian whatever the app language.

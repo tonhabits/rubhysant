@@ -8,6 +8,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Manager docs chips are a real tablist**: the in-app docs row was a pile
+  of `aria-pressed` chips whose open document lived only in the `.active`
+  class — no tablist, no owner for the markdown panel below and no arrow-key
+  move, so a screen reader heard fifty independent toggles and could not tell
+  which panel they belonged to. The row is now a labelled `role="tablist"`
+  (`aria-labelledby="mgr-docs-title"`) whose chips are `role="tab"` with an
+  `id`, `aria-controls="mgr-doc-panel"` and a roving tabindex over a
+  `role="tabpanel"` document body that names the tab that opened it (falling
+  back to the card heading when a release note is opened from a version row),
+  and the strip is built once while only its state is synced, wired with the
+  shared `wireTablist()` so an arrow-key move keeps the focus. `manager-a11y`
+  smoke asserts the wiring, the single selected tab, the roving tabindex and
+  the arrow-key move.
 - **The Play move groups are a real tablist and the palette swatches have names
   and a pressed state**: the group strip above the move grid showed the open
   group only through the `.active` class, so a screen reader heard a row of

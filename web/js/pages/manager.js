@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app, DEFAULT_PALETTE } from '../store.js';
 import { t, L } from '../i18n.js';
-import { h, icon, toast, clear, esc, copyText } from '../ui.js';
+import { h, icon, toast, clear, esc, copyText, wireTablist } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 
@@ -166,11 +166,15 @@ export async function renderManager(view) {
   );
 
   // ── Docs ──────────────────────────────────────────────────────────────
-  const docChips = h('div', { class: 'row wrap', style: { gap: '6px', marginBottom: '10px' } });
-  const docBody = h('div', { class: 'mgr-doc-body' }, h('div', { class: 'loading' }, h('div', { class: 'spinner' }), t('mgr.docs.loading')));
+  // The chip row picks which document the panel below shows, so it is a real
+  // tablist: every chip is a tab that owns the panel. The strip is built once
+  // and only its state is synced, so opening a doc keeps the focus a keyboard
+  // user just moved with the arrow keys.
+  const docChips = wireTablist(h('div', { class: 'row wrap', role: 'tablist', 'aria-labelledby': 'mgr-docs-title', style: { gap: '6px', marginBottom: '10px' } }));
+  const docBody = h('div', { class: 'mgr-doc-body', role: 'tabpanel', id: 'mgr-doc-panel' }, h('div', { class: 'loading' }, h('div', { class: 'spinner' }), t('mgr.docs.loading')));
   const docsCard = h('section', { class: 'card pad' },
     h('div', { class: 'section-head', style: { margin: '0 0 10px' } },
-      h('div', {}, h('div', { class: 'eyebrow' }, t('mgr.docs.eyebrow')), h('h3', {}, t('mgr.docs.title'))),
+      h('div', {}, h('div', { class: 'eyebrow' }, t('mgr.docs.eyebrow')), h('h3', { id: 'mgr-docs-title' }, t('mgr.docs.title'))),
       h('span', { class: 'chip' }, t('mgr.docs.chip')),
     ),
     docChips,
@@ -387,16 +391,36 @@ export async function renderManager(view) {
     }
   };
 
+  const docTabId = (name) => 'mgr-doc-' + String(name).replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase();
+
   const renderDocChips = () => {
-    clear(docChips);
-    for (const d of docsList) {
-      docChips.appendChild(h('button', {
-        class: 'chip-btn' + (d.name === activeDoc ? ' active' : ''),
-        'aria-pressed': String(d.name === activeDoc),
-        style: d.name === activeDoc ? { borderColor: 'var(--cyan)', color: 'var(--cyan)' } : null,
-        onClick: () => openDoc(d.name),
-      }, d.title));
+    if (docChips.childElementCount !== docsList.length) {
+      clear(docChips);
+      for (const d of docsList) {
+        docChips.appendChild(h('button', {
+          class: 'chip-btn',
+          role: 'tab',
+          id: docTabId(d.name),
+          'aria-controls': 'mgr-doc-panel',
+          onClick: () => openDoc(d.name),
+        }, d.title));
+      }
     }
+    let openTab = null;
+    for (const d of docsList) {
+      const tab = document.getElementById(docTabId(d.name));
+      if (!tab) continue;
+      const active = d.name === activeDoc;
+      tab.className = 'chip-btn' + (active ? ' active' : '');
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.setAttribute('tabindex', active ? '0' : '-1');
+      tab.style.borderColor = active ? 'var(--cyan)' : '';
+      tab.style.color = active ? 'var(--cyan)' : '';
+      if (active) openTab = tab;
+    }
+    // The panel names the tab that opened it, and falls back to the card
+    // heading when a release note was opened from a version row instead.
+    docBody.setAttribute('aria-labelledby', openTab ? openTab.id : 'mgr-docs-title');
   };
 
   const openDoc = async (name) => {
