@@ -3552,3 +3552,18 @@ worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `commons-a11y` opened both modals and accepted every labelled field,
 `play-a11y` waited through `announce()`'s clear window and read both the solved
 and result announcements).
+
+### v0.4.32 cycle note (2026-12-31)
+
+This release rolls up the parallel loop's `739c77f` (weekly rollover line in
+the Observatory rules card, localized weekday from the `/api/rules` machine
+value, free-board line fed from the payload), `d7b4eeb` (Commons channel strip
+as a labelled tablist/tabpanel with shared `wireTablist()`; `aria-pressed` on
+the Play move filter and Manager doc chips) and `b461416` docs, together with
+our `4f0cecb` (Feedback filter names + pressed state), `6062d35` (Bazaar
+filters/colour picker labels + pressed state) and `8f1e457` (Commons form
+field labels + `commons-a11y` smoke, plus `play-a11y` live-region wait).
+
+Verification: `node --check` on the changed JS; `node scripts/check-i18n.mjs`
+(1391 keys in `id` and `en`, 967 literal `t()`); CI and release workflow on
+`v0.4.32` (pending proof commit).

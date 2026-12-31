@@ -2106,7 +2106,7 @@ dependencies = [
 
 [[package]]
 name = "rubhysant-cli"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "clap",
  "hex",
@@ -2120,7 +2120,7 @@ dependencies = [
 
 [[package]]
 name = "rubhysant-core"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "serde",
  "serde_json",
@@ -2129,7 +2129,7 @@ dependencies = [
 
 [[package]]
 name = "rubhysant-desktop"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "tao",
  "wry",
@@ -2137,7 +2137,7 @@ dependencies = [
 
 [[package]]
 name = "rubhysant-server"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "argon2",
  "axum",
@@ -2155,7 +2155,7 @@ dependencies = [
 
 [[package]]
 name = "rubhysant-wasm"
-version = "0.4.31"
+version = "0.4.32"
 dependencies = [
  "rubhysant-core",
  "serde_json",
