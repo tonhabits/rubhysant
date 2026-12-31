@@ -2739,5 +2739,16 @@ release build 0.4.13, `node scripts/smoke-ui.mjs --room-flow` against the local
 release server (profile-lang replay buttons), then the published v0.4.13 assets
 downloaded and smoke-tested.
 
+CI run `52900284720` on `87e8f54` and release workflow run `52900292860`
+succeeded. Downloaded assets verified: linux sha256
+`902c18f1a5a3ca200fc269d0839bfec7ea7a411f95526d1df98532973b66306a`, windows
+`53d0ec5cf592d773f3ebed538a5816f788d7535c4e04a21be6dba8a62c5af228` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.13`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps
+(`profile-lang ... replay buttons 2`, `observatory-lang 2883 chars`).
+
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is queued for v0.4.14.

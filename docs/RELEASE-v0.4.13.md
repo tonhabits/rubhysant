@@ -53,4 +53,29 @@ the stable data directory is untouched.
   --room-flow` (11 routes + room-flow + room-duo + solo-witness + play-a11y +
   every language step; `profile-lang` reads the History card, `observatory-lang`
   reads the expedition rule), and live release probes on fresh data dirs.
-- CI and release workflow on `v0.4.13`: pending publication.
+- Downloaded official Linux v0.4.13 binary: `rubhysant 0.4.13`.
+- CI run `52900284720` on `87e8f54` succeeded; release workflow run
+  `52900292860` succeeded (Linux desktop smoke before upload, Windows archive
+  contents + `rubhysant.exe --version`, attach job uploaded archives,
+  per-archive `.sha256` and `SHA256SUMS-packages`).
+- Published assets verified from the downloaded release (2026-12-31):
+  `rubhysant-v0.4.13-linux-x86_64.tar.gz` sha256
+  `902c18f1a5a3ca200fc269d0839bfec7ea7a411f95526d1df98532973b66306a`,
+  `rubhysant-v0.4.13-windows-x86_64.zip` sha256
+  `53d0ec5cf592d773f3ebed538a5816f788d7535c4e04a21be6dba8a62c5af228`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh` on the downloaded assets: `archive files ok: 37 web
+  files`, `rubhysant 0.4.13`, `windows archive files ok`, `noargs: window
+  present on :99`, `noargs: alive >= 8s, server ... ok`, `desktop: window
+  present on :99`, `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:18913 --room-flow` against
+  the downloaded official v0.4.13 Linux binary serving a fresh data dir: 11
+  routes + room-flow + room-duo + `solo-witness 11 moves · 11 accepted
+  flushes` + `play-a11y` + every language step, with
+  `profile-lang page 2537 chars · replay buttons 2 · rank "Pengembara Baru ·
+  Wanderer"`, `observatory-lang observatory 2883 chars`,
+  `smoke-ui: 11 routes ok`.
+- `node scripts/check-i18n.mjs`: 1358 keys in `id` and `en`, 944 literal `t()`
+  keys resolve. Local release build attempt in an isolated target dir hit disk
+  cleanup deleting dep-info mid-build; verification used CI plus the downloaded
+  official archive as above.
