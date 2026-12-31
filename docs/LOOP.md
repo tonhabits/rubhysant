@@ -3479,3 +3479,61 @@ full `smoke-ui --room-flow` against the official v0.4.31 binary with this
 worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `bazaar-lang` read `market ... · filters N/N · pressed 1` and `colours
 6/6`).
+
+### v0.4.31+1 cycle note (2026-12-31)
+
+This cycle opened on a worktree detached from `main`: the previous thread had
+written the Observatory weekly-rules change and never committed it, and
+`origin/main` had moved two commits ahead (`4f0cecb` Masukan filters,
+`6062d35` Bazaar filters). Nothing was overwritten — the worktree was moved to
+`origin/main`, the four uncommitted files re-applied cleanly, tested and
+committed as `739c77f`, and the duplicated `## [Unreleased]` heading that the
+two parallel threads had left in `CHANGELOG.md` was merged into one section.
+
+Critique of what the last three cycles shipped, with evidence: they were all
+accessibility cycles, and each fixed one surface (the Masukan filters, the
+Bazaar filters and colour pickers, the rules card). Grepping the whole client
+for the same class of gap found the one primary page that had no tab semantics
+*at all*: `web/js/pages/commons.js` built its channel strip as
+`h('div', { class: 'tabs' })` plus bare buttons whose only state was the
+`.active` class, so the posts board below had no labelled owner and the arrow
+keys did nothing. Arena, Studio and Masukan already shipped a real tablist
+(`role="tablist"` → `role="tab"` + `aria-selected` + `aria-controls` + roving
+tabindex → `role="tabpanel"`), so Commons was the last primary page out of
+step. Two smaller controls had the same hole: the Play move filter
+(Semua / Sederhana / Kompleks) and the Manager documentation chips showed
+their pressed state only through a CSS class.
+
+This cycle's change: the Commons channel strip is a labelled `role="tablist"`
+(`commons.channelAria`) whose channels are `role="tab"` with `aria-selected`,
+`aria-controls="commons-panel"` and a roving tabindex, and the posts panel is a
+`role="tabpanel"` whose `aria-labelledby` follows the open channel; the Play
+move filter and Manager doc chips report `aria-pressed`; and `wireTablist()`
+(the arrow-key wiring that Arena kept privately) moved into `web/js/ui.js` so
+one helper serves both strips. `commons-lang` smoke now fails unless the strip
+is a labelled tablist with exactly one selected tab, a matching panel and a
+roving tabindex, and `play-a11y` requires all three move filters to report
+`aria-pressed`.
+
+Verification: `cargo test -p rubhysant-server` **77 passed**, `cargo test -p
+rubhysant-core` **23 passed**, `cargo build --release -p rubhysant-cli` 0.4.31,
+`node --check` on `ui.js`, `commons.js`, `arena.js`, `play.js`, `manager.js`,
+`i18n.js`, `smoke-ui.mjs`, `node scripts/check-i18n.mjs` (1391 keys in `id` and
+`en`, 967 literal `t()` keys resolve), and `node scripts/smoke-ui.mjs --url
+http://127.0.0.1:8977 --room-flow` on the release binary serving this
+worktree's `web/` over a fresh data directory: 11 routes, room-flow, room-duo,
+solo-witness, `play-a11y` (`filters 3/3`) and every language step, with
+`commons-lang commons 6642 chars · channels 7 · selected 1 · Transmission
+channels` and `observatory-lang observatory 3177 chars`.
+
+Note for the next cycle: a stale `rubhysant serve` from an earlier thread was
+still holding `127.0.0.1:8911` and served the embedded bundle, so the smoke run
+against that port reported five failures that were not there — the run above
+used a free port (`8977`) with `RUBHYSANT_WEB_DIR` pointing at the worktree.
+
+Next: the per-move submission answer to client-side solving is still the real
+fairness item (a bot can stream one token every 81 ms and stay "paced"); the
+accessibility audit can continue with the remaining `.tabs` strips (Bazaar's
+category row is `aria-pressed` but not a tablist, and the Auth modal tabs only
+mark `aria-selected`), and more consumer feedback is still welcome — the owner
+inbox is at 0 open items again this cycle.

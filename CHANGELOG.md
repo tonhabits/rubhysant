@@ -8,6 +8,28 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Commons channel strip is a real tablist and the Play move filter reports
+  pressed state**: three cycles in a row named a control for a screen reader,
+  and the audit of the rest of the client found the one primary page with no tab
+  semantics at all — the Commons channel strip was a bare row of buttons whose
+  state lived in a CSS class, the board below it had no labelled owner and there
+  was no arrow-key navigation. The strip is now a labelled `role="tablist"`
+  (`commons.channelAria`) whose channels are `role="tab"` with `aria-selected`,
+  `aria-controls` and a roving tabindex, with the posts panel as a matching
+  `role="tabpanel"`. The Play move filter (Semua / Sederhana / Kompleks) and the
+  Manager documentation chips carry `aria-pressed`, and `wireTablist()` moved
+  into `web/js/ui.js` so Arena no longer keeps its own copy. `commons-lang`
+  smoke fails unless the strip is a labelled tablist with one selected tab, a
+  matching panel and a roving tabindex; `play-a11y` requires all three move
+  filters to report `aria-pressed`.
+- **The Observatory rules card names the weekly rollover**: the card reads the
+  whole rule set from `GET /api/rules` but still omitted the last number the
+  endpoint publishes (`weekly_event_reset_day` / `weekly_event_reset_utc_hour`).
+  It now prints it with the weekday rendered from the machine value in the
+  player's language, the free-board line takes its allowance from the payload,
+  and the endpoint test pins both weekly fields beside the two community
+  allowances the card renders.
+
 - **The Masukan board filters have accessible names and pressed state**: the
   status select, sort select and search input on the Feedback page had no
   `aria-label` (the search relied on its placeholder alone), and the kind
@@ -17,10 +39,6 @@ application archives plus the pinned WASM core and web bundle.
   `aria-pressed`; `feedback-lang` smoke verifies the filter selects/search names
   and that exactly one kind chip reports pressed. Follow-up to insight sources
   #2/#7 in `docs/INSIGHTS.md`.
-
-## [Unreleased]
-
-### Fixed
 
 - **The Bazaar filters and publish colour pickers have accessible names**: the
   category tabs, My Collection toggle and publish colour inputs reported state
