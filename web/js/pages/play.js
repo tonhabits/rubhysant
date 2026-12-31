@@ -607,7 +607,7 @@ export async function renderPlay(view, param, query) {
     const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
     for (const m of members) {
       roomLiveEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : ''), title: paceTitle(m) },
-        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? t('play.you') : '') + (m.simulated ? t('play.archivist') : '') + (m.assisted ? ' · solver' : '') + (paceTag(m) ? ' · ' + paceTag(m) : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
+        h('span', { class: 'rm-name' }, m.name + (m.user_id === app.user?.id ? t('play.you') : '') + (m.simulated ? t('play.archivist') : '') + (m.assisted ? ' · solver' : '') + (m.left ? t('room.left') : '') + (paceTag(m) ? ' · ' + paceTag(m) : '') + (m.ready && latestRoom.status === 'waiting' ? ' ✓' : '')),
         h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
         h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
     }
@@ -646,7 +646,8 @@ export async function renderPlay(view, param, query) {
     const st = latestRoom.status;
     const isHost = latestRoom.host_id === app.user?.id;
     const me = (latestRoom.members || []).find((m) => m.user_id === app.user?.id);
-    const members = latestRoom.members || [];
+    // Departures keep a result row on the board but take no seat.
+    const members = (latestRoom.members || []).filter((m) => !m.left);
     const readyCount = members.filter((m) => m.ready).length;
     const label = st === 'waiting' ? t('play.roomStatusWaiting', { ready: readyCount, total: members.length }) : st === 'racing' ? t('room.racing') : t('room.finished');
     roomStatusEl.appendChild(h('span', { class: 'chip ' + (st === 'racing' ? 'amber' : st === 'finished' ? 'green' : 'cyan') }, label));
@@ -1193,7 +1194,7 @@ export async function renderPlay(view, param, query) {
     if (mode === 'room' && latestRoom) {
       const members = orderRoomMembers(latestRoom.members, latestRoom.ranking);
       parts.push('<div class="eyebrow" style="margin:12px 0 6px">' + t('play.roomStandings') + '</div><div class="room-results">' +
-        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + (paceTag(m) ? ' <span class="rr-tag">' + esc(paceTag(m)) + '</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
+        members.map((m, i) => '<div class="room-result ' + (m.user_id === app.user?.id ? 'me' : '') + (m.assisted ? ' assisted' : '') + (m.paced === false ? ' unpaced' : '') + '"><span class="rr-rank">#' + (i + 1) + '</span><b>' + esc(m.name) + (m.assisted ? ' <span class="rr-tag">solver</span>' : '') + (m.left ? ' <span class="rr-tag">' + esc(t('room.left').trim()) + '</span>' : '') + (paceTag(m) ? ' <span class="rr-tag">' + esc(paceTag(m)) + '</span>' : '') + '</b><span class="mono">' + (m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%') + '</span></div>').join('') +
         '</div>');
       const solverNames = (latestRoom.round_solver_names?.length
         ? latestRoom.round_solver_names

@@ -566,9 +566,9 @@ Marks all notifications read → `{ "user": User }`.
 
 Rooms are real-time race lobbies. Up to 8 explorers (real or simulated Archivists) share a puzzle, scramble, live progress, chat and rematch rounds. Every room mutation broadcasts `{"type":"room","room":RoomView}` and a refreshed `{"type":"rooms","rooms":[RoomView]}` summary to all WebSocket clients.
 
-`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms, assisted, solver_used}], created_at, started_at, started_at_ms, simulated, puzzle_name, accent, size_label, difficulty, member_count, ranking [user_id], scramble [tokens], chat [ChatMessage], round, round_wins [{round, winner_id, winner_name, time_ms}], series [{user_id, name, wins}]`.
+`RoomView` includes `id, code, name, host_id, host_name, puzzle_id, seed, status ("waiting"|"racing"|"finished"), members [{user_id, name, ready, progress, finished, time_ms, moves, simulated, target_ms, assisted, witnessed, paced, left, solver_used}], created_at, started_at, started_at_ms, simulated, puzzle_name, accent, size_label, difficulty, member_count, ranking [user_id], scramble [tokens], chat [ChatMessage], round, round_wins [{round, winner_id, winner_name, time_ms}], series [{user_id, name, wins}]`.
 
-`ranking` is the podium order: finishers first, solver-assisted finishes (`assisted: true`) behind every clean finish, then the fastest time, then live progress. Assisted runs never count on a leaderboard, so a room race never crowns one either; the client renders this list instead of sorting on its own. A rematch and a race start clear both `finished` and `assisted`. The room `scramble` uses the puzzle's catalog `scramble_len` and is the same move sequence returned by a room-mode session created after the start; while the room is `waiting` it is empty, because the board is drawn at the start gun (`POST /api/rooms/{id}/start` re-seeds the room from the start timestamp), so a lobby cannot be pre-solved.
+`ranking` is the podium order: finishers first, racers still in the room ahead of a departed result row (`left: true`), solver-assisted finishes (`assisted: true`) behind every clean finish, then the fastest time, then live progress. Assisted runs never count on a leaderboard, so a room race never crowns one either; the client renders this list instead of sorting on its own. A rematch and a race start clear both `finished` and `assisted`. The room `scramble` uses the puzzle's catalog `scramble_len` and is the same move sequence returned by a room-mode session created after the start; while the room is `waiting` it is empty, because the board is drawn at the start gun (`POST /api/rooms/{id}/start` re-seeds the room from the start timestamp), so a lobby cannot be pre-solved.
 
 ### `GET /api/rooms`
 
@@ -592,7 +592,7 @@ Body: `{ "code": "A1B2" }` (case-insensitive 4-character room code) → `{ "room
 
 ### `POST /api/rooms/{id}/leave`
 
-→ `{ "ok": true }`. Host transfers to the next non-simulated member when one remains (otherwise a simulated member); empty rooms are removed.
+→ `{ "ok": true, "room": RoomView | null }`. Host transfers to the next non-simulated member when one remains (otherwise a simulated member); empty rooms are removed. A racer who already has a result on the current round keeps their membership row, flagged `left: true`: it stays on the podium and in every result card, takes no seat (`member_count`, the 8-seat limit, the ready count and the chat door ignore it) and no longer holds the race open (`refresh_room` closes the round when the racers still in the room are done). Joining again revives that same row with its finish, `assisted` and `paced` flags intact, so leaving and rejoining cannot wipe a solver mark or re-race the same board; the next rematch drops departed rows.
 
 ### `POST /api/rooms/{id}/ready`
 

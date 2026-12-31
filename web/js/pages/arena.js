@@ -287,7 +287,7 @@ export async function renderArena(view, param, query) {
       const list = orderRoomMembers(cur.members, cur.ranking);
       for (const m of list) {
         membersEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? t('play.assistedTitle') : '' },
-          h('span', { class: 'rm-name' }, m.name + (m.simulated ? t('play.archivist') : '') + (m.assisted ? ' · solver' : '') + (m.ready && cur.status === 'waiting' ? ' ✓' : '')),
+          h('span', { class: 'rm-name' }, m.name + (m.simulated ? t('play.archivist') : '') + (m.assisted ? ' · solver' : '') + (m.left ? t('room.left') : '') + (m.ready && cur.status === 'waiting' ? ' ✓' : '')),
           h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
           h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
       }
@@ -370,11 +370,14 @@ export async function renderArena(view, param, query) {
       return;
     }
     for (const r of rooms) {
-      const isMember = (r.members || []).some((m) => m.user_id === me);
+      // A racer who left after finishing keeps their result row on this round's
+      // board (`left`), so membership and the seat count ignore departed rows.
+      const present = (r.members || []).filter((m) => !m.left);
+      const isMember = present.some((m) => m.user_id === me);
       const isHost = r.host_id === me;
       const [chipCls, chipKey] = STATUS_CHIP[r.status] || ['cyan', null];
       const chipLabel = chipKey ? t(chipKey) : r.status;
-      const realCount = (r.members || []).filter((m) => !m.simulated).length;
+      const realCount = present.filter((m) => !m.simulated).length;
       const card = h('div', { class: 'card room-card' },
         h('div', { class: 'room-top' },
           h('div', {},
@@ -383,14 +386,14 @@ export async function renderArena(view, param, query) {
           ),
           h('div', { class: 'row wrap', style: { gap: '6px' } },
             h('span', { class: 'chip' }, t('arena.room.real', { n: realCount })),
-            r.status === 'waiting' ? h('span', { class: 'chip' }, t('arena.room.readyCount', { ready: (r.members || []).filter((m) => m.ready).length, total: (r.members || []).length })) : null,
+            r.status === 'waiting' ? h('span', { class: 'chip' }, t('arena.room.readyCount', { ready: present.filter((m) => m.ready).length, total: present.length })) : null,
             r.round ? h('span', { class: 'chip' }, t('arena.room.round', { n: r.round + 1 })) : null,
             h('span', { class: 'chip ' + chipCls }, chipLabel),
           ),
         ),
         h('div', { class: 'room-members' }, ...orderRoomMembers(r.members, r.ranking).map((m) => h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? t('play.assistedTitle') : '' },
           h('span', { class: 'sigil sm', html: sigil(m.user_id) }),
-          h('span', { class: 'rm-name' }, m.name, m.user_id === me ? t('play.you') : '', m.simulated ? t('play.archivist') : '', m.assisted ? ' · solver' : '', m.ready && r.status === 'waiting' ? ' ✓' : ''),
+          h('span', { class: 'rm-name' }, m.name, m.user_id === me ? t('play.you') : '', m.simulated ? t('play.archivist') : '', m.assisted ? ' · solver' : '', m.left ? t('room.left') : '', m.ready && r.status === 'waiting' ? ' ✓' : ''),
           h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
           h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%'),
         ))),
@@ -398,7 +401,7 @@ export async function renderArena(view, param, query) {
         (r.chat || []).length ? h('div', { class: 'room-chat-preview' }, h('b', {}, (r.chat[r.chat.length - 1].name) + ': '), r.chat[r.chat.length - 1].body) : null,
         h('div', { class: 'row wrap', style: { marginTop: '8px' } },
           !isMember && r.status !== 'finished' ? h('button', { class: 'btn btn-sm btn-primary', onClick: () => roomAction(r.id, 'join') }, t('arena.join')) : null,
-          isMember && r.status === 'waiting' ? h('button', { class: 'btn btn-sm', onClick: () => roomAction(r.id, 'ready', { ready: !(r.members || []).find((m) => m.user_id === me)?.ready }) }, t('arena.ready')) : null,
+          isMember && r.status === 'waiting' ? h('button', { class: 'btn btn-sm', onClick: () => roomAction(r.id, 'ready', { ready: !present.find((m) => m.user_id === me)?.ready }) }, t('arena.ready')) : null,
           isHost && r.status === 'waiting' ? h('button', { class: 'btn btn-sm btn-soft', onClick: () => roomAction(r.id, 'start') }, icon('bolt') + '<span>' + t('arena.start') + '</span>') : null,
           isMember && r.status === 'racing' ? h('button', { class: 'btn btn-sm btn-primary', onClick: () => app.go('#/play/' + r.puzzle_id + '?mode=room&room=' + r.id) }, icon('play') + '<span>' + esc(t('arena.room.raceCta')) + '</span>') : null,
           r.status === 'racing' ? h('button', { class: 'btn btn-sm btn-ghost', onClick: () => openRoomWatch(r) }, icon('eye') + '<span>' + t('arena.watchLive') + '</span>') : null,

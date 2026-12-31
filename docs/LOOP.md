@@ -3180,3 +3180,18 @@ settle (shell or auth gate visible) before writing the language, and waits for
 the new URL's boot to settle before importing `api.js` and reading the 401.
 Verified with `node --check scripts/smoke-ui.mjs` and a full
 `smoke-ui --room-flow` run against the official v0.4.26 binary.
+
+### v0.4.27 cycle note (2026-12-31)
+
+This release folds in the parallel loop's "a departed racer keeps their result"
+fix (committed on its own branch as `9277cc9`) on top of v0.4.26 and the
+`err-lang` smoke probe fix from `e4fe8cd`. `RoomMember.left` marks a racer who
+finished the round and then left: the row stays on the podium (ranked behind
+racers still in the room, tagged `keluar`/`left`), takes no seat, no longer
+holds the race open, keeps its finish/assisted/paced flags through a rejoin,
+refuses a second completion with 409, takes no series point, and is dropped by
+the next rematch. UI reads the flag in Arena and Play; API/PLAYING docs updated.
+
+Verification: `node --check` on the changed JS; `node scripts/check-i18n.mjs`
+(1370 keys in `id` and `en`, 949 literal `t()`); CI and release workflow on
+`v0.4.27` (pending proof commit).

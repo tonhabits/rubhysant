@@ -825,6 +825,10 @@ pub fn refresh_room(room: &mut Room, at: i64) {
     if room.status == "racing" {
         let elapsed = (at - room.started_at).max(0) as u64 * 1000;
         for m in room.members.iter_mut() {
+            // A racer who left keeps their result row but is no longer racing.
+            if m.left {
+                continue;
+            }
             if m.simulated && !m.finished && m.target_ms > 0 {
                 if elapsed >= m.target_ms {
                     m.finished = true;
@@ -836,7 +840,21 @@ pub fn refresh_room(room: &mut Room, at: i64) {
                 }
             }
         }
-        if !room.members.is_empty() && room.members.iter().all(|m| m.finished) {
+        // The round closes when the racers *still in the room* are done: a
+        // departed result row no longer holds the race open, and one player
+        // walking out cannot end it for everyone else either.
+        let mut active = 0usize;
+        let mut pending = 0usize;
+        for m in room.members.iter() {
+            if m.left {
+                continue;
+            }
+            active += 1;
+            if !m.finished {
+                pending += 1;
+            }
+        }
+        if active > 0 && pending == 0 {
             room.status = "finished".into();
         }
     }
@@ -4030,6 +4048,101 @@ mod tests {
         assert_eq!(s, StatusCode::OK, "{:?}", v);
         let ranking: Vec<String> = v["room"]["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
         assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "a clean finish ranks ahead of an assisted one: {:?}", ranking);
+    }
+
+    /// The podium is the record of the round, so walking out of the room must not
+    /// edit it. `POST /api/rooms/{id}/leave` deleted the membership row, which
+    /// removed a finished racer from `room_ranking`, from every result card and
+    /// from the live board - erasing a solver mark or an impossible pace, and
+    /// handing the same racer a clean empty row to rejoin the same board into. A
+    /// racer who already has a result keeps that row, flagged `left`, takes no
+    /// seat, holds no race open and gets no series point; rejoining walks back
+    /// into the same result and a rematch finally drops it.
+    #[tokio::test]
+    async fn a_finished_racer_who_leaves_keeps_their_result_on_the_board() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, host_id) = register("leave_host").await;
+        let (guest, guest_id) = register("leave_guest").await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Keluar", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        backdate_room(&state, &rid, 60000);
+        let proof = room_proof(&state, &rid);
+
+        // The guest asks the solver for help, then finishes the round on the board.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&guest), Some(json!({"moves": []}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        stream_moves(&app, &state, &guest, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&guest), Some(json!({"moves": proof, "elapsed_ms": 9_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], json!(true), "the round's solver mark follows the finish: {:?}", v);
+        assert_eq!(v["room_progress"]["counted"], json!(false), "an assisted race is a practice lap: {:?}", v["room_progress"]);
+
+        // The guest walks out: the row stays on the board, flagged departed, and
+        // the room is still racing for the host.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/leave", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["status"], json!("racing"), "the host still has a race to run: {:?}", v["room"]["status"]);
+        assert_eq!(v["room"]["member_count"], json!(1), "a departed result row takes no seat: {:?}", v["room"]["member_count"]);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().expect("the departed result stays on the board");
+        assert_eq!(row["left"], json!(true), "{:?}", row);
+        assert_eq!(row["finished"], json!(true), "{:?}", row);
+        assert_eq!(row["assisted"], json!(true), "leaving cannot erase the solver mark: {:?}", row);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/chat", rid), Some(&guest), Some(json!({"body": "halo"}))).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "a departed racer is no longer a member of the room");
+
+        // Rejoining walks back into that result: the finish and the mark are still
+        // there, and a fresh session cannot re-race the same round.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let row = v["room"]["members"].as_array().unwrap().iter().find(|m| m["user_id"] == guest_id.as_str()).cloned().unwrap();
+        assert_eq!(row["left"], json!(false), "a rejoin revives the same row: {:?}", row);
+        assert_eq!(row["finished"], json!(true), "a rejoin cannot wipe the finish: {:?}", row);
+        assert_eq!(row["assisted"], json!(true), "{:?}", row);
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&guest), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let again = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", again), Some(&guest), Some(json!({"moves": proof, "elapsed_ms": 9_000}))).await;
+        assert_eq!(s, StatusCode::CONFLICT, "the round is already theirs to close: {:?}", v);
+
+        // Out again, and the host finishes cleanly: the host holds the podium and
+        // the series point, and the departed row ranks behind every racer in the room.
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/leave", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&host), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let hsid = v["session"]["id"].as_str().unwrap().to_string();
+        stream_moves(&app, &state, &host, &hsid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", hsid), Some(&host), Some(json!({"moves": proof, "elapsed_ms": 9_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room_progress"]["counted"], json!(true), "the honest finish still counts: {:?}", v["room_progress"]);
+        let (s, v) = call(&app, "GET", "/api/rooms", None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let room = v["rooms"].as_array().unwrap().iter().find(|r| r["id"] == rid.as_str()).cloned().unwrap();
+        assert_eq!(room["status"], json!("finished"), "the round closes when the racers still in it are done: {:?}", room["status"]);
+        let ranking: Vec<String> = room["ranking"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(ranking, vec![host_id.clone(), guest_id.clone()], "a departed result ranks behind the racer in the room: {:?}", ranking);
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/rematch", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["room"]["round_wins"].as_array().unwrap().len(), 1, "the round still gets its point: {:?}", v["room"]["round_wins"]);
+        assert_eq!(v["room"]["round_wins"][0]["winner_id"], json!(host_id), "a departed racer takes no series point: {:?}", v["room"]["round_wins"]);
+        assert!(v["room"]["members"].as_array().unwrap().iter().all(|m| m["user_id"] != guest_id.as_str()), "a new round seats only the racers still in the room: {:?}", v["room"]["members"]);
     }
 
     #[tokio::test]

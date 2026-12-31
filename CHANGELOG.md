@@ -4,9 +4,25 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.27] - 2026-12-31
 
 ### Fixed
+
+- **A racer who leaves cannot edit the podium**: `POST /api/rooms/{id}/leave`
+  deleted the membership row, so a finish already on the round's board vanished
+  from `Room.ranking`, the live board, the result card and the series point —
+  and a solver-assisted or impossibly paced finish could be erased by leaving
+  and rejoining the same board with a clean, empty row. A racer who already has
+  a result for the current round keeps that row, flagged `left: true`: it stays
+  on the podium (behind every racer still in the room) and in the result card
+  as a `keluar` / `left` tag, it takes no seat (the 8-seat limit, the ready
+  count, `member_count` and the chat door ignore it) and it no longer holds the
+  race open — `refresh_room` closes the round when the racers still in the room
+  are done, so one player walking out can neither freeze nor end a race for
+  everyone else. Joining again revives the same row with its finish, `assisted`
+  and `paced` flags intact, and a second completion of that round is refused
+  with `409`; the next rematch drops the departed rows, and the series point
+  only goes to a racer still in the room.
 
 - **The `err-lang` smoke probe can no longer read the previous document**: the
   probe wrote `rubhysant_lang` on the old page and navigated immediately, but

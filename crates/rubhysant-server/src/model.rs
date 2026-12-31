@@ -443,6 +443,14 @@ pub struct RoomMember {
     /// Legacy rows default to witnessed.
     #[serde(default = "paced_default")]
     pub witnessed: bool,
+    /// True when the racer walked out of the room *after* putting a result on
+    /// this round's board. The row stays (so leaving cannot erase a solver mark
+    /// or an impossible pace, and cannot hand the same racer a clean re-entry
+    /// into the same board) but it no longer counts as a member: it does not
+    /// hold the race open, take a seat or keep the chat door open. A rematch
+    /// drops the departed rows. Legacy rows default to present.
+    #[serde(default)]
+    pub left: bool,
 }
 
 fn paced_default() -> bool {
@@ -464,6 +472,7 @@ impl Default for RoomMember {
             assisted: false,
             paced: true,
             witnessed: true,
+            left: false,
         }
     }
 }
