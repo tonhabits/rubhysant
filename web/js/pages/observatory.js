@@ -2,10 +2,25 @@
 
 import { api } from '../api.js';
 import { app, DEFAULT_PALETTE } from '../store.js';
-import { t, L, activityText, titleText } from '../i18n.js';
+import { t, L, activityText, titleText, getLang } from '../i18n.js';
 import { h, icon, toast, fmtTime, fmtNum, timeAgo, sigil, clear, diffHtml } from '../ui.js';
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
+
+// `GET /api/rules` names the weekly rollover day in English (`"monday"`), which
+// is a machine value, not something to print at a player. The card reads it as a
+// weekday in the language on screen instead of shipping a second copy of the
+// day names in i18n.
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+function weekdayName(name) {
+  const raw = String(name ?? '');
+  const i = WEEKDAYS.indexOf(raw.toLowerCase());
+  if (i < 0) return raw;
+  try {
+    // 2024-01-07 was a UTC Sunday, so Sunday + i is the day asked for.
+    return new Intl.DateTimeFormat(getLang() === 'en' ? 'en-US' : 'id-ID', { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + i)));
+  } catch { return raw; }
+}
 
 export async function renderObservatory(view) {
   const [universe, daily, rules] = await Promise.all([api.get('/universe'), api.get('/daily'), api.get('/rules').catch(() => null)]);
@@ -158,7 +173,7 @@ export async function renderObservatory(view) {
         h('ul', { class: 'rules-list' },
           h('li', {}, t('obs.rules.pace', { ms: rules.min_ms_per_move })),
           h('li', {}, t('obs.rules.record')),
-          h('li', {}, t('obs.rules.free')),
+          h('li', {}, t('obs.rules.free', { n: String(rules.free_prizes_per_puzzle_per_day ?? 1) })),
           h('li', {}, t('obs.rules.daily')),
           h('li', {}, t('obs.rules.trial')),
           h('li', {}, t('obs.rules.event')),
@@ -167,6 +182,7 @@ export async function renderObservatory(view) {
           h('li', {}, t('obs.rules.room', { n: rules.max_room_prizes_per_day })),
           h('li', {}, t('obs.rules.community', { n: rules.max_community_prizes_per_day })),
           h('li', {}, t('obs.rules.boards', { n: rules.max_boards_per_day })),
+          h('li', {}, t('obs.rules.weekly', { day: weekdayName(rules.weekly_event_reset_day), h: String(rules.weekly_event_reset_utc_hour ?? 0).padStart(2, '0') })),
           h('li', {}, t('obs.rules.reset', { h: String(rules.daily_reset_utc_hour).padStart(2, '0') })),
         ),
         h('div', { class: 'small muted', style: { marginTop: '8px' } }, t('obs.rules.note')),

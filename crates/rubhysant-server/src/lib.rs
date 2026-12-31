@@ -1689,6 +1689,13 @@ mod tests {
         assert_eq!(v["max_room_prizes_per_day"].as_u64().unwrap() as u32, crate::model::MAX_ROOM_PRIZES_PER_DAY);
         assert_eq!(v["free_prizes_per_puzzle_per_day"].as_u64().unwrap(), 1);
         assert_eq!(v["daily_reset_utc_hour"].as_u64().unwrap(), 0);
+        // The rules card prints the vendored community allowances and both halves
+        // of the weekly cadence beside the daily reset, so the endpoint has to keep
+        // publishing them: the card has no copy of these numbers of its own.
+        assert_eq!(v["max_boards_per_day"].as_u64().unwrap() as u32, crate::model::MAX_BOARDS_PER_DAY);
+        assert_eq!(v["max_community_prizes_per_day"].as_u64().unwrap() as u32, crate::model::MAX_COMMUNITY_PRIZES_PER_DAY);
+        assert_eq!(v["weekly_event_reset_day"].as_str().unwrap(), "monday");
+        assert_eq!(v["weekly_event_reset_utc_hour"].as_u64().unwrap(), 0);
         let needs: Vec<&str> = v["record_requires"].as_array().unwrap().iter().filter_map(|x| x.as_str()).collect();
         for need in ["clean", "server_board", "catalogue_length", "watched_pace", "paced"] {
             assert!(needs.contains(&need), "record rule {} missing from {:?}", need, needs);
