@@ -867,8 +867,37 @@ pub async fn guest(State(state): State<AppState>, Json(body): Json<Value>) -> Re
     Ok(Json(out))
 }
 
+/// What today's reward rules still allow this player, in the numbers the
+/// completion code branches on.
+///
+/// Every prize in the universe is bounded - a free board pays its prize once per
+/// puzzle per UTC day, the daily board pays for the day's first clean clear, a
+/// cleared trial pays no second time, practice laps pay at most
+/// `MAX_CONSOLATIONS_PER_DAY` times and only `MAX_ROOM_PRIZES_PER_DAY` races pay
+/// in full - and until now the only place a player could learn that was *after*
+/// the run, from a chip on the result card. Publishing the state lets the Play
+/// page say it before the first move instead of surprising the player at the end.
+/// The values are read from the same fields `claim_consolation` and
+/// `claim_room_prize` count, so the hint cannot drift from the rule.
+pub fn prize_state(u: &User, at: i64) -> Value {
+    let day = today_utc(at);
+    let mut free_claimed: Vec<String> = u.free_prize_day.iter().filter(|(_, d)| d.as_str() == day.as_str()).map(|(p, _)| p.clone()).collect();
+    free_claimed.sort();
+    let consolations_used = if u.consolation_day == day { u.consolation_count } else { 0 };
+    let room_prizes_used = if u.room_prize_day == day { u.room_prize_count } else { 0 };
+    json!({
+        "date": day,
+        "free_claimed_today": free_claimed,
+        "daily_claimed": u.daily.contains_key(&day),
+        "consolations_left": MAX_CONSOLATIONS_PER_DAY.saturating_sub(consolations_used),
+        "room_races_left": MAX_ROOM_PRIZES_PER_DAY.saturating_sub(room_prizes_used),
+        "min_ms_per_move": MIN_MS_PER_MOVE,
+    })
+}
+
 pub async fn me_get(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
+    let at = now();
     let v = state.read(|st| {
         let fresh = st.users.get(&u.id).cloned().unwrap_or(u.clone());
         let owned: Vec<Value> = st
@@ -894,6 +923,7 @@ pub async fn me_get(State(state): State<AppState>, headers: HeaderMap) -> Result
             "season": season_view(st, Some(&fresh)),
             "owned_items": owned,
             "achievement_defs": achievements(),
+            "prize_state": prize_state(&fresh, at),
             "server_time": now(),
         })
     });

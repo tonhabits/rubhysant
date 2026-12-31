@@ -2913,6 +2913,100 @@ mod tests {
         assert_eq!(v["free_progress"]["prize_paid"], json!(true), "{:?}", v["free_progress"]);
     }
 
+    /// The prize rules are only ever explained *after* a run - from a chip on the
+    /// result card - so a player could spend twenty moves on a board that could no
+    /// longer pay and only find out at the end. `GET /api/me` now publishes the
+    /// state the completion code branches on, so the Play page can say it before
+    /// the first move. This test drives the real prize path and requires the
+    /// published numbers to follow it.
+    #[tokio::test]
+    async fn prize_state_publishes_what_todays_rules_still_allow() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "prize_reader", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let today = crate::today_utc(crate::now());
+
+        // 1. A fresh account: nothing claimed yet and the whole daily budget open.
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let ps = &v["prize_state"];
+        assert_eq!(ps["date"], json!(today), "{:?}", ps);
+        assert_eq!(ps["free_claimed_today"], json!([]), "{:?}", ps);
+        assert_eq!(ps["daily_claimed"], json!(false), "{:?}", ps);
+        assert_eq!(ps["consolations_left"], json!(crate::model::MAX_CONSOLATIONS_PER_DAY), "{:?}", ps);
+        assert_eq!(ps["room_races_left"], json!(crate::model::MAX_ROOM_PRIZES_PER_DAY), "{:?}", ps);
+        assert_eq!(ps["min_ms_per_move"], json!(MIN_MS_PER_MOVE), "{:?}", ps);
+
+        // 2. A clean, paced free clear of cube-2 spends that puzzle's prize and
+        // nothing else: the published state names the puzzle and no consolation
+        // was used.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &token, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["free_progress"]["prize_paid"], json!(true), "{:?}", v["free_progress"]);
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let ps = &v["prize_state"];
+        assert_eq!(ps["free_claimed_today"], json!(["cube-2"]), "the puzzle whose prize was paid today: {:?}", ps);
+        assert_eq!(ps["daily_claimed"], json!(false), "a free clear does not claim the daily board: {:?}", ps);
+        assert_eq!(ps["consolations_left"], json!(crate::model::MAX_CONSOLATIONS_PER_DAY), "the first clear paid the prize, not a consolation: {:?}", ps);
+
+        // 3. A same-day repeat of the same puzzle is a practice lap, so the budget
+        // the consolations come out of drops by one.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid2 = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid2);
+        backdate_session(&state, &sid2, 600_000);
+        stream_moves(&app, &state, &token, &sid2, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 20_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["free_progress"]["prize_paid"], json!(false), "{:?}", v["free_progress"]);
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let ps = &v["prize_state"];
+        assert_eq!(ps["consolations_left"], json!(crate::model::MAX_CONSOLATIONS_PER_DAY - 1), "a practice lap spends one consolation: {:?}", ps);
+        assert_eq!(ps["free_claimed_today"], json!(["cube-2"]), "{:?}", ps);
+
+        // 4. A spent budget and a claimed daily board read as zero:
+        // the field is the same counter `claim_consolation` and the daily branch use.
+        state.write(|st| {
+            if let Some(u) = st.users.values_mut().find(|u| u.username == "prize_reader") {
+                u.consolation_day = today.clone();
+                u.consolation_count = crate::model::MAX_CONSOLATIONS_PER_DAY;
+                u.room_prize_day = today.clone();
+                u.room_prize_count = crate::model::MAX_ROOM_PRIZES_PER_DAY;
+                u.daily.insert(today.clone(), crate::model::DailyAttempt { best_time_ms: 5000, best_moves: 9 });
+            }
+        });
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let ps = &v["prize_state"];
+        assert_eq!(ps["consolations_left"], json!(0), "{:?}", ps);
+        assert_eq!(ps["room_races_left"], json!(0), "{:?}", ps);
+        assert_eq!(ps["daily_claimed"], json!(true), "{:?}", ps);
+
+        // 5. Yesterday's counters do not carry over: a fresh UTC day opens the budget.
+        state.write(|st| {
+            if let Some(u) = st.users.values_mut().find(|u| u.username == "prize_reader") {
+                u.consolation_day = "2001-01-01".into();
+                u.room_prize_day = "2001-01-01".into();
+            }
+        });
+        let (s, v) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let ps = &v["prize_state"];
+        assert_eq!(ps["consolations_left"], json!(crate::model::MAX_CONSOLATIONS_PER_DAY), "a new day opens the consolation budget: {:?}", ps);
+        assert_eq!(ps["room_races_left"], json!(crate::model::MAX_ROOM_PRIZES_PER_DAY), "a new day opens the race allowance: {:?}", ps);
+    }
+
     /// A practice lap is a courtesy, not an income: the consolation (a tenth of
     /// the prize, no credits) stops after `MAX_CONSOLATIONS_PER_DAY` payments, so a
     /// script cannot loop one solved hand-drawn board for endless XP.

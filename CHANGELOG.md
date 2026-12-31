@@ -6,6 +6,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Added
+
+- **The prize rules are told before the run, not after it**: every reward in
+  the universe is bounded — a free board pays its prize once per puzzle per UTC
+  day, the daily board pays the day's first clean clear, a cleared trial pays no
+  second time, practice laps pay at most ten consolations a day and eight races
+  pay in full per day — and the only place a player could read that was a chip on
+  the result card, after the moves were spent. `GET /api/me` now publishes
+  `prize_state` (the puzzles whose prize was paid today, whether the daily board
+  has paid, the consolations and race prizes left, and the pace a record needs),
+  read from the same counters the completion code branches on, and the Play panel
+  shows it under `Hadiah & keadilan` / `Prizes & fair play` before the first move.
+  The `play-a11y` smoke step requires the hint in both languages.
+
 ### Fixed
 
 - **A quick honest run keeps its record**: the Play page streamed its moves on a

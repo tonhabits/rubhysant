@@ -552,6 +552,10 @@ async function main() {
           }
           const schedId = await waitForSolo(`document.querySelector('.play-schedule')?.textContent.includes('Reset harian')`, 6000);
           if (!schedId) a11yProblems.push('LiveOps schedule did not render the Indonesian daily reset');
+          // The reward rules are told to the player before the run, not on a chip
+          // after it: the panel reads GET /api/me prize_state.
+          const prizeId = await waitForSolo(`document.querySelector('[data-prize="hint"]')?.textContent.includes('Hadiah & keadilan')`, 6000);
+          if (!prizeId) a11yProblems.push('the Play panel did not show the prize hint before the run');
           const palette = await evaluate(cdp, `(() => {
             const btns = [...document.querySelectorAll('.move-btn')];
             return { total: btns.length, notButtons: btns.filter((b) => b.tagName !== 'BUTTON').length };
@@ -574,6 +578,8 @@ async function main() {
           }
           const schedEn = await waitForSolo(`document.querySelector('.play-schedule')?.textContent.includes('Daily reset')`, 6000);
           if (!schedEn) a11yProblems.push('LiveOps schedule did not follow the English toggle');
+          const prizeEn = await waitForSolo(`document.querySelector('[data-prize="hint"]')?.textContent.includes('Prizes & fair play')`, 6000);
+          if (!prizeEn) a11yProblems.push('the prize hint did not follow the English toggle');
           // The whole Play page follows the language toggle, not just the spoken text.
           const enBody = await evaluate(cdp, `document.querySelector('.play-layout')?.innerText || ''`);
           const idLeft = enBody.match(/\b(Stiker|Siklus|Orde|Paritas|Mesin|Di tempat|Semua|Sederhana|Kompleks|Hadiah|Tanggal|tersedia|meditasi|Palet bawaan|Laporkan Bug|klasemen)\b/i);

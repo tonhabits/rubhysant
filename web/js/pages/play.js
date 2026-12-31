@@ -79,12 +79,14 @@ export async function renderPlay(view, param, query) {
   // ── DOM skeleton ──────────────────────────────────────────────────────
   const pickList = h('div', { class: 'puzzle-pick' });
   const infoBox = h('div', { class: 'play-info' });
+  const prizeBox = h('div', { class: 'play-prize', 'data-prize': 'hint' });
   const scheduleBox = h('div', { class: 'play-schedule', 'data-liveops': 'schedule' });
   const leftPanel = h('aside', { class: 'play-panel card' },
     h('h4', {}, t('play.puzzles')),
     pickList,
     h('div', { class: 'divider' }),
     infoBox,
+    prizeBox,
     h('div', { class: 'divider' }),
     h('h4', {}, t('play.schedule')),
     scheduleBox,
@@ -724,6 +726,39 @@ export async function renderPlay(view, param, query) {
   }
   renderInfo();
 
+  // ── Prize hint, before the run instead of after it ────────────────────
+  // Every reward in the universe is bounded (a free board pays once per puzzle
+  // per UTC day, the daily board pays its first clean clear, a cleared trial pays
+  // no second time, a race pays `MAX_ROOM_PRIZES_PER_DAY` times), and the only
+  // place a player could read that was a chip on the result card - after the
+  // moves were spent. `GET /api/me` publishes the state the completion code
+  // branches on as `prize_state`, so the panel can say it up front.
+  function renderPrizeHint() {
+    clear(prizeBox);
+    const ps = app.me && app.me.prize_state;
+    if (!ps || mode === 'replay') return;
+    const budget = ps.consolations_left ?? 0;
+    let status = null; // 'open' = the full prize is still available, 'practice' = this run is a practice lap
+    if (mode === 'free') status = (ps.free_claimed_today || []).includes(puzzleId) ? 'practice' : 'open';
+    else if (mode === 'daily') status = ps.daily_claimed ? 'practice' : 'open';
+    else if (mode === 'trial') status = trial && app.me?.user?.progress?.[trial.id] ? 'practice' : 'open';
+    else if (mode === 'room') status = (ps.room_races_left ?? 1) > 0 ? 'open' : 'practice';
+    const lines = [];
+    if (status === 'practice') {
+      const key = mode === 'free' ? 'play.prize.claimed' : mode === 'daily' ? 'play.prize.daily' : mode === 'trial' ? 'play.prize.trial' : 'play.prize.room';
+      lines.push([key, 'amber']);
+      if (budget <= 0) lines.push(['play.prize.noBudget', 'amber']);
+    } else if (status === 'open') {
+      lines.push(['play.prize.open', 'cyan']);
+    } else if (budget <= 0) {
+      lines.push(['play.prize.noBudget', 'amber']);
+    }
+    if (!lines.length) return;
+    prizeBox.appendChild(h('h4', {}, t('play.prize')));
+    for (const [key, tone] of lines) prizeBox.appendChild(h('div', { class: 'chip ' + tone, style: { marginBottom: '6px' } }, t(key)));
+  }
+  renderPrizeHint();
+
   // ── Actions ───────────────────────────────────────────────────────────
   function doToken(token, opts = {}) {
     if (finished || disposed) return false;
@@ -1046,7 +1081,7 @@ export async function renderPlay(view, param, query) {
       if (res.user) { app.me.user = res.user; app.user = res.user; }
       if (res.season) app.me.season = res.season;
       app.updateChrome();
-      app.refreshMe().catch(() => {});
+      app.refreshMe().then(() => renderPrizeHint()).catch(() => {});
       if (mode === 'room' && room) {
         try {
           const rr = await api.get('/rooms');

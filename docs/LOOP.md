@@ -2469,3 +2469,51 @@ the live release-server probe above before the fix.
 
 Next: the next insight cycle from docs/INSIGHTS.md, and the loop still needs
 real consumer feedback (owner inbox at 0 open items).
+
+### v0.4.11+2 cycle note (2026-12-30)
+
+Critique of the previous cycles with evidence: thirteen fairness patches now bound
+every reward in the universe, and a player could only *discover* them. The last
+cycle's own note ended "the owner inbox is at 0 open items" - there is no
+consumer feedback to warn anybody, and the rules card that explains the numbers
+lives two clicks away in the Observatory. So the loop shipped a fair economy and
+one honest reward rule after another while a player who replayed today's free
+board spent twenty moves before a chip said `Hadiah puzzle ini sudah diklaim
+hari ini`. Insight #5 (WSJ / r/wordgames on hidden daily rules) asked for the
+opposite: a reset and a prize rule the player can read *before* committing.
+
+This cycle publishes the state the completion code branches on. `GET /api/me`
+now carries `prize_state` (`date`, `free_claimed_today`, `daily_claimed`,
+`consolations_left`, `room_races_left`, `min_ms_per_move`), built by one
+`prize_state(&User, at)` helper that reads `free_prize_day`, `consolation_day`/
+`consolation_count`, `room_prize_day`/`room_prize_count` and `daily` for the
+UTC day — the same fields `claim_consolation`, `claim_room_prize` and the daily
+branch count, so the hint cannot drift from the rule. The Play panel renders it
+under `Hadiah & keadilan` / `Prizes & fair play`: the full-prize line while the
+prize is still open, the specific practice-lap line once it is gone, plus
+`Jatah latihan hari ini habis` when the consolation budget is spent; it is
+re-read after every run (`app.refreshMe()`).
+
+The carried work from the previous Capy thread (the per-move move stream, `1558493`)
+was verified and committed in the same cycle rather than retyped here: the
+`solo-witness` smoke step plays a quick 110 ms-per-move game and requires one
+accepted `/move` flush per move.
+
+Verification: `cargo test -p rubhysant-server` 64 passed (new
+`prize_state_publishes_what_todays_rules_still_allow`: empty state on a fresh
+account, `free_claimed_today: ["cube-2"]` after a clean paced clear, the budget
+down by one after a same-day practice lap, zeroes at a spent budget, and a fresh
+UTC day reopening it), `cargo test -p rubhysant-core` 23 passed, release build
+0.4.11, `node --check` on play.js/i18n.js/smoke-ui.mjs, `node
+scripts/check-i18n.mjs` (1338 id/en keys, 935 literal `t()`), `node
+scripts/smoke-ui.mjs --room-flow` (11 routes + room-flow + room-duo +
+solo-witness 11 moves · 11 accepted flushes + play-a11y with the new hint in
+Indonesian and English), and a live release-server probe on a fresh data dir:
+`prize_state` came back `{consolations_left 10, room_races_left 8,
+free_claimed_today [], daily_claimed false, min_ms_per_move 80}` and dropped to
+`consolations_left 9` after one hand-drawn practice lap.
+
+Next: `docs/LOOP-STATUS.md` is stale (it still calls v0.4.0 the latest release
+and lists candidates that shipped cycles ago), and the same up-front
+transparency could cover the event and expedition boards; the loop still needs
+real consumer feedback (owner inbox at 0 open items).

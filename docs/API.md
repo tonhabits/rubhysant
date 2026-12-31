@@ -242,8 +242,20 @@ Response:
 ```json
 { "user": User, "is_owner": true, "feedback_inbox": { "total": 3, "unread": 1, "new": 1, "open": 2 },
   "season": SeasonView, "owned_items": [{ "id", "kind", "name", "payload" }],
-  "achievement_defs": [AchievementDef], "server_time": 1766900000 }
+  "achievement_defs": [AchievementDef],
+  "prize_state": { "date": "2026-12-30", "free_claimed_today": ["cube-3"], "daily_claimed": false,
+                   "consolations_left": 9, "room_races_left": 8, "min_ms_per_move": 80 },
+  "server_time": 1766900000 }
 ```
+
+`prize_state` is what today's reward rules still allow this player, read from the
+same counters the completion code branches on (`free_prize_day`,
+`consolation_day`/`consolation_count`, `room_prize_day`/`room_prize_count`,
+`daily`): the puzzles whose free prize was already paid today, whether today's
+daily board has paid, how many practice consolations and full race prizes are
+left, and the pace the record rule requires. The Play panel shows it before the
+first move (`Hadiah & keadilan` / `Prizes & fair play`), so a player is not told
+only by a chip on the result card that the board could no longer pay.
 
 `User` fields: `id, username, display_name, title, title_key, bio, is_guest, simulated, is_owner, xp, level, rank, rank_key, xp_to_next, xp_for_next, credits, season_xp, created_at, last_seen, inventory, equipped {skin, skyline, soundscape}, progress {trial_id: {stars, best_time_ms, best_moves, cleared_at}}, achievements [id], stats {solves, total_moves, total_time_ms, best {puzzle_id: ms}}, season_claimed [tier], event_progress {event_id: {completed, total_time_ms, joined_at, bonus_claimed}}, expeditions_cleared [expedition_id], daily {date: {best_time_ms, best_moves}}, notifications [{id, kind, key, vars, title, body, created_at, read}]`. `is_owner` is true for the universe owner (first non-guest, non-simulated registrant, or the username in `RUBHYSANT_OWNER`).
 
