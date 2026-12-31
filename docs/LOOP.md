@@ -3156,5 +3156,15 @@ now requires the Studio tab wiring from v0.4.25 on every tab.
 
 Verification: `node --check` on `web/js/main.js`, `web/js/i18n.js`,
 `scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` (1369 keys in `id` and
-`en`, 948 literal `t()`); CI and the release workflow on `v0.4.26`; downloaded
-official archive smoke (pending proof commit).
+`en`, 948 literal `t()`); CI run `52957751604` and release workflow run
+`52957756101` succeeded on `0fd6b30`. Downloaded assets verified: linux
+sha256 `9ef25cbaa3a7601af0a65f0d1ac2a67307cddcb44f3a798e0f24cafe7777b709`,
+windows `a783c0777c84ad486b8ed8b5e3584cab450e6ca80a7d98e14aa2000513b42e86`
+(match `SHA256SUMS-packages` and per-archive `.sha256`);
+`scripts/smoke-desktop.sh` on the downloaded archives reported
+`smoke-desktop: OK` (37 web files, `rubhysant 0.4.26`, noargs + desktop
+window on `:99` alive >= 8 s, Windows archive files ok); `smoke-ui --room-flow`
+against the downloaded official binary on a fresh data dir reported
+`smoke-ui: 11 routes ok` (first pass hit a transient harness `err-lang` id
+miss; rerun passed both languages). v0.4.26 was integrated from the parallel
+loop's uncommitted sign-in gate diff plus our `studio-lang` smoke enforcement.

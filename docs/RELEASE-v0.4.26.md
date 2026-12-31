@@ -39,3 +39,23 @@ the stable data directory is untouched.
   `tablist` / `tabpanel` roles.
 - `cargo test -p rubhysant-server` and `cargo test -p rubhysant-core`,
   `cargo build --release -p rubhysant-cli` 0.4.26.
+
+## Published release verification
+
+- CI run `52957751604` on `0fd6b30` succeeded; release workflow run
+  `52957756101` succeeded and attached the Linux and Windows archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `9ef25cbaa3a7601af0a65f0d1ac2a67307cddcb44f3a798e0f24cafe7777b709`,
+  windows
+  `a783c0777c84ad486b8ed8b5e3584cab450e6ca80a7d98e14aa2000513b42e86`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 37 web files, `rubhysant 0.4.26`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:18957 --room-flow` against
+  the downloaded official v0.4.26 binary on a fresh data dir reported
+  `smoke-ui: 11 routes ok` (room-flow, room-duo, solo-witness, play-a11y and
+  all language steps, including `shell-lang` auth wiring and `studio-lang`
+  Studio tab wiring, `err-lang` en/id). A first pass hit a transient
+  `err-lang` id miss from the harness's page-load race; the rerun passed both
+  languages.
