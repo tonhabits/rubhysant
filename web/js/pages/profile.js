@@ -194,7 +194,7 @@ export async function renderProfile(view) {
     h('div', { class: 'row wrap' }, soundBtn, langBtn, autoBtn),
     h('div', { class: 'divider' }),
     h('div', { class: 'kv' }, h('span', {}, t('profile.settings.server')), h('span', {}, location.host)),
-    h('div', { class: 'kv' }, h('span', {}, t('profile.settings.version')), h('span', {}, 'RUBHYSANT v0.1.0')),
+    h('div', { class: 'kv' }, h('span', {}, t('profile.settings.version')), h('span', {}, 'RUBHYSANT v' + (app.version || '?'))),
     h('div', { class: 'kv' }, h('span', {}, t('profile.settings.account')), h('span', {}, user.is_guest ? t('profile.settings.guestSession') : t('profile.settings.registered'))),
   );
 

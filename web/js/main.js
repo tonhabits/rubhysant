@@ -2,7 +2,7 @@
 
 import { api, connectWS } from './api.js';
 import { app, DEFAULT_PALETTE, equippedPayload } from './store.js';
-import { t, L, getLang, setLang, toggleLang, onLang, notifText } from './i18n.js';
+import { t, L, getLang, setLang, toggleLang, onLang, notifText, setAppVersion } from './i18n.js';
 import { h, icon, toast, openModal, fmtNum, timeAgo, setSigil, startCosmos, clear, esc } from './ui.js';
 import { sound } from './audio.js';
 import { NdimRenderer } from './renderer.js';
@@ -469,6 +469,11 @@ async function boot() {
   onLang(() => {
     if (app.user) { updateChrome(); renderRoute(); } else { setAuthTab(authTab); }
   });
+  try {
+    const info = await api.get('/version');
+    app.version = info.version;
+    setAppVersion(info.version);
+  } catch { /* keep the static footer version */ }
   setLang(getLang());
   if (api.token) {
     try {

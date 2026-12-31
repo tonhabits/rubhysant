@@ -2781,3 +2781,25 @@ binary on a fresh data dir passed all 11 routes and language steps
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
 release.
+
+### v0.4.15 cycle note (2026-12-31)
+
+Consumer-visible stale version bug: `web/index.html` carried the release
+version, but the footer's `shell.footer` i18n strings hardcoded `RUBHYSANT
+v0.4.5` in both languages, and `applyI18nDom()` overwrote the HTML footer as
+soon as the app booted; the Profile settings row hardcoded `RUBHYSANT v0.1.0`.
+Fixed by making `shell.footer` a `{version}` placeholder fed by
+`setAppVersion()` from `GET /api/version` during boot (and re-applied on every
+language toggle), and printing `RUBHYSANT v<app.version>` in the Profile row.
+`profile-lang` smoke now requires the Profile version row to equal the server's
+`/api/version`; `shell-lang` requires the English footer to match a real semver
+and never `v0.4.5`.
+
+Verification: `node --check` on i18n.js, main.js, profile.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI
+and the release workflow on `v0.4.15`; downloaded official archive smoke
+(pending proof commit).
+
+Next: per-move submission stays the real answer to client-side solving; the
+parallel loop's live pace/stream hint (worktree) is still queued for the next
+release.

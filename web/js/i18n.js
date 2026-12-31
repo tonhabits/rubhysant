@@ -410,7 +410,7 @@ const DICT = {
     'shell.feedbackTitle': 'Kirim masukan ke pemilik', 'shell.feedbackAria': 'Kirim masukan',
     'shell.settings': 'Pengaturan', 'shell.notifications': 'Notifikasi', 'shell.language': 'Bahasa / Language', 'shell.languageAria': 'Bahasa',
     'shell.daysShort': '{n} hari', 'shell.seasonXp': '{xp} XP musim', 'shell.seasonTop': 'Musim {number} · {days} hari',
-    'shell.seasonInitial': 'Musim I', 'shell.footer': 'RUBHYSANT v0.4.5 — semesta twisty yang hidup.',
+    'shell.seasonInitial': 'Musim I', 'shell.footer': 'RUBHYSANT v{version} — semesta twisty yang hidup.',
     'shell.server': 'server —', 'shell.pageError': 'Gagal memuat halaman',
     'auth.gateAria': 'Gerbang masuk', 'auth.tagline': 'SEMESTA RUBIK YANG HIDUP',
     'auth.title1': 'Setiap kubus adalah dunia.', 'auth.title2': 'Setiap dimensi adalah tujuan.',
@@ -991,7 +991,7 @@ const DICT = {
     'shell.feedbackTitle': 'Send feedback to the owner', 'shell.feedbackAria': 'Send feedback',
     'shell.settings': 'Settings', 'shell.notifications': 'Notifications', 'shell.language': 'Language / Bahasa', 'shell.languageAria': 'Language',
     'shell.daysShort': '{n} days', 'shell.seasonXp': '{xp} season XP', 'shell.seasonTop': 'Season {number} · {days} days',
-    'shell.seasonInitial': 'Season I', 'shell.footer': 'RUBHYSANT v0.4.5 — a living twisty universe.',
+    'shell.seasonInitial': 'Season I', 'shell.footer': 'RUBHYSANT v{version} — a living twisty universe.',
     'shell.server': 'server —', 'shell.pageError': 'Failed to load page',
     'auth.gateAria': 'Sign-in gate', 'auth.tagline': 'A LIVING RUBIK UNIVERSE',
     'auth.title1': 'Every cube is a world.', 'auth.title2': 'Every dimension is a destination.',
@@ -1165,12 +1165,18 @@ const DICT = {
 };
 
 let lang = localStorage.getItem('rubhysant_lang') || 'id';
+let appVersion = '';
 const listeners = new Set();
+
+export function setAppVersion(v) {
+  appVersion = String(v || '');
+  applyI18nDom();
+}
 
 export function getLang() { return lang; }
 export function applyI18nDom(root = document) {
   if (!root || !root.querySelectorAll) return;
-  root.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  root.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n, { version: appVersion }); });
   root.querySelectorAll('[data-i18n-ph]').forEach((el) => el.setAttribute('placeholder', t(el.dataset.i18nPh)));
   root.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   root.querySelectorAll('[data-i18n-title]').forEach((el) => el.setAttribute('title', t(el.dataset.i18nTitle)));

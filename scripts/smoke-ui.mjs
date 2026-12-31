@@ -940,9 +940,13 @@ async function main() {
         const pressed = await evaluate(cdp, `[...document.querySelectorAll('#view button[aria-pressed]')].map((b) => b.getAttribute('aria-pressed'))`);
         if (pressed.length < 2) profileProblems.push('the Profile settings toggles do not expose aria-pressed: ' + JSON.stringify(pressed));
         if (pressed.some((v) => v !== 'true' && v !== 'false')) profileProblems.push('a Profile settings toggle has a non-boolean aria-pressed: ' + JSON.stringify(pressed));
+        const serverVer = await fetch(base + '/api/version').then((r) => r.json()).then((v) => v.version || '').catch(() => '');
+        const verRow = await evaluate(cdp, `[...document.querySelectorAll('#view .kv')].map((r) => (r.innerText || '').trim()).find((x) => /RUBHYSANT v/i.test(x)) || ''`);
+        if (!serverVer || !verRow.includes('v' + serverVer)) profileProblems.push('the Profile version row is ' + JSON.stringify(verRow) + ' instead of v' + serverVer);
         profileNotes.push('page ' + text.length + ' chars');
         profileNotes.push('replay buttons ' + replayBtns);
         profileNotes.push('pressed ' + JSON.stringify(pressed));
+        profileNotes.push('version ' + JSON.stringify(verRow.replace(/\s+/g, ' ').slice(0, 40)));
         // The rank title next to the player's own title is server-written: it used
         // to stay Indonesian in English mode even once every label was translated.
         const rankLine = await evaluate(cdp, `document.querySelector('.profile-title')?.innerText || ''`);
@@ -1133,6 +1137,7 @@ async function main() {
       if (!/Settings/.test(shell.settingsTitle)) shellProblems.push('the settings tooltip is ' + JSON.stringify(shell.settingsTitle));
       if (!/ACTIVE SEASON/i.test(shell.seasonLabel)) shellProblems.push('the season label is ' + JSON.stringify(shell.seasonLabel));
       if (!/living twisty universe/i.test(shell.footer)) shellProblems.push('the English footer is ' + JSON.stringify(shell.footer));
+      if (!/RUBHYSANT v\d+\.\d+\.\d+ — a living twisty universe/i.test(shell.footer) || /v0\.4\.5/.test(shell.footer)) shellProblems.push('the English footer carries a stale version: ' + JSON.stringify(shell.footer));
       if (!/A Living Rubik Universe/i.test(shell.docTitle)) shellProblems.push('the document title is ' + JSON.stringify(shell.docTitle));
       shellNotes.push('chrome');
 
