@@ -2433,6 +2433,18 @@ test now captures the stored choice before the bad-path requests and requires it
 to be unchanged afterwards, and passes with a stored data directory present.
 Verification: `cargo test -p rubhysant-server` 63 passed.
 
+CI run `52871950772` on `390b7cf` and release workflow run `52871956054`
+succeeded. Downloaded assets verified: linux sha256
+`a08807185a96e251897094669bd7fcd3828e153974922cc42721d1f9978c888d`, windows
+`1ef205b1c8e0ca39ebb567703ed6e5854b2e565a3381e43b64cadf125893d0a2` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.12`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary passed on rerun (11 routes, solo-witness 11 moves, play-a11y, all
+language steps); downloaded binary `manager doctor` on a fresh home exited 0
+with `[WARN] active-version` and `[OK] release-manifest: 14 versi`.
+
 Next: per-move submission as the real answer to client-side solving, and the
 next insight cycle from docs/INSIGHTS.md.
 

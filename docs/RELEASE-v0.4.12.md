@@ -59,7 +59,30 @@ untouched.
   exit 0; `--json` printed `{ checks: [...] }`; with a corrupt `current.json`
   the same run printed `[FAIL] active-version: ... rusak atau tanpa tag` and
   exited 1.
-- CI and release workflow on `v0.4.12`: pending publication.
+- Downloaded official v0.4.12 binary: `rubhysant 0.4.12`; `manager doctor` on a
+  fresh home printed `[WARN] active-version`, `[OK] versions`,
+  `[OK] release-manifest: 14 versi di manifest bawaan` and exited 0.
+- CI run `52871950772` on `390b7cf` succeeded; CI run `52866956855` on
+  `6e551d3` succeeded.
+- GitHub release workflow run `52871956054` succeeded: Linux desktop smoke green
+  before upload, Windows archive contents + `rubhysant.exe --version` green,
+  attach job uploaded the archives, per-archive `.sha256` and
+  `SHA256SUMS-packages`.
+- Published assets verified from the downloaded release (2026-12-31):
+  `rubhysant-v0.4.12-linux-x86_64.tar.gz` sha256
+  `a08807185a96e251897094669bd7fcd3828e153974922cc42721d1f9978c888d`,
+  `rubhysant-v0.4.12-windows-x86_64.zip` sha256
+  `1ef205b1c8e0ca39ebb567703ed6e5854b2e565a3381e43b64cadf125893d0a2`
+  (match `SHA256SUMS-packages` and both per-archive `.sha256` assets).
+  `scripts/smoke-desktop.sh linux.tar.gz windows.zip` on the downloaded assets:
+  `archive files ok: 37 web files`, `rubhysant 0.4.12`,
+  `windows archive files ok`, `noargs: window present on :99`,
+  `noargs: alive >= 8s, server ... ok`, `desktop: window present on :99`,
+  `desktop: alive >= 8s, server ... ok`, `smoke-desktop: OK`.
+- `node scripts/smoke-ui.mjs --room-flow` against the downloaded official
+  v0.4.12 Linux binary: first run hit a transient page error; rerun passed
+  `solo-witness 11 moves · 11 accepted flushes`, `play-a11y`, and all language
+  steps, `smoke-ui: 11 routes ok` (CI on `390b7cf` green as well).
 
 ## Assets
 
