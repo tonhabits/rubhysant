@@ -238,3 +238,16 @@ keputusan di bagian bawah.
   nilainya. Diverifikasi dengan `node --check`, `check-i18n` (1358 key), smoke
   `--room-flow` pada binary resmi v0.4.14, dan rilis arsip v0.4.14. Siklus
   berikutnya: per-move submission tetap jawaban nyata untuk solving sisi klien.
+
+- **2026-12-31 — tindak lanjut siklus #6 (v0.4.16)**: sumber #2 (Big Print Games
+  accessibility, 30 Des: "fokus selalu terlihat") dan katalog Blind Gaming
+  (31 Des: Everrealm 88/100 menonjolkan tombol dan field standar dengan
+  keyboard shortcuts) menunjuk celah nyata: CSS hanya memberi
+  `:focus-visible` pada `.ladder-node` dan `.puzzle-pick-item`; tombol, tautan,
+  tab, input, select, dan textarea lain bergantung pada ring bawaan browser di
+  tema gelap (range input bahkan `outline: none` tanpa pengganti). Dipilih:
+  aturan `:focus-visible` umum 2px cyan dengan offset 2px untuk semua kontrol
+  itu; langkah smoke `shell-lang` mewajibkan aturan outline tombol ada di
+  stylesheet yang dikirim. Diverifikasi dengan `node --check`, `check-i18n`
+  (1358 key), smoke `--room-flow` pada binary resmi v0.4.16, dan rilis arsip
+  v0.4.16.

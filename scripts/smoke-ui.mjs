@@ -1163,6 +1163,9 @@ async function main() {
         if (switches.some((v) => v !== 'true' && v !== 'false')) shellProblems.push('a settings switch has a non-boolean aria-checked: ' + JSON.stringify(switches));
         shellNotes.push('settings ' + text.length + ' chars · switches ' + switches.length);
       }
+      const focusRing = await evaluate(cdp, `(() => { for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) { if (r.selectorText && /:focus-visible/.test(r.selectorText) && /button/.test(r.selectorText) && r.style && r.style.outlineStyle && r.style.outlineStyle !== 'none' && r.style.outlineWidth) return r.style.outlineStyle + ' ' + r.style.outlineWidth + ' ' + r.style.outlineColor; } } catch {} } return ''; })()`);
+      if (!focusRing) shellProblems.push('no button :focus-visible outline rule is shipped in the stylesheet');
+      else shellNotes.push('focus ring ' + focusRing);
       await closeModal();
 
       // Keyboard shortcuts modal (opened with ? like a player would)

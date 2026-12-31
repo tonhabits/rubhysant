@@ -4,6 +4,20 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.16] - 2026-12-31
+
+### Added
+
+- **Keyboard focus is always visible**: only `.ladder-node` and
+  `.puzzle-pick-item` had an explicit `:focus-visible` outline, so a keyboard or
+  switch user tabbing through buttons, links, tabs, inputs, selects or textareas
+  relied on the browser's default ring on a dark theme (and range inputs had
+  `outline: none` with no replacement). The stylesheet now gives every button,
+  link, `role="button"`, `role="tab"`, input, select and textarea a 2px cyan
+  `:focus-visible` outline with 2px offset (insight #2: focus always visible);
+  the `shell-lang` smoke step requires the button `:focus-visible` outline rule
+  to be present in the shipped stylesheet.
+
 ## [0.4.15] - 2026-12-31
 
 ### Fixed

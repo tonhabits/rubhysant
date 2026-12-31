@@ -2811,3 +2811,22 @@ binary on a fresh data dir passed all 11 routes and language steps
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
 release.
+
+### v0.4.16 cycle note (2026-12-31)
+
+Follow-up to insight cycle #6: the stylesheet only gave `:focus-visible`
+outlines to `.ladder-node` and `.puzzle-pick-item`; buttons, links, tabs,
+inputs, selects and textareas fell back to the browser's default ring on a dark
+theme, and range inputs had `outline: none` with nothing replacing it. A single
+rule now gives all of them `outline: 2px solid var(--cyan); outline-offset:
+2px` on `:focus-visible`, and `shell-lang` smoke requires the button
+`:focus-visible` outline rule to exist in the shipped stylesheet.
+
+Verification: `node --check scripts/smoke-ui.mjs`; `node
+scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI and the
+release workflow on `v0.4.16`; downloaded official archive smoke (pending proof
+commit).
+
+Next: per-move submission stays the real answer to client-side solving; the
+parallel loop's live pace/stream hint (worktree) is still queued for the next
+release.
