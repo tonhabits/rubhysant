@@ -761,6 +761,14 @@ export async function renderPlay(view, param, query) {
   // still get wrong while the board is open - and until now the page said nothing
   // about it until the result card, after the moves were spent.
   let streamState = null; // { status: 'ok' | 'fast' | 'lost', logged }
+  // A daily session is dealt a board for one UTC day (`session.ref_id`). A page
+  // left open past midnight is solving yesterday's board, and the server judges
+  // the run by the day it finished: it pays only the practice consolation. The
+  // player should read that while the board is still open, not from the result
+  // card after the moves are spent.
+  function dailyIsStale() {
+    return mode === 'daily' && session && session.ref_id && session.ref_id !== new Date().toISOString().slice(0, 10);
+  }
   function renderPrizeHint(useServerHint = true) {
     clear(prizeBox);
     const ps = app.me && app.me.prize_state;
@@ -774,7 +782,11 @@ export async function renderPlay(view, param, query) {
     else if (mode === 'trial') status = trial && app.me?.user?.progress?.[trial.id] ? 'practice' : 'open';
     else if (mode === 'room') status = (ps.room_races_left ?? 1) > 0 ? 'open' : 'practice';
     const lines = [];
-    if (status === 'practice') {
+    if (dailyIsStale()) {
+      status = 'practice';
+      lines.push(['play.prize.staleDay', 'amber']);
+      if (budget <= 0) lines.push(['play.prize.noBudget', 'amber']);
+    } else if (status === 'practice') {
       const fallback = mode === 'free' ? 'play.prize.claimed' : mode === 'daily' ? 'play.prize.daily' : mode === 'trial' ? 'play.prize.trial' : 'play.prize.room';
       const key = (hint && PRIZE_REASON_KEYS[hint.reason]) || fallback;
       lines.push([key, 'amber']);
@@ -1161,7 +1173,8 @@ export async function renderPlay(view, param, query) {
       (res.custom_board ? '<span class="chip">' + t('play.practiceBoard') + '</span>' : '') +
       (tp ? '<span class="stars" style="font-size:16px">' + starsHtml(tp.stars) + '</span>' : '') +
       (tp && tp.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
-      (dp && dp.prize_paid === false ? '<span class="chip">' + t(dp.counted ? 'play.dailyRepeat' : 'play.notRecorded') + '</span>' : '') +
+      (dp && dp.stale_day ? '<span class="chip amber">' + t('play.staleDay') + '</span>' : '') +
+      (dp && dp.prize_paid === false && !dp.stale_day ? '<span class="chip">' + t(dp.counted ? 'play.dailyRepeat' : 'play.notRecorded') + '</span>' : '') +
       (ep && ep.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (xp2 && xp2.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (fp && fp.prize_paid === false ? '<span class="chip">' + t(fp.counted ? 'play.freeRepeat' : 'play.notRecorded') + '</span>' : '') +

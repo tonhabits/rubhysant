@@ -1497,6 +1497,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         let mut free_progress_out: Option<Value> = None;
         let mut free_budget_spent = false;
         let mut room_consolation_paid = false;
+        // A daily session carries the UTC day its board was dealt on. A page left
+        // open past midnight must not be able to write that older day's record.
+        let mut stale_daily = false;
         let mut room_progress_out: Option<Value> = None;
         match sess.mode.as_str() {
             "trial" => {
@@ -1561,7 +1564,18 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 }
             }
             "daily" => {
-                let date = sess.ref_id.clone().unwrap_or_else(|| today_utc(at));
+                let today = today_utc(at);
+                let date = sess.ref_id.clone().unwrap_or_else(|| today.clone());
+                // A daily session is dealt a board for one UTC day (`ref_id`). One left
+                // open past midnight was judging the run against *yesterday*: the
+                // completion wrote `user.daily[yesterday]` and took a place on
+                // yesterday's board with a time set today, and - because the
+                // consolation budget is counted per day - stamping the session's old
+                // date let a player alternate a stale session with a fresh one to
+                // reset `consolation_count` on every second clear, past
+                // `MAX_CONSOLATIONS_PER_DAY`. The day a prize and the budget belong to
+                // is the day the run finished.
+                stale_daily = date != today;
                 let base_xp = 25 + diff * 4;
                 let base_credits = 15 + diff * 3;
                 // The daily board is the same scramble for everyone all UTC day, so
@@ -1569,10 +1583,10 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // to improve a personal best pays a tenth of the XP and no credits, and
                 // an assisted or impossibly paced clear pays the same consolation
                 // without touching the day's record.
-                let counted = !assisted && watched;
+                let counted = !assisted && watched && !stale_daily;
                 let first_clear = counted && !user.daily.contains_key(&date);
                 if counted {
-                    let consolation_paid = !first_clear && claim_consolation(&mut user, &date);
+                    let consolation_paid = !first_clear && claim_consolation(&mut user, &today);
                     xp = if first_clear { base_xp } else if consolation_paid { base_xp / 10 } else { 0 };
                     credits = if first_clear { base_credits } else { 0 };
                     let e = user.daily.entry(date.clone()).or_insert(DailyAttempt { best_time_ms: u64::MAX, best_moves: u32::MAX });
@@ -1588,14 +1602,16 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         notes.push(Note::new("daily", "notif.daily.repeat", json!({"time": fmt_time(elapsed_ms), "moves": move_count}), "Tantangan Harian diulang", format!("Waktu {} — {} langkah. Hadiah penuh hanya untuk penyelesaian bersih pertama hari ini.", fmt_time(elapsed_ms), move_count)));
                     }
                 } else {
-                    let why = if assisted {
+                    let why = if stale_daily {
+                        "notif.why.oldDay"
+                    } else if assisted {
                         "notif.why.solver"
                     } else if !paced {
                         "notif.why.pace"
                     } else {
                         "notif.why.unlogged"
                     };
-                    xp = if claim_consolation(&mut user, &date) { base_xp / 10 } else { 0 };
+                    xp = if claim_consolation(&mut user, &today) { base_xp / 10 } else { 0 };
                     credits = 0;
                     notes.push(Note::new("daily", "notif.daily.uncounted", json!({"why": why, "time": fmt_time(elapsed_ms), "moves": move_count}), format!("Tantangan Harian selesai ({})", why_id(why)), format!("Waktu {} — {} langkah. Tidak masuk rekor pribadi.", fmt_time(elapsed_ms), move_count)));
                 }
@@ -1608,6 +1624,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     "assisted": assisted,
                     "paced": paced,
                     "witnessed": witnessed,
+                    "stale_day": stale_daily,
                     "best_time_ms": cur.map(|e| e.best_time_ms).unwrap_or(u64::MAX),
                     "best_moves": cur.map(|e| e.best_moves).unwrap_or(u32::MAX),
                 }));
@@ -1862,7 +1879,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         // The only finish that may write a personal record: clean, on a server-drawn
         // catalog board, at a pace a player could hold on the board, and watched -
         // the tokens have to have landed on the wire at that pace.
-        let recorded = !assisted && !sess.custom_board && catalog_board && paced && witnessed;
+        let recorded = !assisted && !sess.custom_board && catalog_board && paced && witnessed && !stale_daily;
         if assisted {
             xp /= 4;
             credits /= 4;
@@ -1976,6 +1993,7 @@ fn why_id(key: &str) -> &'static str {
         "notif.why.ownEvent" => "event buatanmu sendiri",
         "notif.why.cleared" => "sudah pernah ditaklukkan",
         "notif.why.quota" => "jatah hadiah balapan hari ini habis",
+        "notif.why.oldDay" => "papan dari hari lain",
         "notif.why.claimed" => "hadiah hari ini sudah diklaim",
         _ => "",
     }

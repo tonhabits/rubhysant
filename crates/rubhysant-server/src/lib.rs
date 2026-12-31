@@ -3476,6 +3476,73 @@ mod tests {
         assert_eq!(v["daily_progress"]["best_time_ms"], json!(900), "an assisted daily must not rewrite the best: {:?}", v["daily_progress"]);
     }
 
+    /// A daily session is dealt a board for one UTC day (`ref_id`). One left open
+    /// past midnight used to be judged against the day it was *created*: the
+    /// completion wrote `user.daily[yesterday]`, took a place on yesterday's daily
+    /// board with a time set today, and - because the consolation budget is
+    /// counted per day - stamped the stale date instead of today, so alternating a
+    /// stale session with a fresh one reset `consolation_count` on every second
+    /// clear and the `MAX_CONSOLATIONS_PER_DAY` cap never applied.
+    #[tokio::test]
+    async fn a_daily_board_from_another_day_cannot_write_that_day() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "daily_stale", "password": "tolongrahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // A daily board dealt yesterday, finished today.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let diff = v["puzzle"]["difficulty"].as_u64().expect("difficulty");
+        let base_xp = 25 + diff * 4;
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = play_one_move_board(&app, &state, &token, &sid).await;
+        let yesterday = crate::today_utc(crate::now() - 86_400);
+        state.write(|st| {
+            if let Some(sess) = st.sessions.get_mut(&sid) {
+                sess.ref_id = Some(yesterday.clone());
+            }
+        });
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(false), "a board from another day cannot record: {:?}", v);
+        assert_eq!(v["daily_progress"]["counted"], json!(false), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["stale_day"], json!(true), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["prize_paid"], json!(false), "{:?}", v["daily_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!(base_xp / 10), "a stale board pays only the consolation: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "{:?}", v["rewards"]);
+
+        // Yesterday's board stays empty and yesterday's record stays unwritten.
+        let (s, board) = call(&app, "GET", &format!("/api/leaderboards?scope=daily&ref_id={}", yesterday), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(board["rows"].as_array().unwrap().is_empty(), "no place on a board from another day: {:?}", board);
+        let (s, runs) = call(&app, "GET", "/api/me/runs", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", runs);
+        assert_eq!(runs["runs"][0]["recorded"], json!(false), "{:?}", runs["runs"][0]);
+
+        // The consolation came out of today's budget, not out of the stale day's.
+        let (_, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(me["prize_state"]["consolations_left"], json!(crate::MAX_CONSOLATIONS_PER_DAY - 1), "{:?}", me["prize_state"]);
+        let (_, me2) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(me2["user"]["daily"], json!({}), "yesterday's record was not written: {:?}", me2["user"]["daily"]);
+
+        // Today's board was not touched by the stale clear, so an honest run on it
+        // still pays the day's prize in full.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid2 = v["session"]["id"].as_str().unwrap().to_string();
+        let proof2 = play_one_move_board(&app, &state, &token, &sid2).await;
+        backdate_session(&state, &sid2, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": proof2, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["daily_progress"]["first_clear"], json!(true), "{:?}", v["daily_progress"]);
+        assert_eq!(v["daily_progress"]["stale_day"], json!(false), "{:?}", v["daily_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!(base_xp), "today's prize is still there: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(15 + diff * 3), "{:?}", v["rewards"]);
+    }
+
     /// Play one session of an expedition to the finish with a real proof and a
     /// plausible pace, and return the completion response.
     async fn play_expedition(app: &Router, state: &AppState, token: &str, xid: &str) -> serde_json::Value {
