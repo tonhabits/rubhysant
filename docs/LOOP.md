@@ -3193,5 +3193,15 @@ refuses a second completion with 409, takes no series point, and is dropped by
 the next rematch. UI reads the flag in Arena and Play; API/PLAYING docs updated.
 
 Verification: `node --check` on the changed JS; `node scripts/check-i18n.mjs`
-(1370 keys in `id` and `en`, 949 literal `t()`); CI and release workflow on
-`v0.4.27` (pending proof commit).
+(1370 keys in `id` and `en`, 949 literal `t()`); CI run `52971722940` and
+release workflow run `52971729373` succeeded on `bb28e07`. Downloaded assets
+verified: linux sha256
+`c951d299bca827571ba154854fc782d6fd2eafb219a4197cd56d21f612d123e5`, windows
+`6fd9d6ce0a5dcbac21abce8668bd2abc356242df182742b16487d873524ae4db` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.27`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`err-lang` en/id
+both correct on the first pass). v0.4.27 was integrated from the parallel loop's
+`9277cc9` departed-racer change on top of our v0.4.26 and `e4fe8cd`.

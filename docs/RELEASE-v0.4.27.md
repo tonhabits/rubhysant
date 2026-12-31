@@ -33,11 +33,23 @@ defaulted `left` flag, so existing data directories load unchanged.
 
 ## Verification
 
-- CI and the release workflow on `v0.4.27` (pending proof commit); CI runs
-  `cargo test -p rubhysant-core`, `cargo test -p rubhysant-server` (including
-  the new `a_finished_racer_who_leaves_keeps_their_result_on_the_board`), the
-  CLI build, JS syntax, `check-i18n` and the headless UI smoke.
 - `node --check` on `web/js/pages/arena.js`, `web/js/pages/play.js`,
   `web/js/main.js`, `web/js/i18n.js`, `scripts/smoke-ui.mjs`;
   `node scripts/check-i18n.mjs` (1370 keys in `id` and `en`, 949 literal `t()`,
   every server notification, activity, rank and API error key resolves).
+- CI run `52971722940` on `bb28e07` succeeded (ubuntu, windows, macOS: core and
+  server tests including `a_finished_racer_who_leaves_keeps_their_result_on_the_board`,
+  CLI build, JS syntax, `check-i18n`, headless UI smoke); release workflow run
+  `52971729373` succeeded and attached the Linux and Windows archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `c951d299bca827571ba154854fc782d6fd2eafb219a4197cd56d21f612d123e5`,
+  windows
+  `6fd9d6ce0a5dcbac21abce8668bd2abc356242df182742b16487d873524ae4db`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 37 web files, `rubhysant 0.4.27`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:18959 --room-flow` against
+  the downloaded official v0.4.27 binary on a fresh data dir reported
+  `smoke-ui: 11 routes ok` (room-flow, room-duo, solo-witness, play-a11y and
+  all language steps, `err-lang` en/id both correct on the first pass).
