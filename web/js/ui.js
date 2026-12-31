@@ -133,7 +133,17 @@ export function openModal({ title = '', body = '', wide = false, actions = null,
   const modal = h('div', { class: `modal ${wide ? 'wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' });
   const prevFocus = document.activeElement;
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); try { prevFocus?.focus?.({ preventScroll: true }); } catch { /* noop */ } onClose?.(); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const focusables = () => [...modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+  const onKey = (e) => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    const items = focusables();
+    if (!items.length) { e.preventDefault(); modal.focus({ preventScroll: true }); return; }
+    const first = items[0], last = items[items.length - 1], active = document.activeElement;
+    if (!modal.contains(active)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
+    if (e.shiftKey && (active === first || active === modal)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  };
   const head = h('div', { class: 'modal-head' }, h('h3', { id: titleId }, title), h('button', { class: 'modal-close', onClick: close, title: t('common.close'), 'aria-label': t('common.close'), html: icon('x') }));
   const bodyEl = h('div', { class: 'modal-body' });
   if (body instanceof Node) bodyEl.appendChild(body); else bodyEl.innerHTML = body;

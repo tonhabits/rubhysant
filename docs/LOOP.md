@@ -2840,3 +2840,21 @@ binary on a fresh data dir passed all 11 routes and language steps
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
 release.
+
+### v0.4.17 cycle note (2026-12-31)
+
+Follow-up to the accessibility increments: `openModal` already moved focus into
+the dialog and closed on Escape, but Tab escaped the dialog into the page behind
+the backdrop. The shared modal key handler now traps Tab and Shift+Tab between
+the first and last visible focusable controls and pulls focus back inside when
+it was outside; `shell-lang` smoke tabs off the last control of the open
+Settings modal and requires focus to land on the first (`focus trap wrapped`).
+
+Verification: `node --check web/js/ui.js scripts/smoke-ui.mjs`; `node
+scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI and the
+release workflow on `v0.4.17`; downloaded official archive smoke (pending proof
+commit).
+
+Next: per-move submission stays the real answer to client-side solving; the
+parallel loop's live pace/stream hint (worktree) is still queued for the next
+release.

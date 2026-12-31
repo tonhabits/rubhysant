@@ -4,6 +4,18 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.17] - 2026-12-31
+
+### Added
+
+- **Modals keep keyboard focus inside the dialog**: `openModal` moved focus into
+  the dialog and closed on Escape, but Tab walked straight out of it into the
+  page behind the backdrop. Every modal (Settings, Shortcuts, Notifications,
+  Command Palette, confirm dialogs, page forms) now wraps Tab and Shift+Tab
+  between its first and last visible focusable controls, and pulls focus back
+  inside if it was outside; the `shell-lang` smoke step tabs off the last
+  control of the open Settings modal and requires focus to land on the first.
+
 ## [0.4.16] - 2026-12-31
 
 ### Added

@@ -1166,6 +1166,9 @@ async function main() {
       const focusRing = await evaluate(cdp, `(() => { for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) { if (r.selectorText && /:focus-visible/.test(r.selectorText) && /button/.test(r.selectorText) && /outline/.test(r.cssText || '')) return (r.cssText || '').slice(0, 80); } } catch {} } return ''; })()`);
       if (!focusRing) shellProblems.push('no button :focus-visible outline rule is shipped in the stylesheet');
       else shellNotes.push('focus ring ' + focusRing);
+      const trapped = await evaluate(cdp, `(() => { const m = document.querySelector('#modal-root .modal'); if (!m) return 'no modal'; const f = [...m.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null); if (f.length < 2) return 'few ' + f.length; f[f.length - 1].focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); return document.activeElement === f[0] ? 'wrapped ' + f.length : 'stuck ' + (document.activeElement?.className || ''); })()`);
+      if (!/^wrapped/.test(trapped)) shellProblems.push('the modal does not trap Tab focus: ' + trapped);
+      else shellNotes.push('focus trap ' + trapped);
       await closeModal();
 
       // Keyboard shortcuts modal (opened with ? like a player would)
