@@ -184,9 +184,9 @@ export async function renderProfile(view) {
   const soundLabel = () => t(sound.enabled ? 'profile.settings.soundOn' : 'profile.settings.soundOff');
   const autoLabel = () => t(app.prefs.autoRotate === false ? 'profile.settings.autoOff' : 'profile.settings.autoOn');
   const langLabel = () => t(getLang() === 'en' ? 'profile.settings.langEn' : 'profile.settings.langId');
-  const soundBtn = h('button', { class: 'btn btn-sm', onClick: () => { sound.setEnabled(!sound.enabled); soundBtn.textContent = soundLabel(); if (sound.enabled) sound.click(); } }, soundLabel());
+  const soundBtn = h('button', { class: 'btn btn-sm', 'aria-pressed': String(!!sound.enabled), onClick: () => { sound.setEnabled(!sound.enabled); soundBtn.textContent = soundLabel(); soundBtn.setAttribute('aria-pressed', String(!!sound.enabled)); if (sound.enabled) sound.click(); } }, soundLabel());
   const langBtn = h('button', { class: 'btn btn-sm', onClick: () => { toggleLang(); } }, langLabel());
-  const autoBtn = h('button', { class: 'btn btn-sm', onClick: () => { app.prefs.autoRotate = app.prefs.autoRotate === false; autoBtn.textContent = autoLabel(); } }, autoLabel());
+  const autoBtn = h('button', { class: 'btn btn-sm', 'aria-pressed': String(app.prefs.autoRotate !== false), onClick: () => { app.prefs.autoRotate = app.prefs.autoRotate === false; autoBtn.textContent = autoLabel(); autoBtn.setAttribute('aria-pressed', String(app.prefs.autoRotate !== false)); } }, autoLabel());
   const settingsCard = h('div', { class: 'card pad' },
     h('div', { class: 'section-head', style: { margin: '0 0 10px' } },
       h('div', {}, h('div', { class: 'eyebrow' }, 'SETTINGS'), h('h3', {}, t('profile.settings'))),

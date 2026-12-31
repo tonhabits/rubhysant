@@ -937,8 +937,12 @@ async function main() {
         // Replay button that opens the play page in replay mode for that run id.
         const replayBtns = await evaluate(cdp, `[...document.querySelectorAll('#view button')].filter((b) => /^replay$/i.test((b.innerText || '').trim()) && /^Replay: /.test(b.getAttribute('aria-label') || '')).length`);
         if (!replayBtns) profileProblems.push('the English Profile history has no Replay button for its attempts');
+        const pressed = await evaluate(cdp, `[...document.querySelectorAll('#view button[aria-pressed]')].map((b) => b.getAttribute('aria-pressed'))`);
+        if (pressed.length < 2) profileProblems.push('the Profile settings toggles do not expose aria-pressed: ' + JSON.stringify(pressed));
+        if (pressed.some((v) => v !== 'true' && v !== 'false')) profileProblems.push('a Profile settings toggle has a non-boolean aria-pressed: ' + JSON.stringify(pressed));
         profileNotes.push('page ' + text.length + ' chars');
         profileNotes.push('replay buttons ' + replayBtns);
+        profileNotes.push('pressed ' + JSON.stringify(pressed));
         // The rank title next to the player's own title is server-written: it used
         // to stay Indonesian in English mode even once every label was translated.
         const rankLine = await evaluate(cdp, `document.querySelector('.profile-title')?.innerText || ''`);
@@ -1149,7 +1153,10 @@ async function main() {
         for (const w of ['experience settings', 'physics & motion', 'visuals & dimensions', 'controls', 'audio & accessibility', 'move animation duration', 'reset to defaults']) {
           if (!text.toLowerCase().includes(w)) shellProblems.push('the English settings modal is missing ' + JSON.stringify(w));
         }
-        shellNotes.push('settings ' + text.length + ' chars');
+        const switches = await evaluate(cdp, `[...document.querySelectorAll('#modal-root [role="switch"]')].map((s) => s.getAttribute('aria-checked'))`);
+        if (!switches.length) shellProblems.push('the settings modal has no role=switch toggle with aria-checked');
+        if (switches.some((v) => v !== 'true' && v !== 'false')) shellProblems.push('a settings switch has a non-boolean aria-checked: ' + JSON.stringify(switches));
+        shellNotes.push('settings ' + text.length + ' chars · switches ' + switches.length);
       }
       await closeModal();
 

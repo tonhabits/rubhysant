@@ -2752,3 +2752,24 @@ binary on a fresh data dir passed all 11 routes and language steps
 
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is queued for v0.4.14.
+
+### v0.4.14 cycle note (2026-12-31)
+
+Insight cycle #6 (recorded in `docs/INSIGHTS.md`): Blind Gaming's accessible
+games catalog (accessed 2026-12-31) rates screen-reader-first browser puzzles
+on standard buttons, announced changes and live status — Alembic 86/100,
+Everrealm 88/100, World Kitchen 78/100. RUBHYSANT's Profile settings toggles
+(sound, auto-rotate) only changed their text and the Settings modal checkboxes
+were plain inputs without switch semantics. Shipped: `aria-pressed` on both
+Profile toggles (updated on click) and `role="switch"` + `aria-checked` on
+every Settings modal toggle; `profile-lang` requires two boolean `aria-pressed`
+values and `shell-lang` requires the switches in the Settings modal.
+
+Verification: `node --check` on profile.js, settings-ui.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`);
+CI and the release workflow on `v0.4.14`; downloaded official archive smoke
+(pending proof commit).
+
+Next: per-move submission stays the real answer to client-side solving; the
+parallel loop's live pace/stream hint (worktree) is still queued for the next
+release.

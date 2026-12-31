@@ -31,9 +31,10 @@ function toggleRow(label, path, hint = '', onChange = null) {
     return !!parts.reduce((o, k) => o[k], settings);
   };
   const input = h('input', {
-    type: 'checkbox', checked: cur(), class: 'switch',
+    type: 'checkbox', checked: cur(), class: 'switch', role: 'switch', 'aria-checked': String(cur()),
     onChange: () => {
       updateSetting(path, input.checked);
+      input.setAttribute('aria-checked', String(input.checked));
       onChange?.(input.checked);
     },
   });

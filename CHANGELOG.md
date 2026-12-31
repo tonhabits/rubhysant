@@ -4,6 +4,22 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.14] - 2026-12-31
+
+### Added
+
+- **Settings toggles announce their state, not just their label**: the Profile
+  settings buttons for sound and auto-rotate changed their text between on and
+  off but exposed no pressed state to a screen reader, and the Settings modal
+  checkboxes had no switch role — a blind player heard a button whose label
+  moved, not a toggle that is on or off (insight cycle #6: Blind Gaming's
+  catalog rates screen-reader-first browser puzzles like Alembic 86/100 and
+  Everrealm 88/100 on standard buttons and announced changes). Both Profile
+  toggles now carry `aria-pressed` and update it on click, and every Settings
+  modal toggle is a `role="switch"` checkbox with `aria-checked` kept in sync;
+  the `profile-lang` and `shell-lang` smoke steps require the attributes and
+  record their values.
+
 ## [0.4.13] - 2026-12-31
 
 ### Added

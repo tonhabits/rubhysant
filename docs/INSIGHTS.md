@@ -219,3 +219,22 @@ keputusan di bagian bawah.
   `node scripts/check-i18n.mjs` (1358 key), smoke `--room-flow`, dan build
   rilis v0.4.13. Siklus berikutnya: per-move submission tetap jawaban nyata
   untuk solving sisi klien.
+
+- **2026-12-31 — siklus insight #6**: sumber Blind Gaming, "Accessible games"
+  katalog (https://blindgaming.no/en/accessible-games/, diakses 2026-12-31):
+  Alembic (skor 86/100) dinilai sebagai *screen-reader-first browser puzzle*
+  karena "every action is a button, changes are announced, and play avoids
+  drag-and-drop, timers, and visual puzzles"; Everrealm (88/100) menonjolkan
+  "standard buttons and fields, keyboard shortcuts, live announcements"; World
+  Kitchen (78/100) "labelled forms, action buttons, a screen-reader live status
+  area". Temuan: pemain screen-reader membaca keadaan kontrol lewat peran dan
+  state ARIA, bukan dari teks tombol yang berubah-ubah. Di RUBHYSANT, tombol
+  Suara dan Putar Otomatis di Profil hanya mengganti label (tidak punya
+  `aria-pressed`), dan switch di modal Pengaturan adalah checkbox polos tanpa
+  `role="switch"`/`aria-checked`. Dipilih: kedua tombol Profil kini membawa
+  `aria-pressed` yang ikut berubah saat diklik, dan semua toggle modal
+  Pengaturan menjadi `role="switch"` dengan `aria-checked` tersinkron; langkah
+  smoke `profile-lang` dan `shell-lang` mewajibkan atribut itu dan mencatat
+  nilainya. Diverifikasi dengan `node --check`, `check-i18n` (1358 key), smoke
+  `--room-flow` pada binary resmi v0.4.14, dan rilis arsip v0.4.14. Siklus
+  berikutnya: per-move submission tetap jawaban nyata untuk solving sisi klien.
