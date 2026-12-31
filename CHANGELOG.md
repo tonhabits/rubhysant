@@ -4,7 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.25] - 2026-12-31
 
 ### Added
 
@@ -16,6 +16,32 @@ application archives plus the pinned WASM core and web bundle.
   `role="tabpanel"` labelled by the selected tab; `studio-lang` smoke requires
   the `0|true|true` wiring on every tab.
 
+### Fixed
+
+- **A board that belonged to yesterday cannot write yesterday's record**: a
+  daily session is dealt a board for one UTC day (`session.ref_id`), and a page
+  left open past midnight kept being judged against that older day — the clear
+  wrote `user.daily[<yesterday>]`, took a place on yesterday's daily board with
+  a time set today, and (because the consolation budget is counted per day)
+  stamped the stale date instead of today, so alternating a stale session with
+  a fresh one reset `User.consolation_count` on every second clear and the
+  10-a-day cap never applied. The completion now reports `stale_day: true` with
+  `counted: false`, pays only the once-a-day consolation out of *today's*
+  budget, writes no record for the older day and takes no row on that day's
+  board; the Play panel warns while the board is still open
+  (`Papan dari hari lain — hanya latihan`).
+
+- **A session finished after its event closed cannot claim that event**:
+  `POST /api/sessions` refuses an event that is not live, but the completion had
+  no time check at all, so a session opened a minute before the close could be
+  finished days later and still complete the challenge, add to the event clock,
+  claim the event bonus and take rank #1 on a board that had already closed
+  (the official weekly board's champion with it). Live probe on v0.4.23: a
+  closed event's board paid **216 XP and 148 credits** for one clear. The
+  completion now reports `event_progress.stale_event: true` with
+  `counted: false`, pays only the consolation, leaves the challenge open,
+  claims no bonus, records nothing, and the result card chips it
+  (`Papan event sudah ditutup`).
 ## [0.4.24] - 2026-12-31
 
 ### Added

@@ -3085,3 +3085,44 @@ archive files ok); `smoke-ui --room-flow` against the downloaded official
 binary on a fresh data dir passed on rerun (first run hit a transient
 `chat-lang` race) with `feedback-lang ... tabs 0|true|true` and `smoke-ui: 11
 routes ok`.
+
+### v0.4.25 cycle note (2026-12-31)
+
+The previous thread left the stale-daily fix uncommitted in this worktree; this
+cycle verified it (74 server tests green, exploit re-probed) and shipped it as
+v0.4.25, then critiqued the board next door with evidence. A *daily* session
+dealt yesterday can no longer write yesterday's record, but an **event** session
+had no window check at all: `session_create` refuses a non-live event, while
+`session_complete` looked the event up and paid regardless of `at >= ev.ends_at`.
+Live probe on the released v0.4.23 binary: an event was closed (`ends_at` an
+hour in the past) and a session opened while it was live was finished after —
+`counted: true`, challenge `completed`, `bonus_claimed: true`, **216 XP and 148
+credits**, `recorded: true` and rank #1 on the closed board (which is what the
+official weekly board's champion is drawn from). Events are never pruned, so the
+window was open forever, and the same session finished weeks later would still
+have paid.
+
+This cycle makes the window part of both wall-clock boards. `stale_day` (daily)
+and `stale_event` (event) sit next to the existing record rules: a stale clear
+pays only the once-a-day consolation out of *today's* budget, leaves the trial /
+challenge open, claims no event bonus, adds nothing to the event clock, writes
+no personal record (`recorded: false`) and takes no row on the board that had
+already closed. `notif.why.oldDay` / `notif.why.oldEvent` explain why in the
+notification, and the result card chips `Papan dari hari lain` /
+`Papan event sudah ditutup` (three new bilingual keys).
+
+Verification: `cargo test -p rubhysant-server` 73 passed (new
+`a_daily_board_from_another_day_cannot_write_that_day` and
+`an_event_board_from_a_closed_event_cannot_write_that_board`, which also plays a
+live event to the end to prove it still pays the prize *and* the bonus), 23 core
+tests, release build 0.4.25, `node scripts/check-i18n.mjs`, `node --check`
+`web/js/pages/play.js` + `web/js/i18n.js`, `node scripts/smoke-ui.mjs`
+(11 routes + room-flow + room-duo + solo-witness + play-a11y + language steps),
+and the live probe repeated against the fixed release binary: the closed event's
+board now returns `stale_event: true, counted: false`, an empty `completed`, no
+bonus and no board row.
+
+Next: the same window question for a *room* round (a member's session created
+before a rematch is already refused by the seed check, but a `leave` + `join`
+after the round closed is not), then per-move submission as the answer to
+client-side solving. The owner inbox is at 0 open items again this cycle.
