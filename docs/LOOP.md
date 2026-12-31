@@ -3049,6 +3049,16 @@ tabs now own `id`/`aria-controls` and roving `tabindex`; the content area is a
 `arena-lang` smoke checks `0|true|true` wiring on all three tabs.
 
 Verification: `node --check web/js/pages/arena.js scripts/smoke-ui.mjs`; `node
-scripts/check-i18n.mjs` (1362 keys in id and en, 946 literal `t()`); CI and the
-release workflow on `v0.4.23`; downloaded official archive smoke (pending proof
-commit).
+scripts/check-i18n.mjs` (1362 keys in id and en, 946 literal `t()`); release
+workflow run `52936585523` on `4c8e458` succeeded; CI run `52936577109` passed
+ubuntu (with the new `arena-lang` wiring check) and windows, macOS was
+cancelled by the runner queue and the rerun succeeded. Downloaded assets
+verified: linux sha256
+`36e504b0aaae6638ef8e0b80f98099836904710fc8ad3806c31201d2b1565c8d`, windows
+`35f64b5547dd7d56cd494ce9e96a16e2325bafdc405019fcd8e88ef22fbc019e` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.23`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps
+(`arena-lang` accepted the wiring on boards/events/rooms).

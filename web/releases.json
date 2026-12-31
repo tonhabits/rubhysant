@@ -3,6 +3,22 @@
   "api": "https://api.github.com/repos/tonhabits/rubhysant/releases",
   "versions": [
     {
+      "tag": "v0.4.23",
+      "version": "0.4.23",
+      "date": "2026-12-31",
+      "notes": "docs/RELEASE-v0.4.23.md",
+      "assets": {
+        "linux-x86_64": {
+          "file": "rubhysant-v0.4.23-linux-x86_64.tar.gz",
+          "sha256": "36e504b0aaae6638ef8e0b80f98099836904710fc8ad3806c31201d2b1565c8d"
+        },
+        "windows-x86_64": {
+          "file": "rubhysant-v0.4.23-windows-x86_64.zip",
+          "sha256": "35f64b5547dd7d56cd494ce9e96a16e2325bafdc405019fcd8e88ef22fbc019e"
+        }
+      }
+    },
+    {
       "tag": "v0.4.22",
       "version": "0.4.22",
       "date": "2026-12-31",
