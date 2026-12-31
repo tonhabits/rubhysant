@@ -63,8 +63,21 @@ the stable data directory is untouched (every new field is serde-default).
   `web/js/pages/play.js`, `web/js/i18n.js`, `scripts/smoke-ui.mjs`;
   `node scripts/check-i18n.mjs` (1379 keys in `id` and `en`, 953 literal `t()`,
   every server notification, activity, rank and API error key resolves).
-- CI and the release workflow on `v0.4.28` (pending proof commit); CI runs
-  `cargo test -p rubhysant-core`, `cargo test -p rubhysant-server` (including
-  `a_daily_streak_counts_the_days_the_daily_was_really_cleared` and
-  `a_community_board_is_not_an_endless_prize_faucet`), the CLI build, JS syntax,
-  `check-i18n` and the headless UI smoke.
+- CI run `52984556588` on `0674e06` succeeded (ubuntu, windows, macOS: core and
+  server tests including `a_daily_streak_counts_the_days_the_daily_was_really_cleared`
+  and `a_community_board_is_not_an_endless_prize_faucet`, CLI build, JS syntax,
+  `check-i18n`, headless UI smoke); release workflow run `52984563673`
+  succeeded and attached the Linux and Windows archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `06ef03b693e847b07f45e5c849f5eb05d0473aefc3c23fb8bad9f06b3c7779f7`,
+  windows
+  `a439fcc7a58fda314caeb5f369d5bf4b93853d3ad40c2d5d5ba724249cbff4cc`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 37 web files, `rubhysant 0.4.28`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:18961 --room-flow` against
+  the downloaded official v0.4.28 binary on a fresh data dir reported
+  `smoke-ui: 11 routes ok` (room-flow, room-duo, solo-witness, play-a11y and
+  all language steps; `studio-lang forge 1441 chars · forge boards left 4 ·
+  skin 1517 chars · event 1531 chars · event boards left 4`).

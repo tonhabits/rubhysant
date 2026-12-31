@@ -3268,3 +3268,17 @@ The `err-lang` boot-settle guard became a shared `settleBoot` helper in
 the same late `setLang(getLang())` race from every language probe. Verified
 with `node --check scripts/smoke-ui.mjs` and a full `smoke-ui --room-flow` run
 against the official v0.4.27 binary.
+
+### v0.4.28 published proof (2026-12-31)
+
+CI run `52984556588` and release workflow run `52984563673` succeeded on
+`0674e06`. Downloaded assets verified: linux sha256
+`06ef03b693e847b07f45e5c849f5eb05d0473aefc3c23fb8bad9f06b3c7779f7`, windows
+`a439fcc7a58fda314caeb5f369d5bf4b93853d3ad40c2d5d5ba724249cbff4cc` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.28`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir reported `smoke-ui: 11 routes ok`, including
+`studio-lang forge 1441 chars · forge boards left 4 · skin 1517 chars · event
+1531 chars · event boards left 4`.
