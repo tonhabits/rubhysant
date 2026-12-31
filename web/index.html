@@ -50,11 +50,12 @@
         <div class="auth-visual-caption"><span class="live-dot"></span> <span data-i18n="auth.visualCaption">Tesseract 3⁴ sedang berputar di Observatorium</span></div>
       </div>
       <div class="auth-card card">
-        <div class="auth-tabs" role="tablist">
-          <button class="auth-tab active" data-auth-tab="login" role="tab" data-i18n="auth.login">Masuk</button>
-          <button class="auth-tab" data-auth-tab="register" role="tab" data-i18n="auth.register">Daftar</button>
-          <button class="auth-tab" data-auth-tab="guest" role="tab" data-i18n="auth.guest">Tamu</button>
+        <div class="auth-tabs" role="tablist" aria-label="Masuk" data-i18n-aria="auth.tabsAria">
+          <button class="auth-tab active" data-auth-tab="login" role="tab" id="auth-tab-login" aria-controls="auth-panel" aria-selected="true" tabindex="0" data-i18n="auth.login">Masuk</button>
+          <button class="auth-tab" data-auth-tab="register" role="tab" id="auth-tab-register" aria-controls="auth-panel" aria-selected="false" tabindex="-1" data-i18n="auth.register">Daftar</button>
+          <button class="auth-tab" data-auth-tab="guest" role="tab" id="auth-tab-guest" aria-controls="auth-panel" aria-selected="false" tabindex="-1" data-i18n="auth.guest">Tamu</button>
         </div>
+        <div id="auth-panel" role="tabpanel" aria-labelledby="auth-tab-login">
         <form id="auth-form" autocomplete="off">
           <div class="field" data-auth-field="login register">
             <label for="auth-username" data-i18n="auth.username">Username</label>
@@ -76,6 +77,7 @@
           <button id="auth-submit" class="btn btn-primary btn-block" type="submit"><span>Masuk ke Semesta</span><span class="btn-arrow">→</span></button>
         </form>
         <div class="auth-note" id="auth-note">Akun tersimpan di server universe ini. Tamu bisa menjelajah bebas tanpa mendaftar.</div>
+        </div>
       </div>
     </div>
   </section>
@@ -132,7 +134,7 @@
       </header>
       <main id="view" class="view" tabindex="-1"></main>
       <footer class="footer">
-        <span data-i18n="shell.footer">RUBHYSANT v0.4.25 — semesta twisty yang hidup.</span>
+        <span data-i18n="shell.footer">RUBHYSANT v0.4.26 — semesta twisty yang hidup.</span>
         <span class="foot-links"><a href="#/feedback" data-i18n="nav.feedback">Masukan</a><span>·</span><a href="https://github.com/tonhabits/rubhysant/issues/new/choose" target="_blank" rel="noopener">GitHub Issues</a><span>·</span><a href="#/codex" data-i18n="nav.codex">Codex</a><span>·</span><span id="foot-server" data-i18n="shell.server">server —</span></span>
       </footer>
     </div>

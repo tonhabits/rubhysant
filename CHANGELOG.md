@@ -4,6 +4,24 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.26] - 2026-12-31
+
+### Fixed
+
+- **The sign-in gate is a real ARIA tablist**: the three entry tabs (`Masuk` /
+  `Daftar` / `Tamu`) sat in a `role="tablist"` with `role="tab"`, and that was
+  all — every tab stayed in the Tab order, none of them said which one was
+  selected, they had no `id`/`aria-controls`, the form below was not a
+  `role="tabpanel"`, and the tab bar had no arrow-key handling at all. A screen
+  reader therefore announced three unrelated tabs on the first screen of the
+  app, with no panel and no way to switch between them by keyboard. Each tab
+  now carries `aria-selected`, `id`/`aria-controls` and a roving `tabindex`
+  (0 selected, -1 the rest), the card body is a `role="tabpanel"` labelled by
+  the selected tab, `setAuthTab` keeps all of it in sync on click and on
+  ArrowLeft/ArrowRight, and the tablist itself is labelled with a new bilingual
+  key (`auth.tabsAria`). This finishes the wiring shipped for the Settings
+  (v0.4.20), Arena (v0.4.23), Masukan (v0.4.24) and Studio (v0.4.25) tabs.
+
 ## [0.4.25] - 2026-12-31
 
 ### Added

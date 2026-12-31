@@ -3139,3 +3139,22 @@ binary on a fresh data dir passed all 11 routes and language steps
 (`studio-lang` accepted the tab wiring on every tab). v0.4.25 was integrated
 onto main by cherry-picking the parallel loop's `b097ece` and `881ce99` and
 folding its release prep with our Studio tabs fix (`ca36997`).
+
+### v0.4.26 cycle note (2026-12-31)
+
+The sign-in gate was the last `role="tablist"` without real tab semantics: the
+three entry tabs (`Masuk` / `Daftar` / `Tamu`) stayed in the Tab order, none
+said which one was selected, they had no `id`/`aria-controls`, the form below
+was not a `role="tabpanel"`, and the tab bar had no arrow-key handling. Each
+tab now carries `aria-selected`, `id`/`aria-controls` and roving `tabindex`
+(0 selected, -1 others); the card body is a `role="tabpanel"` labelled by the
+selected tab; `setAuthTab` keeps it in sync on click and ArrowLeft/ArrowRight;
+and the tablist is labelled with the new bilingual key `auth.tabsAria`
+(1369 keys). `shell-lang` smoke requires the gate wiring
+`1|0|2|true|true|true|true` after selecting the register tab, and `studio-lang`
+now requires the Studio tab wiring from v0.4.25 on every tab.
+
+Verification: `node --check` on `web/js/main.js`, `web/js/i18n.js`,
+`scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` (1369 keys in `id` and
+`en`, 948 literal `t()`); CI and the release workflow on `v0.4.26`; downloaded
+official archive smoke (pending proof commit).

@@ -79,7 +79,15 @@ function stopAuthDemo() {
 
 function setAuthTab(tab) {
   authTab = tab;
-  document.querySelectorAll('.auth-tab').forEach((b) => b.classList.toggle('active', b.dataset.authTab === tab));
+  // The sign-in gate is a real ARIA tablist: the selected tab says so, it is the
+  // only one in the tab order, and the panel below names the tab it belongs to.
+  document.querySelectorAll('.auth-tab').forEach((b) => {
+    const on = b.dataset.authTab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
+  });
+  document.getElementById('auth-panel')?.setAttribute('aria-labelledby', 'auth-tab-' + tab);
   document.querySelectorAll('[data-auth-field]').forEach((el) => el.classList.toggle('hidden', !el.dataset.authField.split(' ').includes(tab)));
   const btn = document.getElementById('auth-submit');
   if (btn) btn.querySelector('span').textContent = t('auth.submit.' + tab);
@@ -446,6 +454,17 @@ async function boot() {
   try { await initWasm(); } catch { /* JS fallback */ }
   startCosmos(document.getElementById('cosmos'));
   document.querySelectorAll('.auth-tab').forEach((b) => b.addEventListener('click', () => { sound.click(); setAuthTab(b.dataset.authTab); }));
+  document.querySelector('.auth-tabs')?.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const btns = [...document.querySelectorAll('.auth-tab')];
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const next = btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length];
+    sound.click();
+    setAuthTab(next.dataset.authTab);
+    next.focus();
+  });
   document.getElementById('auth-form')?.addEventListener('submit', onAuthSubmit);
   document.getElementById('lang-btn')?.addEventListener('click', () => { sound.click(); toggleLang(); });
   document.getElementById('notif-btn')?.addEventListener('click', openNotifications);

@@ -1295,6 +1295,19 @@ async function main() {
       if (!/the name the universe sees/i.test(reg.ph)) shellProblems.push('the display-name placeholder is ' + JSON.stringify(reg.ph));
       if (!/150 prism credits/i.test(reg.note)) shellProblems.push('the register note is ' + JSON.stringify(reg.note));
       if (!/create explorer account/i.test(reg.submit)) shellProblems.push('the register submit label is ' + JSON.stringify(reg.submit));
+      // The sign-in gate is a real ARIA tablist: one selected tab, it is the only one
+      // in the tab order, and the panel below names the tab it belongs to (the
+      // register tab is selected right now).
+      const authWiring = await evaluate(cdp, `(() => {
+        const tl = document.querySelector('.auth-tabs');
+        const tabs = [...document.querySelectorAll('.auth-tab')];
+        const sel = tabs.filter((b) => b.getAttribute('aria-selected') === 'true');
+        const p = document.getElementById('auth-panel');
+        const t = sel[0];
+        if (!tl || tabs.length < 3 || !t || !p) return 'missing';
+        return sel.length + '|' + t.tabIndex + '|' + tabs.filter((b) => b.tabIndex === -1).length + '|' + (t.getAttribute('aria-controls') === p.id) + '|' + (p.getAttribute('aria-labelledby') === t.id) + '|' + (tl.getAttribute('role') === 'tablist') + '|' + (p.getAttribute('role') === 'tabpanel');
+      })()`);
+      if (authWiring !== '1|0|2|true|true|true|true') shellProblems.push('the auth tablist/tabpanel wiring is ' + authWiring);
       shellNotes.push('auth ' + auth.text.length + ' chars');
       // restore the session and the default language for any later check
       await evaluate(cdp, `localStorage.setItem('rubhysant_token', ${JSON.stringify(keepToken)}); localStorage.setItem('rubhysant_lang', 'id');`);
