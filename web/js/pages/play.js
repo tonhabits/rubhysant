@@ -748,6 +748,11 @@ export async function renderPlay(view, param, query) {
     expedition_cleared: 'play.prize.expeditionCleared',
   };
   const sessionHint = data.prize_hint || null;
+  // What the move stream has told us so far. A record and a prize both need the
+  // server to have watched the moves land, so this is the one thing a player can
+  // still get wrong while the board is open - and until now the page said nothing
+  // about it until the result card, after the moves were spent.
+  let streamState = null; // { status: 'ok' | 'fast' | 'lost', logged }
   function renderPrizeHint(useServerHint = true) {
     clear(prizeBox);
     const ps = app.me && app.me.prize_state;
@@ -767,13 +772,20 @@ export async function renderPlay(view, param, query) {
       lines.push([key, 'amber']);
       if (budget <= 0) lines.push(['play.prize.noBudget', 'amber']);
     } else if (status === 'open') {
-      lines.push(['play.prize.open', 'cyan']);
+      // The pace is part of the rule, so it belongs on the same line: a run whose
+      // moves land faster than `min_ms_per_move` cannot be a record either.
+      lines.push(['play.prize.open', 'cyan', { ms: ps?.min_ms_per_move ?? 80 }]);
     } else if (budget <= 0) {
       lines.push(['play.prize.noBudget', 'amber']);
     }
+    if (streamState && !finished) {
+      if (streamState.status === 'ok') lines.push(['play.stream.ok', 'cyan', { moves: streamState.logged }]);
+      else if (streamState.status === 'fast') lines.push(['play.stream.fast', 'amber']);
+      else lines.push(['play.stream.lost', 'amber']);
+    }
     if (!lines.length) return;
     prizeBox.appendChild(h('h4', {}, t('play.prize')));
-    for (const [key, tone] of lines) prizeBox.appendChild(h('div', { class: 'chip ' + tone, style: { marginBottom: '6px' } }, t(key)));
+    for (const [key, tone, vars] of lines) prizeBox.appendChild(h('div', { class: 'chip ' + tone, style: { marginBottom: '6px' } }, t(key, vars)));
   }
   renderPrizeHint();
 
@@ -848,9 +860,16 @@ export async function renderPlay(view, param, query) {
     const sid = session.id;
     streamChain = streamChain.then(async () => {
       try {
-        await api.post('/sessions/' + sid + '/move', { moves: JSON.parse(payload) });
+        const res = await api.post('/sessions/' + sid + '/move', { moves: JSON.parse(payload) });
+        if (disposed) return;
+        const logged = res && typeof res.logged === 'number' ? res.logged : 0;
+        streamState = { status: res && res.paced === false ? 'fast' : 'ok', logged };
+        renderPrizeHint();
       } catch {
         if (streamLog === payload) streamLog = '';
+        if (disposed) return;
+        streamState = { status: 'lost', logged: 0 };
+        renderPrizeHint();
       }
     });
     return streamChain;

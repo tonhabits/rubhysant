@@ -953,7 +953,7 @@ pub async fn serve(state: AppState, addr: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::MIN_MS_PER_MOVE;
+    use crate::api::{watched_span_ms, MIN_MS_PER_MOVE};
     use axum::body::to_bytes;
     use axum::http::Request as HttpRequest;
     use tower::ServiceExt;
@@ -4452,6 +4452,117 @@ mod tests {
         assert_eq!(s, StatusCode::OK);
         let (s, _) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&token), Some(json!({"moves": proof}))).await;
         assert_eq!(s, StatusCode::CONFLICT, "a finished session takes no more moves");
+    }
+
+    /// The stream is the only thing that makes a run a record, and the player used
+    /// to learn how it went *after* the board closed, from the result card: a
+    /// quick tap, a lost request or a burst posted at the end all read the same
+    /// while the moves were still being played. `POST /api/sessions/{id}/move` now
+    /// answers with the pace the server just measured (`paced`, next to the
+    /// `min_ms_per_move` it is judged against), so the panel can say it live.
+    #[tokio::test]
+    async fn the_move_stream_reports_the_pace_it_just_measured() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "pace_watch", "password": "«FREEPI_SECRET:SECRET_125a»"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+
+        // First move: one stamp, no gap to judge, so the run is still on pace.
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&token), Some(json!({"moves": proof[..1].to_vec()}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["logged"], json!(1), "{:?}", v);
+        assert_eq!(v["paced"], json!(true), "a single stamped move has no gap to break: {:?}", v);
+        assert_eq!(v["min_ms_per_move"], json!(MIN_MS_PER_MOVE), "{:?}", v);
+
+        // The rest posted in one burst: the server watched them land on the same
+        // millisecond, so the run it is holding cannot become a record, and the
+        // stream says so while the board is still open.
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/move", sid), Some(&token), Some(json!({"moves": proof.clone()}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["logged"], json!(proof.len()), "{:?}", v);
+        assert!(v["witnessed_ms"].as_i64().unwrap() < (proof.len() as i64 - 1) * MIN_MS_PER_MOVE as i64, "the burst left no real gap: {:?}", v);
+        assert_eq!(v["paced"], json!(false), "a burst is not a pace: {:?}", v);
+
+        // Played out move by move: the same history, judged on the gaps that
+        // really landed, is a pace again.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid2 = v["session"]["id"].as_str().unwrap().to_string();
+        let proof2 = session_proof(&state, &sid2);
+        for i in 1..=proof2.len() {
+            if i > 1 {
+                let gap = (MIN_MS_PER_MOVE + 20) as i64;
+                state.write(|st| {
+                    if let Some(s) = st.sessions.get_mut(&sid2) {
+                        for m in s.move_log.iter_mut() {
+                            m.at_ms -= gap;
+                        }
+                    }
+                });
+            }
+            let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/move", sid2), Some(&token), Some(json!({"moves": proof2[..i].to_vec()}))).await;
+            assert_eq!(s, StatusCode::OK, "{:?}", v);
+            assert_eq!(v["paced"], json!(true), "move {} of a played stream is on pace: {:?}", i, v);
+        }
+        // And the completion agrees with what the stream last said.
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": proof2, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["paced"], json!(true), "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "{:?}", v);
+    }
+
+    /// A record's time is the one number the player writes down at the end. The
+    /// stream decides *whether* a run may record and the wall clock caps the
+    /// *claim*, but nothing tied the claim to the stream: a run that streamed its
+    /// moves at a human pace could be finished with `elapsed_ms: 1` and take the
+    /// board record, the speed achievements and rank #1 with a time the server had
+    /// watched it spend longer than that. The span the server watched the moves
+    /// land is now a floor under the stored time.
+    #[tokio::test]
+    async fn a_record_time_cannot_be_shorter_than_the_watched_stream() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "time_floor", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+
+        // A run played move by move, then finished with a 1 ms claim stapled to it.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &token, &sid, &proof).await;
+        let watched_ms = state.read(|st| st.sessions.get(&sid).map(|s| watched_span_ms(&s.move_log)).unwrap_or(0));
+        assert!(watched_ms >= (proof.len() as u64 - 1) * MIN_MS_PER_MOVE, "the stream really was on pace: {} ms", watched_ms);
+
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "the run is still a record: {:?}", v);
+        assert_eq!(v["run"]["time_ms"], json!(watched_ms), "the stored time is the time the server watched: {:?}", v["run"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", me);
+        assert_eq!(me["user"]["stats"]["best"]["cube-2"], json!(watched_ms), "the personal best is the watched pace, not the claim: {:?}", me["user"]["stats"]["best"]);
+        let (s, lb) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", lb);
+        assert_eq!(lb["rows"][0]["time_ms"], json!(watched_ms), "the board carries the watched time too: {:?}", lb["rows"]);
+
+        // An honest run claims the whole solve, which is longer than the span the
+        // server watched: the claim is kept, not rewritten.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid2 = v["session"]["id"].as_str().unwrap().to_string();
+        let proof2 = session_proof(&state, &sid2);
+        backdate_session(&state, &sid2, 600_000);
+        stream_moves(&app, &state, &token, &sid2, &proof2).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token), Some(json!({"moves": proof2, "elapsed_ms": 31_337}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["time_ms"], json!(31_337), "a claim above the watched span is kept: {:?}", v["run"]);
     }
 
     /// A prize is an income, so it needs the same pace a record needs: one the

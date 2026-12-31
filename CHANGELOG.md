@@ -121,6 +121,23 @@ application archives plus the pinned WASM core and web bundle.
   puzzle) that opens the Play page in replay mode for that run id; the
   `profile-lang` smoke step requires the button in English and records its
   count.
+- **The move stream reports the pace while the board is still open**: a dozen
+  fairness cycles made a streamed move log (`POST /api/sessions/{id}/move`) the
+  only thing that lets a run become a record or take a prize — the server judges
+  the pace by the moments the tokens landed on the wire — and then the player
+  learned how it went *after* the run, from a chip on the result card. A quick
+  tap, a lost request (`flushStream` swallowed the error and retried silently) or
+  a solution posted in one burst all looked exactly the same while the moves were
+  still being played. The move endpoint now answers with `paced` (the
+  `paced_span_ok` verdict for the log it now holds) and `min_ms_per_move` beside
+  the existing `logged` / `witnessed_ms`, and the Play panel prints it in the
+  `Hadiah & keadilan` / `Prizes & fair play` block while the run is live:
+  `Langkah terekam di server (n)`, `Langkah terekam, tapi temponya terlalu cepat
+  untuk rekor`, or `Langkah belum terkirim - masih dicoba lagi` after a failed
+  flush. The open-prize line now states the pace it always required (`minimal
+  {ms} ms`, read from `prize_state.min_ms_per_move`), and the `solo-witness`
+  smoke step asserts the chip appears mid-run (three new bilingual keys, 1361
+  each). `docs/API.md` documents the fields.
 - **Every attempt stays on record, not just the records**: a dozen fairness
   cycles taught the server to judge a run by how and when it was played — solver
   assisted, a board the player drew, a pace no human holds, a practice lap
@@ -166,6 +183,28 @@ application archives plus the pinned WASM core and web bundle.
   explorer only). Four new bilingual keys (1347 each); the `observatory-lang`
   smoke step requires `expedition pays in full` in English and refuses the
   Indonesian lines.
+
+### Fixed
+
+- **A record's time is the time the server watched, not the number typed at
+  the end**: `elapsed_ms` on a completion was a claim, capped by the wall clock
+  since the session started and nothing more, while the pace that decides
+  *whether* a run may record is measured from the arrival clock of the move
+  stream. Nothing tied the two together, so a run could stream a real, careful
+  12.5-moves-per-second solution and then finish with `elapsed_ms: 50`: the
+  record, `stats.best`, the speed achievements and rank #1 on the puzzle board
+  would all carry a time the server had watched the run spend longer than. The
+  span between the first and the last stamped move now floors the stored time
+  (`run.time_ms >= last_move_at_ms - first_move_at_ms`, applied only when the log
+  matches the submitted solution), so a claim shorter than the play the server
+  watched is raised to it while an honest claim — which covers the whole solve,
+  first move to finish — is kept exactly. Verification: `cargo test -p
+  rubhysant-server` 69 passed (new
+  `a_record_time_cannot_be_shorter_than_the_watched_stream`: a paced stream
+  finished with `elapsed_ms: 1` stores the watched span in `run.time_ms`,
+  `stats.best` and the leaderboard row, while a 31 337 ms claim on the same board
+  is kept), `cargo test -p rubhysant-core` 23 passed, release build,
+  `node scripts/smoke-ui.mjs --room-flow`, and a live release probe.
 
 ### Changed
 

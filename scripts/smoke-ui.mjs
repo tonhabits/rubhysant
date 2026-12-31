@@ -482,6 +482,12 @@ async function main() {
               : /-$/.test(tok) ? tok.slice(0, -1) + '+'
                 : tok + "'");
           const tokens = scramble.slice().reverse().map(invert);
+          // The prize panel tells the player, while the board is still open, what
+          // the server just watched: a run whose move stream broke or landed in a
+          // burst can never be a record, and that used to be invisible until the
+          // result card. Read the panel between moves.
+          let streamChip = '';
+          const readPrize = async () => evaluate(cdp, `document.querySelector('[data-prize="hint"]')?.textContent || ''`);
           for (const [i, tok] of tokens.entries()) {
             await evaluate(cdp, `(() => {
               const inp = document.querySelector('.move-console input');
@@ -502,7 +508,10 @@ async function main() {
             let said = await readLive();
             while (!said && Date.now() < speakBy) { await sleep(60); said = await readLive(); }
             if (said && !firstAnnounce) firstAnnounce = said;
+            if (!/Langkah terekam/.test(streamChip)) streamChip = await readPrize();
           }
+          if (!/Langkah terekam/.test(streamChip)) soloProblems.push('the prize panel never said the moves were recorded while the board was open: ' + JSON.stringify(streamChip.slice(0, 160)));
+          else soloNotes.push('live stream chip ok');
           const endc = Date.now() + 8000;
           while (!watch.complete && Date.now() < endc) await sleep(150);
           const settleBy = Date.now() + 2000;

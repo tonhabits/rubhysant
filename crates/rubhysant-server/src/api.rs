@@ -1374,6 +1374,12 @@ pub async fn session_move(State(state): State<AppState>, headers: HeaderMap, Pat
         let first_ms = s.move_log.first().map(|m| m.at_ms).unwrap_or(at_ms);
         let last_ms = s.move_log.last().map(|m| m.at_ms).unwrap_or(at_ms);
         let witnessed_ms = watched_span_ms(&s.move_log);
+        // The pace so far, judged by the same clock the completion judges: the
+        // stream is the only reason a run can be a record, and until now a player
+        // learned whether it held *after* the board closed, from the result card.
+        // Reporting it with every accepted stream keeps that on screen while the
+        // board is still open.
+        let paced = paced_span_ok(s.move_log.len() as u32, witnessed_ms);
         Ok(json!({
             "accepted": true,
             "puzzle_id": puzzle_id,
@@ -1381,6 +1387,8 @@ pub async fn session_move(State(state): State<AppState>, headers: HeaderMap, Pat
             "first_move_at_ms": first_ms,
             "last_move_at_ms": last_ms,
             "witnessed_ms": witnessed_ms,
+            "paced": paced,
+            "min_ms_per_move": MIN_MS_PER_MOVE,
         }))
     })?;
     Ok(Json(out))
@@ -1448,6 +1456,17 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
     let streamed = !sess.move_log.is_empty();
     let logged_matches = streamed && sess.move_log.len() == move_count as usize && sess.move_log.iter().zip(moves.iter()).all(|(m, t)| &m.token == t);
     let witnessed = logged_matches;
+    // A record's time is the one number the player writes down at the end, and the
+    // claim above is only capped by the wall clock - so a run that streamed its
+    // moves at a human pace could still be finished with `elapsed_ms: 50` and take
+    // the board record, the speed achievements and rank #1 with a time the server
+    // watched it take longer than that. The span the server watched the moves land
+    // is a floor the run cannot go under: a time shorter than the stream it is
+    // made of is not a time the run took. An honest run claims the whole solve
+    // (first move to the finish), which is always at least that span, so this
+    // lowers nothing a player really did.
+    let watched_floor_ms = if logged_matches { logged_ms } else { 0 };
+    let elapsed_ms = elapsed_ms.max(watched_floor_ms);
     let mut paced = if streamed {
         logged_matches && paced_span_ok(move_count, logged_ms)
     } else {
