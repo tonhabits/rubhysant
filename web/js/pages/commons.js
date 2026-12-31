@@ -142,7 +142,7 @@ export async function renderCommons(view, param, query) {
       ));
     }
     if (!(p.comments || []).length) list.appendChild(h('div', { class: 'small muted' }, t('commons.comments.none')));
-    const input = h('input', { type: 'text', placeholder: t('commons.comments.placeholder'), maxlength: '1000' });
+    const input = h('input', { type: 'text', 'aria-label': t('commons.comments.placeholder'), placeholder: t('commons.comments.placeholder'), maxlength: '1000' });
     const form = h('form', { class: 'chat-form', style: { borderTop: '0', paddingTop: '4px' }, onSubmit: async (e) => {
       e.preventDefault();
       const text = input.value.trim();
@@ -171,10 +171,10 @@ export async function renderCommons(view, param, query) {
   }
 
   function openNewPost() {
-    const chSel = h('select', {}, ...channels.map((c) => h('option', { value: c, selected: c === 'tanya' }, channelLabel(c))));
-    const titleIn = h('input', { type: 'text', placeholder: t('commons.newPost.titlePlaceholder'), maxlength: '80' });
-    const bodyIn = h('textarea', { placeholder: t('commons.newPost.bodyPlaceholder'), maxlength: '4000', style: { minHeight: '150px' } });
-    const tagsIn = h('input', { type: 'text', placeholder: 'tag1, tag2' });
+    const chSel = h('select', { 'aria-label': t('commons.newPost.channel') }, ...channels.map((c) => h('option', { value: c, selected: c === 'tanya' }, channelLabel(c))));
+    const titleIn = h('input', { type: 'text', 'aria-label': t('commons.newPost.title'), placeholder: t('commons.newPost.titlePlaceholder'), maxlength: '80' });
+    const bodyIn = h('textarea', { 'aria-label': t('commons.newPost.body'), placeholder: t('commons.newPost.bodyPlaceholder'), maxlength: '4000', style: { minHeight: '150px' } });
+    const tagsIn = h('input', { type: 'text', 'aria-label': t('commons.newPost.tags'), placeholder: 'tag1, tag2' });
     openModal({
       title: t('commons.newPost'),
       body: h('div', {},
@@ -264,8 +264,8 @@ export async function renderCommons(view, param, query) {
     } catch (e) { toast(t('toast.error'), e.message, 'error'); }
   }
   function openNewCrew() {
-    const nameIn = h('input', { type: 'text', placeholder: t('commons.crews.namePlaceholder'), maxlength: '32' });
-    const mottoIn = h('input', { type: 'text', placeholder: t('commons.crews.mottoPlaceholder'), maxlength: '80' });
+    const nameIn = h('input', { type: 'text', 'aria-label': t('commons.crews.name'), placeholder: t('commons.crews.namePlaceholder'), maxlength: '32' });
+    const mottoIn = h('input', { type: 'text', 'aria-label': t('commons.crews.motto'), placeholder: t('commons.crews.mottoPlaceholder'), maxlength: '80' });
     openModal({
       title: t('commons.crews.new'), body: h('div', {},
         h('div', { class: 'field' }, h('label', {}, t('commons.crews.name')), nameIn),

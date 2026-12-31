@@ -556,8 +556,10 @@ async function main() {
           else {
             if (live.live !== 'polite') a11yProblems.push('live region is not aria-live=polite: ' + live.live);
             if (!live.hidden) a11yProblems.push('live region is not visually hidden (.sr-only)');
-            if (!/Terpecahkan|Hasil:/.test(live.text)) a11yProblems.push('the solved result was never announced: ' + JSON.stringify(live.text.slice(0, 80)));
           }
+          const liveSaid = await waitForSolo(`/Terpecahkan|Hasil:/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
+          const liveText = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
+          if (!liveSaid) a11yProblems.push('the solved result was never announced: ' + JSON.stringify(liveText.slice(0, 80)));
           const timerLabel = await evaluate(cdp, `(() => { const el = document.querySelector('.play-stage [role="timer"]'); return el ? el.getAttribute('aria-label') : null; })()`);
           if (!timerLabel) a11yProblems.push('no labelled role=timer on the Play stage');
           const resultSaid = await waitForSolo(`/Hasil:/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
@@ -701,6 +703,53 @@ async function main() {
     }
     results.push({ route: 'codex-lang', heading: codexNote || 'Codex follows the language toggle', ok: codexProblems.length === 0, problems: codexProblems });
     if (codexProblems.length) failures.push('codex-lang: ' + codexProblems.join(', '));
+  }
+
+  // The Commons compose forms carry labels only as sibling text, so every
+  // control needs its own accessible name; the comment box relied on its
+  // placeholder alone.
+  if (runRoomFlow && routes.includes('commons')) {
+    const caProblems = [];
+    let caNote = '';
+    const waitCa = async (expr, timeoutMs = 6000) => {
+      const end = Date.now() + timeoutMs;
+      while (Date.now() < end) {
+        if (await evaluate(cdp, expr)) return true;
+        await sleep(120);
+      }
+      return false;
+    };
+    try {
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
+      const loadedCa = waitLoad();
+      await cdp.send('Page.navigate', { url: base + '/?smoke=commons-a11y#/commons' });
+      await loadedCa;
+      const caReady = await waitCa(`!![...document.querySelectorAll('#view button')].find((b) => /write transmission/i.test(b.innerText || ''))`, 8000);
+      if (!caReady) {
+        caProblems.push('the Commons page has no Write Transmission button');
+      } else {
+        const commentLabels = await evaluate(cdp, `[...document.querySelectorAll('#view .comment-list input[type="text"]')].map((el) => el.getAttribute('aria-label') || '')`);
+        if (commentLabels.some((x) => !x)) caProblems.push('a Commons comment input has no accessible name');
+        const checkModal = async (opener, minFields, label) => {
+          const clicked = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#view button')].find((x) => ${opener}.test(x.innerText || '')); if (!b) return false; b.click(); return true; })()`);
+          if (!clicked) { caProblems.push('the Commons page has no ' + label + ' button'); return; }
+          const modalOpen = await waitCa(`document.querySelectorAll('#modal-root .modal input, #modal-root .modal select, #modal-root .modal textarea').length >= ${minFields}`, 4000);
+          if (!modalOpen) { caProblems.push('the Commons ' + label + ' modal did not open its fields'); return; }
+          const fields = await evaluate(cdp, `[...document.querySelectorAll('#modal-root .modal input, #modal-root .modal select, #modal-root .modal textarea')].map((el) => el.getAttribute('aria-label') || '')`);
+          if (fields.length < minFields || fields.some((x) => !x)) caProblems.push('a Commons ' + label + ' field has no accessible name: ' + JSON.stringify(fields));
+          await evaluate(cdp, `(() => { const b = document.querySelector('#modal-root .modal-close'); if (b) b.click(); })()`);
+          await sleep(120);
+        };
+        await checkModal('/write transmission/i', 4, 'Write Transmission');
+        await checkModal('/new crew/i', 2, 'New Crew');
+        caNote = 'comment input + ' + 'new post + new crew fields labelled';
+      }
+      await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+    } catch (err) {
+      caProblems.push('commons accessibility check failed: ' + (err?.message || String(err)).slice(0, 200));
+    }
+    results.push({ route: 'commons-a11y', heading: caNote || 'Commons forms have accessible names', ok: caProblems.length === 0, problems: caProblems });
+    if (caProblems.length) failures.push('commons-a11y: ' + caProblems.join(', '));
   }
 
   // The Manager follows the language toggle too: the release manager used to

@@ -3474,7 +3474,7 @@ skin/skyline colour picker in the publish modal carries a bilingual label
 (`bazaar.f.colorAria`, `bazaar.f.accentAria`). `bazaar-lang` smoke checks the
 filter names/pressed state and that every colour input is labelled.
 Verification: `node --check` on bazaar.js/i18n.js/smoke-ui.mjs;
-`node scripts/check-i18n.mjs` (1389 keys in `id` and `en`, 965 literal `t()`);
+`node scripts/check-i18n.mjs` (1391 keys in `id` and `en`, 967 literal `t()`);
 full `smoke-ui --room-flow` against the official v0.4.31 binary with this
 worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `bazaar-lang` read `market ... · filters N/N · pressed 1` and `colours
@@ -3537,3 +3537,18 @@ accessibility audit can continue with the remaining `.tabs` strips (Bazaar's
 category row is `aria-pressed` but not a tablist, and the Auth modal tabs only
 mark `aria-selected`), and more consumer feedback is still welcome — the owner
 inbox is at 0 open items again this cycle.
+
+### Commons form fields accessible (2026-12-31)
+
+Follow-up to insight sources #2/#7: the Commons comment input relied on its
+placeholder and the Write Transmission / New Crew modals had only sibling label
+text, leaving select/input/textarea fields without accessible names. Every field
+now carries an `aria-label` reusing the existing bilingual keys, and a new
+`commons-a11y` smoke step opens both modals and requires every field labelled.
+Verification: `node --check` on commons.js/smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1391 keys in `id` and `en`, 967 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.31 binary with this
+worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `commons-a11y` opened both modals and accepted every labelled field,
+`play-a11y` waited through `announce()`'s clear window and read both the solved
+and result announcements).

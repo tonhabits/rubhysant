@@ -50,6 +50,19 @@ application archives plus the pinned WASM core and web bundle.
   verifies the filter names/pressed state and that every colour input is
   labelled. Follow-up to insight sources #2/#7 in `docs/INSIGHTS.md`.
 
+- **The Commons forms give every field its own accessible name**: the comment
+  input relied on its placeholder alone, and the Write Transmission and New
+  Crew modals only had sibling `<label>` text (no `for`/id link), so a screen
+  reader announced unlabeled selects, inputs and textareas. Every field now
+  carries an `aria-label` reusing the existing bilingual labels (channel, tags,
+  title, body, crew name, motto, comment), and a new `commons-a11y` smoke step
+  opens both compose modals and requires every field to be labelled.
+
+- **The Play a11y smoke survives the result announcement**: `announce()` clears
+  the live region and writes the next text 40 ms later, so after the new result
+  summary the `play-a11y` step could read the region during that gap. It now
+  waits for the solved/result text before asserting it.
+
 ## [0.4.31] - 2026-12-31
 
 ### Added
