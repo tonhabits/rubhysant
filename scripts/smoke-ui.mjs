@@ -745,7 +745,9 @@ async function main() {
         for (const want of wants) {
           if (!low.includes(want)) fbProblems.push('the English Masukan board is missing ' + JSON.stringify(want));
         }
-        fbNote = 'English Masukan board · ' + text.length + ' chars';
+        const fbTabs = await evaluate(cdp, `(() => { const tl = document.querySelector('#view [role="tablist"]'); const t = tl?.querySelector('[role="tab"][aria-selected="true"]'); const p = document.querySelector('#view [role="tabpanel"]'); if (!tl || !t || !p) return 'missing'; return t.tabIndex + '|' + (t.getAttribute('aria-controls') === p.id) + '|' + (p.getAttribute('aria-labelledby') === t.id); })()`);
+        if (fbTabs !== '0|true|true') fbProblems.push('the Masukan tablist/tabpanel wiring is ' + fbTabs);
+        fbNote = 'English Masukan board · ' + text.length + ' chars · tabs ' + fbTabs;
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {

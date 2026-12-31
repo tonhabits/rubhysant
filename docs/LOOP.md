@@ -3062,3 +3062,15 @@ the downloaded archives reported `smoke-desktop: OK` (37 web files,
 archive files ok); `smoke-ui --room-flow` against the downloaded official
 binary on a fresh data dir passed all 11 routes and language steps
 (`arena-lang` accepted the wiring on boards/events/rooms).
+
+### v0.4.24 cycle note (2026-12-31)
+
+Same accessibility wiring as the Settings and Arena tabs, now on the Masukan
+board: each Feedback tab owns `id`/`aria-controls` and roving `tabindex`, the
+content area is a `role="tabpanel"` labelled by the selected tab, and
+`feedback-lang` smoke requires `0|true|true`.
+
+Verification: `node --check web/js/pages/feedback.js scripts/smoke-ui.mjs`;
+`node scripts/check-i18n.mjs` (1362 keys in id and en, 946 literal `t()`); CI
+and the release workflow on `v0.4.24`; downloaded official archive smoke
+(pending proof commit).

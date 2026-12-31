@@ -347,7 +347,7 @@ export async function renderFeedback(view, param, query) {
     btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].click();
     tabsEl.querySelector('.tab.active')?.focus();
   });
-  const contentEl = h('div', { style: { marginTop: '14px' } });
+  const contentEl = h('div', { role: 'tabpanel', id: 'fb-panel', style: { marginTop: '14px' } });
   const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
     h('div', { class: 'row wrap', style: { justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' } },
       h('div', { style: { flex: '1 1 320px' } },
@@ -367,6 +367,7 @@ export async function renderFeedback(view, param, query) {
 
   function renderTabs() {
     clear(tabsEl);
+    contentEl.setAttribute('aria-labelledby', 'fb-tab-' + tab);
     const defs = [['board', t('fb.tab.board'), 'chat'], ['mine', t('fb.tab.mine'), 'user']];
     if (app.me?.is_owner) defs.push(['inbox', t('fb.tab.inbox'), 'crown']);
     for (const [id, label, ico] of defs) {
@@ -374,7 +375,10 @@ export async function renderFeedback(view, param, query) {
       tabsEl.appendChild(h('button', {
         class: `tab ${tab === id ? 'active' : ''}`,
         role: 'tab',
+        id: 'fb-tab-' + id,
+        'aria-controls': 'fb-panel',
         'aria-selected': tab === id ? 'true' : 'false',
+        tabindex: tab === id ? '0' : '-1',
         onClick: () => { tab = id; selected.clear(); sound.click(); renderTabs(); load(); },
       }, h('span', { html: icon(ico) }), label, unread > 0 ? h('span', { class: 'fb-badge' }, String(unread)) : null));
     }
