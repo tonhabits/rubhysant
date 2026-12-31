@@ -206,3 +206,16 @@ keputusan di bagian bawah.
   record - 0.20s - just now"). Siklus berikutnya: per-move submission tetap
   jawaban nyata untuk solving sisi klien, dan `prize_hint` belum menyebut syarat
   pace/stream.
+
+- **2026-12-31 — tindak lanjut siklus insight #5 (v0.4.13)**: Riwayat/History di
+  Profil sudah menunjukkan apa yang layak dari tiap percobaan, tetapi tidak
+  bisa dibuka — padahal rute replay (`GET /api/runs/{id}/replay`,
+  `#/play/{puzzle_id}?replay={run_id}`) sudah ada dan Teater Replay hanya
+  menawarkan run terbaik semesta. Setiap baris Riwayat kini punya tombol
+  **Replay** (memakai key `play.replay` yang sudah ada, dengan aria-label nama
+  puzzle) yang membuka Play dalam mode replay untuk run id itu; langkah smoke
+  `profile-lang` mewajibkan tombolnya muncul dalam bahasa Inggris dan mencatat
+  jumlahnya. Verifikasi: `node --check` profile.js/smoke-ui.mjs,
+  `node scripts/check-i18n.mjs` (1358 key), smoke `--room-flow`, dan build
+  rilis v0.4.13. Siklus berikutnya: per-move submission tetap jawaban nyata
+  untuk solving sisi klien.

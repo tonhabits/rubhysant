@@ -2716,3 +2716,28 @@ Not counted as a record / 0.20s / just now".
 Next: per-move submission stays the real answer to client-side solving, and
 `prize_hint` still says nothing about the pace/stream the prize needs. The loop
 still needs real consumer feedback (owner inbox at 0 open items).
+
+### v0.4.12+4 cycle note (2026-12-31)
+
+Follow-up to insight cycle #5: the Profile's History card (v0.4.12+3) told a
+player what each attempt was worth — reason chips, time, counted summary — but
+there was no way to open one. The replay route already existed
+(`GET /api/runs/{id}/replay`, Play route `#/play/{puzzle_id}?replay={run_id}`),
+yet the only replay entry point was Studio's Replay Theatre, which lists the
+universe's best runs; a practice lap could be read but never replayed. Each
+History row now carries a **Replay** button (reusing the existing
+`play.replay` key in both languages, with an aria-label naming the puzzle) that
+opens the Play page in replay mode for that run id. The `profile-lang` smoke
+step now requires the button in English and records how many rendered.
+
+Shipped in v0.4.13 together with the three features that landed on main after
+v0.4.12: `49dea0f` (`prize_hint` before the first move), `cd6ee3f` (fairness
+card names every paying mode), `0c02577` (`GET /api/me/runs` + Profile History
+card). Verification: `node --check web/js/pages/profile.js scripts/smoke-ui.mjs`,
+`node scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`),
+release build 0.4.13, `node scripts/smoke-ui.mjs --room-flow` against the local
+release server (profile-lang replay buttons), then the published v0.4.13 assets
+downloaded and smoke-tested.
+
+Next: per-move submission stays the real answer to client-side solving; the
+parallel loop's live pace/stream hint (worktree) is queued for v0.4.14.

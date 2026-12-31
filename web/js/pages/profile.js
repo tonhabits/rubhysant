@@ -168,6 +168,7 @@ export async function renderProfile(view) {
         ...chips,
         h('span', { style: { color: 'var(--cyan)' } }, fmtTime(r.time_ms)),
         h('span', { class: 'small muted' }, timeAgo(r.created_at)),
+        h('button', { class: 'btn btn-sm btn-soft', 'aria-label': `${t('play.replay')}: ${p ? L(p, 'name') : r.puzzle_id}`, onClick: () => app.go(`#/play/${r.puzzle_id}?replay=${encodeURIComponent(r.id)}`) }, `${icon('play')}<span>${t('play.replay')}</span>`),
       ),
     );
   });

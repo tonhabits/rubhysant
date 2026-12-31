@@ -4,10 +4,19 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.13] - 2026-12-31
 
 ### Added
 
+- **Every attempt on record can be watched again**: the History card showed what
+  each attempt was worth, but there was no way to open it — the replay route
+  (`GET /api/runs/{id}/replay`, `#/play/{puzzle_id}?replay={run_id}`) already
+  existed and the Replay Theatre offered only the universe's best runs, so a
+  practice lap could be read but never replayed. Each History row now carries a
+  **Replay** button (reusing `play.replay`, with an aria-label naming the
+  puzzle) that opens the Play page in replay mode for that run id; the
+  `profile-lang` smoke step requires the button in English and records its
+  count.
 - **Every attempt stays on record, not just the records**: a dozen fairness
   cycles taught the server to judge a run by how and when it was played — solver
   assisted, a board the player drew, a pace no human holds, a practice lap

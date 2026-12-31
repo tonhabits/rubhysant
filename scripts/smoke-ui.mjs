@@ -913,7 +913,7 @@ async function main() {
       const loadedProfile = waitLoad();
       await cdp.send('Page.navigate', { url: base + '/?smoke=profile#/profile' });
       await loadedProfile;
-      const want = ['achievements', 'inventory', 'history', 'best times', 'settings', 'sound:', 'auto rotate:', 'language: english', 'account', 'registered', 'server', 'version'];
+      const want = ['achievements', 'inventory', 'history', 'replay', 'best times', 'settings', 'sound:', 'auto rotate:', 'language: english', 'account', 'registered', 'server', 'version'];
       const end = Date.now() + 8000;
       let text = '';
       while (Date.now() < end) {
@@ -933,7 +933,12 @@ async function main() {
         // The attempt log card renders its body, not just its title: either the
         // empty line or the "{n} attempts · {k} counted" chip needs the word.
         if (!/attempts/i.test(text)) profileProblems.push('the English Profile shows no attempt history line: ' + JSON.stringify(text.slice(0, 160)));
+        // Every attempt on record can be watched again: the history rows carry a
+        // Replay button that opens the play page in replay mode for that run id.
+        const replayBtns = await evaluate(cdp, `[...document.querySelectorAll('#view button')].filter((b) => /^replay$/i.test((b.innerText || '').trim()) && /^Replay: /.test(b.getAttribute('aria-label') || '')).length`);
+        if (!replayBtns) profileProblems.push('the English Profile history has no Replay button for its attempts');
         profileNotes.push('page ' + text.length + ' chars');
+        profileNotes.push('replay buttons ' + replayBtns);
         // The rank title next to the player's own title is server-written: it used
         // to stay Indonesian in English mode even once every label was translated.
         const rankLine = await evaluate(cdp, `document.querySelector('.profile-title')?.innerText || ''`);
