@@ -4,6 +4,15 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **The Manager page no longer falls back to a version from 2025**: when
+  `GET /api/version` failed, the Manager page showed `0.2.0`; it now falls back
+  to the version already loaded at boot (`app.version`) or `?`, so the chip
+  never claims a version the running server is not.
+
 ## [0.4.20] - 2026-12-31
 
 ### Added

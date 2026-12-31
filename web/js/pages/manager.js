@@ -447,7 +447,7 @@ export async function renderManager(view) {
     versionInfo = await api.get('/version');
     app.version = versionInfo.version;
   } catch (e) {
-    versionInfo = { version: app.version || '0.2.0' };
+    versionInfo = { version: app.version || '?' };
   }
   if (!disposed) renderStatus();
   const loadManager = api.get('/manager').then((res) => { managerInfo = res; renderLocation(); }).catch(() => { renderLocation(); });
