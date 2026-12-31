@@ -2767,8 +2767,16 @@ values and `shell-lang` requires the switches in the Settings modal.
 
 Verification: `node --check` on profile.js, settings-ui.js and smoke-ui.mjs;
 `node scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`);
-CI and the release workflow on `v0.4.14`; downloaded official archive smoke
-(pending proof commit).
+CI run `52903359445` on `0e5edae` and release workflow run `52903366394`
+succeeded. Downloaded assets verified: linux sha256
+`7f3266842e49aba969f17c0b9c4be2b33a8763d2893aa84bd4248ca754fcf4fa`, windows
+`b6bf0dfc082f6d120d329631cb103c43607541faef1bbf229eac68e6d9bdd135` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.14`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps
+(`profile-lang ... pressed ["true","true"]`, `shell-lang ... switches 1`).
 
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
