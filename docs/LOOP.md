@@ -2896,6 +2896,15 @@ Universe`, keeping both the route name and the tagline in either language.
 v0.4.18's published archive is superseded by v0.4.19.
 
 Verification: `node --check web/js/main.js scripts/smoke-ui.mjs`; `node
-scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI and the
-release workflow on `v0.4.19`; downloaded official archive smoke (pending proof
-commit).
+scripts/check-i18n.mjs` (1358 keys in id and en, 945 literal `t()`); CI run
+`52917934544` on `eb629f8` and release workflow run `52917939735` succeeded.
+Downloaded assets verified: linux sha256
+`bc66119ab787a989f00ecbebf4b82d4876b0b0b0fec1f3100f7755e3f99f8dbf`, windows
+`c974ced18523b5a66b70cbf7b13ce7d0c5a434ecdde71438dbcd76b37d81caa2` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.19`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps
+(`profile-lang ... title "Explorer Profile — RUBHYSANT — A Living Rubik
+Universe"`, `shell-lang` title check passed).
