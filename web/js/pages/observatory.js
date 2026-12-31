@@ -142,6 +142,13 @@ export async function renderObservatory(view) {
   // challenge, an expedition and a race each keep their own rule, and a player
   // who finishes an expedition for 3 XP deserves to read why in the app
   // instead of guessing or reading docs/PLAYING.md on GitHub.
+  // Two of the allowances `/api/rules` publishes had no line here at all: the
+  // community board publishing quota (`max_boards_per_day`) and the community
+  // prize allowance (`max_community_prizes_per_day`). Both were named at the
+  // place they are spent - the Studio form, the Arena events head, the Commons
+  // expeditions card - but this is the card that claims to list the rules, and
+  // a player who wants to read the whole rule set in one place was missing the
+  // two community ones.
   const rulesCard = rules
     ? h('div', { class: 'card pad rules-card', style: { marginTop: '14px' } },
         h('div', { class: 'section-head', style: { margin: '0 0 8px' } },
@@ -158,6 +165,8 @@ export async function renderObservatory(view) {
           h('li', {}, t('obs.rules.expedition')),
           h('li', {}, t('obs.rules.consolation', { n: rules.max_consolations_per_day })),
           h('li', {}, t('obs.rules.room', { n: rules.max_room_prizes_per_day })),
+          h('li', {}, t('obs.rules.community', { n: rules.max_community_prizes_per_day })),
+          h('li', {}, t('obs.rules.boards', { n: rules.max_boards_per_day })),
           h('li', {}, t('obs.rules.reset', { h: String(rules.daily_reset_utc_hour).padStart(2, '0') })),
         ),
         h('div', { class: 'small muted', style: { marginTop: '8px' } }, t('obs.rules.note')),

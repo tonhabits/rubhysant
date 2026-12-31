@@ -3377,3 +3377,59 @@ decision, so the open candidates are the per-move submission answer to
 client-side solving (a bot can still stream one token every 81 ms), a review of
 what the rotated run buffer does to a long-lived `max_runs` state, and more
 consumer feedback — the owner inbox is at 0 open items again this cycle.
+
+### v0.4.31 cycle note (2026-12-31)
+
+This cycle opened on a dirty worktree in the wrong place in history: the previous
+thread had written the whole v0.4.30 cycle (the Arena rooms prize chip, its
+changelog, its release notes and its LOOP note) but never committed it, and its
+two local commits (`7b515f5`, `c01169c`) sat on a v0.4.29 that had already been
+shipped to `main` by another thread as `de91dec` + `4430cc6`. Nothing was
+overwritten: the worktree was moved onto `origin/main`, the two crates files of
+`c01169c` (`api::trim_runs`, `api`/`lib.rs`) and the uncommitted client work were
+re-applied, and the cycle was committed as `b4ff206` after
+`cargo test -p rubhysant-server` **77 passed** and `cargo test -p rubhysant-core`
+**23 passed** on the rebased tree. The duplicated v0.4.29 wording from the
+parallel branch was dropped rather than re-added.
+
+Critique of what the last three cycles shipped, with evidence: v0.4.28, v0.4.29
+and v0.4.30 each moved one allowance's *spend point* in front of the player (the
+Studio quota, the community prize allowance, the race prize allowance). The one
+page a player goes to in order to *read* the rules never caught up. The
+Observatory's *Aturan & Keadilan* / *Rules & Fair Play* card reads
+`GET /api/rules` — a payload that publishes `max_boards_per_day` (4 community
+boards published per UTC day, shared by events and expeditions) and
+`max_community_prizes_per_day` (6 full community board prizes per UTC day)
+beside the constants it does render — and it printed ten `<li>` lines, not one
+of them mentioning either community allowance (`web/js/pages/observatory.js`,
+the `rulesCard` list: pace, record, free, daily, trial, event, expedition,
+consolation, room, reset). A player who had published their fifth board of the
+day could find the number on the Studio form but never in the rule set; the card
+called itself live and complete while missing two of the twelve numbers it had
+just fetched.
+
+This cycle's change: the rules card renders `obs.rules.community` and
+`obs.rules.boards` from the same payload, between the room allowance and the
+reset line, so the whole rule set is in one place and cannot drift from the
+constants the completion code branches on. Two new bilingual keys (1383 in `id`
+and `en`), and the `observatory-lang` smoke step now requires
+`community boards may be published` in English.
+
+Verification: `cargo test -p rubhysant-server` 77 passed, `rubhysant-core` 23
+passed, `cargo build --release -p rubhysant-cli` 0.4.31, `node --check` on
+`web/js/pages/observatory.js`, `web/js/i18n.js`, `scripts/smoke-ui.mjs`,
+`node scripts/check-i18n.mjs` (1383 keys in `id` and `en`, 959 literal `t()`
+keys resolve), `node scripts/smoke-ui.mjs --url http://127.0.0.1:8911
+--room-flow` — 11 routes, room-flow, room-duo, solo-witness (11 moves · 11
+accepted flushes), play-a11y and every language step, with
+`observatory-lang observatory 3059 chars` and `profile-lang version "Version
+RUBHYSANT v0.4.31"` — and a live probe on the release binary over a fresh data
+directory: `GET /api/rules` returned `max_boards_per_day 4` and
+`max_community_prizes_per_day 6`, and the served `observatory.js` carried both
+new keys.
+
+Next: the per-move submission answer to client-side solving is still the real
+fairness item (a bot can stream one token every 81 ms and be "paced"), then a
+review of the weekly official event reset, which is the last number in
+`/api/rules` the Observatory card does not print. The loop still needs real
+consumer feedback: the owner inbox is at 0 open items again this cycle.

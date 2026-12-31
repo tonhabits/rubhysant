@@ -18,6 +18,22 @@ application archives plus the pinned WASM core and web bundle.
   result modal. `play-a11y` smoke now requires the labelled timer and the
   result announcement. Insight cycle #7 in `docs/INSIGHTS.md`.
 
+## [0.4.31] - 2026-12-31
+
+### Changed
+
+- **The in-app rules card lists the two community allowances**: `GET /api/rules`
+  publishes `max_boards_per_day` (4 community boards published per UTC day,
+  shared between events and expeditions) and `max_community_prizes_per_day` (6
+  full community board prizes per UTC day) next to the rest of the fairness
+  constants, and the Observatory's *Aturan & Keadilan* / *Rules & Fair Play*
+  card - the one place that claims to show the whole rule set - rendered ten
+  rules that never mentioned either of them. Both were named where they are
+  spent (the Studio forms, the Arena events head, the Commons expeditions
+  card) but not where they are *read*. The card now carries two more lines
+  (`obs.rules.community`, `obs.rules.boards`), fed from the same payload, and
+  the `observatory-lang` smoke step requires the publishing line in English.
+
 ## [0.4.30] - 2026-12-31
 
 ### Changed

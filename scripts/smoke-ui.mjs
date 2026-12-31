@@ -1064,7 +1064,7 @@ async function main() {
       },
       {
         name: 'observatory-lang', route: 'observatory', url: '/?smoke=observatory#/observatory',
-        want: ['simulated worlds', 'daily challenge', 'live feed', 'presence', 'fair play', 'bazaar works', 'expedition pays in full'],
+        want: ['simulated worlds', 'daily challenge', 'live feed', 'presence', 'fair play', 'bazaar works', 'expedition pays in full', 'community boards may be published'],
         left: /(Dunia Simulasi|Tantangan Harian|ARUS LANGSUNG|Belum dimainkan|Papan Harian|34 ujian dalam lima akta|Papan peringkat, event|TIER TERBUKA|Lihat Hadiah|Tidak ada event aktif|Buka Arena|Belum ada penjelajah lain|ekspedisi membayar|ujian membayar| stiker)/i,
       },
       {
