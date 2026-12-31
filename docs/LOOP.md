@@ -3038,3 +3038,17 @@ error (`solo-witness live stream chip ok · 11 moves · 11 accepted flushes`).
 `web/releases.json` now also records v0.4.21's published hashes
 (linux `45615cc9…`, windows `52f779b6…`) so the manifest lists every published
 version.
+
+### v0.4.23 cycle note (2026-12-31)
+
+Same accessibility gap as the Settings tabs, now in the Arena: main tabs and
+leaderboard scope tabs had `role="tab"` and arrow keys but no roving `tabindex`,
+no `id`/`aria-controls`, and no `role="tabpanel"` on the content area. Main
+tabs now own `id`/`aria-controls` and roving `tabindex`; the content area is a
+`role="tabpanel"` labelled by the selected tab; scope tabs use roving `tabindex`;
+`arena-lang` smoke checks `0|true|true` wiring on all three tabs.
+
+Verification: `node --check web/js/pages/arena.js scripts/smoke-ui.mjs`; `node
+scripts/check-i18n.mjs` (1362 keys in id and en, 946 literal `t()`); CI and the
+release workflow on `v0.4.23`; downloaded official archive smoke (pending proof
+commit).

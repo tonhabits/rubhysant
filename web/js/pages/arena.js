@@ -31,7 +31,7 @@ export async function renderArena(view, param, query) {
   };
   const tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Arena' });
   wireTablist(tabsEl);
-  const contentEl = h('div', { style: { marginTop: '14px' } });
+  const contentEl = h('div', { role: 'tabpanel', id: 'arena-panel', style: { marginTop: '14px' } });
 
   const hero = h('section', { class: 'card pad fade-up', style: { marginBottom: '14px' } },
     h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'ARENA'),
@@ -42,12 +42,16 @@ export async function renderArena(view, param, query) {
 
   function renderTabs() {
     clear(tabsEl);
+    contentEl.setAttribute('aria-labelledby', 'arena-tab-' + tab);
     const defs = [['boards', t('arena.boards'), 'trophy'], ['events', t('arena.events'), 'bolt'], ['rooms', t('arena.rooms'), 'users']];
     for (const [id, label, ico] of defs) {
       tabsEl.appendChild(h('button', {
         class: 'tab ' + (tab === id ? 'active' : ''),
         role: 'tab',
+        id: 'arena-tab-' + id,
+        'aria-controls': 'arena-panel',
         'aria-selected': tab === id ? 'true' : 'false',
+        tabindex: tab === id ? '0' : '-1',
         onClick: () => { tab = id; sound.click(); renderTabs(); loadTab(); },
       }, icon(ico) + ' ' + label));
     }
@@ -82,6 +86,7 @@ export async function renderArena(view, param, query) {
         class: 'tab ' + (boardScope === id ? 'active' : ''),
         role: 'tab',
         'aria-selected': boardScope === id ? 'true' : 'false',
+        tabindex: boardScope === id ? '0' : '-1',
         onClick: () => { boardScope = id; sound.click(); loadBoards(); },
       }, label));
     }

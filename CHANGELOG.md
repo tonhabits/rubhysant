@@ -4,6 +4,20 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.23] - 2026-12-31
+
+### Added
+
+- **The Arena tabs are wired as a tablist/tabpanel with roving tabindex**:
+  the main Arena tabs and the leaderboard scope tabs had `role="tab"` and
+  arrow-key support but every tab stayed in the Tab order, the tabs had no
+  `id`/`aria-controls`, and the content area was not a `role="tabpanel"`. Each
+  main tab now owns `id`/`aria-controls` and roving `tabindex` (0 selected, -1
+  others), the content area is `role="tabpanel"` labelled by the selected tab,
+  and the scope tabs also use roving `tabindex`; `arena-lang` smoke requires
+  `tabIndex 0` and matching `aria-controls`/`aria-labelledby` ids on all three
+  tabs.
+
 ## [0.4.22] - 2026-12-31
 
 ### Fixed
