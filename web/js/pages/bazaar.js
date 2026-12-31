@@ -42,16 +42,16 @@ export async function renderBazaar(view, param, query) {
     const cats = ['all', 'skin', 'skyline', 'soundscape', 'pack', 'template'];
     const tabs = h('div', { class: 'tabs' });
     for (const c of cats) {
-      tabs.appendChild(h('button', { class: `tab ${category === c ? 'active' : ''}`, onClick: () => { category = c; sound.click(); load(); } }, c === 'all' ? t('common.all') : t('bazaar.kind.' + c)));
+      tabs.appendChild(h('button', { class: `tab ${category === c ? 'active' : ''}`, 'aria-pressed': String(category === c), onClick: () => { category = c; sound.click(); load(); } }, c === 'all' ? t('common.all') : t('bazaar.kind.' + c)));
     }
-    const searchIn = h('input', { type: 'text', placeholder: t('common.search'), style: { width: '190px' }, value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(load, 280); } });
-    const sortSel = h('select', { style: { width: '150px' }, onChange: () => { sort = sortSel.value; load(); } },
+    const searchIn = h('input', { type: 'text', class: 'bz-search', 'aria-label': t('common.search'), placeholder: t('common.search'), style: { width: '190px' }, value: search, onInput: () => { search = searchIn.value; clearTimeout(searchTimer); searchTimer = setTimeout(load, 280); } });
+    const sortSel = h('select', { class: 'bz-sort', 'aria-label': t('bazaar.sortAria'), style: { width: '150px' }, onChange: () => { sort = sortSel.value; load(); } },
       h('option', { value: 'popular', selected: sort === 'popular' }, t('bazaar.sort.popular')),
       h('option', { value: 'new', selected: sort === 'new' }, t('bazaar.sort.new')),
       h('option', { value: 'rating', selected: sort === 'rating' }, t('bazaar.sort.rating')),
       h('option', { value: 'price', selected: sort === 'price' }, t('bazaar.sort.price')),
     );
-    const mineBtn = h('button', { class: `btn btn-sm ${mineOnly ? 'btn-soft' : ''}`, onClick: () => { mineOnly = !mineOnly; renderFilters(); renderGrid(); } }, `${icon('bag')}<span>${t('bazaar.mine')}</span>`);
+    const mineBtn = h('button', { class: `btn btn-sm ${mineOnly ? 'btn-soft' : ''}`, 'aria-pressed': String(mineOnly), onClick: () => { mineOnly = !mineOnly; renderFilters(); renderGrid(); } }, `${icon('bag')}<span>${t('bazaar.mine')}</span>`);
     filtersEl.append(tabs, searchIn, sortSel, mineBtn);
   }
   let searchTimer = null;
@@ -212,16 +212,16 @@ export async function renderBazaar(view, param, query) {
       const kind = kindSel.value;
       if (kind === 'skin') {
         const row = h('div', { class: 'swatch-row' });
-        skinInputs = skinColors.map((c) => {
-          const inp = h('input', { type: 'color', value: c });
+        skinInputs = skinColors.map((c, i) => {
+          const inp = h('input', { type: 'color', value: c, 'aria-label': t('bazaar.f.colorAria', { n: i + 1 }) });
           row.appendChild(inp);
           return inp;
         });
         payloadBox.appendChild(h('div', { class: 'field' }, h('label', {}, t('bazaar.f.skinColors')), row));
       } else if (kind === 'skyline') {
         const row = h('div', { class: 'swatch-row' });
-        const ins = skyColors.map((c) => { const inp = h('input', { type: 'color', value: c }); row.appendChild(inp); return inp; });
-        const acc = h('input', { type: 'color', value: skyAccent });
+        const ins = skyColors.map((c, i) => { const inp = h('input', { type: 'color', value: c, 'aria-label': t('bazaar.f.colorAria', { n: i + 1 }) }); row.appendChild(inp); return inp; });
+        const acc = h('input', { type: 'color', value: skyAccent, 'aria-label': t('bazaar.f.accentAria') });
         row.appendChild(acc);
         payloadBox.appendChild(h('div', { class: 'field' }, h('label', {}, t('bazaar.f.skyGradient')), row));
         payloadBox._sky = { ins, acc };

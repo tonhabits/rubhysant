@@ -18,6 +18,20 @@ application archives plus the pinned WASM core and web bundle.
   and that exactly one kind chip reports pressed. Follow-up to insight sources
   #2/#7 in `docs/INSIGHTS.md`.
 
+## [Unreleased]
+
+### Fixed
+
+- **The Bazaar filters and publish colour pickers have accessible names**: the
+  category tabs, My Collection toggle and publish colour inputs reported state
+  only visually or had no label, and the search input/sort select had no
+  `aria-label`. Category tabs and the My Collection toggle now carry
+  `aria-pressed`, the search input and sort select are named (`common.search`,
+  `bazaar.sortAria`), and every skin/skyline colour picker has a bilingual
+  label (`bazaar.f.colorAria`, `bazaar.f.accentAria`); `bazaar-lang` smoke
+  verifies the filter names/pressed state and that every colour input is
+  labelled. Follow-up to insight sources #2/#7 in `docs/INSIGHTS.md`.
+
 ## [0.4.31] - 2026-12-31
 
 ### Added

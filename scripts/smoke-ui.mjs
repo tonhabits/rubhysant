@@ -942,7 +942,25 @@ async function main() {
         for (const w of want) {
           if (!low.includes(w)) bazaarProblems.push('the English Bazaar is missing ' + JSON.stringify(w));
         }
-        bazaarNotes.push('market ' + text.length + ' chars');
+        const bzA11y = await evaluate(cdp, `(() => {
+          const tabs = [...document.querySelectorAll('#view .tabs .tab')];
+          const search = document.querySelector('#view .bz-search');
+          const sort = document.querySelector('#view .bz-sort');
+          const mine = [...document.querySelectorAll('#view button')].find((b) => /my collection/i.test(b.innerText || ''));
+          return {
+            tabs: tabs.length,
+            pressed: tabs.filter((b) => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-pressed') === 'false').length,
+            active: tabs.filter((b) => b.getAttribute('aria-pressed') === 'true').length,
+            search: search ? search.getAttribute('aria-label') || '' : '',
+            sort: sort ? sort.getAttribute('aria-label') || '' : '',
+            mine: mine ? mine.getAttribute('aria-pressed') : null,
+          };
+        })()`);
+        if (!bzA11y.tabs || bzA11y.pressed !== bzA11y.tabs || bzA11y.active !== 1) bazaarProblems.push('the Bazaar category tabs do not report aria-pressed: ' + JSON.stringify(bzA11y));
+        if (!bzA11y.search) bazaarProblems.push('the Bazaar search input has no accessible name');
+        if (!bzA11y.sort) bazaarProblems.push('the Bazaar sort select has no accessible name');
+        if (bzA11y.mine !== 'true' && bzA11y.mine !== 'false') bazaarProblems.push('the Bazaar My Collection toggle has no aria-pressed: ' + JSON.stringify(bzA11y.mine));
+        bazaarNotes.push('market ' + text.length + ' chars · filters ' + bzA11y.tabs + '/' + bzA11y.pressed + ' · pressed ' + bzA11y.active);
       }
       // The publish modal carries most of the page's labels, so it is opened and
       // read too.
@@ -966,7 +984,9 @@ async function main() {
           for (const w of ['work type', 'name', 'price (prism credits)', 'six skin colours']) {
             if (!mlow.includes(w)) bazaarProblems.push('the English Bazaar publish modal is missing ' + JSON.stringify(w));
           }
-          bazaarNotes.push('publish modal ' + modalText.length + ' chars');
+          const colorA11y = await evaluate(cdp, `(() => { const ins = [...document.querySelectorAll('#modal-root input[type="color"]')]; return { n: ins.length, labelled: ins.filter((i) => (i.getAttribute('aria-label') || '').trim().length > 0).length }; })()`);
+          if (!colorA11y.n || colorA11y.labelled !== colorA11y.n) bazaarProblems.push('the Bazaar colour inputs are not all labelled: ' + JSON.stringify(colorA11y));
+          bazaarNotes.push('publish modal ' + modalText.length + ' chars · colours ' + colorA11y.labelled + '/' + colorA11y.n);
         }
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);

@@ -3464,3 +3464,18 @@ Verification: `node --check` on feedback.js/i18n.js/smoke-ui.mjs;
 full `smoke-ui --room-flow` against the official v0.4.31 binary with this
 worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `feedback-lang` read `filters 1 · kinds N/N`).
+
+### Bazaar filters + colour pickers accessible (2026-12-31)
+
+Follow-up to insight sources #2/#7 on the Bazaar: category tabs and the My
+Collection toggle now report `aria-pressed`, the search input and sort select
+have accessible names (`common.search`, `bazaar.sortAria`), and every
+skin/skyline colour picker in the publish modal carries a bilingual label
+(`bazaar.f.colorAria`, `bazaar.f.accentAria`). `bazaar-lang` smoke checks the
+filter names/pressed state and that every colour input is labelled.
+Verification: `node --check` on bazaar.js/i18n.js/smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1389 keys in `id` and `en`, 965 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.31 binary with this
+worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `bazaar-lang` read `market ... · filters N/N · pressed 1` and `colours
+6/6`).
