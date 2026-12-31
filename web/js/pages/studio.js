@@ -48,7 +48,7 @@ export async function renderStudio(view, param, query) {
     tabsEl,
   );
 
-  const grid = h('div', { class: 'studio-grid' }, formCol, sideCol);
+  const grid = h('div', { class: 'studio-grid', role: 'tabpanel', id: 'studio-panel' }, formCol, sideCol);
   clear(view);
   view.appendChild(hero);
   view.appendChild(grid);
@@ -78,8 +78,9 @@ export async function renderStudio(view, param, query) {
 
   function renderTabs() {
     clear(tabsEl);
+    grid.setAttribute('aria-labelledby', 'studio-tab-' + tab);
     for (const [id, label, ico] of TABS) {
-      tabsEl.appendChild(h('button', { class: `tab ${tab === id ? 'active' : ''}`, role: 'tab', 'aria-selected': tab === id ? 'true' : 'false', onClick: () => { tab = id; sound.click(); renderTabs(); renderTab(); } }, `${icon(ico)} ${t(label)}`));
+      tabsEl.appendChild(h('button', { class: `tab ${tab === id ? 'active' : ''}`, role: 'tab', id: 'studio-tab-' + id, 'aria-controls': 'studio-panel', 'aria-selected': tab === id ? 'true' : 'false', tabindex: tab === id ? '0' : '-1', onClick: () => { tab = id; sound.click(); renderTabs(); renderTab(); } }, `${icon(ico)} ${t(label)}`));
     }
   }
 

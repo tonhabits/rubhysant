@@ -843,6 +843,8 @@ async function main() {
           if (!low.includes(w)) studioProblems.push('the English Studio ' + tab + ' tab is missing ' + JSON.stringify(w));
         }
         studioNotes.push(tab + ' ' + text.length + ' chars');
+        const studioTabs = await evaluate(cdp, `(() => { const tl = document.querySelector('#view [role="tablist"]'); const t = tl?.querySelector('[role="tab"][aria-selected="true"]'); const p = document.querySelector('#view [role="tabpanel"]'); if (!tl || !t || !p) return 'missing'; return t.tabIndex + '|' + (t.getAttribute('aria-controls') === p.id) + '|' + (p.getAttribute('aria-labelledby') === t.id); })()`);
+        if (studioTabs !== '0|true|true') studioProblems.push('the Studio ' + tab + ' tablist/tabpanel wiring is ' + studioTabs);
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {

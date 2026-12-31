@@ -4,6 +4,18 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **The Studio tabs are wired as a tablist/tabpanel with roving tabindex**: the
+  five Studio tabs had `role="tab"` and arrow-key support but every tab stayed
+  in the Tab order, the tabs had no `id`/`aria-controls`, and the workspace was
+  not a `role="tabpanel"`. Each tab now owns `id`/`aria-controls` and roving
+  `tabindex` (0 selected, -1 others) and the workspace grid is a
+  `role="tabpanel"` labelled by the selected tab; `studio-lang` smoke requires
+  the `0|true|true` wiring on every tab.
+
 ## [0.4.24] - 2026-12-31
 
 ### Added
