@@ -3311,3 +3311,18 @@ archive files ok); `smoke-ui --room-flow` against the downloaded official
 binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`arena-lang ...
 allowance 6`, `commons-lang commons 6642 chars`, `studio-lang ... forge boards
 left 4 ... event boards left 4`).
+
+### Play timer role + spoken result (2026-12-31, insight cycle #7)
+
+Insight source #7 (Cubeulator accessibility, Tactile Cuber G5 timer, Blind Cube
+AppleVis, klick) says a screen-reader player needs a timer that is easy to find
+and a result that is spoken, not only a modal. The Play HUD timer is now
+`role="timer"` with a bilingual `aria-label`, and `submitRun` announces a
+result summary through the existing `role="status"` live region with the new
+bilingual key `play.say.result` (`Hasil: {time}, {moves} langkah, +{xp} XP,
++{credits} Kredit Prisma.` / English). `play-a11y` smoke requires the labelled
+timer and the result summary. Verification: `node --check` on play.js, i18n.js,
+smoke-ui.mjs; `node scripts/check-i18n.mjs` (1381 keys in `id` and `en`, 956
+literal `t()`); full `smoke-ui --room-flow` against the official v0.4.29 binary
+with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui:
+11 routes ok`, `play-a11y` accepted the labelled timer and result summary).

@@ -4,6 +4,20 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **The Play timer is findable and the result is spoken**: the HUD timer now
+  carries `role="timer"` with a bilingual `aria-label`, and after the server
+  answers `POST /api/sessions/{id}/complete` the page announces a result
+  summary through the existing polite live region (`play.say.result`: `Hasil:
+  {time}, {moves} langkah, +{xp} XP, +{credits} Kredit Prisma.` / `Result:
+  {time}, {moves} moves, +{xp} XP, +{credits} Prism Credits.`), so a
+  screen-reader player hears the outcome and rewards without hunting for the
+  result modal. `play-a11y` smoke now requires the labelled timer and the
+  result announcement. Insight cycle #7 in `docs/INSIGHTS.md`.
+
 ## [0.4.29] - 2026-12-31
 
 ### Changed

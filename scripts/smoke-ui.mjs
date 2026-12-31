@@ -556,8 +556,12 @@ async function main() {
           else {
             if (live.live !== 'polite') a11yProblems.push('live region is not aria-live=polite: ' + live.live);
             if (!live.hidden) a11yProblems.push('live region is not visually hidden (.sr-only)');
-            if (!/Terpecahkan/.test(live.text)) a11yProblems.push('the solved result was never announced: ' + JSON.stringify(live.text.slice(0, 80)));
+            if (!/Terpecahkan|Hasil:/.test(live.text)) a11yProblems.push('the solved result was never announced: ' + JSON.stringify(live.text.slice(0, 80)));
           }
+          const timerLabel = await evaluate(cdp, `(() => { const el = document.querySelector('.play-stage [role="timer"]'); return el ? el.getAttribute('aria-label') : null; })()`);
+          if (!timerLabel) a11yProblems.push('no labelled role=timer on the Play stage');
+          const resultSaid = await waitForSolo(`/Hasil:/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
+          if (!resultSaid) a11yProblems.push('the result summary was never announced');
           if (!firstAnnounce) a11yProblems.push('a played move was not announced');
           else if (!/langkah/.test(firstAnnounce) || !/stiker/.test(firstAnnounce)) a11yProblems.push('the move announcement carried no board summary: ' + JSON.stringify(firstAnnounce.slice(0, 120)));
           const readBtn = await evaluate(cdp, `(() => {

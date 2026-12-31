@@ -103,7 +103,7 @@ export async function renderPlay(view, param, query) {
   const hudTop = h('div', { class: 'play-hud-top' },
     h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
     h('div', { class: 'hud-cluster' },
-      h('div', { class: 'hud-box' }, timerEl, h('small', {}, t('play.timer'))),
+      h('div', { class: 'hud-box', role: 'timer', 'aria-label': t('play.timer') }, timerEl, h('small', {}, t('play.timer'))),
       h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
       statusBox,
     ),
@@ -1158,6 +1158,8 @@ export async function renderPlay(view, param, query) {
         } catch { /* ignore */ }
       }
       showResult(res, timeMs);
+      const rw = res.rewards || {};
+      announce(t('play.say.result', { time: fmtTime(timeMs), moves: history.length, xp: rw.xp || 0, credits: rw.credits || 0 }));
     } catch (e) {
       toast(t('toast.error'), e.message || t('play.runRejected'), 'error');
       sound.error();

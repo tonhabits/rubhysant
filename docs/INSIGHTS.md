@@ -141,6 +141,11 @@ keputusan di bagian bawah.
 - **Kebutuhan nyata**: hasil sebuah run harus tetap bisa dibaca **sesudah** papan
   ditutup, dan hanya angka yang benar-benar dicatat server yang boleh muncul.
 
+### 7. Timer dan hasil akhir harus mudah ditemukan dan terdengar pembaca layar
+- **Sumber**: Cubeulator Accessibility — https://iainchesworthlabs.com/cubeulator/accessibility/ ; Tactile Cuber, "Accessible Instructions for the G5 Timer" — https://tactilecuber.com/misc/using-the-g5-timer/ ; Blind Cube (AppleVis) — https://applevis.com/apps/ios/games/blind-cube ; klick speedcubing timer — https://github.com/raniellimontagna/klick (diakses 2026-12-31).
+- **Temuan**: Tactile Cuber menekankan tampilan waktu yang "easy to find with a screen reader" (CSTimer: elemen pertama halaman; CubeDesk: heading HTML); Cubeulator memberi nama/peran/pengumuman untuk tiap layar dan langkah, bisa dioperasikan penuh dengan keyboard, dan mengumumkan perubahan tahap; Blind Cube dibangun dengan dukungan VoiceOver penuh; klick menyertakan teks screen-reader dan opsi reduced-motion. Semua menempatkan timer/hasil sebagai informasi teks yang bisa dijangkau, bukan sekadar visual.
+- **Kebutuhan nyata**: pemain screen-reader butuh timer dengan peran/nama yang jelas dan ringkasan hasil akhir (waktu, langkah, hadiah) yang diumumkan sebagai teks, bukan hanya modal visual setelah selesai.
+
 ## Implikasi & roadmap untuk RUBHYSANT
 
 | Kebutuhan nyata | Kondisi RUBHYSANT (2026-12-30) | Peluang |
@@ -298,3 +303,5 @@ keputusan di bagian bawah.
   stylesheet yang dikirim. Diverifikasi dengan `node --check`, `check-i18n`
   (1358 key), smoke `--room-flow` pada binary resmi v0.4.16, dan rilis arsip
   v0.4.16.
+
+- **2026-12-31 — siklus insight #7 (rilis berikutnya)**: sumber #7 (Cubeulator accessibility, Tactile Cuber G5 timer, Blind Cube AppleVis, klick) menunjukkan timer harus mudah ditemukan pembaca layar dan hasil akhir harus terdengar, bukan hanya muncul di modal. Dipilih: HUD timer Play kini `role="timer"` dengan `aria-label` dwibahasa, dan setelah server menjawab `POST /api/sessions/{id}/complete` halaman mengumumkan ringkasan hasil lewat live region `play.say.result` (`Hasil: {time}, {moves} langkah, +{xp} XP, +{credits} Kredit Prisma.` / `Result: ...`). Smoke `play-a11y` mewajibkan `role="timer"` berlabel dan pengumuman hasil. Diverifikasi dengan `node --check`, `check-i18n` (1381 key), dan smoke `--room-flow` pada binary resmi v0.4.29 dengan web worktree.
