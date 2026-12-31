@@ -603,6 +603,31 @@ async function main() {
           })()`);
           if (!modes.total) a11yProblems.push('no move filter buttons on the Play page');
           else if (modes.pressed !== modes.total || modes.active !== 1) a11yProblems.push('the Play move filter does not report aria-pressed: ' + JSON.stringify(modes));
+          // 4D puzzles expose rotation-lens sliders. Their range inputs used to have
+          // only a sibling <label> with the axis letters and no for/id, so a screen
+          // reader announced an unnamed slider with no degree value.
+          const loadedLens = waitLoad();
+          await cdp.send('Page.navigate', { url: base + '/?smoke=lens#/play/hyper-24' });
+          await loadedLens;
+          const lensReady = await waitForSolo(`document.querySelectorAll('.lens-row input[type="range"]').length > 0`, 10000);
+          if (!lensReady) a11yProblems.push('a 4D puzzle rendered no lens sliders');
+          else {
+            const lens = await evaluate(cdp, `(() => {
+              const rows = [...document.querySelectorAll('.lens-row')];
+              const inputs = rows.map((row) => row.querySelector('input[type="range"]')).filter(Boolean);
+              return {
+                rows: rows.length,
+                labelled: inputs.filter((i) => (i.getAttribute('aria-label') || '').trim().length > 0).length,
+                named: inputs.filter((i) => /Lensa Dimensi (XW|YW|ZW)/.test(i.getAttribute('aria-label') || '')).length,
+                valuetext: inputs.filter((i) => /°/.test(i.getAttribute('aria-valuetext') || '')).length,
+                labels: inputs.map((i) => i.getAttribute('aria-label')),
+              };
+            })()`);
+            if (!lens.rows || lens.labelled !== lens.rows) a11yProblems.push('a 4D lens slider has no accessible name: ' + JSON.stringify(lens));
+            else if (lens.named !== lens.rows) a11yProblems.push('a 4D lens slider name lacks its axis plane: ' + JSON.stringify(lens.labels));
+            else if (lens.valuetext !== lens.rows) a11yProblems.push('a 4D lens slider has no degree aria-valuetext: ' + JSON.stringify(lens.labels));
+            else a11yNotes.push('lens sliders ' + lens.labelled + '/' + lens.rows + ' labelled');
+          }
           // The spoken text follows the player's language: switch the app to English,
           // reload the Play page and read the board there.
           await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);

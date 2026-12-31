@@ -383,17 +383,22 @@ export async function renderPlay(view, param, query) {
     }
     for (const [i, j] of planes) {
       const key = i + ',' + j;
-      const out = h('output', {}, '0°');
+      const axes = axisLetter(i) + axisLetter(j);
+      const inputId = 'lens-' + axes;
+      const out = h('output', { for: inputId }, '0°');
       const input = h('input', {
-        type: 'range', min: '-3.14', max: '3.14', step: '0.01', value: String(renderer.lens[key] || 0),
+        type: 'range', id: inputId, min: '-3.14', max: '3.14', step: '0.01', value: String(renderer.lens[key] || 0),
+        'aria-label': t('play.lens') + ' ' + axes,
         onInput: () => {
           renderer._lensTouched = true;
           renderer.lens[key] = parseFloat(input.value);
-          out.textContent = Math.round((parseFloat(input.value) * 180) / Math.PI) + '°';
+          const deg = Math.round((parseFloat(input.value) * 180) / Math.PI) + '°';
+          out.textContent = deg;
+          input.setAttribute('aria-valuetext', deg);
         },
       });
       lensInputs.set(key, { input, out });
-      lensListEl.appendChild(h('div', { class: 'lens-row' }, h('label', {}, axisLetter(i) + axisLetter(j)), input, out));
+      lensListEl.appendChild(h('div', { class: 'lens-row' }, h('label', { for: inputId }, axes), input, out));
     }
     syncLens(renderer.lens);
   }
@@ -401,7 +406,9 @@ export async function renderPlay(view, param, query) {
     for (const [key, { input, out }] of lensInputs) {
       const v = lens[key] || 0;
       if (document.activeElement !== input) input.value = String(v);
-      out.textContent = Math.round((v * 180) / Math.PI) + '°';
+      const deg = Math.round((v * 180) / Math.PI) + '°';
+      out.textContent = deg;
+      input.setAttribute('aria-valuetext', deg);
     }
   }
   function rotateLens(delta) {

@@ -3626,3 +3626,18 @@ modal's own copy of the arrow-key handler (`web/js/settings-ui.js`) and the
 is now witness-based on both the solo and room paths. The owner inbox is still at
 0 open items, so this cycle again chose from the audit and the docs rather than
 from consumer feedback.
+
+### Play 4D lens sliders accessible (2026-12-31)
+
+Follow-up to insight sources #2/#7: the Dimensional Lens sliders on 4D+
+puzzles had only a sibling `<label>` with axis letters and no `for`/id, and
+the degree `<output>` was unrelated, so a screen reader announced an unnamed
+range input with no value. Each slider now links its label and output by id,
+carries `aria-label` from `play.lens` plus its axis plane (`Lensa Dimensi XW`
+/ `Dimensional Lens XW`) and `aria-valuetext` in degrees updated on input and
+`syncLens()`. `play-a11y` smoke navigates to `hyper-24` and requires all three
+lens sliders named and degree-valued. Verification: `node --check` on play.js
+and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1392 keys in `id` and `en`,
+968 literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32
+binary with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed
+(`smoke-ui: 11 routes ok`; `play-a11y lens sliders 3/3 labelled`).

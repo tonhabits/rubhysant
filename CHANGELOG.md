@@ -19,6 +19,16 @@ application archives plus the pinned WASM core and web bundle.
   copies of the arrow-key handler and call the shared `wireTablist()` from
   `web/js/ui.js`. `bazaar-lang` smoke now fails unless the strip is a labelled
   tablist with one selected tab, a matching panel and a roving tabindex.
+- **The Play 4D lens sliders have accessible names and degree values**: the
+  rotation-lens range inputs for 4D+ puzzles had only a sibling `<label>` with
+  the axis letters and no `for`/id, and the degree readout sat in an unrelated
+  `<output>`, so a screen reader announced an unnamed slider with no value.
+  Each slider now has an id linked to its axis label and output, an
+  `aria-label` (`Lensa Dimensi XW` / `Dimensional Lens XW` from the existing
+  `play.lens` key) and an `aria-valuetext` in degrees kept in sync on input and
+  programmatic lens updates; `play-a11y` smoke opens `hyper-24` and requires
+  all three lens sliders to be named and carry degree values. Follow-up to
+  insight sources #2/#7 in `docs/INSIGHTS.md`.
 
 ## [0.4.32] - 2026-12-31
 
