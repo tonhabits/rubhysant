@@ -2851,9 +2851,17 @@ it was outside; `shell-lang` smoke tabs off the last control of the open
 Settings modal and requires focus to land on the first (`focus trap wrapped`).
 
 Verification: `node --check web/js/ui.js scripts/smoke-ui.mjs`; `node
-scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI and the
-release workflow on `v0.4.17`; downloaded official archive smoke (pending proof
-commit).
+scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI run
+`52912930666` on `8dbd5ed` and release workflow run `52912937267` succeeded.
+Downloaded assets verified: linux sha256
+`fbf14d68170697c689ef1334447c412805e9a75072f3b8025633b773f86a7499`, windows
+`ec51b4272f6ee3010ef896bc5f2b6d45ee00efdabbe444e17d7d4005d7368768` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.17`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps
+(`shell-lang ... focus trap wrapped 12`).
 
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
