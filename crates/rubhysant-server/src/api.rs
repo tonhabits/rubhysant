@@ -75,6 +75,7 @@ pub fn router() -> Router<AppState> {
         .route("/sessions/{id}/move", post(session_move))
         .route("/sessions/{id}/solve", post(session_solve))
         .route("/leaderboards", get(leaderboards))
+        .route("/me/runs", get(my_runs))
         .route("/runs/{id}/replay", get(run_replay))
         .route("/daily", get(daily))
         .route("/events", get(events_list).post(event_create))
@@ -2031,6 +2032,55 @@ pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap
         json!({"scope": scope, "puzzle_id": puzzle_id, "ref_id": ref_id, "rows": rows})
     });
     Json(v)
+}
+
+/// The caller's own recent runs, newest first, with the flags the fairness rule
+/// turns on.
+///
+/// The loop spent a dozen cycles teaching the server to judge a run by *when*
+/// and *how* it was played - assisted, client-drawn, impossibly paced, or a
+/// practice lap because the board or the day's prize was already spent - and
+/// then threw all of it away after the result card. A player could review only
+/// their best times (`stats.best`) and the public boards, which are records by
+/// definition, so every honest practice lap and every non-recorded attempt
+/// vanished the moment the board closed. Speedcubing timers and the better
+/// daily-puzzle apps keep a session history for exactly this reason.
+///
+/// Each row carries the same `assisted` / `recorded` / `paced` marks the
+/// completion stored, so the Profile can say *why* an attempt was practice
+/// instead of letting the player guess from a chip they have already dismissed.
+/// Only the caller's own runs are ever returned.
+pub async fn my_runs(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Result<Json<Value>, ApiError> {
+    let u = auth(&state, &headers)?;
+    let limit = q.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(20).clamp(1, 50);
+    let v = state.read(|st| {
+        let mut runs: Vec<&Run> = st.runs.iter().filter(|r| r.user_id == u.id).collect();
+        runs.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
+        let total = runs.len();
+        let counted = runs.iter().filter(|r| r.recorded && !r.assisted && r.paced).count();
+        let rows: Vec<Value> = runs
+            .into_iter()
+            .take(limit)
+            .map(|r| {
+                json!({
+                    "id": r.id,
+                    "puzzle_id": r.puzzle_id,
+                    "mode": r.mode,
+                    "ref_id": r.ref_id,
+                    "challenge_id": r.challenge_id,
+                    "time_ms": r.time_ms,
+                    "moves": r.moves,
+                    "created_at": r.created_at,
+                    "assisted": r.assisted,
+                    "recorded": r.recorded,
+                    "paced": r.paced,
+                    "practice": r.assisted || !r.recorded || !r.paced,
+                })
+            })
+            .collect();
+        json!({"runs": rows, "total": total, "counted": counted, "limit": limit})
+    });
+    Ok(Json(v))
 }
 
 pub async fn run_replay(State(state): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {

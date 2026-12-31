@@ -79,6 +79,42 @@ keputusan di bagian bawah.
 - **Kebutuhan nyata**: pemain mengharapkan aliran event/tantangan baru yang
   teratur dan papan peringkat yang hidup, bukan rilis sekali jadi.
 
+## Sumber & temuan (riset 2026-12-31, siklus #5)
+
+### 7. Speedcubing timer: riwayat sesi dan progres adalah alasan orang kembali
+- **Sumber**: SpeedSolving "New Speedsolving Timer" -
+  https://www.speedsolving.com/threads/new-speedsolving-timer.97451/ (2 Agustus
+  2026); Qubo - Rubik's/Speedcube Timer di Google Play -
+  https://play.google.com/store/apps/details?id=com.qubo.timer (diperbarui 5
+  Agustus 2026); imInph/inphner (csTimer rebuild) -
+  https://github.com/imInph/inphner (repo dibuat 19 September 2026);
+  MattFaz/cubestats - https://github.com/MattFaz/cubestats (29 April 2026);
+  CubeProgression - https://github.com/jjangsangy/CubeProgression (2 Agustus 2026).
+- **Temuan**: timer speedcubing bersaing pada **riwayat**: "My Progress"
+  menampilkan total solve, Ao5/Ao12, grafik PB, heatmap latihan, dan **tabel
+  sesi terakhir**; Qubo menulis "Every solve is kept with the scramble it was
+  given and any +2 or DNF"; cubestats menyebut "History - searchable, sortable
+  solve table"; inphner menyimpan sesi tanpa batas. Solve yang tidak disimpan
+  dianggap hilang.
+- **Kebutuhan nyata**: pemain butuh *jejak percobaannya sendiri* - apa yang ia
+  mainkan, berapa lama, dan bagaimana hasilnya - bukan hanya rekor terbaik.
+
+### 8. Aplikasi puzzle harian: progres adalah dashboard, bukan penghitung
+- **Sumber**: Blupoli Puzzles, "a new lobby, progress and shared results" -
+  https://blupoli.com/blog/blupoli-puzzles-lobby-progreso-resultados/
+  (19 September 2026) dan "When progress stops lying: redesigning statistics" -
+  https://blupoli.com/devlog/progreso-que-no-miente/ (19 Oktober 2026);
+  Lattice - puzzle game UX case study - https://hudaverdiural.com/portfolio/lattice/;
+  NYT Games UX research - https://mackenziedraper.com/nyt-gaming.
+- **Temuan**: Blupoli menyebut "a session no longer disappears when the board
+  closes" dan menolak grafik yang mengarang data yang tidak pernah diukur
+  ("we do not manufacture dated sessions or durations that were never
+  measured"); Lattice menampilkan grid hari 6 bulan, distribusi waktu, dan baris
+  per game; riset NYT Games menemukan pemain *ingin* melihat statistik tiap game
+  tetapi tidak bisa karena tidak ada tempatnya.
+- **Kebutuhan nyata**: setiap percobaan harus tetap terlihat setelah papan
+  ditutup, dengan angka yang benar-benar diukur server - bukan hanya rekor.
+
 ## Implikasi & roadmap untuk RUBHYSANT
 
 | Kebutuhan nyata | Kondisi RUBHYSANT (2026-12-30) | Peluang |
@@ -88,6 +124,7 @@ keputusan di bagian bawah.
 | Variasi puzzle & event komunitas | Katalog 2D–10D + event komunitas buatan pengguna | Event resmi baru mengikuti sinyal WCA (mis. varian 3D kecil) |
 | Tantangan harian adil & transparan | Daily board UTC + aturan hadiah terdokumentasi | Ringkasan aturan/streak yang jujur di UI dan API |
 | LiveOps & leaderboard hidup | Event komunitas, room race, season | Kalender event/season rutin dan notifikasi yang tidak mengganggu |
+| Jejak percobaan sendiri (sumber #7, #8) | Profil hanya menampilkan `stats.best` (rekor); percobaan latihan hilang setelah kartu hasil ditutup | **Siklus #5**: `GET /api/me/runs` + kartu Riwayat/History di Profil dengan putusan server per percobaan |
 
 ## Log siklus insight
 
@@ -149,3 +186,23 @@ keputusan di bagian bawah.
   board`), dan probe DOM nyata. Siklus berikutnya: picker data-dir di Manajer
   atau pengiriman langkah per langkah (per-move) sebagai jawaban nyata atas
   solving di sisi klien.
+
+- **2026-12-31 - siklus insight #5**: sumber #7 (SpeedSolving timer 2 Agu 2026,
+  Qubo 5 Agu 2026, inphner 19 Sep 2026, cubestats 29 Apr 2026) dan #8 (Blupoli
+  19 Sep + 19 Okt 2026, Lattice, riset NYT Games) menunjukkan bahwa yang membuat
+  pemain kembali adalah *riwayat percobaannya sendiri*: "a session no longer
+  disappears when the board closes", dan angka yang tampil harus yang benar-benar
+  diukur. RUBHYSANT melakukan yang sebaliknya: belasan siklus keadilan membuat
+  server memutuskan apakah sebuah run dihitung (dibantu solver, papan sendiri,
+  langkah tidak terekam, waktu tidak wajar, jatah habis), lalu putusan itu hilang
+  bersama kartu hasil - Profil hanya bisa menampilkan `stats.best` yang
+  definisinya rekor. Dipilih: `GET /api/me/runs` (run milik pemanggil, terbaru
+  dulu, dengan tanda `assisted`/`recorded`/`paced`, `practice`, `total`,
+  `counted`, `limit` 1-50, privat) plus kartu **Riwayat**/**History** di Profil
+  (9 key dwibahasa, 1358 key) yang menampilkan delapan percobaan terakhir beserta
+  chip alasannya. Diverifikasi tes server baru, 67 tes server, 23 tes core, build
+  rilis, cek i18n, smoke 11 route + semua langkah bahasa, dan probe rilis nyata
+  (Profil membaca "3D - Cube 2x2 - Free - Solver assisted - Not counted as a
+  record - 0.20s - just now"). Siklus berikutnya: per-move submission tetap
+  jawaban nyata untuk solving sisi klien, dan `prize_hint` belum menyebut syarat
+  pace/stream.

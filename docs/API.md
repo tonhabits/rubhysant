@@ -263,6 +263,28 @@ only by a chip on the result card that the board could no longer pay.
 
 Body: `{ "display_name"?, "bio"?, "title"? }` → `{ "user": User }`.
 
+### `GET /api/me/runs`
+
+The caller's own attempt log, newest first. Token required (anonymous requests
+are `401`) and only the caller's runs are ever returned.
+
+Query: `limit` (1–50, default 20).
+
+```json
+{ "runs": [{ "id": "r_00042", "puzzle_id": "cube-3", "mode": "free", "ref_id": null,
+             "challenge_id": null, "time_ms": 30411, "moves": 19, "created_at": 1766900000,
+             "assisted": false, "recorded": true, "paced": true, "practice": false }],
+  "total": 12, "counted": 9, "limit": 20 }
+```
+
+`assisted`, `recorded` and `paced` are the marks the completion stored, and
+`practice` is `assisted || !recorded || !paced` — the same question the result
+card answered once. `counted` is how many of all the caller's runs were clean,
+paced records. The Profile page renders the last eight attempts as a **Riwayat**
+/ **History** card, so a practice lap no longer disappears when the board closes
+(the Profile previously showed `stats.best` only, which is records by
+definition).
+
 ## Sessions & runs
 
 ### `POST /api/sessions`

@@ -17,6 +17,9 @@ export async function renderProfile(view) {
     app.updateChrome();
   } catch { /* use cached */ }
   const user = me.user;
+  // The attempt log is optional: a Profile that cannot read it still renders.
+  let runLog = { runs: [], total: 0, counted: 0 };
+  try { runLog = await api.get('/me/runs?limit=8'); } catch { /* keep the empty log */ }
   const season = me.season || {};
   const owned = me.owned_items || [];
   const achDefs = me.achievement_defs || [];
@@ -147,6 +150,35 @@ export async function renderProfile(view) {
       : h('div', { class: 'small muted' }, t('profile.records.empty')),
   );
 
+  // ── Attempt history ───────────────────────────────────────────────────
+  // The result card is the only place a practice lap was ever explained; after
+  // that the run disappeared, because `stats.best` keeps records only. The log
+  // shows the last attempts with the server's own verdict on each one.
+  const MODE_KEY = { free: 'profile.history.mode.free', daily: 'profile.history.mode.daily', trial: 'profile.history.mode.trial', event: 'profile.history.mode.event', expedition: 'profile.history.mode.expedition', room: 'profile.history.mode.room' };
+  const historyRows = (runLog.runs || []).map((r) => {
+    const p = puzzleById(r.puzzle_id);
+    const chips = [];
+    if (r.assisted) chips.push(h('span', { class: 'chip magenta' }, t('play.assisted')));
+    else if (!r.paced) chips.push(h('span', { class: 'chip amber' }, t('play.notPaced')));
+    if (!r.recorded) chips.push(h('span', { class: 'chip amber' }, t('play.notRecorded')));
+    if (!chips.length) chips.push(h('span', { class: 'chip green' }, t('profile.history.counted')));
+    return h('div', { class: 'kv' },
+      h('span', {}, `${p ? `${p.dim}D · ${L(p, 'name')}` : r.puzzle_id} · ${MODE_KEY[r.mode] ? t(MODE_KEY[r.mode]) : r.mode}`),
+      h('span', { class: 'row wrap', style: { gap: '6px', alignItems: 'center' } },
+        ...chips,
+        h('span', { style: { color: 'var(--cyan)' } }, fmtTime(r.time_ms)),
+        h('span', { class: 'small muted' }, timeAgo(r.created_at)),
+      ),
+    );
+  });
+  const historyCard = h('div', { class: 'card pad' },
+    h('div', { class: 'section-head', style: { margin: '0 0 10px' } },
+      h('div', {}, h('div', { class: 'eyebrow' }, 'HISTORY'), h('h3', {}, t('profile.history'))),
+      (runLog.total ? h('span', { class: 'chip' }, t('profile.history.total', { n: fmtNum(runLog.total), counted: fmtNum(runLog.counted || 0) })) : null),
+    ),
+    historyRows.length ? h('div', {}, ...historyRows) : h('div', { class: 'small muted' }, t('profile.history.empty')),
+  );
+
   // ── Settings ──────────────────────────────────────────────────────────
   const soundLabel = () => t(sound.enabled ? 'profile.settings.soundOn' : 'profile.settings.soundOff');
   const autoLabel = () => t(app.prefs.autoRotate === false ? 'profile.settings.autoOff' : 'profile.settings.autoOn');
@@ -170,7 +202,7 @@ export async function renderProfile(view) {
   view.appendChild(statGrid);
   view.appendChild(h('div', { class: 'profile-grid' },
     h('div', { class: 'col' }, seasonCard, achCard),
-    h('div', { class: 'col' }, invCard, bestCard, settingsCard),
+    h('div', { class: 'col' }, invCard, historyCard, bestCard, settingsCard),
   ));
 
   // ── Actions ───────────────────────────────────────────────────────────

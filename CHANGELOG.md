@@ -8,6 +8,23 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Every attempt stays on record, not just the records**: a dozen fairness
+  cycles taught the server to judge a run by how and when it was played — solver
+  assisted, a board the player drew, a pace no human holds, a practice lap
+  because the board or the day's prize was already spent — and then the verdict
+  vanished with the result card. The Profile could show only `stats.best`, which
+  is records by definition, so every honest practice lap disappeared when the
+  board closed (insight cycle #5: speedcubing timers, and the daily-puzzle apps
+  that keep a session history, treat that history as the reason people come
+  back). `GET /api/me/runs` returns the caller's own last attempts, newest
+  first, with the `assisted` / `recorded` / `paced` marks the completion stored,
+  a derived `practice` flag, a `total` and a `counted` tally, `limit` 1–50; the
+  log is private (a token is required and no other player's run is ever
+  returned). The Profile gains a **Riwayat** / **History** card that prints the
+  last eight attempts — puzzle, mode, the reason chips (`Solver assisted`,
+  `Impossible pace`, `Not counted as a record`, or `Record`), the time and when
+  it happened — with nine new bilingual keys (1358 each). `docs/API.md`
+  documents the endpoint.
 - **The board says what it pays before the first move**: `prize_state` in
   `GET /api/me` says what today's rules still allow, but the panel's own guess
   from it knew nothing about a hand-drawn free board, an event you published, an

@@ -2659,3 +2659,60 @@ as before.
 Next: `docs/INSIGHTS.md` is due a cycle (#4 was the last recorded one),
 per-move submission remains the only real answer to client-side solving, and
 the loop still needs real consumer feedback (owner inbox at 0 open items).
+
+### v0.4.12+3 cycle note (2026-12-31)
+
+Critique of the previous cycle with evidence: the last two cycles made the app
+*say* the rules (`prize_hint` before the first move, the Observatory fairness
+card) - and the one place a player could look back at what actually happened
+still showed records only. `GET /api/me` publishes `stats.best`, and the Profile
+renders it as **Waktu Terbaik** / **Best Times**; there was no endpoint that
+listed a player's own runs (`grep '/me/runs'` found nothing, and `/api/runs` did
+not exist either, only `/api/runs/{id}/replay` for a run whose id you already
+knew). So every honest practice lap - the hand-drawn board, the repeat daily,
+the solver-assisted attempt, the run whose moves were not witnessed - vanished
+the instant the result card closed, and the dozen cycles of fairness work that
+classified it were invisible to the person they were for. `docs/INSIGHTS.md`
+was also due: cycle #4 was the last recorded one.
+
+This cycle ran insight cycle #5 (two dated sources, both recorded in
+`docs/INSIGHTS.md`): the speedcubing timers that shipped progress and session
+history in 2026 (SpeedSolving's timer, 2 Aug 2026; Qubo, 5 Aug 2026;
+inphner/csTimer rebuild, 19 Sep 2026; cubestats, 29 Apr 2026;
+CubeProgression, 2 Aug 2026) compete on keeping every solve, and the
+daily-puzzle platforms (Blupoli, 19 Sep and 19 Oct 2026; Lattice; NYT Games UX
+research) say plainly that "a session no longer disappears when the board
+closes" while refusing to draw numbers that were never measured.
+
+Shipped from that: `GET /api/me/runs` returns the caller's own attempts, newest
+first, carrying the same `assisted` / `recorded` / `paced` marks the completion
+stored plus a derived `practice` flag, a `total` and a `counted` tally
+(`limit` 1-50, default 20). It is private - a token is required (`401` without
+one) and no other player's run is ever returned. The Profile page gains a
+**Riwayat** / **History** card with the last eight attempts: puzzle, mode, the
+reason chips (`Solver assisted`, `Impossible pace`, `Not counted as a record`,
+or `Record`), the time and when it happened, and a summary chip
+(`{n} attempts - {k} counted`); nine new bilingual keys (1358 each).
+
+Verification: `cargo test -p rubhysant-server` 67 passed (new
+`my_run_history_shows_my_own_attempts_and_what_each_was_worth`: a clean paced
+run, a hand-drawn board and a solver-assisted run for one guest, a run for a
+second guest that must not leak, newest-first order, the `recorded` / `paced` /
+`assisted` / `practice` marks per row, `counted: 1`, `limit=1` and `limit=0`
+still answering, `401` with no token, and an empty log for a fresh player),
+`cargo test -p rubhysant-core` 23 passed, `cargo build --release -p
+rubhysant-cli` 0.4.12, `node --check` on `web/js/pages/profile.js`,
+`web/js/i18n.js` and `scripts/smoke-ui.mjs`, `node scripts/check-i18n.mjs`
+(1358 keys in id and en, 943 literal `t()` keys resolve), and `node
+scripts/smoke-ui.mjs --room-flow` with `RUBHYSANT_WEB_DIR=web` (11 routes +
+room-flow + room-duo + solo-witness + play-a11y + every language step; the
+`profile-lang` step now also requires the attempt-history line, so the card body
+is proven to render in English). A live release-server probe on a fresh data
+dir: two guest attempts came back from `GET /api/me/runs` as
+`practice: true` (`Solver assisted`, `Not counted as a record`), and the Profile
+rendered the card in the browser as "3D - Cube 2x2 - Free / Solver assisted /
+Not counted as a record / 0.20s / just now".
+
+Next: per-move submission stays the real answer to client-side solving, and
+`prize_hint` still says nothing about the pace/stream the prize needs. The loop
+still needs real consumer feedback (owner inbox at 0 open items).

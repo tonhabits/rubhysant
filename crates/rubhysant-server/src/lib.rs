@@ -4543,6 +4543,119 @@ mod tests {
 
     /// The same one-move board, but without streaming it: the shape of a script
     /// that solved the board off the server and posted the answer.
+    /// A player's own attempt log. `GET /api/me/runs` exists because a dozen
+    /// fairness cycles taught the server to judge *when* and *how* a run was
+    /// played and then let that judgement disappear with the result card: the
+    /// Profile could show only `stats.best`, which is records by definition, so an
+    /// honest practice lap or a non-recorded attempt vanished when the board
+    /// closed. This checks the log answers with the player's own runs, newest
+    /// first, carrying the same flags the completion stored - and nothing of
+    /// anybody else's.
+    #[tokio::test]
+    async fn my_run_history_shows_my_own_attempts_and_what_each_was_worth() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/guest", None, Some(json!({"display_name": "Pencatat"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token_a = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/guest", None, Some(json!({"display_name": "Penonton"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token_b = v["token"].as_str().unwrap().to_string();
+
+        // 1. A clean, paced run of a server-drawn cube-2 board: it records.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token_a), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &token_a, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token_a), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "the honest run records: {:?}", v);
+        let counted_id = v["run"]["id"].as_str().unwrap().to_string();
+
+        // 2. A hand-drawn one-move board: it pays a practice consolation and never
+        // records, so the log has to say so afterwards.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token_a), Some(json!({"puzzle_id": "cube-2", "mode": "free", "scramble_len": 1, "seed": 9}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid2 = v["session"]["id"].as_str().unwrap().to_string();
+        let proof2 = play_one_move_board(&app, &state, &token_a, &sid2).await;
+        backdate_session(&state, &sid2, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid2), Some(&token_a), Some(json!({"moves": proof2, "elapsed_ms": 20_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(false), "a hand-drawn board never records: {:?}", v);
+        let practice_id = v["run"]["id"].as_str().unwrap().to_string();
+
+        // 3. A run the bundled solver helped with: it pays a quarter and takes no
+        // record, and the log must name that too.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token_a), Some(json!({"puzzle_id": "cube-3", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid3 = v["session"]["id"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid3), Some(&token_a), Some(json!({}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let assisted_proof: Vec<Value> = v["solution"].as_array().unwrap().iter().map(|t| json!(t["token"].as_str().unwrap())).collect();
+        backdate_session(&state, &sid3, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid3), Some(&token_a), Some(json!({"moves": assisted_proof, "elapsed_ms": 40_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["run"]["assisted"], json!(true), "the solver marks the run: {:?}", v);
+        let assisted_id = v["run"]["id"].as_str().unwrap().to_string();
+
+        // 4. Somebody else plays a run of their own; it must not appear in A's log.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token_b), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid_b = v["session"]["id"].as_str().unwrap().to_string();
+        let proof_b = session_proof(&state, &sid_b);
+        backdate_session(&state, &sid_b, 600_000);
+        stream_moves(&app, &state, &token_b, &sid_b, &proof_b).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid_b), Some(&token_b), Some(json!({"moves": proof_b, "elapsed_ms": 35_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let other_id = v["run"]["id"].as_str().unwrap().to_string();
+
+        // 5. The log itself.
+        let (s, v) = call(&app, "GET", "/api/me/runs", Some(&token_a), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rows = v["runs"].as_array().unwrap();
+        assert_eq!(v["total"], json!(3), "A has exactly three runs: {:?}", v);
+        assert_eq!(rows.len(), 3, "{:?}", rows);
+        assert_eq!(v["counted"], json!(1), "one of the three is a clean, paced record: {:?}", v);
+        let ids: Vec<&str> = rows.iter().map(|r| r["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, vec![assisted_id.as_str(), practice_id.as_str(), counted_id.as_str()], "newest run first, and never another player's: {:?}", ids);
+        assert!(ids.iter().all(|i| *i != other_id.as_str()), "another account's run leaked into the log: {:?}", ids);
+        let counted_row = rows.iter().find(|r| r["id"] == json!(counted_id)).unwrap();
+        assert_eq!(counted_row["recorded"], json!(true), "{:?}", counted_row);
+        assert_eq!(counted_row["assisted"], json!(false), "{:?}", counted_row);
+        assert_eq!(counted_row["paced"], json!(true), "{:?}", counted_row);
+        assert_eq!(counted_row["practice"], json!(false), "a counted run is not a practice lap: {:?}", counted_row);
+        assert_eq!(counted_row["moves"], json!(proof.len()), "{:?}", counted_row);
+        let practice_row = rows.iter().find(|r| r["id"] == json!(practice_id)).unwrap();
+        assert_eq!(practice_row["recorded"], json!(false), "{:?}", practice_row);
+        assert_eq!(practice_row["practice"], json!(true), "{:?}", practice_row);
+        let assisted_row = rows.iter().find(|r| r["id"] == json!(assisted_id)).unwrap();
+        assert_eq!(assisted_row["assisted"], json!(true), "{:?}", assisted_row);
+        assert_eq!(assisted_row["practice"], json!(true), "{:?}", assisted_row);
+
+        // `limit` is honoured and cannot empty the log or dump the whole table.
+        let (s, v) = call(&app, "GET", "/api/me/runs?limit=1", Some(&token_a), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["runs"].as_array().unwrap().len(), 1, "{:?}", v);
+        assert_eq!(v["total"], json!(3), "the total still counts every run: {:?}", v);
+        let (s, v) = call(&app, "GET", "/api/me/runs?limit=0", Some(&token_a), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["runs"].as_array().unwrap().len(), 1, "a zero limit still answers one row: {:?}", v);
+
+        // The log is private: no token, no runs.
+        let (s, _) = call(&app, "GET", "/api/me/runs", None, None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "an anonymous request must not read a run log");
+        // And a player with no runs gets an empty log, not somebody else's.
+        let (s, v) = call(&app, "POST", "/api/auth/guest", None, Some(json!({"display_name": "Baru"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token_c = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "GET", "/api/me/runs", Some(&token_c), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert!(v["runs"].as_array().unwrap().is_empty(), "a fresh player has no runs: {:?}", v);
+        assert_eq!(v["total"], json!(0), "{:?}", v);
+    }
+
     fn play_one_move_board_no_stream(state: &AppState, sid: &str) -> Vec<Value> {
         use rubhysant_core::{canonical_token, find_puzzle, parse_token, scramble_tokens, Puzzle};
         let (puzzle_id, seed) = state.read(|st| {

@@ -913,7 +913,7 @@ async function main() {
       const loadedProfile = waitLoad();
       await cdp.send('Page.navigate', { url: base + '/?smoke=profile#/profile' });
       await loadedProfile;
-      const want = ['achievements', 'inventory', 'best times', 'settings', 'sound:', 'auto rotate:', 'language: english', 'account', 'registered', 'server', 'version'];
+      const want = ['achievements', 'inventory', 'history', 'best times', 'settings', 'sound:', 'auto rotate:', 'language: english', 'account', 'registered', 'server', 'version'];
       const end = Date.now() + 8000;
       let text = '';
       while (Date.now() < end) {
@@ -924,12 +924,15 @@ async function main() {
       if (!text) {
         profileProblems.push('the Profile page rendered no text');
       } else {
-        const left = text.match(/(Penaklukan|Total langkah|Total waktu|Koleksi|Ujian tuntas|Waktu Terbaik|Suara:|Putar Otomatis|Bahasa:|Akun|Terdaftar|Belum ada item|Belum ada rekor|Pencapaian|Klaim|Diklaim|Terbuka|Terkunci|hari lagi|Kumpulkan XP musim)/i);
+        const left = text.match(/(Penaklukan|Total langkah|Total waktu|Koleksi|Ujian tuntas|Waktu Terbaik|Suara:|Putar Otomatis|Bahasa:|Akun|Terdaftar|Belum ada item|Belum ada rekor|Riwayat|Belum ada percobaan|masuk rekor|Pencapaian|Klaim|Diklaim|Terbuka|Terkunci|hari lagi|Kumpulkan XP musim)/i);
         if (left) profileProblems.push('the English Profile still shows Indonesian text: ' + JSON.stringify(left[0]));
         const low = text.toLowerCase();
         for (const w of want) {
           if (!low.includes(w)) profileProblems.push('the English Profile is missing ' + JSON.stringify(w));
         }
+        // The attempt log card renders its body, not just its title: either the
+        // empty line or the "{n} attempts · {k} counted" chip needs the word.
+        if (!/attempts/i.test(text)) profileProblems.push('the English Profile shows no attempt history line: ' + JSON.stringify(text.slice(0, 160)));
         profileNotes.push('page ' + text.length + ' chars');
         // The rank title next to the player's own title is server-written: it used
         // to stay Indonesian in English mode even once every label was translated.
