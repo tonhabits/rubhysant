@@ -60,9 +60,23 @@ schema or API breaking change, so existing data directories load unchanged.
   `web/js/pages/bazaar.js`, `web/js/i18n.js`, `scripts/smoke-ui.mjs`;
   `node scripts/check-i18n.mjs` (1391 keys in `id` and `en`, 967 literal `t()`
   keys resolve).
-- CI and the release workflow on `v0.4.32` (pending proof commit); CI runs
-  `cargo test -p rubhysant-core`, `cargo test -p rubhysant-server`, the CLI
-  build, JS syntax, `check-i18n` and the headless UI smoke (`commons-lang`
-  channel tablist, `commons-a11y` form labels, `feedback-lang` filter names,
-  `bazaar-lang` filters/colours, `observatory-lang` weekly rule, `play-a11y`
-  filters/timer/result).
+- CI run `53027423352` on `66b0561` succeeded (ubuntu, windows, macOS: core and
+  server tests, CLI build, JS syntax, `check-i18n`, headless UI smoke); release
+  workflow run `53027429031` succeeded and attached the Linux and Windows
+  archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `3be709de6382b3434f4a260b30a1a179ff599697544a5245863d5ca5b8f68a54`,
+  windows
+  `093c03101cc79452bc73ac4a2e58c1832061d5647459c25e05eb919363a5ce22`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 37 web files, `rubhysant 0.4.32`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:18969 --room-flow` against
+  the downloaded official v0.4.32 binary on a fresh data dir reported
+  `smoke-ui: 11 routes ok` (room-flow, room-duo, solo-witness, play-a11y and
+  all language steps; `play-a11y ... filters 3/3`, `commons-a11y comment input
+  + new post + new crew fields labelled`, `feedback-lang ... filters 2 · kinds
+  5/5`, `bazaar-lang ... filters 6/6 · pressed 1 · publish modal 135 chars ·
+  colours 6/6`, `observatory-lang observatory 3123 chars`, `commons-lang
+  commons 6642 chars · channels 7 · selected 1 · Transmission channels`).

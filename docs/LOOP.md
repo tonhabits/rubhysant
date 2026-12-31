@@ -3565,5 +3565,17 @@ filters/colour picker labels + pressed state) and `8f1e457` (Commons form
 field labels + `commons-a11y` smoke, plus `play-a11y` live-region wait).
 
 Verification: `node --check` on the changed JS; `node scripts/check-i18n.mjs`
-(1391 keys in `id` and `en`, 967 literal `t()`); CI and release workflow on
-`v0.4.32` (pending proof commit).
+(1391 keys in `id` and `en`, 967 literal `t()`); CI run `53027423352` and
+release workflow run `53027429031` succeeded on `66b0561`. Downloaded assets
+verified: linux sha256
+`3be709de6382b3434f4a260b30a1a179ff599697544a5245863d5ca5b8f68a54`, windows
+`093c03101cc79452bc73ac4a2e58c1832061d5647459c25e05eb919363a5ce22` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.32`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`play-a11y ...
+filters 3/3`, `commons-a11y` both modals labelled, `feedback-lang ... filters 2
+· kinds 5/5`, `bazaar-lang ... filters 6/6 · pressed 1 · colours 6/6`,
+`observatory-lang observatory 3123 chars`, `commons-lang ... channels 7 ·
+selected 1 · Transmission channels`).
