@@ -3007,6 +3007,115 @@ mod tests {
         assert_eq!(ps["room_races_left"], json!(crate::model::MAX_ROOM_PRIZES_PER_DAY), "a new day opens the race allowance: {:?}", ps);
     }
 
+    /// A board's rule reached the player only *after* the run, as a chip on the
+    /// result card - and the panel's own guess from `prize_state` knew nothing
+    /// about a hand-drawn board, an own event, an already cleared event challenge
+    /// or an expedition. `POST /api/sessions` now answers with `prize_hint`, built
+    /// from the same fields the completion branches on, so this board's rule is on
+    /// screen before the first move. This test drives the real boards and requires
+    /// the hint to agree with what the completion then does.
+    #[tokio::test]
+    async fn session_prize_hint_names_the_rule_before_the_first_move() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "hint_author", "password": "hintpw1234"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let author = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "hint_visitor", "password": "hintpw1234"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let visitor = v["token"].as_str().unwrap().to_string();
+        let today = crate::today_utc(crate::now());
+
+        // 1. A server-drawn free board on a fresh account: the full prize is open,
+        // and the clear really does pay it.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"]["status"], json!("open"), "{:?}", v["prize_hint"]);
+        assert!(v["prize_hint"]["reason"].is_null(), "{:?}", v["prize_hint"]);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &visitor, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&visitor), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["free_progress"]["prize_paid"], json!(true), "the board the hint called open really pays: {:?}", v["free_progress"]);
+
+        // 2. The same board again today is a practice lap, and the session says so
+        // instead of leaving it to the result card.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(json!({"puzzle_id": "cube-2", "mode": "free"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "practice", "reason": "free_claimed"}), "{:?}", v["prize_hint"]);
+
+        // 3. A board the player drew is a practice lap - the rule the panel's own
+        // `prize_state` guess missed, because that board was never claimed at all.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(json!({"puzzle_id": "cube-3", "mode": "free", "seed": 424242, "scramble_len": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["session"]["custom_board"], json!(true), "{:?}", v["session"]);
+        assert_eq!(v["prize_hint"], json!({"status": "practice", "reason": "custom_board"}), "{:?}", v["prize_hint"]);
+
+        // 4. An event: the author's own board, a visitor's first clear, then the
+        // same visitor's repeat - the last one is the rule a player could not read
+        // anywhere before the run.
+        let (s, v) = call(&app, "POST", "/api/events", Some(&author), Some(json!({"title": "Pesta Petunjuk", "puzzle_id": "cube-2", "duration_hours": 4}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let eid = v["event"]["id"].as_str().unwrap().to_string();
+        let cid = v["event"]["challenges"][0]["id"].as_str().unwrap().to_string();
+        let event_body = json!({"mode": "event", "event_id": eid, "challenge_id": cid});
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&author), Some(event_body.clone())).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "practice", "reason": "own_event"}), "{:?}", v["prize_hint"]);
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(event_body.clone())).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "open", "reason": null}), "{:?}", v["prize_hint"]);
+        let v = play_event_challenge(&app, &state, &visitor, &eid, &cid).await;
+        assert_eq!(v["event_progress"]["counted"], json!(true), "the challenge the hint called open really counts: {:?}", v["event_progress"]);
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(event_body)).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "practice", "reason": "event_cleared"}), "{:?}", v["prize_hint"]);
+
+        // 5. An expedition: the author's own board, a visitor's first clear, then
+        // the visitor's repeat.
+        let (s, v) = call(&app, "POST", "/api/expeditions", Some(&author), Some(json!({"title": "Papan Petunjuk", "puzzle_id": "cube-2", "scramble_len": 1, "par_moves": 4, "par_time_ms": 60_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let xid = v["expedition"]["id"].as_str().unwrap().to_string();
+        let exp_body = json!({"mode": "expedition", "expedition_id": xid});
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&author), Some(exp_body.clone())).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "practice", "reason": "own_expedition"}), "{:?}", v["prize_hint"]);
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(exp_body.clone())).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "open", "reason": null}), "{:?}", v["prize_hint"]);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &visitor, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&visitor), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["expedition_progress"]["counted"], json!(true), "the expedition the hint called open really counts: {:?}", v["expedition_progress"]);
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(exp_body)).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "practice", "reason": "expedition_cleared"}), "{:?}", v["prize_hint"]);
+
+        // 6. A spent race allowance: the session that opens after it says the race
+        // is a practice lap, from the same counters `claim_room_prize` reads.
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&visitor), Some(json!({"puzzle_id": "cube-3", "name": "Petunjuk", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let room_body = json!({"puzzle_id": "cube-3", "mode": "room", "room_id": rid});
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(room_body.clone())).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "open", "reason": null}), "a fresh race allowance is open: {:?}", v["prize_hint"]);
+        state.write(|st| {
+            if let Some(u) = st.users.values_mut().find(|u| u.username == "hint_visitor") {
+                u.room_prize_day = today.clone();
+                u.room_prize_count = crate::model::MAX_ROOM_PRIZES_PER_DAY;
+            }
+        });
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(room_body)).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "practice", "reason": "room_allowance"}), "{:?}", v["prize_hint"]);
+    }
+
     /// A practice lap is a courtesy, not an income: the consolation (a tenth of
     /// the prize, no credits) stops after `MAX_CONSOLATIONS_PER_DAY` payments, so a
     /// script cannot loop one solved hand-drawn board for endless XP.

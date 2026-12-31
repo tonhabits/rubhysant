@@ -294,9 +294,21 @@ Response:
   "trial": TrialView,        // trial mode only
   "event": EventView,        // event mode only
   "expedition": Expedition,  // expedition mode only
-  "room": Room               // room mode only
+  "room": Room,              // room mode only
+  "prize_hint": { "status": "practice", "reason": "free_claimed" }
 }
 ```
+
+`prize_hint` is what *this* board will pay, said before the first move. It is
+built from the same fields the completion branches on, so it cannot drift from
+the rule: `status` is `open` (the full prize is still available) or `practice`
+(this run pays at most the once-a-day consolation), and `reason` names the rule
+— `custom_board` (a free session with its own `seed`/`scramble_len`),
+`free_claimed` (today's prize for this puzzle is spent), `daily_claimed`,
+`trial_cleared`, `own_event`, `event_cleared`, `own_expedition`,
+`expedition_cleared`, `room_allowance` (today's 8 race prizes are spent) — or
+`null` when the prize is open. The Play panel prints it under `Hadiah & keadilan`
+/ `Prizes & fair play` next to the `prize_state` summary from `GET /api/me`.
 
 ### `POST /api/sessions/{id}/solve`
 

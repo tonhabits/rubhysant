@@ -4,6 +4,26 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **The board says what it pays before the first move**: `prize_state` in
+  `GET /api/me` says what today's rules still allow, but the panel's own guess
+  from it knew nothing about a hand-drawn free board, an event you published, an
+  event challenge you already cleared, or an expedition you conquered — a player
+  only found out from a chip on the result card. `POST /api/sessions` now answers
+  with `prize_hint` (`{"status": "open"|"practice", "reason"}`) built by
+  `session_prize_hint` from the same fields the completion branches on
+  (`free_prize_day`, `daily`, `progress`, `event_progress`,
+  `expeditions_cleared`, the race allowance and the `custom_board` mark), so
+  `own_event`, `event_cleared`, `own_expedition`, `expedition_cleared`,
+  `custom_board`, `free_claimed`, `daily_claimed`, `trial_cleared` and
+  `room_allowance` are named up front. The Play panel prints the matching line
+  under `Hadiah & keadilan` / `Prizes & fair play` (five new bilingual keys,
+  1343 each) and re-reads the rules from `GET /api/me` after a run, because the
+  run just spent them. `docs/API.md` documents the block.
+
 ## [0.4.12] — 2026-12-31
 
 ### Added

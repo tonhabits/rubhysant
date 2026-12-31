@@ -729,23 +729,41 @@ export async function renderPlay(view, param, query) {
   // ── Prize hint, before the run instead of after it ────────────────────
   // Every reward in the universe is bounded (a free board pays once per puzzle
   // per UTC day, the daily board pays its first clean clear, a cleared trial pays
-  // no second time, a race pays `MAX_ROOM_PRIZES_PER_DAY` times), and the only
-  // place a player could read that was a chip on the result card - after the
-  // moves were spent. `GET /api/me` publishes the state the completion code
-  // branches on as `prize_state`, so the panel can say it up front.
-  function renderPrizeHint() {
+  // no second time, an event challenge pays once, an expedition pays its first
+  // clear by someone else, a race pays `MAX_ROOM_PRIZES_PER_DAY` times), and the
+  // only place a player could read that was a chip on the result card - after the
+  // moves were spent. `POST /api/sessions` now answers with `prize_hint`, which
+  // the server builds from the same fields its completion branches on, so this
+  // board's own rule is the one on screen. `GET /api/me` `prize_state` is the
+  // fallback (and what the panel shows again after the run is spent).
+  const PRIZE_REASON_KEYS = {
+    custom_board: 'play.prize.customBoard',
+    free_claimed: 'play.prize.claimed',
+    daily_claimed: 'play.prize.daily',
+    trial_cleared: 'play.prize.trial',
+    room_allowance: 'play.prize.room',
+    own_event: 'play.prize.ownEvent',
+    event_cleared: 'play.prize.eventCleared',
+    own_expedition: 'play.prize.ownExpedition',
+    expedition_cleared: 'play.prize.expeditionCleared',
+  };
+  const sessionHint = data.prize_hint || null;
+  function renderPrizeHint(useServerHint = true) {
     clear(prizeBox);
     const ps = app.me && app.me.prize_state;
-    if (!ps || mode === 'replay') return;
-    const budget = ps.consolations_left ?? 0;
+    const hint = useServerHint ? sessionHint : null;
+    if (mode === 'replay' || (!ps && !hint)) return;
+    const budget = ps ? (ps.consolations_left ?? 0) : 1;
     let status = null; // 'open' = the full prize is still available, 'practice' = this run is a practice lap
-    if (mode === 'free') status = (ps.free_claimed_today || []).includes(puzzleId) ? 'practice' : 'open';
+    if (hint) status = hint.status;
+    else if (mode === 'free') status = (ps.free_claimed_today || []).includes(puzzleId) ? 'practice' : 'open';
     else if (mode === 'daily') status = ps.daily_claimed ? 'practice' : 'open';
     else if (mode === 'trial') status = trial && app.me?.user?.progress?.[trial.id] ? 'practice' : 'open';
     else if (mode === 'room') status = (ps.room_races_left ?? 1) > 0 ? 'open' : 'practice';
     const lines = [];
     if (status === 'practice') {
-      const key = mode === 'free' ? 'play.prize.claimed' : mode === 'daily' ? 'play.prize.daily' : mode === 'trial' ? 'play.prize.trial' : 'play.prize.room';
+      const fallback = mode === 'free' ? 'play.prize.claimed' : mode === 'daily' ? 'play.prize.daily' : mode === 'trial' ? 'play.prize.trial' : 'play.prize.room';
+      const key = (hint && PRIZE_REASON_KEYS[hint.reason]) || fallback;
       lines.push([key, 'amber']);
       if (budget <= 0) lines.push(['play.prize.noBudget', 'amber']);
     } else if (status === 'open') {
@@ -1081,7 +1099,9 @@ export async function renderPlay(view, param, query) {
       if (res.user) { app.me.user = res.user; app.user = res.user; }
       if (res.season) app.me.season = res.season;
       app.updateChrome();
-      app.refreshMe().then(() => renderPrizeHint()).catch(() => {});
+      // The run just spent the prize, so re-read the rules from /api/me
+      // instead of repeating the hint this board was dealt with.
+      app.refreshMe().then(() => renderPrizeHint(false)).catch(() => {});
       if (mode === 'room' && room) {
         try {
           const rr = await api.get('/rooms');

@@ -2549,3 +2549,56 @@ record).
 
 Next: per-move submission as the real answer to client-side solving, and the
 next insight cycle from docs/INSIGHTS.md.
+
+### v0.4.12+1 cycle note (2026-12-31)
+
+Critique of the previous cycle with evidence: `prize_state` (6e551d3) told a
+player what *today's* rules still allowed, and the Play panel built its
+before-the-run hint from that snapshot with four hand-written branches (`free`,
+`daily`, `trial`, `room`). Reading those branches against the completion code
+found three boards whose rule the panel could never state, because `prize_state`
+does not carry the field they depend on: a hand-drawn free board (the panel said
+*Hadiah penuh masih terbuka* on a board that pays a tenth, since the puzzle was
+never "claimed"), an event challenge already cleared today by the same account,
+and an expedition already conquered — plus an event or expedition the player
+published themselves. All four are of the shape the loop has been fixing all
+along: the player learns the rule from a chip on the result card, after twenty
+moves.
+
+This cycle answers the question for the *board that was dealt*.
+`session_prize_hint(user, mode, puzzle, custom_board, ref_id, challenge_id, at)`
+builds `{ "status": "open"|"practice", "reason" }` from the same fields the
+matching arm of `session_complete` branches on and `POST /api/sessions` now
+carries it as `prize_hint`, so every mode is covered from one place and the
+client stops guessing. Reasons: `custom_board`, `free_claimed`, `daily_claimed`,
+`trial_cleared`, `own_event`, `event_cleared`, `own_expedition`,
+`expedition_cleared`, `room_allowance`. The Play panel maps a reason to its line
+(five new bilingual keys, 1343 each), keeps the `prize_state` calculation as the
+fallback, and re-renders from `GET /api/me` after a run — the session's hint was
+spent by the run that just finished.
+
+Verification: `cargo test -p rubhysant-server` 66 passed (new
+`session_prize_hint_names_the_rule_before_the_first_move`: an open free board
+whose clear really pays, the same puzzle again → `free_claimed`, a session with
+its own seed → `custom_board`, the author's own event → `own_event`, a visitor's
+event session → `open` and its clear really counts, that visitor's repeat →
+`event_cleared`, the author's own expedition → `own_expedition`, a visitor's
+expedition → `open` and its clear really counts, the repeat →
+`expedition_cleared`, and a spent race allowance → `room_allowance`; proved to
+fail by neutering the helper to always answer `open`, which fails with
+`left: {status: open, reason: null}` against `free_claimed`), `cargo test -p
+rubhysant-core` 23 passed, release build 0.4.12, `node --check`
+`web/js/pages/play.js`, `node scripts/check-i18n.mjs` (1343 id/en keys, 935
+literal `t()`), `node scripts/smoke-ui.mjs --room-flow` (11 routes + room-flow +
+room-duo + solo-witness + play-a11y + every language step, `smoke-ui: 11 routes
+ok`), and a live release-server probe on a fresh data dir: free → `open`,
+custom board → `custom_board`, own event → `own_event`, visitor event → `open`,
+own expedition → `own_expedition`, visitor expedition → `open`, daily and room →
+`open` with `prize_state` still reporting the same counters.
+
+Next: `docs/LOOP-STATUS.md` is still five releases stale (it calls v0.4.0 the
+latest release and lists candidates that shipped cycles ago), and `prize_hint`
+still says nothing about the *pace* the record rule needs on this board (the
+client shows the whole `open` line instead). Per-move submission stays the real
+answer to client-side solving, and the loop still needs real consumer feedback
+(owner inbox at 0 open items).

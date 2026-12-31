@@ -895,6 +895,84 @@ pub fn prize_state(u: &User, at: i64) -> Value {
     })
 }
 
+/// Whether the board a session just dealt can still pay its full prize, and if
+/// not, why.
+///
+/// `prize_state` says what *today's* rules still allow; this says what *this*
+/// board will pay, before the first move. Every condition is the one the
+/// matching arm of `session_complete` branches on - the day's free prize for the
+/// puzzle, the daily board, a cleared trial, a cleared event challenge, a
+/// conquered expedition, the race allowance, and the client-drawn
+/// `custom_board` mark - so a player who reopens an event challenge or their own
+/// expedition is told it is a practice lap at the start instead of by a chip on
+/// the result card after twenty moves.
+///
+/// `reason` names the rule, not a sentence: the client maps it to a localized
+/// line, and an unknown reason still falls back to a generic practice chip.
+pub fn session_prize_hint(u: &User, mode: &str, puzzle_id: &str, custom_board: bool, ref_id: Option<&str>, challenge_id: Option<&str>, at: i64) -> Value {
+    let day = today_utc(at);
+    let reason: Option<&str> = match mode {
+        "free" => {
+            if custom_board {
+                Some("custom_board")
+            } else if u.free_prize_day.get(puzzle_id).map(|d| d.as_str() == day.as_str()).unwrap_or(false) {
+                Some("free_claimed")
+            } else {
+                None
+            }
+        }
+        "daily" => {
+            if u.daily.contains_key(&day) {
+                Some("daily_claimed")
+            } else {
+                None
+            }
+        }
+        "trial" => {
+            if ref_id.map(|t| u.progress.contains_key(t)).unwrap_or(false) {
+                Some("trial_cleared")
+            } else {
+                None
+            }
+        }
+        "event" => {
+            if custom_board {
+                Some("own_event")
+            } else if let (Some(eid), Some(cid)) = (ref_id, challenge_id) {
+                if u.event_progress.get(eid).map(|p| p.completed.iter().any(|c| c == cid)).unwrap_or(false) {
+                    Some("event_cleared")
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        "expedition" => {
+            if custom_board {
+                Some("own_expedition")
+            } else if ref_id.map(|x| u.expeditions_cleared.iter().any(|c| c == x)).unwrap_or(false) {
+                Some("expedition_cleared")
+            } else {
+                None
+            }
+        }
+        "room" => {
+            let used = if u.room_prize_day == day { u.room_prize_count } else { 0 };
+            if used >= MAX_ROOM_PRIZES_PER_DAY {
+                Some("room_allowance")
+            } else {
+                None
+            }
+        }
+        _ => None,
+    };
+    match reason {
+        Some(r) => json!({"status": "practice", "reason": r}),
+        None => json!({"status": "open", "reason": Value::Null}),
+    }
+}
+
 pub async fn me_get(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let u = auth(&state, &headers)?;
     let at = now();
@@ -1132,6 +1210,9 @@ pub async fn session_create(State(state): State<AppState>, headers: HeaderMap, J
         if let Some(room) = room_obj {
             resp["room"] = serde_json::to_value(room).unwrap_or(Value::Null);
         }
+        // What this board will pay, said before the first move.
+        let hint_user = st.users.get(&u.id).cloned().unwrap_or_else(|| u.clone());
+        resp["prize_hint"] = session_prize_hint(&hint_user, &mode, &puzzle_id, custom_board, ref_id.as_deref(), challenge_id.as_deref(), at);
         Ok(resp)
     })?;
     Ok(Json(out))
