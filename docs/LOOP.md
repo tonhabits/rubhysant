@@ -3298,5 +3298,16 @@ bilingual key `arena.ev.prizeLeft`; `arena-lang` smoke reads `allowance 6` and
 `commons-lang` requires the English chip text.
 
 Verification: `node --check` on the changed JS; `node scripts/check-i18n.mjs`
-(1380 keys in `id` and `en`, 955 literal `t()`); CI and release workflow on
-`v0.4.29` (pending proof commit).
+(1380 keys in `id` and `en`, 955 literal `t()`); CI run `52993188383` and
+release workflow run `52993195646` succeeded on `de91dec` (CI ubuntu+windows
+first pass, macOS cancelled by runner queue and rerun passed). Downloaded
+assets verified: linux sha256
+`78968a0f9454b8392fb75a7597f4720721dfe3875c1e15feda60cd76e6a2350b`, windows
+`6e0114b657d9650b36743fcfcd72397c996b761b5d20a15c36c6074de2e08a10` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.29`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`arena-lang ...
+allowance 6`, `commons-lang commons 6642 chars`, `studio-lang ... forge boards
+left 4 ... event boards left 4`).
