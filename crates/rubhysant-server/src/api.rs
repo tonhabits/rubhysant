@@ -202,7 +202,75 @@ fn season_view(st: &UniverseState, u: Option<&User>) -> Value {
     v
 }
 
-fn leaderboard_rows(st: &UniverseState, runs: Vec<&Run>, limit: usize) -> Vec<Value> {
+/// The shared run buffer every board, replay and Profile history reads from.
+///
+/// It is the one place a *record* actually lives: `leaderboard_rows`,
+/// `event_leaderboard`, `run_replay` and `GET /api/me/runs` all read `st.runs`,
+/// and `stats.best` keeps only the fastest time per puzzle, so the run row
+/// itself is the artifact.
+pub const MAX_RUNS: usize = 6000;
+
+/// How many of a player's own attempts stay out of the rotation, matching what
+/// `GET /api/me/runs` serves by default (the Profile history card).
+pub const RUN_HISTORY_KEEP: usize = 20;
+
+/// Keep the shared run buffer bounded without letting other players' newer
+/// activity erase a record.
+///
+/// The buffer used to rotate first-in first-out: `st.runs.drain(0..excess)`
+/// dropped the *oldest* runs whatever they were, which is exactly the run a
+/// record lives in. Once the universe had produced `MAX_RUNS` completions, the
+/// best time on a puzzle - the oldest row on the board and the one a replay and
+/// the all-time leaderboard need - was deleted by somebody else's practice lap,
+/// and the replay URL answered `404`. A run is evicted here in four tiers:
+/// practice laps outside the player's own history first, then practice laps
+/// inside it, then record runs outside it, and a record inside the history last;
+/// within a tier the oldest goes first, and the buffer still never exceeds the
+/// cap.
+pub fn trim_runs(st: &mut UniverseState, cap: usize) {
+    if st.runs.len() <= cap {
+        return;
+    }
+    // The newest `RUN_HISTORY_KEEP` attempts of each player are the rows the
+    // Profile history shows; they are the last thing to go.
+    let mut by_user: HashMap<&str, Vec<(i64, &str)>> = HashMap::new();
+    for r in &st.runs {
+        by_user.entry(r.user_id.as_str()).or_default().push((r.created_at, r.id.as_str()));
+    }
+    let mut keep: HashSet<&str> = HashSet::new();
+    for (_, list) in by_user.iter_mut() {
+        list.sort_by(|a, b| b.cmp(a));
+        list.truncate(RUN_HISTORY_KEEP);
+        for (_, id) in list.iter() {
+            keep.insert(id);
+        }
+    }
+    let mut order: Vec<(u8, i64, usize)> = st
+        .runs
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let record = r.recorded && !r.assisted && r.paced;
+            let kept = keep.contains(r.id.as_str());
+            let tier = match (record, kept) {
+                (false, false) => 0,
+                (false, true) => 1,
+                (true, false) => 2,
+                _ => 3,
+            };
+            (tier, r.created_at, i)
+        })
+        .collect();
+    order.sort();
+    let excess = st.runs.len() - cap;
+    let mut drop: Vec<usize> = order.into_iter().take(excess).map(|(_, _, i)| i).collect();
+    drop.sort_unstable();
+    for i in drop.into_iter().rev() {
+        st.runs.remove(i);
+    }
+}
+
+pub fn leaderboard_rows(st: &UniverseState, runs: Vec<&Run>, limit: usize) -> Vec<Value> {
     let defs = catalog_ref();
     let mut best: HashMap<String, &Run> = HashMap::new();
     for r in runs {
@@ -2041,10 +2109,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             stars,
         };
         st.runs.push(run.clone());
-        if st.runs.len() > 6000 {
-            let excess = st.runs.len() - 6000;
-            st.runs.drain(0..excess);
-        }
+        trim_runs(st, MAX_RUNS);
         let new_ach = evaluate_achievements(st, &mut user, at);
         st.users.insert(user.id.clone(), user.clone());
         if let Some(s) = st.sessions.get_mut(&id) {

@@ -5374,6 +5374,88 @@ mod tests {
         assert_eq!(v["total"], json!(0), "{:?}", v);
     }
 
+    /// The shared run buffer rotates at `MAX_RUNS`, and it used to rotate
+    /// first-in first-out: `st.runs.drain(0..excess)` dropped the oldest rows
+    /// whatever they were, and the oldest rows are the records. Nothing else
+    /// keeps a record - `stats.best` stores a time, not the run - so after
+    /// `MAX_RUNS` completions the fastest run on a puzzle was deleted by
+    /// somebody else's practice lap: the all-time board lost the row, the
+    /// replay URL answered `404`, and the owner's Profile history lost the
+    /// attempt. Rotation now leaves records alone while any practice lap is
+    /// left to drop, and it never takes a player's newest attempts.
+    #[tokio::test]
+    async fn the_run_buffer_rotates_practice_laps_before_any_record() {
+        fn practice(uid: &str, n: usize, at: i64) -> Run {
+            Run {
+                id: format!("run_{}_{}", uid, n),
+                user_id: uid.into(),
+                user_name: uid.into(),
+                puzzle_id: "cube-3".into(),
+                mode: "free".into(),
+                time_ms: 9_000 + n as u64,
+                moves: 20,
+                recorded: false,
+                paced: true,
+                created_at: at,
+                ..Default::default()
+            }
+        }
+        let state = AppState::new(None, false);
+        let cap = crate::api::MAX_RUNS;
+        let record_id = "run_legacy_record";
+        state.write(|st| {
+            // The one row the whole universe is supposed to remember: a fast,
+            // clean run, and the oldest entry in the buffer.
+            st.runs.push(Run {
+                id: record_id.into(),
+                user_id: "legacy_record".into(),
+                user_name: "Legacy Record".into(),
+                puzzle_id: "cube-3".into(),
+                mode: "free".into(),
+                time_ms: 1_000,
+                moves: 20,
+                recorded: true,
+                paced: true,
+                created_at: 1,
+                ..Default::default()
+            });
+            // A player with 25 practice attempts, so the history slice is real.
+            for n in 0..25 {
+                st.runs.push(practice("hist", n, 10 + n as i64));
+            }
+            // And a busy universe that filled the rest of the buffer.
+            for n in 0..(cap - 26) {
+                st.runs.push(practice("noise", n, 1_000 + n as i64));
+            }
+        });
+        assert_eq!(state.read(|st| st.runs.len()), cap, "the fixture fills the buffer exactly");
+
+        // Two hundred more completions from the busy player rotate the buffer.
+        for n in 0..200 {
+            state.write(|st| {
+                st.runs.push(practice("noise", cap + n, 9_000_000 + n as i64));
+                crate::api::trim_runs(st, cap);
+            });
+        }
+        let (len, ids, leaderboard) = state.read(|st| {
+            let ids: Vec<String> = st.runs.iter().map(|r| r.id.clone()).collect();
+            let rows = crate::api::leaderboard_rows(st, st.runs.iter().collect(), 10);
+            (st.runs.len(), ids, rows)
+        });
+        assert_eq!(len, cap, "the buffer still never exceeds the cap");
+        assert!(ids.iter().any(|i| i == record_id), "a record must survive the rotation, oldest rows left = {:?}", &ids[..3]);
+        assert_eq!(leaderboard.len(), 1, "the rotated board still has its record: {:?}", leaderboard);
+        assert_eq!(leaderboard[0]["name"], json!("Legacy Record"));
+        assert_eq!(leaderboard[0]["time_ms"], json!(1_000));
+
+        // The busiest player's newest attempts are the Profile history:
+        // rotations that drop practice laps must not empty it.
+        let hist_ids: Vec<String> = ids.iter().filter(|i| i.starts_with("run_hist_")).cloned().collect();
+        assert_eq!(hist_ids.len(), crate::api::RUN_HISTORY_KEEP, "the newest attempts stay: {:?}", hist_ids);
+        assert!(hist_ids.iter().any(|i| i == "run_hist_24"), "the latest attempt is still on file: {:?}", hist_ids);
+        assert!(!hist_ids.iter().any(|i| i == "run_hist_0"), "the oldest attempt was the one dropped: {:?}", hist_ids);
+    }
+
     fn play_one_move_board_no_stream(state: &AppState, sid: &str) -> Vec<Value> {
         use rubhysant_core::{canonical_token, find_puzzle, parse_token, scramble_tokens, Puzzle};
         let (puzzle_id, seed) = state.read(|st| {

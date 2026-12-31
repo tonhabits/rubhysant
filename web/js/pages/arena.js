@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { app } from '../store.js';
 import { t, L, getLang, titleText } from '../i18n.js';
-import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers, communityPrizeChip } from '../ui.js';
+import { h, icon, toast, openModal, fmtTime, fmtNum, timeAgo, sigil, starsHtml, clear, esc, copyText, orderRoomMembers, communityPrizeChip, roomPrizeChip } from '../ui.js';
 import { sound } from '../audio.js';
 
 const STATUS_CHIP = { waiting: ['cyan', 'arena.status.waiting'], racing: ['amber', 'arena.status.racing'], finished: ['green', 'arena.status.finished'] };
@@ -258,7 +258,13 @@ export async function renderArena(view, param, query) {
 
   // ── Rooms ─────────────────────────────────────────────────────────────
   async function loadRooms() {
-    roomsData = await api.get('/rooms');
+    // The race prize allowance (`MAX_ROOM_PRIZES_PER_DAY` clean, paced race
+    // finishes a day) is spent by racing, so the number on the rooms tab has to
+    // come from a fresh `GET /api/me` in the same read as the room list - a
+    // cached `app.me` from before the last race would still advertise prizes the
+    // server will pay only as a consolation.
+    const [rm] = await Promise.all([api.get('/rooms'), app.refreshMe?.().catch(() => {}) ?? null]);
+    roomsData = rm;
     if (disposed || tab !== 'rooms') return;
     renderRooms();
   }
@@ -368,6 +374,7 @@ export async function renderArena(view, param, query) {
       ),
       h('div', { class: 'row wrap', style: { marginTop: '8px' } }, codeIn, joinCodeBtn,
         h('span', { class: 'small muted' }, t('arena.room.quickLead'))),
+      h('div', { class: 'row wrap', style: { marginTop: '8px' } }, roomPrizeChip(app.me)),
     );
     contentEl.appendChild(createBar);
 

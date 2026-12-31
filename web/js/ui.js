@@ -207,6 +207,22 @@ export function communityPrizeChip(me) {
     spent ? t('play.prize.community') : t('arena.ev.prizeLeft', { n: left }));
 }
 
+// The race prize allowance (`MAX_ROOM_PRIZES_PER_DAY` full race prizes per UTC
+// day). `prize_state.room_races_left` has been published since v0.4.0 and the
+// Play panel reads it in its fallback branch, but the Arena's rooms tab - the
+// table where a player actually creates or joins a room - never named it, so a
+// host whose day of race prizes was spent still set up a room, raced it out and
+// learned from the result card that it paid a practice consolation. Same shape
+// as `communityPrizeChip`: null when signed out or when an older server sends
+// no allowance.
+export function roomPrizeChip(me) {
+  const left = me?.prize_state?.room_races_left;
+  if (typeof left !== 'number') return null;
+  const spent = left <= 0;
+  return h('span', { class: `chip ${spent ? 'amber' : 'cyan'}`, 'data-room-left': String(left) },
+    spent ? t('play.prize.room') : t('arena.room.prizeLeft', { n: left }));
+}
+
 export function fmtTime(ms) {
   if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return '—';
   const v = Number(ms);

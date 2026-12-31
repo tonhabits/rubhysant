@@ -825,6 +825,14 @@ async function main() {
           else if (!/community board prizes left today/i.test(allowance)) arenaProblems.push('the Arena events allowance chip reads ' + JSON.stringify(allowance));
           else arenaNotes.push('allowance ' + allowance.split('|')[0]);
         }
+        // The race prize allowance (`MAX_ROOM_PRIZES_PER_DAY`) is named where a
+        // player creates or joins a room, not only on the Play panel afterwards.
+        if (tab === 'rooms') {
+          const raceAllowance = await evaluate(cdp, `(() => { const el = document.querySelector('#view [data-room-left]'); return el ? el.getAttribute('data-room-left') + '|' + el.textContent : 'missing'; })()`);
+          if (raceAllowance === 'missing') arenaProblems.push('the Arena rooms tab does not name the race prize allowance');
+          else if (!/race prizes left today/i.test(raceAllowance)) arenaProblems.push('the Arena rooms allowance chip reads ' + JSON.stringify(raceAllowance));
+          else arenaNotes.push('races ' + raceAllowance.split('|')[0]);
+        }
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {

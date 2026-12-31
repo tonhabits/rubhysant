@@ -3326,3 +3326,54 @@ smoke-ui.mjs; `node scripts/check-i18n.mjs` (1381 keys in `id` and `en`, 956
 literal `t()`); full `smoke-ui --room-flow` against the official v0.4.29 binary
 with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui:
 11 routes ok`, `play-a11y` accepted the labelled timer and result summary).
+
+### v0.4.30 cycle note (2026-12-31)
+
+This cycle opened on the worktree: the previous thread had left a real
+server-side fix uncommitted (`api::trim_runs`), so it was reviewed, tested and
+committed with this cycle (b4ff206) after being rebased onto main.
+
+Critique of the shipped v0.4.29 with evidence: three cycles in a row closed the
+same class of gap — the *allowance* is named where the player decides, not after
+the lap — the publishing allowance in the Studio (v0.4.28) and the community
+prize allowance in the Arena events tab and Commons expeditions card (v0.4.29).
+One instance of the same rule was still unsaid: `prize_state.room_races_left`
+(`MAX_ROOM_PRIZES_PER_DAY` = 8 full race prizes a day). A grep of the whole
+client for that field found exactly one reader — `web/js/pages/play.js:785`, the
+fallback branch of the Play panel's prize hint, which is only reached once a
+room has already been entered. The Arena's rooms tab, where a host creates the
+room and a guest joins by code, printed the room name, code and status chips and
+nothing about the allowance, so a player who had spent the day's eight race
+prizes set up a room, raced it out and learned from the result card that it was
+a practice consolation.
+
+This cycle's change: `web/js/ui.js` gains `roomPrizeChip(me)`, the same shape as
+`communityPrizeChip` — a cyan `Hadiah balapan tersisa hari ini: N` while prizes
+remain, the existing amber `play.prize.room` line once the day is spent, and
+nothing when signed out or when an older server sends no allowance. The Arena
+rooms tab renders it in the create-room card, and `loadRooms()` reads it from a
+fresh `GET /api/me` taken in the same `Promise.all` as the room list, so a race
+finished a moment ago cannot leave the tab advertising prizes the server will
+only pay as a consolation. One new bilingual key (`arena.room.prizeLeft`);
+`arena-lang` smoke now requires the chip in English on the rooms tab.
+
+Verification: `cargo test -p rubhysant-server` **77 passed** (the trim_runs test
+included) and `cargo test -p rubhysant-core` **23 passed**, `cargo build
+--release -p rubhysant-cli` 0.4.30, `node --check` on `web/js/ui.js`,
+`web/js/pages/arena.js`, `web/js/i18n.js`, `scripts/smoke-ui.mjs`,
+`node scripts/check-i18n.mjs` (1381 keys in `id` and `en`, 957 literal `t()`
+keys resolve), and `node scripts/smoke-ui.mjs` on its own server (11 routes +
+room-flow + room-duo + solo-witness + play-a11y + every language step, with
+`arena-lang ... rooms 1214 chars · races 8`). A live probe against the release
+binary on a fresh data directory with headless Chromium: with
+`room_races_left: 8` the rooms tab rendered
+`8 | chip cyan | Hadiah balapan tersisa hari ini: 8`; after the day's eight race
+prizes were marked spent in the state and the server restarted, `GET /api/me`
+reported `room_races_left: 0` and the same chip rendered
+`0 | chip amber | Jatah hadiah balapan hari ini habis — balapan ini latihan.`
+
+Next: every allowance the server enforces is now named at the point of
+decision, so the open candidates are the per-move submission answer to
+client-side solving (a bot can still stream one token every 81 ms), a review of
+what the rotated run buffer does to a long-lived `max_runs` state, and more
+consumer feedback — the owner inbox is at 0 open items again this cycle.

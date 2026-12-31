@@ -18,6 +18,36 @@ application archives plus the pinned WASM core and web bundle.
   result modal. `play-a11y` smoke now requires the labelled timer and the
   result announcement. Insight cycle #7 in `docs/INSIGHTS.md`.
 
+## [0.4.30] - 2026-12-31
+
+### Changed
+
+- **The race prize allowance is named where a room is created or joined**: a
+  clean, paced race finish pays the full race prize at most
+  `MAX_ROOM_PRIZES_PER_DAY` = 8 times per UTC day; the rest are practice laps.
+  `GET /api/me` has published the rest as `prize_state.room_races_left` since
+  v0.4.0, but the only reader in the client was the Play panel's fallback hint
+  — reached *after* a room was entered — so a spent allowance was learned from
+  the result card. The Arena's rooms tab now shows it next to the create-room
+  form: a cyan `Hadiah balapan tersisa hari ini: N` while prizes remain, the
+  amber `play.prize.room` chip once the day is spent, hidden when signed out,
+  refreshed from a fresh `GET /api/me` in the same request as the room list.
+  One new bilingual key (`arena.room.prizeLeft`), one shared
+  `roomPrizeChip()` helper in `web/js/ui.js`; `arena-lang` smoke requires the
+  chip in English.
+
+### Fixed
+
+- **The shared run buffer rotates by value, not by age**: `st.runs` (capped at
+  6000) dropped its oldest rows on overflow — and the oldest rows are the
+  records. `stats.best` keeps only a time per puzzle, so the run row is the
+  artifact the all-time leaderboard, the event board, a replay URL and the
+  Profile history read; after 6000 completions the fastest run on a puzzle was
+  deleted by somebody else's practice lap and its replay answered `404`.
+  `api::trim_runs` evicts practice laps first, then record runs, keeping a
+  player's newest 20 attempts last of all, and the buffer never exceeds
+  `MAX_RUNS`.
+
 ## [0.4.29] - 2026-12-31
 
 ### Changed

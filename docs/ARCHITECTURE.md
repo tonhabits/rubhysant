@@ -206,7 +206,7 @@ The `desktop` feature is enabled by default; build with `--no-default-features` 
 ## 6. Persistence & operations
 
 - Single file `data/universe.json`; debounced background saves with atomic temp-file + rename, plus a final flush on shutdown.
-- Runs are capped at 6000 (oldest dropped); chat at 120 messages; room chat at 60 per room; feedback at 2000 items; notifications at 40 per user; sessions pruned after 24 h once completed.
+- Runs are capped at 6000 and rotate by value, not by age: practice laps (assisted, client-drawn or impossibly paced) and every row older than a player's newest 20 attempts go before any record run does, so the shared buffer never forgets a record - the boards, replays and Profile history all read it (`api::trim_runs`); chat at 120 messages; room chat at 60 per room; feedback at 2000 items; notifications at 40 per user; sessions pruned after 24 h once completed.
 - Optional `RUBHYSANT_FEEDBACK_WEBHOOK` delivers new feedback to Discord/Slack/ntfy/generic endpoints; `RUBHYSANT_OWNER` pins the owner username.
 - The server binds `127.0.0.1` by default. For LAN play, pass `--addr 0.0.0.0:8787` explicitly.
 - No external database, cache, CDN or font network calls: fonts are bundled WOFF2, audio is synthesized, sigils and starfield are procedural.
