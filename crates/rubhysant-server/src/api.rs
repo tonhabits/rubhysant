@@ -2885,6 +2885,16 @@ pub fn room_witness_ms(st: &UniverseState, room: &Room, user_id: &str, tokens: &
     best
 }
 
+/// The round's series point: the first clean, paced finish of the round in podium
+/// order (`room_ranking`). An assisted or impossibly fast finish wins the round
+/// on the board but never the series, exactly like the race prize.
+pub fn round_winner(r: &Room) -> Option<&RoomMember> {
+    room_ranking(r)
+        .into_iter()
+        .filter_map(|id| r.members.iter().find(|m| m.user_id == id))
+        .find(|m| m.finished && m.paced && !m.assisted)
+}
+
 pub fn room_ranking(r: &Room) -> Vec<String> {
     let mut ms: Vec<&RoomMember> = r.members.iter().collect();
     ms.sort_by(|a, b| {
@@ -2926,6 +2936,19 @@ fn room_view(_st: &UniverseState, r: &Room) -> Value {
         .round_solver
         .iter()
         .filter_map(|id| r.members.iter().find(|m| &m.user_id == id).map(|m| m.name.clone()))
+        .collect::<Vec<_>>());
+    // The series score across rematches (who has taken how many rounds).
+    let mut tally: Vec<(String, String, u32)> = Vec::new();
+    for w in &r.round_wins {
+        match tally.iter_mut().find(|t| t.0 == w.winner_id) {
+            Some(t) => t.2 += 1,
+            None => tally.push((w.winner_id.clone(), w.winner_name.clone(), 1)),
+        }
+    }
+    tally.sort_by(|a, b| b.2.cmp(&a.2).then(a.1.cmp(&b.1)));
+    v["series"] = json!(tally
+        .iter()
+        .map(|(id, name, wins)| json!({"user_id": id, "name": name, "wins": wins}))
         .collect::<Vec<_>>());
     // The solver mark belongs to the race round, not to a membership row, so the
     // per-member flag is derived here and cannot be cleared by leaving the room.
@@ -3013,6 +3036,7 @@ pub async fn room_create(State(state): State<AppState>, headers: HeaderMap, Json
             scramble,
             round: 0,
             round_solver: vec![],
+            round_wins: vec![],
         };
         st.rooms.insert(id.clone(), room.clone());
         let rv = room_view(st, &room);
@@ -3247,7 +3271,15 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         }
         m.finished = true;
         m.progress = 100;
-        m.time_ms = time_ms.min(elapsed_ms.max(1));
+        // The race clock only bounds the *claim*; the time a race was actually
+        // played is the span the server watched the moves land in. A racer who
+        // streamed a real, human-paced solve could still hand in `time_ms: 1`
+        // and keep the 1 ms on the podium, in the live-watch modal and in every
+        // result card. A time shorter than the stream it is made of is not a
+        // time the run took, so the watched span floors it - and an honest claim
+        // (first move to finish, which is longer) is kept unchanged.
+        let watched_floor_ms = watched_ms.unwrap_or(0);
+        m.time_ms = time_ms.min(elapsed_ms.max(1)).max(watched_floor_ms);
         m.moves = move_count;
         // A proven solve can still be an impossible pace: posting an offline
         // solution at the gun caps the stored time at ~1 ms for ~20 moves. That
@@ -3325,6 +3357,7 @@ pub async fn room_quick(State(state): State<AppState>, headers: HeaderMap, Json(
                     scramble,
                     round: 0,
                     round_solver: vec![],
+                    round_wins: vec![],
                 };
                 st.rooms.insert(id.clone(), room);
                 (id, true)
@@ -3361,6 +3394,16 @@ pub async fn room_rematch(State(state): State<AppState>, headers: HeaderMap, Pat
             return Err(ApiError::conflict("Balapan masih berlangsung.").keyed("err.race.running"));
         }
         let host = room.host_id.clone();
+        // Close the round before resetting it: a live race is usually a series, and
+        // a rematch used to wipe every trace of who had won what. The point goes to
+        // the clean, paced winner only.
+        if let Some(w) = round_winner(room) {
+            let win = RoundWin { round: room.round, winner_id: w.user_id.clone(), winner_name: w.name.clone(), time_ms: w.time_ms };
+            room.round_wins.push(win);
+            if room.round_wins.len() > 32 {
+                room.round_wins.remove(0);
+            }
+        }
         room.round += 1;
         room.seed = seed_from(&["room-rematch", &room.id, &at.to_string(), &room.round.to_string()]);
         let (kind, scramble_len) = find_puzzle(&room.puzzle_id)

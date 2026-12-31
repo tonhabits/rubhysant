@@ -115,6 +115,32 @@ keputusan di bagian bawah.
 - **Kebutuhan nyata**: setiap percobaan harus tetap terlihat setelah papan
   ditutup, dengan angka yang benar-benar diukur server - bukan hanya rekor.
 
+## Sumber & temuan (riset 2026-12-31, siklus #6)
+
+### 9. Speedcubing 2026 menjual *balapan langsung* sebagai seri, bukan satu papan
+- **Sumber**: CuberPal iOS changelog v4.0 -
+  https://www.cuberpal.com/changelog (11 Desember 2026), ditambah v3.15
+  (25 November 2026).
+- **Temuan**: rilis 4.0 menambah **Live Race**: "race a friend with a link or
+  code, or get matched with a cuber near your level, on the same 3x3 scramble,
+  **best of 3 or 5**"; ditambah Competition Mode, kartu hasil yang dibagikan,
+  dan pengingat yang menyebut streak berisiko (maksimal sekali sehari).
+- **Kebutuhan nyata**: pemain tidak bertanding satu papan lalu selesai - mereka
+  bertanding **seri** dan butuh tahu siapa yang unggul setelah beberapa ronde.
+
+### 10. Timer 2026 menyimpan setiap solve dengan angka yang benar-benar diukur
+- **Sumber**: Cube Timer (Saxum Apps, v1.5.0 rilis 4 Agustus 2026) -
+  https://appdashboard.app/app/com.avelsoft.cubetimer (data 15 Desember 2026);
+  Cubench - Speedcube Timer (v2.2.3, 23 Desember 2026) -
+  https://play.google.com/store/apps/details?id=com.cube.nanotimer.
+- **Temuan**: Cube Timer 1.5.0 menulis "History and records per event: single,
+  average of 5, average of 12", "+2 and DNF penalties", "progress chart and
+  statistics", dan 13 event WCA; Cubench merekonstruksi setiap solve langkah
+  demi langkah dan menyimpan sesi serta rata-rata per puzzle. Angka yang tidak
+  diukur tidak pernah tampil.
+- **Kebutuhan nyata**: hasil sebuah run harus tetap bisa dibaca **sesudah** papan
+  ditutup, dan hanya angka yang benar-benar dicatat server yang boleh muncul.
+
 ## Implikasi & roadmap untuk RUBHYSANT
 
 | Kebutuhan nyata | Kondisi RUBHYSANT (2026-12-30) | Peluang |
@@ -125,6 +151,8 @@ keputusan di bagian bawah.
 | Tantangan harian adil & transparan | Daily board UTC + aturan hadiah terdokumentasi | Ringkasan aturan/streak yang jujur di UI dan API |
 | LiveOps & leaderboard hidup | Event komunitas, room race, season | Kalender event/season rutin dan notifikasi yang tidak mengganggu |
 | Jejak percobaan sendiri (sumber #7, #8) | Profil hanya menampilkan `stats.best` (rekor); percobaan latihan hilang setelah kartu hasil ditutup | **Siklus #5**: `GET /api/me/runs` + kartu Riwayat/History di Profil dengan putusan server per percobaan |
+| Balapan sebagai seri (sumber #9) | Room lupa setiap ronde yang sudah diputuskan begitu rematch mereset papan | **Siklus #6**: `Room.round_wins` + `RoomView.series` + baris `Skor seri` di panel room Play |
+| Waktu balapan yang jujur (sumber #10) | Batas klaim hanya jam balapan; klaim `time_ms: 1` bisa menempel pada stream yang sungguhan | **Siklus #6**: waktu balapan diberi lantai oleh span stream yang ditonton server |
 
 ## Log siklus insight
 
@@ -187,6 +215,25 @@ keputusan di bagian bawah.
   atau pengiriman langkah per langkah (per-move) sebagai jawaban nyata atas
   solving di sisi klien.
 
+- **2026-12-31 — siklus insight #6**: sumber #9 (CuberPal 4.0, 11
+  Desember 2026: Live Race "best of 3 or 5") dan #10 (Cube Timer 1.5.0 4 Agustus
+  2026; Cubench 2.2.3 23 Desember 2026: setiap solve disimpan dengan angka yang
+  diukur). Temuan: RUBHYSANT menjalankan room race sebagai **satu papan** —
+  `room_rematch` mereset `finished`, `time_ms`, dan `round` tanpa meninggalkan
+  jejak siapa yang menang, jadi dua pemain yang sudah balapan tiga ronde tidak
+  punya cara membaca siapa yang unggul. Dipilih: `Room.round_wins` (ronde yang
+  sudah diputuskan, 32 terakhir disimpan) diisi `room_rematch` dengan pemenang
+  bersih dan terukur (pemenang poin mengikuti aturan hadiah balapan: hanya
+  finis bersih dan paced), `RoomView.series` menerbitkan tally, dan panel room
+  Play mencetak `Skor seri: <nama> <menang> · ...` (1 key dwibahasa, 1362 key).
+  Sekaligus dibereskan sisa siklus lalu: `POST /api/rooms/{id}/finish` kini
+  memberi lantai waktu balapan dengan span stream yang ditonton server, sehingga
+  klaim `time_ms: 1` tidak bisa menempel pada solve yang sungguhan. Diverifikasi:
+  71 tes server (baru `a_series_point_goes_to_the_clean_paced_round_winner` dan
+  `a_race_time_cannot_be_shorter_than_the_watched_stream`), 23 tes core, build
+  rilis, `node --check`, `check-i18n` 1362 key, smoke 11 route + room-flow +
+  room-duo + semua langkah bahasa. Siklus berikutnya: pengiriman langkah per
+  langkah (per-move) tetap jawaban nyata atas solving sisi klien.
 - **2026-12-31 - siklus insight #5**: sumber #7 (SpeedSolving timer 2 Agu 2026,
   Qubo 5 Agu 2026, inphner 19 Sep 2026, cubestats 29 Apr 2026) dan #8 (Blupoli
   19 Sep + 19 Okt 2026, Lattice, riset NYT Games) menunjukkan bahwa yang membuat

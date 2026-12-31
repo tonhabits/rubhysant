@@ -692,6 +692,7 @@ pub fn seed_state(now: i64) -> UniverseState {
         scramble: Vec::new(),
         round: 0,
         round_solver: vec![],
+        round_wins: vec![],
     };
     room.members.shrink_to_fit();
     st.rooms.insert(room.id.clone(), room);

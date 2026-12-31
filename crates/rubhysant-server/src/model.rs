@@ -501,6 +501,27 @@ pub struct Room {
     /// client reports.
     #[serde(default)]
     pub round_solver: Vec<String>,
+    /// The rounds of this room already decided, oldest first: the series score the
+    /// players can read while they rematch. A live race is a series (best of 3 or
+    /// 5), and the room forgot every finished round the moment it reset.
+    #[serde(default)]
+    pub round_wins: Vec<RoundWin>,
+}
+
+/// One decided round of a room series: who took it and in what time. A series
+/// point follows the race prize rule - only a clean, paced finish earns one - so
+/// a solver-assisted or impossibly fast lap can win the round on the board and
+/// never the series.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct RoundWin {
+    #[serde(default)]
+    pub round: u32,
+    #[serde(default)]
+    pub winner_id: String,
+    #[serde(default)]
+    pub winner_name: String,
+    #[serde(default)]
+    pub time_ms: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

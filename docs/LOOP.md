@@ -2936,3 +2936,42 @@ binary on a fresh data dir passed all 11 routes and language steps
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
 release.
+Critique of the previous cycle with evidence: `c9b326e` floored a *solo* record
+time by the span the server watched the moves land, but the same lie was still
+open one door over - `POST /api/rooms/{id}/finish` only capped the claim against
+the race clock, so a racer who streamed a real, human-paced solve could hand in
+`time_ms: 1` and keep the 1 ms on the podium, in the live-watch modal and in
+every result card. The room also forgot every decided round: `room_rematch`
+resets `finished`, `time_ms` and `round` without a trace of who won, so two
+players who raced three boards had no way to read who was ahead.
+
+Insight cycle #6 (two dated sources, recorded in `docs/INSIGHTS.md`): CuberPal's
+iOS 4.0 changelog (11 Dec 2026) ships **Live Race** - "race a friend with a link
+or code ... on the same 3x3 scramble, **best of 3 or 5**" - and the 2026 timers
+(Cube Timer 1.5.0, 4 Aug 2026; Cubench 2.2.3, 23 Dec 2026) sell per-event history
+and only numbers that were really measured.
+
+Shipped from that: `Room.round_wins` records `{round, winner_id, winner_name,
+time_ms}` for each decided round (the last 32 kept) when a rematch closes it,
+`RoomView.series` publishes the tally (`[{user_id, name, wins}]`, most wins
+first), and a point follows the race prize rule - the first clean, paced
+finisher in `ranking` order takes it, so an assisted or impossibly fast finish
+can win a round on the board and never a point. The Play room panel prints
+`Skor seri: <name> <wins> · …` under the standings (one new bilingual key, 1362
+each). The same cycle finishes the leftover race-time floor: the stored
+`RoomMember.time_ms` is now floored by the watched stream span, and the honest
+claim (first move to finish) is kept exactly.
+
+Verification: `cargo test -p rubhysant-server` 71 passed (new
+`a_race_time_cannot_be_shorter_than_the_watched_stream` and
+`a_series_point_goes_to_the_clean_paced_round_winner`), `cargo test -p
+rubhysant-core` 23 passed, `cargo build --release -p rubhysant-cli`,
+`node --check` on `web/js/pages/play.js` and `web/js/i18n.js`,
+`node scripts/check-i18n.mjs` (1362 keys in id and en, 944 literal `t()` keys
+resolve), and `node scripts/smoke-ui.mjs --room-flow` with
+`RUBHYSANT_WEB_DIR=web` (11 routes + room-flow + room-duo + solo-witness +
+play-a11y + every language step).
+
+Next: per-move submission stays the real answer to client-side solving, then a
+series-aware Arena card (which room is 2-1), then more consumer feedback - the
+owner inbox is at 0 open items again this cycle.

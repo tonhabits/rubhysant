@@ -611,6 +611,14 @@ export async function renderPlay(view, param, query) {
         h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
         h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%')));
     }
+    // A live race is usually a series (best of 3 or 5), not one board: the room
+    // publishes the rounds already decided, so the players can read who is ahead
+    // after a rematch instead of counting the rounds they remember.
+    const series = (latestRoom.series || []).filter((s) => s.wins > 0);
+    if (series.length) {
+      roomLiveEl.appendChild(h('div', { class: 'small muted', style: { marginTop: '6px' } },
+        t('play.series') + ': ' + series.map((s) => s.name + ' ' + s.wins).join(' · ')));
+    }
   }
   async function startRoom() {
     if (!latestRoom) return;
