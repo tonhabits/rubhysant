@@ -3205,3 +3205,13 @@ archive files ok); `smoke-ui --room-flow` against the downloaded official
 binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`err-lang` en/id
 both correct on the first pass). v0.4.27 was integrated from the parallel loop's
 `9277cc9` departed-racer change on top of our v0.4.26 and `e4fe8cd`.
+
+### Smoke harness note (2026-12-31, language probes)
+
+The `err-lang` boot-settle guard became a shared `settleBoot` helper in
+`scripts/smoke-ui.mjs` and now also covers `act-lang`, `chat-lang` and
+`title-lang`: each waits for the old page's boot before writing
+`rubhysant_lang` and for the target URL plus its boot before reading, removing
+the same late `setLang(getLang())` race from every language probe. Verified
+with `node --check scripts/smoke-ui.mjs` and a full `smoke-ui --room-flow` run
+against the official v0.4.27 binary.

@@ -4,6 +4,17 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **The language smoke probes all settle boot before writing the language**: the
+  `err-lang` guard from `e4fe8cd` is now a shared `settleBoot` helper used by
+  `act-lang`, `chat-lang` and `title-lang` too. Each probe waits for the old
+  page's boot to settle before writing `rubhysant_lang` and waits for the target
+  URL plus its boot to settle before reading, so a late `boot()`
+  `setLang(getLang())` can no longer overwrite the language mid-navigation.
+
 ## [0.4.27] - 2026-12-31
 
 ### Fixed

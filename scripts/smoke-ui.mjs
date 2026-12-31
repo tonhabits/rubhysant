@@ -179,6 +179,19 @@ async function main() {
     cdp.handlers.set('Page.loadEventFired', [...list, handler]);
   });
 
+  // Language probes write localStorage on the current page before navigating.
+  // Wait for that page's boot to settle (shell or auth gate visible) so a late
+  // boot() setLang(getLang()) cannot write the old language back mid-navigation,
+  // and after navigating wait for the target URL + boot before probing.
+  const settleBoot = async (marker) => {
+    const ready = `(${marker ? 'location.search === ' + JSON.stringify(marker) + ' && ' : ''}!!document.querySelector('#shell:not(.hidden), #auth-gate:not(.hidden)'))`;
+    for (let i = 0; i < 100; i++) {
+      if (await evaluate(cdp, ready)) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+
   // Seed the token on the origin once, then load each route fresh.
   let loaded = waitLoad();
   await cdp.send('Page.navigate', { url: base + '/?smoke=boot' });
@@ -1390,10 +1403,12 @@ async function main() {
     const actProblems = [];
     const actNotes = [];
     const readFeed = async (tag, lang) => {
+      await settleBoot();
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
       const loadedAct = waitLoad();
       await cdp.send('Page.navigate', { url: base + '/?smoke=act-' + tag + '#/observatory' });
       await loadedAct;
+      await settleBoot('?smoke=act-' + tag);
       let txt = '';
       for (let i = 0; i < 80; i++) {
         txt = await evaluate(cdp, `document.querySelector('.activity-list')?.innerText || ''`);
@@ -1434,18 +1449,7 @@ async function main() {
   if (runRoomFlow) {
     const errProblems = [];
     const errNotes = [];
-    const settleBoot = async (marker) => {
-      const ready = `(${marker ? 'location.search === ' + JSON.stringify(marker) + ' && ' : ''}!!document.querySelector('#shell:not(.hidden), #auth-gate:not(.hidden)'))`;
-      for (let i = 0; i < 100; i++) {
-        if (await evaluate(cdp, ready)) return true;
-        await sleep(100);
-      }
-      return false;
-    };
     const readErr = async (tag, lang) => {
-      // Wait for the old page to finish boot before writing the language: boot()
-      // calls setLang(getLang()) after /version, and a late call would write the
-      // previous language back to localStorage just as the new page starts.
       await settleBoot();
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
       const loadedErr = waitLoad();
@@ -1498,10 +1502,12 @@ async function main() {
     const chatProblems = [];
     const chatNotes = [];
     const readChat = async (tag, lang) => {
+      await settleBoot();
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
       const loadedChat = waitLoad();
       await cdp.send('Page.navigate', { url: base + '/?smoke=chat-' + tag + '#/commons' });
       await loadedChat;
+      await settleBoot('?smoke=chat-' + tag);
       let txt = '';
       for (let i = 0; i < 90; i++) {
         txt = await evaluate(cdp, `[...document.querySelectorAll('.chat-msg p')].map((p) => p.innerText).join(' | ')`);
@@ -1545,10 +1551,12 @@ async function main() {
     const titleNotes = [];
     const ID_TITLES = /(Penjaga Sumbu-X|Arsitek Tesseract|Kurir Prisma|Kartografer Dimensi|Penjahit Simpul Klein|Ilusionis Torus|Juru Tulis Commons|Penjaga Fajar|Angin Irisan|Filsuf Dekeract|Penenun Mosaik|Perampok Bazaar)/i;
     const readTitles = async (tag, lang) => {
+      await settleBoot();
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
       const loadedTitles = waitLoad();
       await cdp.send('Page.navigate', { url: base + '/?smoke=title-' + tag + '#/arena' });
       await loadedTitles;
+      await settleBoot('?smoke=title-' + tag);
       for (let i = 0; i < 60; i++) {
         const clicked = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('[role=tab]')].find((x) => /^(XP Ranking|Peringkat XP)$/i.test(x.textContent.trim())); if (!b) return false; b.click(); return true; })()`);
         if (clicked) break;
