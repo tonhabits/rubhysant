@@ -1434,11 +1434,25 @@ async function main() {
   if (runRoomFlow) {
     const errProblems = [];
     const errNotes = [];
+    const settleBoot = async (marker) => {
+      const ready = `(${marker ? 'location.search === ' + JSON.stringify(marker) + ' && ' : ''}!!document.querySelector('#shell:not(.hidden), #auth-gate:not(.hidden)'))`;
+      for (let i = 0; i < 100; i++) {
+        if (await evaluate(cdp, ready)) return true;
+        await sleep(100);
+      }
+      return false;
+    };
     const readErr = async (tag, lang) => {
+      // Wait for the old page to finish boot before writing the language: boot()
+      // calls setLang(getLang()) after /version, and a late call would write the
+      // previous language back to localStorage just as the new page starts.
+      await settleBoot();
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', ${JSON.stringify(lang)})`);
       const loadedErr = waitLoad();
       await cdp.send('Page.navigate', { url: base + '/?smoke=err-' + tag + '#/' });
       await loadedErr;
+      // Never probe the previous document: wait for this URL's boot to settle.
+      await settleBoot('?smoke=err-' + tag);
       let msg = '';
       for (let i = 0; i < 40; i++) {
         msg = await evaluate(cdp, `(async () => {

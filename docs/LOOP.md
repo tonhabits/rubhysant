@@ -3168,3 +3168,15 @@ against the downloaded official binary on a fresh data dir reported
 `smoke-ui: 11 routes ok` (first pass hit a transient harness `err-lang` id
 miss; rerun passed both languages). v0.4.26 was integrated from the parallel
 loop's uncommitted sign-in gate diff plus our `studio-lang` smoke enforcement.
+
+### Smoke harness note (2026-12-31)
+
+The transient `err-lang` miss seen while verifying v0.4.26 came from the probe,
+not the product: `readErr` set `rubhysant_lang` on the old page and navigated
+at once, while the old page's `boot()` could still call `setLang(getLang())`
+after `GET /api/version` and write the previous language back to localStorage
+as the new page initialized. `readErr` now waits for the old page's boot to
+settle (shell or auth gate visible) before writing the language, and waits for
+the new URL's boot to settle before importing `api.js` and reading the 401.
+Verified with `node --check scripts/smoke-ui.mjs` and a full
+`smoke-ui --room-flow` run against the official v0.4.26 binary.

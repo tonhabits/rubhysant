@@ -4,6 +4,19 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **The `err-lang` smoke probe can no longer read the previous document**: the
+  probe wrote `rubhysant_lang` on the old page and navigated immediately, but
+  `boot()` calls `setLang(getLang())` after `GET /api/version` and a late call
+  from the old page could write the previous language back to localStorage as
+  the new page started, so the Indonesian probe occasionally saw English. The
+  probe now waits for the current page's boot to settle before writing the
+  language and waits for the new URL plus its boot to settle before importing
+  `api.js` and reading the 401.
+
 ## [0.4.26] - 2026-12-31
 
 ### Fixed
