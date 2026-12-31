@@ -40,6 +40,11 @@ memberships (`Room.round_wins` and `RoomMember.witnessed` are serde-defaulted).
   keep 1 ms on the podium, in the live-watch modal and in every result card. The
   watched span is now a floor under the stored race time as well.
 
+- **The Manager page no longer falls back to a version from 2025**: when
+  `GET /api/version` failed, the Manager page showed `0.2.0`; it now falls back
+  to the version already loaded at boot (`app.version`) or `?`, so the chip
+  never claims a version the running server is not.
+
 ## Verification
 
 - `cargo test -p rubhysant-server` 71 passed (new
@@ -55,3 +60,4 @@ memberships (`Room.round_wins` and `RoomMember.witnessed` are serde-defaulted).
   streamed move by move at 110 ms per move, finished with `time_ms: 1`, stored
   the watched span instead of 1 ms, `POST /api/rooms/{id}/rematch` recorded the
   round in `RoomView.series`, and the Arena page printed `Skor seri: …`.
+- CI and release workflow on `v0.4.21`: pending publication.
