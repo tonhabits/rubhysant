@@ -68,9 +68,22 @@ unchanged.
   `web/js/ui.js`, `web/js/i18n.js`, `scripts/smoke-ui.mjs`;
   `node scripts/check-i18n.mjs` (1384 keys in `id` and `en`, 960 literal `t()`
   keys resolve).
-- CI and the release workflow on `v0.4.31` (pending proof commit); CI runs
-  `cargo test -p rubhysant-core`, `cargo test -p rubhysant-server` (including
-  `the_run_buffer_rotates_practice_laps_before_any_record`), the CLI build, JS
-  syntax, `check-i18n` and the headless UI smoke (`arena-lang` reads the race
-  allowance, `commons-lang` the community allowance, `observatory-lang` the
-  community rules, `play-a11y` the labelled timer and result summary).
+- CI run `53005724928` on `bfef1f7` succeeded (ubuntu, windows, macOS: core and
+  server tests including `the_run_buffer_rotates_practice_laps_before_any_record`,
+  CLI build, JS syntax, `check-i18n`, headless UI smoke); release workflow run
+  `53005731036` succeeded and attached the Linux and Windows archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `656c22867bdeb67234f802d7be6a6dc58ad5ab479e19424b26e1e0f07f7e190b`,
+  windows
+  `c92f74a386ee1439132ae0678d90efaafea052dd11adffadc9523150b7126995`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 37 web files, `rubhysant 0.4.31`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:18964 --room-flow` against
+  the downloaded official v0.4.31 binary on a fresh data dir reported
+  `smoke-ui: 11 routes ok` (room-flow, room-duo, solo-witness, play-a11y and
+  all language steps; `arena-lang boards 1693 chars · events 1959 chars ·
+  allowance 6 · rooms 1214 chars · races 8`, `commons-lang commons 6143 chars`,
+  `observatory-lang observatory 3007 chars`, `play-a11y Belajar step 1→1 ·
+  live region + Baca papan + 3 palette buttons`).

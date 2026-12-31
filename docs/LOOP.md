@@ -3433,3 +3433,20 @@ fairness item (a bot can stream one token every 81 ms and be "paced"), then a
 review of the weekly official event reset, which is the last number in
 `/api/rules` the Observatory card does not print. The loop still needs real
 consumer feedback: the owner inbox is at 0 open items again this cycle.
+
+### v0.4.31 published proof (2026-12-31)
+
+CI run `53005724928` and release workflow run `53005731036` succeeded on
+`bfef1f7`. Downloaded assets verified: linux sha256
+`656c22867bdeb67234f802d7be6a6dc58ad5ab479e19424b26e1e0f07f7e190b`, windows
+`c92f74a386ee1439132ae0678d90efaafea052dd11adffadc9523150b7126995` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.31`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`arena-lang boards
+1693 chars · events 1959 chars · allowance 6 · rooms 1214 chars · races 8`,
+`commons-lang commons 6143 chars`, `observatory-lang observatory 3007 chars`,
+`play-a11y Belajar step 1→1 · live region + Baca papan + 3 palette buttons`).
+The v0.4.31 artifact rolls up the v0.4.30 changes (race prize chip, `trim_runs`)
+and insight #7 (`75e967c`) with the v0.4.31 rules-card change.
