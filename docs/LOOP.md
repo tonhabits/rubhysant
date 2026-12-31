@@ -2975,3 +2975,39 @@ play-a11y + every language step).
 Next: per-move submission stays the real answer to client-side solving, then a
 series-aware Arena card (which room is 2-1), then more consumer feedback - the
 owner inbox is at 0 open items again this cycle.
+
+### v0.4.21 cycle note (2026-12-31)
+
+This cycle started by finishing work the previous thread left mid-rebase: two
+commits sat staged on a stale base with an interrupted rebase directory, so
+nothing of them was on main. They are now rebased onto v0.4.20 and shipped
+(`1af1587` live move-stream pace + watched-stream time floor; `139b8c3` room
+series score + race-time floor), and their CHANGELOG entries were moved out of
+the `[0.4.13]` section where they had landed into a real `[0.4.21]` section.
+
+Critique of that work with evidence: the series score (`RoomView.series`) was
+printed only on the Play page, while the Arena — the page where a player picks
+which room to enter — showed the current board's podium and nothing about who
+was ahead. The server already published the tally on every room in
+`GET /api/rooms`, so the gap was purely in the client.
+
+This cycle's own change: `web/js/pages/arena.js` gained a `seriesText(room)`
+helper and renders `Skor seri: <name> <wins> · …` (the existing `play.series`
+key, no new i18n) under the standings of each Arena room card and inside the
+live-watch modal, so "who is ahead 2-1" reads from the room list itself.
+
+Verification: `cargo test -p rubhysant-server` 71 passed and `cargo test -p
+rubhysant-core` 23 passed on the rebased tree, `cargo build --release -p
+rubhysant-cli` 0.4.21, `node --check web/js/pages/arena.js`,
+`node scripts/check-i18n.mjs` (1362 keys in id and en, 946 literal `t()`), and a
+live probe against the release binary on a fresh data dir: a race streamed move
+by move at ~110 ms per move then finished with `time_ms: 1` stored the watched
+`time_ms: 1289` instead of 1 ms (clean, paced, witnessed), the rematch recorded
+`round_wins [{round: 0, winner_name: probe_guest10, time_ms: 1289}]` and
+`series [{name: probe_guest10, wins: 1}]`, and a headless Chromium on
+`#/arena` printed `Skor seri: probe_guest10 1` in the room card.
+
+Next: a series-aware Arena *badge* on the room list is now done, so the open
+candidates are the unstreamed-event consolation count, a per-move submission
+answer for the last client-side solving gap, and more consumer feedback - the
+owner inbox is at 0 open items again this cycle.

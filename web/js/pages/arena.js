@@ -252,6 +252,16 @@ export async function renderArena(view, param, query) {
     renderRooms();
   }
 
+  // A live race is played as a series (best of 3 or 5) and the server keeps the
+  // decided rounds (`RoomView.series`). The Play page printed the tally, but the
+  // Arena — where a player picks which room to enter — showed only this board's
+  // podium, so "who is ahead 2-1" was invisible from the room card itself.
+  function seriesText(room) {
+    const series = (room.series || []).filter((s) => s.wins > 0);
+    if (!series.length) return '';
+    return t('play.series') + ': ' + series.map((s) => s.name + ' ' + s.wins).join(' · ');
+  }
+
   function openRoomWatch(room) {
     let cur = room;
     const membersEl = h('div', { class: 'room-live' });
@@ -267,6 +277,8 @@ export async function renderArena(view, param, query) {
     const append = (m) => { if (!m || seen.has(m.id)) return; seen.add(m.id); msgs.push(m); if (msgs.length > 60) msgs.shift(); renderChat(); };
     const renderMembers = () => {
       clear(membersEl);
+      const seriesLine = seriesText(cur);
+      if (seriesLine) membersEl.appendChild(h('div', { class: 'small muted room-series', style: { marginBottom: '6px' } }, seriesLine));
       const list = orderRoomMembers(cur.members, cur.ranking);
       for (const m of list) {
         membersEl.appendChild(h('div', { class: 'room-member ' + (m.finished ? 'finished' : '') + (m.assisted ? ' assisted' : ''), title: m.assisted ? t('play.assistedTitle') : '' },
@@ -377,6 +389,7 @@ export async function renderArena(view, param, query) {
           h('div', { class: 'progress' }, h('i', { style: { width: (m.progress || 0) + '%' } })),
           h('span', { class: 'rm-time' }, m.finished ? fmtTime(m.time_ms) : (m.progress || 0) + '%'),
         ))),
+        seriesText(r) ? h('div', { class: 'small muted room-series', style: { marginTop: '6px' } }, seriesText(r)) : null,
         (r.chat || []).length ? h('div', { class: 'room-chat-preview' }, h('b', {}, (r.chat[r.chat.length - 1].name) + ': '), r.chat[r.chat.length - 1].body) : null,
         h('div', { class: 'row wrap', style: { marginTop: '8px' } },
           !isMember && r.status !== 'finished' ? h('button', { class: 'btn btn-sm btn-primary', onClick: () => roomAction(r.id, 'join') }, t('arena.join')) : null,

@@ -61,6 +61,12 @@ application archives plus the pinned WASM core and web bundle.
   is kept), `cargo test -p rubhysant-core` 23 passed, release build,
   `node scripts/smoke-ui.mjs --room-flow`, and a live release probe.
 
+- **The series score is visible where a room is chosen**: `RoomView.series` was
+  printed only on the Play page, while the Arena — the page where a player picks
+  which room to enter — showed this board's podium and nothing about who was
+  ahead. The Arena room card and the live-watch modal now print
+  `Skor seri: <name> <wins> · …` under the standings, from the same
+  `play.series` key, so "who is ahead 2-1" reads from the room list itself.
 - **A race time cannot be shorter than the stream it was made of**: the solo
   board already floors a stored time by the span the server watched the moves
   land, but `POST /api/rooms/{id}/finish` only capped the claim against the race
