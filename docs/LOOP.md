@@ -3024,6 +3024,17 @@ picker builds its list from the bundled `web/releases.json` manifest (updated
 with hashes in each proof commit), and the GitHub merge path stays dormant.
 
 Verification: `node --check web/js/pages/manager.js`; `node
-scripts/check-i18n.mjs` (1362 keys in id and en, 946 literal `t()`); CI and the
-release workflow on `v0.4.22`; downloaded official archive smoke (pending proof
-commit).
+scripts/check-i18n.mjs` (1362 keys in id and en, 946 literal `t()`); CI run
+`52931457938` on `4e45a70` and release workflow run `52931466214` succeeded.
+Downloaded assets verified: linux sha256
+`2f5005e5d59b86a055dfb76629be6410c9304ddef9f67f761af876fcb0d8eafb`, windows
+`9a42f006231c39028461541fc817b2e5e8a08ed8673a23b2699b86faf7956cff` (match
+`SHA256SUMS-packages` and per-archive `.sha256`); `scripts/smoke-desktop.sh` on
+the downloaded archives reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.22`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok); `smoke-ui --room-flow` against the downloaded official
+binary on a fresh data dir passed all 11 routes and language steps with no page
+error (`solo-witness live stream chip ok · 11 moves · 11 accepted flushes`).
+`web/releases.json` now also records v0.4.21's published hashes
+(linux `45615cc9…`, windows `52f779b6…`) so the manifest lists every published
+version.

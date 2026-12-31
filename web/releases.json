@@ -3,6 +3,38 @@
   "api": "https://api.github.com/repos/tonhabits/rubhysant/releases",
   "versions": [
     {
+      "tag": "v0.4.22",
+      "version": "0.4.22",
+      "date": "2026-12-31",
+      "notes": "docs/RELEASE-v0.4.22.md",
+      "assets": {
+        "linux-x86_64": {
+          "file": "rubhysant-v0.4.22-linux-x86_64.tar.gz",
+          "sha256": "2f5005e5d59b86a055dfb76629be6410c9304ddef9f67f761af876fcb0d8eafb"
+        },
+        "windows-x86_64": {
+          "file": "rubhysant-v0.4.22-windows-x86_64.zip",
+          "sha256": "9a42f006231c39028461541fc817b2e5e8a08ed8673a23b2699b86faf7956cff"
+        }
+      }
+    },
+    {
+      "tag": "v0.4.21",
+      "version": "0.4.21",
+      "date": "2026-12-31",
+      "notes": "docs/RELEASE-v0.4.21.md",
+      "assets": {
+        "linux-x86_64": {
+          "file": "rubhysant-v0.4.21-linux-x86_64.tar.gz",
+          "sha256": "45615cc936ac0adfd896210ba9f6af67a11ec8a3a8120cae75e0280096af8104"
+        },
+        "windows-x86_64": {
+          "file": "rubhysant-v0.4.21-windows-x86_64.zip",
+          "sha256": "52f779b678d827ec73fd1a44886dd33cb4f13ab36f0a1783ea70cb6a6bde0fa1"
+        }
+      }
+    },
+    {
       "tag": "v0.4.20",
       "version": "0.4.20",
       "date": "2026-12-31",
