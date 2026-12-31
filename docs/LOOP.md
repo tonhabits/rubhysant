@@ -3331,7 +3331,7 @@ with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui:
 
 This cycle opened on the worktree: the previous thread had left a real
 server-side fix uncommitted (`api::trim_runs`), so it was reviewed, tested and
-committed with this cycle (b4ff206) after being rebased onto main.
+committed with this cycle (4c57a59) after being rebased onto main.
 
 Critique of the shipped v0.4.29 with evidence: three cycles in a row closed the
 same class of gap — the *allowance* is named where the player decides, not after
@@ -3387,7 +3387,7 @@ two local commits (`7b515f5`, `c01169c`) sat on a v0.4.29 that had already been
 shipped to `main` by another thread as `de91dec` + `4430cc6`. Nothing was
 overwritten: the worktree was moved onto `origin/main`, the two crates files of
 `c01169c` (`api::trim_runs`, `api`/`lib.rs`) and the uncommitted client work were
-re-applied, and the cycle was committed as `b4ff206` after
+re-applied, and the cycle was committed as `4c57a59` after
 `cargo test -p rubhysant-server` **77 passed** and `cargo test -p rubhysant-core`
 **23 passed** on the rebased tree. The duplicated v0.4.29 wording from the
 parallel branch was dropped rather than re-added.
@@ -3418,7 +3418,7 @@ and `en`), and the `observatory-lang` smoke step now requires
 Verification: `cargo test -p rubhysant-server` 77 passed, `rubhysant-core` 23
 passed, `cargo build --release -p rubhysant-cli` 0.4.31, `node --check` on
 `web/js/pages/observatory.js`, `web/js/i18n.js`, `scripts/smoke-ui.mjs`,
-`node scripts/check-i18n.mjs` (1383 keys in `id` and `en`, 959 literal `t()`
+`node scripts/check-i18n.mjs` (1384 keys in `id` and `en`, 960 literal `t()`
 keys resolve), `node scripts/smoke-ui.mjs --url http://127.0.0.1:8911
 --room-flow` — 11 routes, room-flow, room-duo, solo-witness (11 moves · 11
 accepted flushes), play-a11y and every language step, with

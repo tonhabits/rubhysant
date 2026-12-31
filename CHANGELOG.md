@@ -4,7 +4,7 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.31] - 2026-12-31
 
 ### Added
 
@@ -17,8 +17,6 @@ application archives plus the pinned WASM core and web bundle.
   screen-reader player hears the outcome and rewards without hunting for the
   result modal. `play-a11y` smoke now requires the labelled timer and the
   result announcement. Insight cycle #7 in `docs/INSIGHTS.md`.
-
-## [0.4.31] - 2026-12-31
 
 ### Changed
 
