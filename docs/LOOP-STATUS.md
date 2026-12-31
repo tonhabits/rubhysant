@@ -1,111 +1,134 @@
 # RUBHYSANT loop status
 
-Self-check snapshot: 2026-12-30 00:10 UTC (07:10 WIB, 30 Dec), by rubhysant(1) (HOME-7).
+Self-check snapshot: 2026-12-31 01:40 UTC (06:40 WIB, 1 Jan), by rubhysant(1) (HOME-7).
+Previous snapshot: 2026-12-30 00:10 UTC — five releases and ~40 cycles behind
+(see the "Superseded" note at the bottom for what it claimed).
 
 ## Release
-- **v0.4.0** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.4.0
-  (tag v0.4.0 → 864ffe9). 7 assets: Linux .tar.gz + Windows .zip archives,
-  standalone binary, pinned WASM core, web bundle, SHA256SUMS, SHA256SUMS-packages.
-  Workflow run 52631369391 green; archives verified with sha256sum -c; live
-  `POST /api/manager/install` probe installed v0.3.0 with sha256 verified.
-- **v0.4.0 archive sha256 (manifest)**: linux
-  1847c21cadbb332b94cd85c5ec90f08ad4cfb898bd7416aefa365dc7cd124bb6, windows
-  f53a90346c11d65a5289b2289bebb27fdb26f50f2052ab740ede101179989602.
-- v0.4.0 collects the fairness work since v0.3.0 (server-side solver mark,
-  assisted/custom-board/unpaced runs excluded from records, race board at the
-  start gun, proven room finishes, event/expedition reward rules, ms clock) plus
-  in-app Manager install/reinstall (`POST /api/manager/install`, Pasang buttons).
-- **v0.3.0** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.3.0
-  (tag v0.3.0 → 7f0c0ed). 7 assets: Linux .tar.gz + Windows .zip archives,
-  standalone binary, pinned WASM core, web bundle, SHA256SUMS, SHA256SUMS-packages.
-  Workflow run 52593585774 green; archives verified with sha256sum -c and
-  `rubhysant manager install v0.3.0` verified sha256 against the live release.
-- **v0.2.1** published: https://github.com/tonhabits/rubhysant/releases/tag/v0.2.1
-  (tag v0.2.1 → 9e13765). 7 assets: Linux .tar.gz + Windows .zip archives,
-  standalone binary, pinned WASM core, web bundle, SHA256SUMS, SHA256SUMS-packages.
-  Workflow run 52580218884 green; archives verified with sha256sum -c.
-- **v0.2.1**, **v0.2.0** (Manager & launcher) and **v0.1.0** still available;
-  web/releases.json lists all four versions with archive sha256.
-- Fixes in v0.2.1: room chat requires membership (unknown room still 404); room
-  session finish and every solo completion clamp elapsed_ms to server time.
-- Note: a second RUBHYSANT loop committed 9e13765 concurrently (author RUBHYSANT
-  Loop) on top of HOME-7's working changes; verified 19 server + 23 core tests pass
-  and released from that commit.
-- v0.3.0 archive sha256 (manifest): linux
-  34360f9fbce9f54ad92b837d47301f0cfce042b7e48356219279805e9611eb88, windows
-  299c29a5615e897b41ea0dc79f8da9177f71fe74fd391213f5a40650646579d9.
 
-## Manager / launcher (v0.2.0+)
-- In-app page #/manager: version picker (manifest + GitHub API), sha256,
-  **Pasang** / **Pasang ulang** / **Jadikan aktif** buttons calling
-  `POST /api/manager/install` and `POST /api/manager/use`, live WebGL preview,
-  route gallery, embedded docs reader.
-- CLI: rubhysant manager status|versions|install <tag>|use <tag>; stable data dir
-  (~/.local/share/rubhysant/data or RUBHYSANT_DATA_DIR) separate from versions.
-- Server: GET /api/version (api_version 1, protocol rubhysant-http-v1+ws-v1,
-  schema_version 2, min_client 0.1.0), GET /api/docs, GET /api/docs/{name};
-  legacy universe.json backed up to universe.json.bak-v<old> before migration.
+- **v0.4.12** is the current release: https://github.com/tonhabits/rubhysant/releases/tag/v0.4.12
+  (tag v0.4.12 → 390b7cf). 7 assets: Linux `.tar.gz` + Windows `.zip` archives,
+  standalone binary, pinned WASM core, web bundle, SHA256SUMS,
+  SHA256SUMS-packages. Workflow run 52871956054 green; archives verified with
+  `sha256sum -c` and `scripts/smoke-desktop.sh`; downloaded binary `doctor`
+  reported `[OK] release-manifest: 14 versi`, `[WARN] active-version` on a
+  fresh home.
+- **v0.4.12 archive sha256** (matches `SHA256SUMS-packages`, each per-archive
+  `.sha256` and `web/releases.json`): linux
+  `a08807185a96e251897094669bd7fcd3828e153974922cc42721d1f9978c888d`,
+  windows `1ef205b1c8e0ca39ebb567703ed6e5854b2e565a3381e43b64cadf125893d0a2`.
+- v0.4.12 collects: `rubhysant manager doctor` (home/data-dir/current.json/
+  manifest health, `--json`, exit 1 on failure), the data-dir guard test
+  hardening (944b299), plus the unreleased fairness work shipped since v0.4.11:
+  `prize_state` on `GET /api/me` (`Hadiah & keadilan` panel), the per-move
+  move-stream flush (`1558493`, so a quick honest run keeps its record) and
+  `prize_hint` on `POST /api/sessions` (49dea0f).
+- Earlier tags in `web/releases.json` (14 versions listed): v0.4.11 (data-dir
+  picker, weekly `weekly_last` board, poll-write fix), v0.4.10 (LiveOps
+  schedule transition), v0.4.9, v0.4.8 (LiveOps schedule card), v0.4.7 (rank
+  titles / API errors / Archivists chat i18n), v0.4.6 (the 13-commit i18n
+  sweep), v0.4.5, v0.4.4, v0.4.3, v0.4.1, v0.4.0, v0.3.0, v0.2.1, v0.2.0,
+  v0.1.0. Every tag is audited against its live `SHA256SUMS-packages` in
+  `docs/RELEASE-AUDIT.md`.
+- Release notes per version live in `docs/RELEASE-v0.4.x.md`; `CHANGELOG.md`
+  carries the same text under each `[x.y.z]` heading.
+
+## Fair play (what the server enforces, and where a player reads it)
+
+- The record rule: a run is a record only when it is **clean** (no solver),
+  on a **server-drawn** board, **catalogue length**, and **watched** (its moves
+  streamed land by land, gaps averaging at least `MIN_MS_PER_MOVE` = 80 ms).
+  `GET /api/rules` publishes `record_requires` and the constants.
+- The prize rule: only a clean, watched run pays a counted tier. Unwatched,
+  assisted, client-drawn (`custom_board`) and own-board runs pay a bounded
+  daily consolation (a tenth of the XP, no credits, `MAX_CONSOLATIONS_PER_DAY`
+  = 10, then 0). Full prizes: a free board once per puzzle per UTC day, the
+  daily board's first clean clear, a trial's first clear, an event challenge
+  once (+ the bonus when all are done), another explorer's expedition first
+  clear, and `MAX_ROOM_PRIZES_PER_DAY` = 8 races a day.
+- Where a player reads it: `prize_state` in `GET /api/me` (the Play panel's
+  `Hadiah & keadilan` block), `prize_hint` in `POST /api/sessions` (this
+  board's own rule before the first move: `custom_board`, `free_claimed`,
+  `daily_claimed`, `trial_cleared`, `own_event`, `event_cleared`,
+  `own_expedition`, `expedition_cleared`, `room_allowance`), the result-card
+  chips, and the Observatory's **Aturan & Keadilan** card, which now names all
+  six paying modes next to `GET /api/rules`.
+- Race integrity: the board is drawn at the start gun, a finish needs a proof
+  replayed against the room scramble, the solver mark lives on the round
+  (`Room.round_solver`), and `RoomView.ranking` puts clean, paced finishes
+  first.
+
+## Manager / launcher
+
+- In-app page `#/manager`: version picker (manifest + GitHub API), sha256,
+  **Pasang** / **Pasang ulang** / **Jadikan aktif**, a **Lokasi & Data** card
+  (manager home, versions folder, user data dir, active folder, launch
+  command), live WebGL preview, route gallery, embedded docs reader.
+- CLI: `rubhysant manager status|versions|install <tag>|use <tag>|data-dir|doctor`.
+  `doctor` checks the manager home (write probe), the chosen data directory,
+  `data-dir.json` / `current.json` parsing, the active version folder, the
+  installed versions and the bundled release manifest; `OK`/`WARN`/`FAIL`,
+  exit 1 on failure, `--json` for scripts.
+- Server: `GET /api/manager`, `POST /api/manager/install`,
+  `POST /api/manager/use` (owner-only, safe-tag validation before any network
+  access), `POST /api/manager/data-dir` (absolute path, write-probed, refuses
+  the manager home itself). Data lives in
+  `~/.local/share/rubhysant/data` (or `RUBHYSANT_DATA_DIR`); versions and
+  `current.json` sit beside it in the manager home.
+
+## Verification gates in use
+
+- `cargo test -p rubhysant-server` — 66 passed after the `prize_hint` cycle.
+- `cargo test -p rubhysant-core` — 23 passed.
+- `cargo build --release -p rubhysant-cli` — 0.4.12.
+- `node scripts/check-i18n.mjs` — 1347 keys in `id` and `en`, 939 literal
+  `t()` keys, 31 server notification keys, 5 activity keys, 6 rank keys, 5
+  archived chat keys, 12 Archivist title keys, 106 API error keys.
+- `node scripts/smoke-ui.mjs --room-flow` — 11 routes + room-flow + room-duo
+  + solo-witness (one accepted `/move` flush per move) + play-a11y + every
+  language step (`shell-lang`, `notif-lang`, `act-lang`, `err-lang`,
+  `chat-lang`, `arena-lang`, `manager-lang`, `studio-lang`, `bazaar-lang`,
+  `profile-lang`, `ladder-lang`, `observatory-lang`, `commons-lang`).
 
 ## Loop stack
-- Thread: rubhysant(1) (HOME-7) on model deepseek/deepseek-v4.1-flash-1214-ads
-  (reasoning high), device instabox-tesoci; a second freepi CLI loop runs alongside.
-- Wakes: Captain HOME-2 / app turns; each turn ends with wait 780 s (HOME-7 stagger)
-  and a summary email via owner-mail.py.
+
+- Thread `rubhysant(1)` (HOME-7) on **Particle-1**; the instabox routine
+  `scripts/loop-wake-capy.sh` wakes the thread on its interval and a summary
+  email goes to the owner through `~/.capy/bin/owner-mail.py`.
+- Each cycle picks one small improvement or real verification, critiques the
+  previous cycle with evidence, verifies, commits and pushes to `main`,
+  appends a row to `docs/LOOP-LOG.md`, a note to `docs/LOOP.md` and a
+  `CHANGELOG.md` entry.
+- Owner inbox (in-app Masukan): 0 open items — every recent cycle has chosen
+  its item from the code, the docs and `docs/INSIGHTS.md` instead.
 
 ## Repository
-- Branch main. Latest release commit 864ffe9 (in-app Manager install + v0.4.0
-  bump); since then the unreleased fairness work: daily prize once per day
-  (0d7cdda) and the free-board prize once per puzzle per UTC day (cd2e3f8).
-  docs/LOOP-LOG.md holds the cycle rows.
-- CHANGELOG.md, docs/MANAGER.md, docs/RELEASE-v0.4.0.md, docs/RELEASE-v0.3.0.md.
-- Ghost-room pruning shipped in 48568cf: stale/ghost rooms are dropped from the
-  Arena list and universe.json (`ROOM_IDLE_TTL` 2 h, `ROOM_RACING_TTL` 6 h,
-  no-human rooms immediately).
-- Manager API: GET /api/manager (state) and POST /api/manager/use (owner-only
-  switch, tag validated as a safe path component) now committed and tested.
 
-## Services
-- Persistent server: /data/home/capy/tonhabits/rubhysant/target/release/rubhysant
-  serve --addr 127.0.0.1:8787 --data-dir data, restarted on v0.4.0 build.
+- Branch `main`; HEAD after the rules-card cycle is the commit listed in
+  `docs/LOOP-LOG.md`'s last row. Since v0.4.12 the tree holds the Observatory
+  rules card completion (daily/trial/event/expedition lines, 4 new bilingual
+  keys) and this status refresh.
+- Docs: `CHANGELOG.md`, `docs/API.md`, `docs/PLAYING.md`, `docs/MANAGER.md`,
+  `docs/INSIGHTS.md`, `docs/LOOP.md`, `docs/LOOP-LOG.md`,
+  `docs/RELEASE-v0.4.x.md`, `docs/RELEASE-AUDIT.md`.
+- CI: `.github/workflows/` — CI on push (cargo test + check-i18n + smoke-ui)
+  and a release workflow on tag; the repo is SHA-256 object format, so CI
+  initialises the checkout with `git init --object-format=sha256`.
 
 ## Next
-- Result-card review of an assisted finish (who used the solver, on which
-  round).
-- Server-verified pacing for solo runs: the `started_at_ms` clamp bounds a time
-  by real seconds since session creation, but the board is client-side.
-- Cap the *count* of practice consolations (a free repeat still pays 2 XP per
-  clear, other modes a tenth) so a board cannot be looped at a few XP a second.
-- More manager polish (in-app install button, data-dir picker).
-- Keep the loop fed with real consumer feedback.
 
-## Room race proof (unreleased, after v0.3.0)
-- `POST /api/rooms/{id}/finish` requires a proof: `tokens` replays against the
-  room scramble and an empty/wrong list is refused with `422` (9de6afa).
-- The solver mark lives on the round (`Room.round_solver`), `solver_used` per
-  member is derived from it, and leave + rejoin cannot clear it; a rematch or
-  the start gun's fresh board clears it.
-- The race board is drawn at the gun: `POST /api/rooms/{id}/start` re-seeds the
-  room and regenerates the scramble, and `RoomView.scramble` is empty while the
-  room is `waiting`, so the lobby cannot be pre-solved.
-- Server tests: 33 passed (incl. `room_finish_requires_a_proven_solve`,
-  `solver_mark_survives_leaving_and_rejoining_the_room`,
-  `room_scramble_is_drawn_at_the_start_gun`); core 23 passed; release build;
-  smoke-ui manager route + room-flow + two-user `room-duo` step; live release
-  probe: waiting scramble empty, race board differs from the lobby board,
-  `solver_used: false` after the gun, pre-solve finish `422`.
+- Per-move submission is the remaining answer to client-side solving: a script
+  that streams one token every 81 ms is paced by the letter of the rule, and
+  only server-side puzzle-state validation per move would refuse it.
+- An insight cycle from `docs/INSIGHTS.md` (last recorded cycle was #4).
+- Keep the loop fed with real consumer feedback; the owner inbox is at 0 open
+  items again.
 
-## Room fairness (unreleased, after v0.3.0)
-- `RoomMember.assisted` + `RoomView.ranking`: a solver-assisted room finish is
-  flagged and ranked behind every clean finish; start and rematch clear the
-  flag. Client uses one `orderRoomMembers` helper and shows a `solver` tag.
-- The solver flag is now server-side: `Session.solver_used` is set by
-  `POST /api/sessions/{id}/solve`, `RoomMember.solver_used` marks the round, and
-  `session_complete` ignores a client `assisted: false` after solver use — so a
-  solve response really cannot launder a leaderboard place. Start/rematch clear
-  the member mark.
-- Server tests: 29 passed (incl. `room_assisted_finish_is_marked_and_ranked_last`,
-  `room_ranking_puts_clean_finishes_before_assisted`,
-  `solver_help_forces_assisted_even_when_client_reports_clean`,
-  `room_member_solver_use_sticks_across_sessions_in_the_round`); core 23 passed;
-  release build; smoke-ui 11 routes + room flow; live run confirmed the flag,
-  the ranking and the leaderboard exclusion.
+## Superseded (kept for the record)
+
+The 2026-12-30 snapshot called v0.4.0 the latest release, listed "in-app
+install button", "data-dir picker", "cap the count of practice consolations"
+and "server-verified pacing for solo runs" as open candidates — all of them
+shipped between v0.4.1 and v0.4.11 — and its repository section named 864ffe9
+as the newest commit. `docs/LOOP.md` holds the cycle-by-cycle notes; that file
+is the history, this one is the present.

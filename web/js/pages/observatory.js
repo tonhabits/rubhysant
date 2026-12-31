@@ -132,6 +132,10 @@ export async function renderObservatory(view) {
   // "Hadiah puzzle ini sudah diklaim hari ini" has nowhere to learn why. These
   // numbers come from GET /api/rules, which reads the constants the completion
   // code branches on, so the card cannot drift from what the server does.
+  // Every mode that pays has a line here: the daily board, a trial, an event
+  // challenge, an expedition and a race each keep their own rule, and a player
+  // who finishes an expedition for 3 XP deserves to read why in the app
+  // instead of guessing or reading docs/PLAYING.md on GitHub.
   const rulesCard = rules
     ? h('div', { class: 'card pad rules-card', style: { marginTop: '14px' } },
         h('div', { class: 'section-head', style: { margin: '0 0 8px' } },
@@ -142,6 +146,10 @@ export async function renderObservatory(view) {
           h('li', {}, t('obs.rules.pace', { ms: rules.min_ms_per_move })),
           h('li', {}, t('obs.rules.record')),
           h('li', {}, t('obs.rules.free')),
+          h('li', {}, t('obs.rules.daily')),
+          h('li', {}, t('obs.rules.trial')),
+          h('li', {}, t('obs.rules.event')),
+          h('li', {}, t('obs.rules.expedition')),
           h('li', {}, t('obs.rules.consolation', { n: rules.max_consolations_per_day })),
           h('li', {}, t('obs.rules.room', { n: rules.max_room_prizes_per_day })),
           h('li', {}, t('obs.rules.reset', { h: String(rules.daily_reset_utc_hour).padStart(2, '0') })),

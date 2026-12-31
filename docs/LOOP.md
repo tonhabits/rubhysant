@@ -2602,3 +2602,60 @@ still says nothing about the *pace* the record rule needs on this board (the
 client shows the whole `open` line instead). Per-move submission stays the real
 answer to client-side solving, and the loop still needs real consumer feedback
 (owner inbox at 0 open items).
+
+### v0.4.12+2 cycle note (2026-12-31)
+
+Critique of the previous cycle with evidence: `prize_hint` (49dea0f) names the
+rule for the board a session just dealt, and the Play panel prints it. But the
+one screen that *claims to be the rules* — the Observatory's
+`Aturan & Keadilan` / `Rules & Fair Play` card, built from `GET /api/rules` —
+listed six rules and stopped there: pace, record, free board, consolation
+budget, race allowance, reset. Evidence from `web/js/pages/observatory.js`:
+`rulesCard` rendered exactly those six `<li>`, and grep for the other modes in
+that file found nothing — the daily board, a trial, an event challenge and an
+expedition each enforce a rule the app never stated. So a player who cleared
+someone else's expedition a second time (3 XP, 0 credits), finished an event
+challenge twice, or replayed the daily board learned from a result-card chip
+*that* it was a practice lap and nowhere *why*; the only written explanation
+lived in `docs/PLAYING.md` on GitHub.
+
+This cycle finishes the card. The Observatory now renders the daily board (its
+first clean clear pays, a repeat only improves the best time and pays a
+practice reward), a trial (stars and prize on the first clean clear, a cleared
+trial pays no second time), an event challenge (paid once, the bonus needs
+every challenge done, an event you published yourself is always practice) and
+an expedition (first clean conquest by another explorer only, your own board
+and repeats are practice) — four new bilingual keys (`obs.rules.daily`,
+`obs.rules.trial`, `obs.rules.event`, `obs.rules.expedition`), and the
+`observatory-lang` smoke step now demands `expedition pays in full` in English
+while refusing the Indonesian lines.
+
+The second half of the cycle is the snapshot the previous note flagged as five
+releases stale: `docs/LOOP-STATUS.md` still called v0.4.0 the latest release,
+named 864ffe9 as the newest commit and listed "in-app install button",
+"data-dir picker", "cap the count of practice consolations" and "server-
+verified pacing for solo runs" as open candidates — all shipped between
+v0.4.1 and v0.4.11. It now records the current state: v0.4.12 and its hashes,
+the record/prize rule set and every place a player can read it, the Manager
+commands including `doctor`, the verification gates with their numbers, and the
+open candidates; the old text is kept as a short "Superseded" note.
+
+Verification: `node --check` on `web/js/pages/observatory.js`,
+`web/js/i18n.js`, `scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` (1347
+keys in `id` and `en`, 939 literal `t()` keys, 31 server notification keys, 5
+activity keys, 6 rank keys, 5 archived chat keys, 12 Archivist title keys and
+106 API error keys resolve); `cargo test -p rubhysant-server` 66 passed;
+`cargo test -p rubhysant-core` 23 passed; `node scripts/smoke-ui.mjs
+--room-flow` with `RUBHYSANT_WEB_DIR=web` (11 routes + room-flow + room-duo +
+solo-witness + play-a11y + every language step, `observatory-lang` reading the
+new expedition line in English); and a live release-server probe on a fresh
+data dir serving the edited web files: `GET /js/pages/observatory.js` carries
+the new `obs.rules.expedition` line, and the `session_prize_hint` branch the
+previous test never exercised answers correctly — a fresh daily session came
+back `prize_hint {"status":"open","reason":null}`; the trial branch needs an
+unlocked trial id and refuses the request without one (`trial_id diperlukan`),
+as before.
+
+Next: `docs/INSIGHTS.md` is due a cycle (#4 was the last recorded one),
+per-move submission remains the only real answer to client-side solving, and
+the loop still needs real consumer feedback (owner inbox at 0 open items).

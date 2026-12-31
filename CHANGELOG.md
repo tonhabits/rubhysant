@@ -23,6 +23,26 @@ application archives plus the pinned WASM core and web bundle.
   under `Hadiah & keadilan` / `Prizes & fair play` (five new bilingual keys,
   1343 each) and re-reads the rules from `GET /api/me` after a run, because the
   run just spent them. `docs/API.md` documents the block.
+- **The fairness card names every mode that pays**: the Observatory's
+  `Aturan & Keadilan` / `Rules & Fair Play` card listed the pace rule, the
+  record rule, the free-board prize, the consolation budget, the race allowance
+  and the reset hour — and said nothing about the four other boards that enforce
+  a rule of their own, so a player who cleared an expedition for 3 XP had
+  nowhere in the app to read why. The card now also carries the daily board
+  (its first clean clear pays, a repeat only improves the best time), a trial
+  (stars and prize on the first clean clear, cleared trials pay no second time),
+  an event challenge (paid once, the bonus needs every challenge, your own
+  event is always practice) and an expedition (first clean conquest by another
+  explorer only). Four new bilingual keys (1347 each); the `observatory-lang`
+  smoke step requires `expedition pays in full` in English and refuses the
+  Indonesian lines.
+
+### Changed
+
+- `docs/LOOP-STATUS.md` was five releases stale (it still called v0.4.0 the
+  latest release and listed candidates that shipped cycles ago); it is now the
+  current snapshot — v0.4.12, the fair-play rule set, the Manager commands, the
+  verification gates and the open candidates.
 
 ## [0.4.12] — 2026-12-31
 
