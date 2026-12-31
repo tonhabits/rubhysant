@@ -2866,3 +2866,21 @@ binary on a fresh data dir passed all 11 routes and language steps
 Next: per-move submission stays the real answer to client-side solving; the
 parallel loop's live pace/stream hint (worktree) is still queued for the next
 release.
+
+### v0.4.18 cycle note (2026-12-31)
+
+Accessibility follow-up: `document.title` never changed after navigation, so a
+screen-reader user got no page-change cue and every browser tab read the same
+static title. `renderRoute` now sets `document.title` to `<route heading> —
+RUBHYSANT` in the active language on every route render (including language
+toggles); `profile-lang` smoke requires the English Profile title `Explorer
+Profile — RUBHYSANT`.
+
+Verification: `node --check web/js/main.js scripts/smoke-ui.mjs`; `node
+scripts/check-i18n.mjs` (1358 keys in id and en, 944 literal `t()`); CI and the
+release workflow on `v0.4.18`; downloaded official archive smoke (pending proof
+commit).
+
+Next: per-move submission stays the real answer to client-side solving; the
+parallel loop's live pace/stream hint (worktree) is still queued for the next
+release.

@@ -4,6 +4,18 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.18] - 2026-12-31
+
+### Added
+
+- **Each route names its page in the browser tab and for screen readers**:
+  `document.title` stayed the static `RUBHYSANT — Semesta Rubik yang Hidup`
+  after navigation, so a screen-reader user switching routes heard no page
+  change and tabs were indistinguishable. `renderRoute` now sets
+  `document.title` to `<route heading> — RUBHYSANT` in the current language on
+  every navigation and language toggle; the `profile-lang` smoke step requires
+  the English Profile title (`Explorer Profile — RUBHYSANT`).
+
 ## [0.4.17] - 2026-12-31
 
 ### Added

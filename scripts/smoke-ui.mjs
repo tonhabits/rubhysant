@@ -940,6 +940,8 @@ async function main() {
         const pressed = await evaluate(cdp, `[...document.querySelectorAll('#view button[aria-pressed]')].map((b) => b.getAttribute('aria-pressed'))`);
         if (pressed.length < 2) profileProblems.push('the Profile settings toggles do not expose aria-pressed: ' + JSON.stringify(pressed));
         if (pressed.some((v) => v !== 'true' && v !== 'false')) profileProblems.push('a Profile settings toggle has a non-boolean aria-pressed: ' + JSON.stringify(pressed));
+        const docTitle = await evaluate(cdp, `document.title || ''`);
+        if (!/Explorer Profile/i.test(docTitle) || !/RUBHYSANT/.test(docTitle)) profileProblems.push('the Profile route did not set an English document title: ' + JSON.stringify(docTitle));
         const serverVer = await fetch(base + '/api/version').then((r) => r.json()).then((v) => v.version || '').catch(() => '');
         const verRow = await evaluate(cdp, `[...document.querySelectorAll('#view .kv')].map((r) => (r.innerText || '').trim()).find((x) => /RUBHYSANT v/i.test(x)) || ''`);
         if (!serverVer || !verRow.includes('v' + serverVer)) profileProblems.push('the Profile version row is ' + JSON.stringify(verRow) + ' instead of v' + serverVer);
@@ -947,6 +949,7 @@ async function main() {
         profileNotes.push('replay buttons ' + replayBtns);
         profileNotes.push('pressed ' + JSON.stringify(pressed));
         profileNotes.push('version ' + JSON.stringify(verRow.replace(/\s+/g, ' ').slice(0, 40)));
+        profileNotes.push('title ' + JSON.stringify(docTitle));
         // The rank title next to the player's own title is server-written: it used
         // to stay Indonesian in English mode even once every label was translated.
         const rankLine = await evaluate(cdp, `document.querySelector('.profile-title')?.innerText || ''`);
