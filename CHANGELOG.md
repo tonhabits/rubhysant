@@ -4,6 +4,20 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.20] - 2026-12-31
+
+### Added
+
+- **The Settings modal tabs are a real tablist/tabpanel**: the four tabs had
+  `role="tab"` and `aria-selected` but the list had no accessible name, the
+  panel had no `role="tabpanel"`/`id`/`aria-labelledby`, and every tab stayed in
+  the Tab order. The list is now labelled by `settings.title`, each tab owns
+  `id`/`aria-controls` and roving `tabindex` (0 for the selected tab, -1 for the
+  rest, so arrow keys move and Tab exits), and the body is a
+  `role="tabpanel"` wired back to the selected tab. `shell-lang` smoke requires
+  the tablist label, matching `aria-controls`/`aria-labelledby` ids and
+  `tabIndex 0` on the selected tab.
+
 ## [0.4.19] - 2026-12-31
 
 ### Fixed

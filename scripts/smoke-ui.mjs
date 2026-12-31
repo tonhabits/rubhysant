@@ -1164,7 +1164,9 @@ async function main() {
         const switches = await evaluate(cdp, `[...document.querySelectorAll('#modal-root [role="switch"]')].map((s) => s.getAttribute('aria-checked'))`);
         if (!switches.length) shellProblems.push('the settings modal has no role=switch toggle with aria-checked');
         if (switches.some((v) => v !== 'true' && v !== 'false')) shellProblems.push('a settings switch has a non-boolean aria-checked: ' + JSON.stringify(switches));
-        shellNotes.push('settings ' + text.length + ' chars · switches ' + switches.length);
+        const tabSem = await evaluate(cdp, `(() => { const tl = document.querySelector('#modal-root [role="tablist"]'); const tab = document.querySelector('#modal-root [role="tab"][aria-selected="true"]'); const panel = document.querySelector('#modal-root [role="tabpanel"]'); if (!tl || !tab || !panel) return 'missing'; return (tl.getAttribute('aria-label') || '') + '|' + (tab.getAttribute('aria-controls') === panel.id) + '|' + (panel.getAttribute('aria-labelledby') === tab.id) + '|' + tab.tabIndex; })()`);
+        if (!/^.+\|true\|true\|0$/.test(tabSem)) shellProblems.push('settings tabs lack tablist/tabpanel wiring: ' + tabSem);
+        shellNotes.push('settings ' + text.length + ' chars · switches ' + switches.length + ' · tabs ' + tabSem);
       }
       const focusRing = await evaluate(cdp, `(() => { for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) { if (r.selectorText && /:focus-visible/.test(r.selectorText) && /button/.test(r.selectorText) && /outline/.test(r.cssText || '')) return (r.cssText || '').slice(0, 80); } } catch {} } return ''; })()`);
       if (!focusRing) shellProblems.push('no button :focus-visible outline rule is shipped in the stylesheet');

@@ -2908,3 +2908,22 @@ archive files ok); `smoke-ui --room-flow` against the downloaded official
 binary on a fresh data dir passed all 11 routes and language steps
 (`profile-lang ... title "Explorer Profile — RUBHYSANT — A Living Rubik
 Universe"`, `shell-lang` title check passed).
+
+### v0.4.20 cycle note (2026-12-31)
+
+Accessibility follow-up: the Settings modal tabs had `role="tab"` and
+`aria-selected` but no tablist name, no `role="tabpanel"`/id/`aria-labelledby`
+on the body, and every tab sat in the Tab order. The list is labelled by
+`settings.title`, each tab has `id`/`aria-controls` and roving `tabindex`
+(0 selected, -1 others), and the body is a `role="tabpanel"` wired to the
+selected tab; `shell-lang` smoke requires the label, matching ids and
+`tabIndex 0`.
+
+Verification: `node --check web/js/settings-ui.js scripts/smoke-ui.mjs`; `node
+scripts/check-i18n.mjs` (1358 keys in id and en, 945 literal `t()`); CI and the
+release workflow on `v0.4.20`; downloaded official archive smoke (pending proof
+commit).
+
+Next: per-move submission stays the real answer to client-side solving; the
+parallel loop's live pace/stream hint (worktree) is still queued for the next
+release.

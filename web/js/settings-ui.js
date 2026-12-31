@@ -57,7 +57,7 @@ function selectRow(label, path, options, hint = '') {
 
 export function openSettingsModal(initialTab = 'physics') {
   let tab = initialTab;
-  const tabsEl = h('div', { class: 'tabs set-tabs', role: 'tablist' });
+  const tabsEl = h('div', { class: 'tabs set-tabs', role: 'tablist', 'aria-label': t('settings.title') });
   const bodyEl = h('div', { class: 'set-body' });
   const TABS = [
     ['physics', 'settings.tab.physics', 'bolt'],
@@ -66,7 +66,10 @@ export function openSettingsModal(initialTab = 'physics') {
     ['audio', 'settings.tab.audio', 'volume'],
   ];
   const render = () => {
-    for (const b of tabsEl.querySelectorAll('button')) { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    for (const b of tabsEl.querySelectorAll('button')) { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; }
+    bodyEl.setAttribute('role', 'tabpanel');
+    bodyEl.id = 'set-panel-' + tab;
+    bodyEl.setAttribute('aria-labelledby', 'set-tab-' + tab);
     bodyEl.replaceChildren();
     if (tab === 'physics') {
       bodyEl.append(
@@ -109,7 +112,7 @@ export function openSettingsModal(initialTab = 'physics') {
     }
   };
   for (const [id, label, ico] of TABS) {
-    tabsEl.appendChild(h('button', { class: 'tab', role: 'tab', 'aria-selected': 'false', dataset: { tab: id }, onClick: () => { tab = id; sound.click(); render(); } }, h('span', { html: icon(ico) }), t(label)));
+    tabsEl.appendChild(h('button', { class: 'tab', role: 'tab', id: 'set-tab-' + id, 'aria-controls': 'set-panel-' + id, 'aria-selected': 'false', tabindex: '-1', dataset: { tab: id }, onClick: () => { tab = id; sound.click(); render(); } }, h('span', { html: icon(ico) }), t(label)));
   }
   tabsEl.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
