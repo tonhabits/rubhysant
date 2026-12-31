@@ -4,6 +4,19 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [0.4.22] - 2026-12-31
+
+### Fixed
+
+- **The Manager page no longer calls GitHub from the browser on load**: the
+  version picker fetched `https://api.github.com/repos/tonhabits/rubhysant/releases`
+  on every visit, so an unauthenticated rate limit (HTTP 403) surfaced as a page
+  error — it failed the headless UI smoke twice in CI (runs `52919598871` and
+  `52929898317`) while every check passed — and every visit leaked a third-party
+  request. The picker now builds its list from the bundled
+  `web/releases.json` manifest, which is updated with hashes in each release's
+  proof commit; the GitHub merge path stays dormant for a future opt-in refresh.
+
 ## [0.4.21] - 2026-12-31
 
 ### Added

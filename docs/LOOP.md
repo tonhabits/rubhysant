@@ -3011,3 +3011,19 @@ Next: a series-aware Arena *badge* on the room list is now done, so the open
 candidates are the unstreamed-event consolation count, a per-move submission
 answer for the last client-side solving gap, and more consumer feedback - the
 owner inbox is at 0 open items again this cycle.
+
+### v0.4.22 cycle note (2026-12-31)
+
+v0.4.21 shipped the parallel loop's live move-stream pace, watched time floors
+and room series score (`1af1587`, `139b8c3`, `ba14753`, cherry-picked onto main
+with the Manager version fallback fix folded in as `a5921e4`). Its release
+workflow succeeded, but CI run `52929898317` failed only on the same transient
+`403` from `api.github.com` that hit `52919598871`: the Manager page fetched the
+GitHub releases API from the browser on every load. Fixed in v0.4.22: the
+picker builds its list from the bundled `web/releases.json` manifest (updated
+with hashes in each proof commit), and the GitHub merge path stays dormant.
+
+Verification: `node --check web/js/pages/manager.js`; `node
+scripts/check-i18n.mjs` (1362 keys in id and en, 946 literal `t()`); CI and the
+release workflow on `v0.4.22`; downloaded official archive smoke (pending proof
+commit).

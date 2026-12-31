@@ -453,11 +453,7 @@ export async function renderManager(view) {
   const loadManager = api.get('/manager').then((res) => { managerInfo = res; renderLocation(); }).catch(() => { renderLocation(); });
   const loadDocs = api.get('/docs').then((res) => { docsList = res.docs || []; }).catch(() => { docsList = []; });
   const loadManifest = fetch('/releases.json').then((r) => r.ok ? r.json() : null).then((m) => { if (m) manifest = m; }).catch(() => {});
-  const loadRemote = fetch('https://api.github.com/repos/tonhabits/rubhysant/releases?per_page=20')
-    .then((r) => r.ok ? r.json() : [])
-    .then((list) => { if (Array.isArray(list)) remoteReleases = list; })
-    .catch(() => {});
-  await Promise.allSettled([loadDocs, loadManifest, loadRemote, loadManager]);
+  await Promise.allSettled([loadDocs, loadManifest, loadManager]);
   if (disposed) return;
   renderVersions();
   renderDocChips();
