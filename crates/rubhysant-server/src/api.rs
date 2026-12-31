@@ -1500,6 +1500,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         // A daily session carries the UTC day its board was dealt on. A page left
         // open past midnight must not be able to write that older day's record.
         let mut stale_daily = false;
+        // An event is a board that lives for its window only. A session opened while
+        // it was live could still be finished after it closed.
+        let mut stale_event = false;
         let mut room_progress_out: Option<Value> = None;
         match sess.mode.as_str() {
             "trial" => {
@@ -1645,7 +1648,14 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // challenge once and collected the challenge prize *and* the event
                 // bonus (216 XP, 148 credits on a cube-2), then published another.
                 let own_event = ev.created_by.as_deref() == Some(user.id.as_str());
-                let clean = !assisted && watched && !own_event;
+                // The event window is part of the board. `session_create` refuses an
+                // event that is not live, but a session opened a minute before the
+                // close could be finished days later: the ended event's board still
+                // paid its challenge prize *and* its bonus, counted the challenge,
+                // added to the event clock and took rank #1 on a board that had
+                // already closed (the official weekly board's champion with it).
+                stale_event = at < ev.starts_at || at >= ev.ends_at;
+                let clean = !assisted && watched && !own_event && !stale_event;
                 let day = today_utc(at);
                 if clean {
                     let first = !user.event_progress.get(&ev.id).map(|p| p.completed.contains(&ch.id)).unwrap_or(false);
@@ -1670,7 +1680,9 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         }
                     }
                 } else {
-                    let why = if own_event {
+                    let why = if stale_event {
+                        "notif.why.oldEvent"
+                    } else if own_event {
                         "notif.why.ownEvent"
                     } else if assisted {
                         "notif.why.solver"
@@ -1691,6 +1703,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     "bonus_claimed": ep.bonus_claimed,
                     "own_event": own_event,
                     "witnessed": witnessed,
+                    "stale_event": stale_event,
                     "counted": clean,
                 }));
             }
@@ -1879,7 +1892,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         // The only finish that may write a personal record: clean, on a server-drawn
         // catalog board, at a pace a player could hold on the board, and watched -
         // the tokens have to have landed on the wire at that pace.
-        let recorded = !assisted && !sess.custom_board && catalog_board && paced && witnessed && !stale_daily;
+        let recorded = !assisted && !sess.custom_board && catalog_board && paced && witnessed && !stale_daily && !stale_event;
         if assisted {
             xp /= 4;
             credits /= 4;
@@ -1994,6 +2007,7 @@ fn why_id(key: &str) -> &'static str {
         "notif.why.cleared" => "sudah pernah ditaklukkan",
         "notif.why.quota" => "jatah hadiah balapan hari ini habis",
         "notif.why.oldDay" => "papan dari hari lain",
+        "notif.why.oldEvent" => "event sudah berakhir",
         "notif.why.claimed" => "hadiah hari ini sudah diklaim",
         _ => "",
     }

@@ -3543,6 +3543,79 @@ mod tests {
         assert_eq!(v["rewards"]["credits"], json!(15 + diff * 3), "{:?}", v["rewards"]);
     }
 
+    /// An event is a board that lives for its window only. `session_create` refuses
+    /// an event that is not live, but a session opened while it was live could be
+    /// finished after the event closed: the ended board still completed the
+    /// challenge, added to the event clock, claimed the event bonus and took rank
+    /// #1 on a board that had already closed - the official weekly board's champion
+    /// with it.
+    #[tokio::test]
+    async fn an_event_board_from_a_closed_event_cannot_write_that_board() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "event_author_old", "password": "«FREEPI_SECRET:SECRET_230»"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let author = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "event_late_runner", "password": "«FREEPI_SECRET:SECRET_231»"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let runner = v["token"].as_str().unwrap().to_string();
+
+        let (s, v) = call(&app, "POST", "/api/events", Some(&author), Some(json!({"title": "Pesta Kedaluwarsa", "puzzle_id": "cube-2", "duration_hours": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let eid = v["event"]["id"].as_str().unwrap().to_string();
+        let cid = v["event"]["challenges"][0]["id"].as_str().unwrap().to_string();
+        let prize_xp = v["event"]["challenges"][0]["reward_xp"].as_u64().unwrap();
+        let prize_credits = v["event"]["challenges"][0]["reward_credits"].as_u64().unwrap();
+        let bonus_xp = v["event"]["reward_xp"].as_u64().unwrap();
+        let bonus_credits = v["event"]["reward_credits"].as_u64().unwrap();
+
+        // A session opened while the event is live, finished once it has closed.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&runner), Some(json!({"mode": "event", "event_id": eid, "challenge_id": cid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &runner, &sid, &proof).await;
+        state.write(|st| {
+            if let Some(ev) = st.events.iter_mut().find(|e| e.id == eid) {
+                ev.ends_at = crate::now() - 3_600;
+            }
+        });
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&runner), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["event_progress"]["stale_event"], json!(true), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["counted"], json!(false), "a closed event cannot count: {:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["completed"], json!([]), "the challenge stays open: {:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["bonus_claimed"], json!(false), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["total_time_ms"], json!(0), "{:?}", v["event_progress"]);
+        assert_eq!(v["recorded"], json!(false), "{:?}", v);
+        assert_eq!(v["rewards"]["xp"], json!(prize_xp / 10), "only the consolation: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "{:?}", v["rewards"]);
+
+        // The closed board stays exactly as it was: no row, no prize, no bonus.
+        let (s, evs) = call(&app, "GET", "/api/events", Some(&runner), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", evs);
+        let ev = evs["events"].as_array().unwrap().iter().find(|e| e["id"] == json!(eid)).cloned().expect("event listed");
+        assert!(ev["leaderboard"].as_array().map(|r| r.is_empty()).unwrap_or(true), "a closed board takes no row: {:?}", ev["leaderboard"]);
+        let (_, me) = call(&app, "GET", "/api/me", Some(&runner), None).await;
+        let prog = &me["user"]["event_progress"][&eid];
+        assert_eq!(prog["completed"], json!([]), "the challenge is still open on the account: {:?}", prog);
+        assert_eq!(prog["bonus_claimed"], json!(false), "{:?}", prog);
+        assert_eq!(prog["total_time_ms"], json!(0), "{:?}", prog);
+
+        // A live event still pays the challenge prize and its bonus in full.
+        let (s, v) = call(&app, "POST", "/api/events", Some(&author), Some(json!({"title": "Pesta Masih Hidup", "puzzle_id": "cube-2", "duration_hours": 4}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let eid2 = v["event"]["id"].as_str().unwrap().to_string();
+        let cid2 = v["event"]["challenges"][0]["id"].as_str().unwrap().to_string();
+        let v = play_event_challenge(&app, &state, &runner, &eid2, &cid2).await;
+        assert_eq!(v["event_progress"]["stale_event"], json!(false), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["counted"], json!(true), "{:?}", v["event_progress"]);
+        assert_eq!(v["event_progress"]["bonus_claimed"], json!(true), "{:?}", v["event_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!(prize_xp + bonus_xp), "{:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(prize_credits + bonus_credits), "{:?}", v["rewards"]);
+    }
+
     /// Play one session of an expedition to the finish with a real proof and a
     /// plausible pace, and return the completion response.
     async fn play_expedition(app: &Router, state: &AppState, token: &str, xid: &str) -> serde_json::Value {

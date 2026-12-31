@@ -1175,7 +1175,8 @@ export async function renderPlay(view, param, query) {
       (tp && tp.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (dp && dp.stale_day ? '<span class="chip amber">' + t('play.staleDay') + '</span>' : '') +
       (dp && dp.prize_paid === false && !dp.stale_day ? '<span class="chip">' + t(dp.counted ? 'play.dailyRepeat' : 'play.notRecorded') + '</span>' : '') +
-      (ep && ep.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
+      (ep && ep.stale_event ? '<span class="chip amber">' + t('play.staleEvent') + '</span>' : '') +
+      (ep && ep.counted === false && !ep.stale_event ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (xp2 && xp2.counted === false ? '<span class="chip">' + t('play.notRecorded') + '</span>' : '') +
       (fp && fp.prize_paid === false ? '<span class="chip">' + t(fp.counted ? 'play.freeRepeat' : 'play.notRecorded') + '</span>' : '') +
       (rp && rp.prize_paid === false ? '<span class="chip">' + t(rp.counted ? 'play.raceRepeat' : 'play.notRecorded') + '</span>' : '') +
