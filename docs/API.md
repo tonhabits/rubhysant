@@ -244,16 +244,23 @@ Response:
   "season": SeasonView, "owned_items": [{ "id", "kind", "name", "payload" }],
   "achievement_defs": [AchievementDef],
   "prize_state": { "date": "2026-12-30", "free_claimed_today": ["cube-3"], "daily_claimed": false,
-                   "consolations_left": 9, "room_races_left": 8, "min_ms_per_move": 80 },
+                   "consolations_left": 9, "room_races_left": 8,
+                   "community_prizes_left": 6, "boards_left": 4,
+                   "streak": { "current": 3, "best": 7, "today_done": true },
+                   "min_ms_per_move": 80 },
   "server_time": 1766900000 }
 ```
 
 `prize_state` is what today's reward rules still allow this player, read from the
 same counters the completion code branches on (`free_prize_day`,
 `consolation_day`/`consolation_count`, `room_prize_day`/`room_prize_count`,
+`community_prize_day`/`community_prize_count`, `boards_day`/`boards_count`,
 `daily`): the puzzles whose free prize was already paid today, whether today's
-daily board has paid, how many practice consolations and full race prizes are
-left, and the pace the record rule requires. The Play panel shows it before the
+daily board has paid, how many practice consolations, full race prizes and full
+community-board prizes are left, how many community boards (events and
+expeditions together) may still be published today, the daily `streak`
+(`current` consecutive UTC days cleared, `best` ever, `today_done`), and the
+pace the record rule requires. The Play panel shows it before the
 first move (`Hadiah & keadilan` / `Prizes & fair play`), so a player is not told
 only by a chip on the result card that the board could no longer pay.
 
@@ -418,8 +425,14 @@ Run-based scopes return `{ "scope", "puzzle_id", "ref_id", "rows": [{ "rank", "r
 ```json
 { "date": "2026-12-28", "puzzle_id": "cube-3", "puzzle": PuzzleDef, "seed": 123,
   "scramble": [{ "token", "label", "moves" }], "par_moves": 30, "par_time_ms": 90000,
-  "leaderboard": [LeaderboardRow...], "my_best": { "best_time_ms", "best_moves" }, "ends_at": 1766966400 }
+  "leaderboard": [LeaderboardRow...], "my_best": { "best_time_ms", "best_moves" },
+  "streak": { "current": 3, "best": 7, "today_done": true }, "ends_at": 1766966400 }
 ```
+
+`streak` counts the UTC days the daily board was cleared cleanly and in a row.
+Today stays open until UTC midnight, so a run that ended yesterday still reads
+as `current` while `today_done` is `false`; a missed day resets `current` and
+keeps `best`. Signed-out readers get zeroes.
 
 ## Events & season
 

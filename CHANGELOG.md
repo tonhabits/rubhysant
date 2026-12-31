@@ -4,9 +4,54 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [Unreleased]
+## [0.4.28] - 2026-12-31
+
+### Added
+
+- **The daily streak is a number the player can see**: the daily board is the
+  one board every explorer shares, and the run of days behind a player is what
+  makes it a ritual — but `User.daily` (written only by a clean, server-watched
+  daily clear) was readable only as today's best. `GET /api/daily` and
+  `GET /api/universe` now publish `streak: {current, best, today_done}` from a
+  new `daily_streak()` helper, and `GET /api/me` `prize_state` carries the same
+  object so the Play page can show it beside the prize rules. Today stays open
+  until UTC midnight, so a run that ended yesterday still counts as alive while
+  today is unplayed; a missed day ends the run without erasing `best`. The
+  Observatory daily card shows `Runtun N hari` (and the best run when it is
+  longer), the Play daily board shows `Runtun harianmu: N hari`, and both are
+  hidden at zero so a new player is never greeted by a nought. Two new
+  bilingual keys (`obs.streak`/`obs.streakBest`, `play.streak`/`play.streakBest`).
 
 ### Fixed
+
+- **A community board is a daily allowance on both sides**: anyone may publish
+  an event or an expedition, and nothing bounded either side of that exchange —
+  `POST /api/events` and `POST /api/expeditions` accepted any number of boards a
+  day, and the "first clean clear of *someone else's* board" prize paid in full
+  every time. Two accounts could therefore turn published boards into an endless
+  faucet: a live probe paid **216 XP and 148 credits per event, forever**, and
+  each board also put an entry on the Arena's events list and the Studio board
+  that is never pruned. `MAX_BOARDS_PER_DAY` (4, shared by events and
+  expeditions) now bounds publishing with `409 err.board.daily_max`, and
+  `MAX_COMMUNITY_PRIZES_PER_DAY` (6, shared by event challenges and expeditions)
+  bounds the full community prize: past the allowance a clear is a practice lap
+  that pays the once-a-day consolation out of today's budget, no credits, no
+  completion, no event clock and no record, while the challenge stays open for
+  tomorrow. The spent allowance is announced *before* the first move
+  (`prize_hint: {status: practice, reason: community_allowance}`) and reported
+  as `community_prizes_left` / `boards_left` in `prize_state` and `GET /api/rules`.
+
+- **The Studio says how many community boards are left today**: the publishing
+  allowance was enforced only by the refusal. The Forge and Event Architect
+  forms are long (title, description, puzzle, scramble length, par moves, par
+  time, seed, skin) and a player learned `MAX_BOARDS_PER_DAY` only from the
+  `409 err.board.daily_max` the publish button returned after the whole form was
+  filled. Both forms now read `prize_state.boards_left` (and the published cap
+  from `GET /api/rules`) before they are drawn and print
+  `Sisa papan komunitas hari ini: N/4`, refreshing after each publish, and the
+  publish button is disabled with `Jatah papan komunitas hari ini habis — coba
+  lagi besok` once the day is spent. Signed-out visitors see nothing. The
+  `studio-lang` smoke now reads that allowance on both forms.
 
 - **The language smoke probes all settle boot before writing the language**: the
   `err-lang` guard from `e4fe8cd` is now a shared `settleBoot` helper used by

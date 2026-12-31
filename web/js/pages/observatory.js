@@ -70,6 +70,12 @@ export async function renderObservatory(view) {
       h('span', { class: 'chip' }, `${daily.par_moves} ${t('common.moves')}`),
       h('span', { class: 'chip' }, fmtTime(daily.par_time_ms)),
       myBest ? h('span', { class: 'chip green' }, t('obs.myBest', { time: fmtTime(myBest.best_time_ms), moves: myBest.best_moves })) : h('span', { class: 'chip' }, t('obs.notPlayed')),
+      // The streak is the number a daily ritual is played for, and it is hidden
+      // at zero so a new player is never shamed by a nought on the card.
+      ...(daily.streak && daily.streak.current > 0
+        ? [h('span', { class: 'chip amber', 'data-streak': String(daily.streak.current), html: `${icon('flame')} ${t('obs.streak', { days: daily.streak.current })}` }),
+           daily.streak.best > daily.streak.current ? h('span', { class: 'chip', 'data-streak-best': String(daily.streak.best) }, t('obs.streakBest', { days: daily.streak.best })) : null].filter(Boolean)
+        : []),
     ),
     h('div', { class: 'history', style: { maxHeight: '58px', marginBottom: '14px' } },
       ...(daily.scramble || []).slice(0, 24).map((s) => h('span', {}, s.label || s.token))),

@@ -831,11 +831,11 @@ async function main() {
     try {
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'en')`);
       const tabs = [
-        { tab: 'forge', idLeft: /(Terbitkan Ekspedisi|EKSPEDISI TERBARU|Judul ekspedisi|Panjang kocokan|Par langkah|Par waktu|Seed \(opsional\)|Skin hadiah|Tanpa skin khusus|Belum ada ekspedisi|dimainkan|Forge Ekspedisi)/i, want: ['expedition forge', 'publish expedition', 'latest expeditions', 'scramble length'] },
+        { tab: 'forge', quota: true, idLeft: /(Terbitkan Ekspedisi|EKSPEDISI TERBARU|Judul ekspedisi|Panjang kocokan|Par langkah|Par waktu|Seed \(opsional\)|Skin hadiah|Tanpa skin khusus|Belum ada ekspedisi|dimainkan|Forge Ekspedisi)/i, want: ['expedition forge', 'publish expedition', 'latest expeditions', 'scramble length'] },
         { tab: 'skin', idLeft: /(Terbitkan Skin|Warna skin|Puzzle pratinjau|Nama skin|Harga|Buka Bazaar|Atelier Skin|Gunakan kontras tinggi)/i, want: ['skin atelier', 'skin colours (6)', 'publish skin'] },
-        { tab: 'event', idLeft: /(Terbitkan Event|CATATAN|Judul event|Durasi \(jam\)|Arsitek Event|Lihat Event|berhadiah XP)/i, want: ['event architect', 'publish event', 'duration (hours)'] },
+        { tab: 'event', quota: true, idLeft: /(Terbitkan Event|CATATAN|Judul event|Durasi \(jam\)|Arsitek Event|Lihat Event|berhadiah XP)/i, want: ['event architect', 'publish event', 'duration (hours)'] },
       ];
-      for (const { tab, idLeft, want } of tabs) {
+      for (const { tab, idLeft, want, quota } of tabs) {
         const loadedStudio = waitLoad();
         await cdp.send('Page.navigate', { url: base + '/?smoke=studio-' + tab + '#/studio?tab=' + tab });
         await loadedStudio;
@@ -858,6 +858,17 @@ async function main() {
         studioNotes.push(tab + ' ' + text.length + ' chars');
         const studioTabs = await evaluate(cdp, `(() => { const tl = document.querySelector('#view [role="tablist"]'); const t = tl?.querySelector('[role="tab"][aria-selected="true"]'); const p = document.querySelector('#view [role="tabpanel"]'); if (!tl || !t || !p) return 'missing'; return t.tabIndex + '|' + (t.getAttribute('aria-controls') === p.id) + '|' + (p.getAttribute('aria-labelledby') === t.id); })()`);
         if (studioTabs !== '0|true|true') studioProblems.push('the Studio ' + tab + ' tablist/tabpanel wiring is ' + studioTabs);
+        // The publishing allowance the server enforces (MAX_BOARDS_PER_DAY, shared
+        // by events and expeditions) used to be discovered only from the 409 the
+        // publish button returned after the whole form was filled: both forms now
+        // read prize_state.boards_left before the form and say what is left.
+        if (quota) {
+          const quotaState = await evaluate(cdp, `(() => { const q = document.querySelector('#view [data-quota="boards"]'); if (!q) return 'missing'; const chip = q.querySelector('[data-boards-left]'); if (!chip) return 'no-chip'; const btn = q._publishBtn; return (q.hidden ? 'hidden' : 'shown') + '|' + chip.getAttribute('data-boards-left') + '|' + (btn ? (btn.disabled ? 'off' : 'on') : 'no-button'); })()`);
+          const leftN = Number((quotaState.split('|')[1] ?? '0'));
+          if (!/^shown\|\d+\|(on|off)$/.test(quotaState)) studioProblems.push('the Studio ' + tab + ' publish allowance reads ' + quotaState);
+          else if (leftN > 0 && quotaState.endsWith('|off')) studioProblems.push('the Studio ' + tab + ' publish button is off with ' + leftN + ' boards left');
+          else studioNotes.push(tab + ' boards left ' + leftN);
+        }
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {

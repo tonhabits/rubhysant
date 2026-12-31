@@ -147,6 +147,25 @@ pub struct User {
     pub room_prize_day: String,
     #[serde(default)]
     pub room_prize_count: u32,
+    /// UTC day and count of full prizes paid today for clearing *someone else's*
+    /// community board (an event challenge or an expedition). Anyone may publish
+    /// a board, so "the first clear of another explorer's board pays" has no
+    /// ceiling of its own: one account could publish a hundred events and a
+    /// second account could clear each of them once for the full prize. Past
+    /// `MAX_COMMUNITY_PRIZES_PER_DAY` a community clear is a practice lap.
+    #[serde(default)]
+    pub community_prize_day: String,
+    #[serde(default)]
+    pub community_prize_count: u32,
+    /// UTC day and count of community boards (events and expeditions) this user
+    /// has published. Publishing is public and nothing prunes it, so an uncapped
+    /// publisher could fill the Arena's events list and the Studio board with
+    /// junk boards - and hand a second account an endless supply of "first"
+    /// clears.
+    #[serde(default)]
+    pub boards_day: String,
+    #[serde(default)]
+    pub boards_count: u32,
     #[serde(default)]
     pub notifications: Vec<Notification>,
 }
@@ -649,6 +668,16 @@ pub const MAX_CONSOLATIONS_PER_DAY: u32 = 10;
 
 /// How many room races pay the full prize per UTC day.
 pub const MAX_ROOM_PRIZES_PER_DAY: u32 = 8;
+
+/// How many full prizes a player may earn per UTC day by clearing someone else's
+/// community board (an event challenge or an expedition). Community boards are
+/// published by anyone, so their "first clear" prize needs the same daily bound
+/// the free, daily, trial and race prizes already have.
+pub const MAX_COMMUNITY_PRIZES_PER_DAY: u32 = 6;
+
+/// How many community boards (events and expeditions together) one account may
+/// publish per UTC day.
+pub const MAX_BOARDS_PER_DAY: u32 = 4;
 
 pub const SCHEMA_VERSION: u32 = 2;
 

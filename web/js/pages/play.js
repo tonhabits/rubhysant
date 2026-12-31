@@ -751,6 +751,7 @@ export async function renderPlay(view, param, query) {
     daily_claimed: 'play.prize.daily',
     trial_cleared: 'play.prize.trial',
     room_allowance: 'play.prize.room',
+    community_allowance: 'play.prize.community',
     own_event: 'play.prize.ownEvent',
     event_cleared: 'play.prize.eventCleared',
     own_expedition: 'play.prize.ownExpedition',
@@ -798,6 +799,13 @@ export async function renderPlay(view, param, query) {
       lines.push(['play.prize.open', 'cyan', { ms: ps?.min_ms_per_move ?? 80 }]);
     } else if (budget <= 0) {
       lines.push(['play.prize.noBudget', 'amber']);
+    }
+    // A daily player is not only chasing today's prize: the run of days behind
+    // them is the thing a daily ritual is built on. Shown only when there is a
+    // streak to show, and only on the daily board.
+    if (mode === 'daily' && ps?.streak?.current > 0) {
+      lines.push(['play.streak', 'amber', { days: ps.streak.current }]);
+      if (ps.streak.best > ps.streak.current) lines.push(['play.streakBest', 'cyan', { days: ps.streak.best }]);
     }
     if (streamState && !finished) {
       if (streamState.status === 'ok') lines.push(['play.stream.ok', 'cyan', { moves: streamState.logged }]);

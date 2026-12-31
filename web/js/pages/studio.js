@@ -88,6 +88,51 @@ export async function renderStudio(view, param, query) {
     return h('select', id ? { id } : {}, ...(app.catalog?.puzzles || []).map((p) => h('option', { value: p.id, selected: p.id === selected }, `${p.dim}D · ${L(p, 'name')} (${p.size_label})`)));
   }
 
+  // ── Publishing allowance ──────────────────────────────────────────────
+  // The server allows `MAX_BOARDS_PER_DAY` community boards per account per UTC
+  // day, shared by events and expeditions, and refuses the next one with `409
+  // err.board.daily_max`. The Studio is where that refusal lands, and its forms
+  // are long (title, description, puzzle, scramble length, par moves, par time,
+  // seed, skin) - so a player learned the allowance only after filling one out.
+  // `prize_state.boards_left` publishes it before the form, so the remaining
+  // boards are shown and the publish button is off once the day is spent.
+  let boardsLeft = null;
+  let boardsCap = null;
+  let quotaEls = [];
+
+  async function loadBoardsLeft() {
+    try {
+      const [me, rules] = await Promise.all([api.get('/me'), api.get('/rules').catch(() => null)]);
+      boardsLeft = typeof me?.prize_state?.boards_left === 'number' ? me.prize_state.boards_left : null;
+      // `/api/rules` publishes MAX_BOARDS_PER_DAY; the fallback only covers a
+      // failed rules call, never the shape of the answer.
+      boardsCap = typeof rules?.max_boards_per_day === 'number' ? rules.max_boards_per_day : 4;
+    } catch { boardsLeft = null; }
+    for (const el of quotaEls) refreshQuota(el);
+  }
+
+  function refreshQuota(el) {
+    const btn = el?._publishBtn;
+    if (!el) return;
+    clear(el);
+    if (boardsLeft === null) { el.hidden = true; if (btn) btn.disabled = false; return; }
+    const spent = boardsLeft <= 0;
+    el.hidden = false;
+    el.append(h('span', { class: `chip ${spent ? 'amber' : 'cyan'}`, 'data-boards-left': String(boardsLeft) },
+      spent ? t('studio.boardQuotaSpent') : t('studio.boardQuota', { left: boardsLeft, max: boardsCap })));
+    if (btn) btn.disabled = spent;
+  }
+
+  /// The remaining-allowance note that sits above a publish button. Signed-out
+  /// visitors get nothing (the server is the judge of what they may publish).
+  function quotaNote(btn) {
+    const el = h('div', { class: 'row wrap', 'data-quota': 'boards', style: { marginTop: '8px' } });
+    el._publishBtn = btn;
+    quotaEls.push(el);
+    refreshQuota(el);
+    return el;
+  }
+
   // ── Forge ─────────────────────────────────────────────────────────────
   function renderForge() {
     const titleIn = h('input', { type: 'text', id: 'forge-title', placeholder: t('studio.forge.titlePh'), maxlength: '60' });
@@ -100,6 +145,22 @@ export async function renderStudio(view, param, query) {
     const skinSel = h('select', { id: 'forge-skin' }, h('option', { value: '' }, t('studio.forge.noSkin')), ...ownedItems('skin').map((s) => h('option', { value: s.id }, s.name)));
     puzSel.addEventListener('change', () => previewPuzzle(puzSel.value));
     previewPuzzle(puzSel.value);
+
+    const publishBtn = h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
+      try {
+        const res = await api.post('/expeditions', {
+          title: titleIn.value.trim(), description: descIn.value.trim() || undefined, puzzle_id: puzSel.value,
+          scramble_len: Number(lenIn.value) || 20, par_moves: Number(parMoves.value) || 30,
+          par_time_ms: Number(parTime.value) || 120000, seed: seedIn.value.trim() ? Number(seedIn.value) : undefined,
+          skin: skinSel.value || undefined,
+        });
+        app.toastRewards({ rewards: { xp: 0, credits: 0 }, achievements: res.achievements || [] });
+        toast(t('studio.forge.published'), res.expedition.title, 'success');
+        sound.reward();
+        titleIn.value = ''; descIn.value = '';
+        await Promise.all([loadExpeditions(), loadBoardsLeft()]);
+      } catch (e) { toast(t('toast.error'), e.message, 'error'); }
+    } }, `${icon('compass')}<span>${t('studio.forge.publish')}</span>`);
 
     formCol.replaceChildren(
       h('div', { class: 'card pad' },
@@ -116,21 +177,8 @@ export async function renderStudio(view, param, query) {
           h('div', { class: 'field' }, h('label', { for: 'forge-seed' }, t('studio.seedOpt')), seedIn),
         ),
         h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'forge-skin' }, t('studio.forge.skin')), skinSel),
-        h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
-          try {
-            const res = await api.post('/expeditions', {
-              title: titleIn.value.trim(), description: descIn.value.trim() || undefined, puzzle_id: puzSel.value,
-              scramble_len: Number(lenIn.value) || 20, par_moves: Number(parMoves.value) || 30,
-              par_time_ms: Number(parTime.value) || 120000, seed: seedIn.value.trim() ? Number(seedIn.value) : undefined,
-              skin: skinSel.value || undefined,
-            });
-            app.toastRewards({ rewards: { xp: 0, credits: 0 }, achievements: res.achievements || [] });
-            toast(t('studio.forge.published'), res.expedition.title, 'success');
-            sound.reward();
-            titleIn.value = ''; descIn.value = '';
-            await loadExpeditions();
-          } catch (e) { toast(t('toast.error'), e.message, 'error'); }
-        } }, `${icon('compass')}<span>${t('studio.forge.publish')}</span>`),
+        quotaNote(publishBtn),
+        publishBtn,
       ),
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, t('studio.forge.latest')),
@@ -219,6 +267,18 @@ export async function renderStudio(view, param, query) {
     const chIn = h('input', { type: 'text', id: 'event-challenge', placeholder: t('studio.event.challengePh'), maxlength: '60' });
     puzSel.addEventListener('change', () => previewPuzzle(puzSel.value));
     previewPuzzle(puzSel.value);
+    const eventPublishBtn = h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
+      try {
+        const res = await api.post('/events', {
+          title: titleIn.value.trim(), description: descIn.value.trim() || undefined, puzzle_id: puzSel.value,
+          duration_hours: Number(hoursIn.value) || 72, challenge_title: chIn.value.trim() || undefined,
+        });
+        toast(t('studio.event.published'), L(res.event, 'title'), 'success');
+        sound.reward();
+        titleIn.value = ''; descIn.value = '';
+        app.go('#/arena?tab=events');
+      } catch (e) { toast(t('toast.error'), e.message, 'error'); }
+    } }, `${icon('bolt')}<span>${t('studio.event.publish')}</span>`);
     formCol.replaceChildren(
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, 'ARSITEK'),
@@ -231,18 +291,8 @@ export async function renderStudio(view, param, query) {
           h('div', { class: 'field' }, h('label', { for: 'event-hours' }, t('studio.event.hours')), hoursIn),
         ),
         h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', { for: 'event-challenge' }, t('studio.event.challenge')), chIn),
-        h('button', { class: 'btn btn-primary', style: { marginTop: '6px' }, onClick: async () => {
-          try {
-            const res = await api.post('/events', {
-              title: titleIn.value.trim(), description: descIn.value.trim() || undefined, puzzle_id: puzSel.value,
-              duration_hours: Number(hoursIn.value) || 72, challenge_title: chIn.value.trim() || undefined,
-            });
-            toast(t('studio.event.published'), L(res.event, 'title'), 'success');
-            sound.reward();
-            titleIn.value = ''; descIn.value = '';
-            app.go('#/arena?tab=events');
-          } catch (e) { toast(t('toast.error'), e.message, 'error'); }
-        } }, `${icon('bolt')}<span>${t('studio.event.publish')}</span>`),
+        quotaNote(eventPublishBtn),
+        eventPublishBtn,
       ),
       h('div', { class: 'card pad' },
         h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, t('studio.notes')),
@@ -357,6 +407,9 @@ export async function renderStudio(view, param, query) {
   }
 
   async function renderTab() {
+    // A new tab rebuilds its form, so the allowance notes of the old one are
+    // gone with it.
+    quotaEls = [];
     if (tab === 'forge') { renderForge(); await loadExpeditions(); }
     else if (tab === 'skin') renderSkin();
     else if (tab === 'event') renderEvent();
@@ -364,6 +417,9 @@ export async function renderStudio(view, param, query) {
     else if (tab === 'replay') await renderReplay();
   }
 
+  // The allowance is read before the form is drawn, so the publish button is
+  // already off when the day is spent instead of failing after the form is filled.
+  await loadBoardsLeft();
   renderTabs();
   await renderTab();
 

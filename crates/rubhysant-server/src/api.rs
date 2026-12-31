@@ -2,7 +2,7 @@
 
 use crate::model::*;
 use crate::{
-    add_notification_keyed, auth, auth_opt, daily_puzzle, deliver_feedback_webhook, elapsed_since_ms, enrich_puzzle,
+    add_notification_keyed, auth, auth_opt, daily_puzzle, daily_streak, deliver_feedback_webhook, elapsed_since_ms, enrich_puzzle,
     evaluate_achievements, feedback_webhook_url, iso, level_for, now, now_ms, online_counts, palette_for, public_user,
     rank_for, rank_key_for, refresh_room,
     today_utc, ApiError, AppState, Note,
@@ -408,6 +408,8 @@ pub async fn rules() -> Json<Value> {
         "min_ms_per_move": MIN_MS_PER_MOVE,
         "max_consolations_per_day": MAX_CONSOLATIONS_PER_DAY,
         "max_room_prizes_per_day": MAX_ROOM_PRIZES_PER_DAY,
+        "max_community_prizes_per_day": MAX_COMMUNITY_PRIZES_PER_DAY,
+        "max_boards_per_day": MAX_BOARDS_PER_DAY,
         "free_prizes_per_puzzle_per_day": 1,
         "daily_reset_utc_hour": 0,
         // The official weekly board is drawn at 00:00 UTC every Monday.
@@ -683,6 +685,7 @@ pub async fn universe(State(state): State<AppState>, headers: HeaderMap) -> Json
                 "par_moves": daily_def.par_moves,
                 "par_time_ms": daily_def.par_time_ms,
                 "my_best": me.as_ref().and_then(|u| u.daily.get(&date)).cloned(),
+                "streak": streak_view(me.as_ref(), at),
             },
             "activity": activity,
             "online_list": online_list,
@@ -886,14 +889,35 @@ pub fn prize_state(u: &User, at: i64) -> Value {
     free_claimed.sort();
     let consolations_used = if u.consolation_day == day { u.consolation_count } else { 0 };
     let room_prizes_used = if u.room_prize_day == day { u.room_prize_count } else { 0 };
+    let community_prizes_used = if u.community_prize_day == day { u.community_prize_count } else { 0 };
+    let boards_used = if u.boards_day == day { u.boards_count } else { 0 };
     json!({
         "date": day,
         "free_claimed_today": free_claimed,
         "daily_claimed": u.daily.contains_key(&day),
         "consolations_left": MAX_CONSOLATIONS_PER_DAY.saturating_sub(consolations_used),
         "room_races_left": MAX_ROOM_PRIZES_PER_DAY.saturating_sub(room_prizes_used),
+        "community_prizes_left": MAX_COMMUNITY_PRIZES_PER_DAY.saturating_sub(community_prizes_used),
+        "boards_left": MAX_BOARDS_PER_DAY.saturating_sub(boards_used),
+        // The daily streak is what a daily ritual is played for, so the Play
+        // page reads it from the same place it reads the prize rules.
+        "streak": streak_view(Some(u), at),
         "min_ms_per_move": MIN_MS_PER_MOVE,
     })
+}
+
+/// The daily streak, as the client reads it: how many UTC days in a row the
+/// player has cleared the daily board, the longest run they ever had, and
+/// whether today is already done. Signed-out readers get zeroes.
+pub fn streak_view(u: Option<&User>, at: i64) -> Value {
+    let today = today_utc(at);
+    match u {
+        Some(u) => {
+            let (current, best) = daily_streak(u, at);
+            json!({"current": current, "best": best, "today_done": u.daily.contains_key(&today)})
+        }
+        None => json!({"current": 0, "best": 0, "today_done": false}),
+    }
 }
 
 /// Whether the board a session just dealt can still pay its full prize, and if
@@ -942,6 +966,10 @@ pub fn session_prize_hint(u: &User, mode: &str, puzzle_id: &str, custom_board: b
             } else if let (Some(eid), Some(cid)) = (ref_id, challenge_id) {
                 if u.event_progress.get(eid).map(|p| p.completed.iter().any(|c| c == cid)).unwrap_or(false) {
                     Some("event_cleared")
+                } else if community_allowance_spent(u, &day) {
+                    // Anyone may publish an event, so the day's community prize
+                    // allowance can be spent before this challenge is opened.
+                    Some("community_allowance")
                 } else {
                     None
                 }
@@ -954,6 +982,8 @@ pub fn session_prize_hint(u: &User, mode: &str, puzzle_id: &str, custom_board: b
                 Some("own_expedition")
             } else if ref_id.map(|x| u.expeditions_cleared.iter().any(|c| c == x)).unwrap_or(false) {
                 Some("expedition_cleared")
+            } else if community_allowance_spent(u, &day) {
+                Some("community_allowance")
             } else {
                 None
             }
@@ -1323,6 +1353,42 @@ fn claim_room_prize(user: &mut User, day: &str) -> bool {
     true
 }
 
+/// Full prizes for clearing *someone else's* community board (an event challenge
+/// or an expedition) are a daily allowance like the race prize: `MAX_COMMUNITY_PRIZES_PER_DAY`
+/// of them per UTC day. Without it the "first clear of another explorer's board"
+/// rule has no ceiling at all, because anybody may publish a board.
+fn claim_community_prize(user: &mut User, day: &str) -> bool {
+    if user.community_prize_day != day {
+        user.community_prize_day = day.to_string();
+        user.community_prize_count = 0;
+    }
+    if user.community_prize_count >= MAX_COMMUNITY_PRIZES_PER_DAY {
+        return false;
+    }
+    user.community_prize_count += 1;
+    true
+}
+
+/// Whether today's community-board prize allowance is already spent. The prize
+/// hint reads this before the first move, so a player learns it at the start.
+fn community_allowance_spent(user: &User, day: &str) -> bool {
+    user.community_prize_day == day && user.community_prize_count >= MAX_COMMUNITY_PRIZES_PER_DAY
+}
+
+/// Count one community board (an event or an expedition) published today.
+/// Returns false when the day's `MAX_BOARDS_PER_DAY` is already spent.
+fn claim_board_publish(user: &mut User, day: &str) -> bool {
+    if user.boards_day != day {
+        user.boards_day = day.to_string();
+        user.boards_count = 0;
+    }
+    if user.boards_count >= MAX_BOARDS_PER_DAY {
+        return false;
+    }
+    user.boards_count += 1;
+    true
+}
+
 /// at most `MAX_CONSOLATIONS_PER_DAY` of them pay anything per UTC day.
 fn claim_consolation(user: &mut User, day: &str) -> bool {
     if user.consolation_day != day {
@@ -1657,15 +1723,29 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 stale_event = at < ev.starts_at || at >= ev.ends_at;
                 let clean = !assisted && watched && !own_event && !stale_event;
                 let day = today_utc(at);
+                // The challenge prize is a community-board prize, and anybody can
+                // publish a community event: without a daily bound one account could
+                // publish a hundred events and a second account could clear each of
+                // them once for the full prize and the bonus (a live probe paid
+                // 216 XP + 148 credits per event, forever). The day's first
+                // MAX_COMMUNITY_PRIZES_PER_DAY community prizes pay in full; past
+                // the allowance a clear is a practice lap, and the challenge stays
+                // open so the next day can still pay it.
+                let mut quota_blocked = false;
                 if clean {
                     let first = !user.event_progress.get(&ev.id).map(|p| p.completed.contains(&ch.id)).unwrap_or(false);
-                    if first {
+                    if first && claim_community_prize(&mut user, &day) {
                         let ep = user.event_progress.entry(ev.id.clone()).or_insert(EventProgress { joined_at: at, ..Default::default() });
                         ep.completed.push(ch.id.clone());
                         ep.total_time_ms += elapsed_ms;
                         xp = ch.reward_xp;
                         credits = ch.reward_credits;
                         notes.push(Note::new("event", "notif.event.challenge", json!({"title": ch.title, "xp": xp, "credits": credits}), format!("Tantangan event selesai: {}", ch.title), format!("Kamu mendapat {} XP dan {} Kredit Prisma.", xp, credits)));
+                    } else if first {
+                        quota_blocked = true;
+                        xp = if claim_consolation(&mut user, &day) { ch.reward_xp / 10 } else { 0 };
+                        credits = 0;
+                        notes.push(Note::new("event", "notif.event.uncounted", json!({"title": ch.title, "why": "notif.why.communityQuota", "moves": move_count, "time": fmt_time(elapsed_ms)}), format!("Tantangan event tidak dicatat: {} ({})", ch.title, why_id("notif.why.communityQuota")), format!("{} langkah dalam {} — jatah hadiah papan komunitas hari ini habis, tantangan tetap terbuka.", move_count, fmt_time(elapsed_ms))));
                     } else {
                         xp = if claim_consolation(&mut user, &day) { ch.reward_xp / 10 } else { 0 };
                     }
@@ -1704,7 +1784,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                     "own_event": own_event,
                     "witnessed": witnessed,
                     "stale_event": stale_event,
-                    "counted": clean,
+                    "counted": clean && !quota_blocked,
                 }));
             }
             "expedition" => {
@@ -1721,7 +1801,11 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // and 24 credits per click on a 7x7).
                 let own = ex.as_ref().map(|e| e.author_id == user.id).unwrap_or(false);
                 let first = ex.is_some() && !user.expeditions_cleared.iter().any(|x| x == &xid);
-                let counted = ex.is_some() && !own && first && !assisted && watched;
+                // Publishing is open to anyone and nothing prunes a community board,
+                // so the first-clear prize needs the same daily allowance the event
+                // challenge now has: a hundred published boards must not be a
+                // hundred full prizes for a second account.
+                let counted = ex.is_some() && !own && first && !assisted && watched && claim_community_prize(&mut user, &today_utc(at));
                 if counted {
                     xp = full;
                     credits = 8 + diff * 2;
@@ -1740,6 +1824,10 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                         "notif.why.pace"
                     } else if !witnessed {
                         "notif.why.unlogged"
+                    } else if first {
+                        // The clear was clean and paced - the day's community-board
+                        // prize allowance is what stood in its way.
+                        "notif.why.communityQuota"
                     } else {
                         "notif.why.cleared"
                     };
@@ -2189,6 +2277,7 @@ pub async fn daily(State(state): State<AppState>, headers: HeaderMap) -> Json<Va
             "par_time_ms": def.par_time_ms,
             "leaderboard": rows,
             "my_best": me.as_ref().and_then(|u| u.daily.get(&date)).cloned(),
+            "streak": streak_view(me.as_ref(), at),
             "ends_at": (at / 86_400 + 1) * 86_400,
         })
     });
@@ -2254,6 +2343,13 @@ pub async fn event_create(State(state): State<AppState>, headers: HeaderMap, Jso
     let hours = u_val(&body, "duration_hours").unwrap_or(72).clamp(1, 168);
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
+        // Publishing is public and nothing prunes a community board, so one account
+        // could fill the Arena's events list - and hand a second account an endless
+        // supply of "first" clears. `MAX_BOARDS_PER_DAY` bounds it.
+        let used = st.users.get(&u.id).map(|x| if x.boards_day == today_utc(at) { x.boards_count } else { 0 }).unwrap_or(0);
+        if used >= MAX_BOARDS_PER_DAY {
+            return Err(ApiError::conflict("Jatah papan komunitas hari ini sudah habis. Coba lagi besok.").keyed("err.board.daily_max"));
+        }
         let eid = st.next_id("evt");
         let cid = st.next_id("ch");
         let seed = seed_from(&["community-event", &eid, &puzzle_id, &at.to_string()]);
@@ -2286,6 +2382,7 @@ pub async fn event_create(State(state): State<AppState>, headers: HeaderMap, Jso
         };
         st.events.push(ev.clone());
         if let Some(user) = st.users.get_mut(&u.id) {
+            claim_board_publish(user, &today_utc(at));
             add_notification_keyed(user, "event", "notif.event.published", json!({"title": title, "hours": hours}), "Event komunitas diterbitkan", format!("'{}' kini aktif di Arena selama {} jam.", title, hours), at);
         }
         Ok(json!({"event": event_view(st, &ev, Some(&u))}))
@@ -2736,6 +2833,13 @@ pub async fn expedition_create(State(state): State<AppState>, headers: HeaderMap
     let def = find_puzzle(&puzzle_id).ok_or_else(|| ApiError::not_found("Puzzle tidak ditemukan.").keyed("err.puzzle.not_found"))?;
     let at = now();
     let out = state.write(|st| -> Result<Value, ApiError> {
+        // Events and expeditions share the one publishing allowance: neither board
+        // is ever pruned, and each one is a fresh "first clear" prize for a second
+        // account.
+        let used = st.users.get(&u.id).map(|x| if x.boards_day == today_utc(at) { x.boards_count } else { 0 }).unwrap_or(0);
+        if used >= MAX_BOARDS_PER_DAY {
+            return Err(ApiError::conflict("Jatah papan komunitas hari ini sudah habis. Coba lagi besok.").keyed("err.board.daily_max"));
+        }
         let id = st.next_id("exp");
         let seed = u_val(&body, "seed").unwrap_or_else(|| seed_from(&["expedition", &id, &at.to_string()]));
         let exp = Expedition {
@@ -2756,6 +2860,7 @@ pub async fn expedition_create(State(state): State<AppState>, headers: HeaderMap
         };
         st.expeditions.push(exp.clone());
         let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        claim_board_publish(&mut user, &today_utc(at));
         add_notification_keyed(&mut user, "studio", "notif.studio.expedition", json!({"title": exp.title}), format!("Ekspedisi diterbitkan: {}", exp.title), "Ekspedisimu kini dapat dimainkan komunitas.", at);
         let new_ach = evaluate_achievements(st, &mut user, at);
         st.users.insert(user.id.clone(), user.clone());

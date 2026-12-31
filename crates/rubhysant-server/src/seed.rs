@@ -50,6 +50,10 @@ fn bot(
         consolation_count: 0,
         room_prize_day: String::new(),
         room_prize_count: 0,
+        community_prize_day: String::new(),
+        community_prize_count: 0,
+        boards_day: String::new(),
+        boards_count: 0,
         notifications: Vec::new(),
     }
 }

@@ -3206,6 +3206,59 @@ binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`err-lang` en/id
 both correct on the first pass). v0.4.27 was integrated from the parallel loop's
 `9277cc9` departed-racer change on top of our v0.4.26 and `e4fe8cd`.
 
+### v0.4.28 cycle note (2026-12-31)
+
+The previous thread left a whole release-sized change uncommitted in this
+worktree (a daily streak read-back and daily allowances for community boards),
+built on the v0.4.26 tree — while main had already moved to a different v0.4.27
+(a departed racer keeps their result). This cycle rebased that work onto
+`origin/main`, re-versioned it 0.4.28, verified it (76 server + 23 core tests,
+release build 0.4.28, `check-i18n` 1379 keys), and fixed what the review of it
+found: the new `a_daily_streak_counts_the_days_the_daily_was_really_cleared`
+test had swallowed the doc comment of `daily_first_clear_pays_the_prize_and_repeats_pay_a_consolation`
+(which then sat above a test that no longer described it), and the expedition
+branch carried a redundant `allowance`/`counted` pair.
+
+Critique of that work with evidence: it bounded publishing with
+`MAX_BOARDS_PER_DAY` (4 a day, shared by events and expeditions) and the
+community prize with `MAX_COMMUNITY_PRIZES_PER_DAY` (6), and published
+`boards_left` in `prize_state` — but no client ever read it. The Studio's Forge
+and Event Architect forms are the longest in the app (title, description,
+puzzle, scramble length, par moves, par time, seed, skin, hours, challenge
+title), and a player discovered the cap only from the `409 err.board.daily_max`
+that the publish button returned *after* filling one out. Live probe on the
+release binary: `boards_left` went 4 → 3 → 2 → 1 → 0 over four publishes, the
+fifth returned `409`, and the Studio meanwhile printed nothing about it.
+
+This cycle's change: both forms read `prize_state.boards_left` and
+`GET /api/rules max_boards_per_day` before they are drawn (the allowance is
+fetched before the tab renders), print `Sisa papan komunitas hari ini: N/4`,
+refresh after a publish, and disable the publish button with `Jatah papan
+komunitas hari ini habis — coba lagi besok` when the day is spent; signed-out
+visitors see nothing, and the skin/blueprint/replay tabs are untouched
+(`quotaEls` is cleared on every tab switch, so a rebuilt form never keeps a
+stale note). Two new bilingual keys (`studio.boardQuota`,
+`studio.boardQuotaSpent`).
+
+Verification: `cargo test -p rubhysant-server` **76 passed** and `cargo test -p
+rubhysant-core` **23 passed** on the rebased tree, `cargo build --release -p
+rubhysant-cli` 0.4.28, `node --check` on `web/js/pages/studio.js`,
+`web/js/i18n.js`, `scripts/smoke-ui.mjs`, `node scripts/check-i18n.mjs` (1379
+keys in id and en, 953 literal `t()`), `node scripts/smoke-ui.mjs --room-flow`
+(11 routes + room-flow + room-duo + solo-witness + play-a11y + every language
+step, with the new gate reading `forge boards left 4 · event boards left 4`),
+and a headless-Chromium probe against the release binary on a fresh data dir:
+the account that had published its four boards saw
+`Jatah papan komunitas hari ini habis — coba lagi besok` with `data-boards-left="0"`
+and `disabled: true` on both the forge and the event form, and no quota note on
+the skin tab.
+
+Next: the same "say it before, not after" question for the *clearing* side — a
+player who opens a community board with the day's prize allowance spent is told
+on the Play panel (`prize_hint`) but not in the Arena's events list, and the
+per-move submission answer to client-side solving is still the big open item.
+The owner inbox is at 0 open items again this cycle.
+
 ### Smoke harness note (2026-12-31, language probes)
 
 The `err-lang` boot-settle guard became a shared `settleBoot` helper in

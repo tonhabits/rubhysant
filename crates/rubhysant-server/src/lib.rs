@@ -77,6 +77,51 @@ pub fn today_utc(ts: i64) -> String {
     format!("{:04}-{:02}-{:02}", dt.year(), u8::from(dt.month()), dt.day())
 }
 
+/// A UTC day string (`YYYY-MM-DD`) as a day number, so runs of consecutive days
+/// can be counted without a calendar dependency at the call sites.
+fn day_number(date: &str) -> Option<i64> {
+    let mut parts = date.split('-');
+    let y: i32 = parts.next()?.parse().ok()?;
+    let m: u8 = parts.next()?.parse().ok()?;
+    let d: u8 = parts.next()?.parse().ok()?;
+    time::Date::from_calendar_date(y, time::Month::try_from(m).ok()?, d)
+        .ok()
+        .map(|dt| dt.to_julian_day() as i64)
+}
+
+/// The two numbers a daily ritual is made of: how many UTC days in a row this
+/// player has cleared the daily board, and the longest run they ever built.
+///
+/// `User.daily` is written only by a clean, server-watched daily clear, so its
+/// keys are exactly the days that count. Today stays open until UTC midnight,
+/// so a run that ended yesterday is a live streak - the count starts at
+/// yesterday while today is still unplayed - and a broken streak still shows
+/// `best`, how far the player got. Nothing here pays anything: it is the number
+/// the player earned, read back to them.
+pub fn daily_streak(u: &User, at: i64) -> (u32, u32) {
+    let today = today_utc(at);
+    let mut current = 0u32;
+    let mut offset: i64 = if u.daily.contains_key(&today) { 0 } else { 1 };
+    while offset < 5000 && u.daily.contains_key(&today_utc(at - offset * 86_400)) {
+        current += 1;
+        offset += 1;
+    }
+    let mut days: Vec<i64> = u.daily.keys().filter_map(|d| day_number(d)).collect();
+    days.sort_unstable();
+    let (mut best, mut run, mut prev) = (0u32, 0u32, None::<i64>);
+    for d in days {
+        run = match prev {
+            Some(p) if d == p + 1 => run + 1,
+            _ => 1,
+        };
+        if run > best {
+            best = run;
+        }
+        prev = Some(d);
+    }
+    (current, best.max(current))
+}
+
 pub fn iso(ts: i64) -> String {
     let dt = time::OffsetDateTime::from_unix_timestamp(ts).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
     format!(
@@ -3425,6 +3470,156 @@ mod tests {
         assert_eq!(s, StatusCode::OK);
         let ev = evs["events"].as_array().unwrap().iter().find(|e| e["id"] == json!(eid)).cloned().expect("event listed");
         assert!(ev["leaderboard"].as_array().unwrap().iter().all(|r| r["user_id"] != json!(author_id)), "the author's own clear must not reach the event board: {:?}", ev["leaderboard"]);
+    }
+
+    /// A community board (an event challenge or an expedition) is published by a
+    /// player, and nothing bounds how many boards one account can publish: every
+    /// "first clear of someone else's board" was therefore a fresh full prize, so
+    /// two accounts could turn published boards into an endless faucet (a live
+    /// probe paid 216 XP + 148 credits per event, forever). Both halves of that are
+    /// bounded here: one publishing allowance a day, and one community prize
+    /// allowance a day, shared by events and expeditions.
+    #[tokio::test]
+    async fn a_community_board_is_not_an_endless_prize_faucet() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "board_author_a", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let author_a = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "board_author_b", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let author_b = v["token"].as_str().unwrap().to_string();
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "board_visitor", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let visitor = v["token"].as_str().unwrap().to_string();
+
+        // 1. Publishing is an allowance of its own: four boards a day, and the fifth
+        // board - an expedition by the same account - is refused instead of filling
+        // the Arena and handing a second account another "first" clear.
+        let mut events: Vec<(String, String)> = Vec::new();
+        for n in 1..=crate::model::MAX_BOARDS_PER_DAY {
+            let (s, v) = call(&app, "POST", "/api/events", Some(&author_a), Some(json!({"title": format!("Panen Komunitas {}", n), "puzzle_id": "cube-2", "duration_hours": 24}))).await;
+            assert_eq!(s, StatusCode::OK, "board {} was refused: {:?}", n, v);
+            events.push((v["event"]["id"].as_str().unwrap().to_string(), v["event"]["challenges"][0]["id"].as_str().unwrap().to_string()));
+        }
+        let (s, v) = call(&app, "POST", "/api/events", Some(&author_a), Some(json!({"title": "Panen Komunitas 5", "puzzle_id": "cube-2"}))).await;
+        assert_eq!(s, StatusCode::CONFLICT, "a fifth board in one day must be refused: {:?}", v);
+        assert_eq!(v["error_key"], json!("err.board.daily_max"), "{:?}", v);
+        let (s, v) = call(&app, "POST", "/api/expeditions", Some(&author_a), Some(json!({"title": "Ekspedisi Kelebihan", "puzzle_id": "cube-2"}))).await;
+        assert_eq!(s, StatusCode::CONFLICT, "events and expeditions share the one publishing allowance: {:?}", v);
+
+        // A second account still gets its own allowance, so the prize rule below is
+        // what has to hold the faucet shut.
+        let mut expeditions: Vec<String> = Vec::new();
+        for n in 1..=crate::model::MAX_BOARDS_PER_DAY {
+            let (s, v) = call(&app, "POST", "/api/expeditions", Some(&author_b), Some(json!({"title": format!("Ekspedisi Panen {}", n), "puzzle_id": "cube-2", "seed": 700_000 + n}))).await;
+            assert_eq!(s, StatusCode::OK, "board {} was refused: {:?}", n, v);
+            expeditions.push(v["expedition"]["id"].as_str().unwrap().to_string());
+        }
+
+        // 2. The day's first six community prizes pay in full: four event challenges
+        // (each with its bonus) and two expeditions.
+        for (eid, cid) in &events {
+            let v = play_event_challenge(&app, &state, &visitor, eid, cid).await;
+            assert_eq!(v["event_progress"]["counted"], json!(true), "{:?}", v["event_progress"]);
+            assert_eq!(v["rewards"]["xp"], json!(76 + 140), "a counted community prize pays in full: {:?}", v["rewards"]);
+        }
+        for xid in expeditions.iter().take(2) {
+            let v = play_expedition(&app, &state, &visitor, xid).await;
+            assert_eq!(v["expedition_progress"]["counted"], json!(true), "{:?}", v["expedition_progress"]);
+            assert_eq!(v["rewards"]["credits"], json!(12), "{:?}", v["rewards"]);
+        }
+
+        // 3. The allowance is spent: the next board published by anyone is opened as
+        // a practice lap (said before the first move) and its clear pays only the
+        // consolation - no credits, no completion, no event clock, no record.
+        let xid = expeditions[2].clone();
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&visitor), Some(json!({"mode": "expedition", "expedition_id": xid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["prize_hint"], json!({"status": "practice", "reason": "community_allowance"}), "the spent allowance is said before the first move: {:?}", v["prize_hint"]);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = session_proof(&state, &sid);
+        backdate_session(&state, &sid, 600_000);
+        stream_moves(&app, &state, &visitor, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&visitor), Some(json!({"moves": proof, "elapsed_ms": 30_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["expedition_progress"]["counted"], json!(false), "past the allowance a community clear is a practice lap: {:?}", v["expedition_progress"]);
+        assert_eq!(v["expedition_progress"]["first_clear"], json!(false), "{:?}", v["expedition_progress"]);
+        assert_eq!(v["expedition_progress"]["completions"], json!(0), "the board must not be marked conquered by a practice lap: {:?}", v["expedition_progress"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "no credits past the allowance: {:?}", v["rewards"]);
+        assert!(v["rewards"]["xp"].as_u64().unwrap() <= 21 / 10, "only the consolation: {:?}", v["rewards"]);
+
+        let (s, me) = call(&app, "GET", "/api/me", Some(&visitor), None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(me["prize_state"]["community_prizes_left"], json!(0), "the spent allowance is reported: {:?}", me["prize_state"]);
+        assert_eq!(me["user"]["xp"].as_u64().unwrap() >= (76 + 140) * 4 + 21 * 2, true, "the six counted prizes were paid: {:?}", me["user"]["xp"]);
+    }
+
+    /// A daily board is a ritual, and the number that makes it one is the run of
+    /// days behind the player. `daily_streak` reads `User.daily` (written only by
+    /// a clean, server-watched daily clear) and both `GET /api/daily` and the
+    /// prize state the Play page reads publish it: a run that ended yesterday is
+    /// still alive while today is unplayed, today's own clear advances it, and a
+    /// missed day ends it without erasing how far the player once got.
+    #[tokio::test]
+    async fn a_daily_streak_counts_the_days_the_daily_was_really_cleared() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": "streak_keeper", "password": "rahasia123"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let token = v["token"].as_str().unwrap().to_string();
+        let uid = v["user"]["id"].as_str().unwrap().to_string();
+
+        // 0. No daily clear yet: no streak, and the number is published anyway so
+        //    the client never has to invent one.
+        let (s, v) = call(&app, "GET", "/api/daily", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["streak"], json!({"current": 0, "best": 0, "today_done": false}), "{:?}", v["streak"]);
+
+        // 1. A clear yesterday is a live streak while today is still unplayed - the
+        //    day is not over, so the run is not lost until it is.
+        let at = now();
+        let stamp = |state: &AppState, days: &[i64]| {
+            state.write(|st| {
+                if let Some(u) = st.users.get_mut(&uid) {
+                    for d in days {
+                        u.daily.insert(today_utc(at - d * 86_400), DailyAttempt { best_time_ms: 4200, best_moves: 12 });
+                    }
+                }
+            });
+        };
+        stamp(&state, &[1]);
+        let (s, v) = call(&app, "GET", "/api/daily", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["streak"], json!({"current": 1, "best": 1, "today_done": false}), "yesterday's clear keeps the run alive: {:?}", v["streak"]);
+
+        // 2. Today's own clean, paced clear - driven through the real endpoint -
+        //    advances the streak, and the Play page's prize state says the same.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"mode": "daily"}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        let proof = play_one_move_board(&app, &state, &token, &sid).await;
+        backdate_session(&state, &sid, 600_000);
+        let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": 1200}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["daily_progress"]["counted"], json!(true), "{:?}", v["daily_progress"]);
+        let (s, v) = call(&app, "GET", "/api/daily", Some(&token), None).await;
+        assert_eq!(v["streak"], json!({"current": 2, "best": 2, "today_done": true}), "today's clear advances the streak: {:?}", v["streak"]);
+        let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", me);
+        assert_eq!(me["prize_state"]["streak"]["current"], json!(2), "the Play page reads the same number: {:?}", me["prize_state"]);
+
+        // 3. A missed day breaks the run, and the best the player ever built stays
+        //    on record: today alone counts 1, while a three-day run six days ago
+        //    still reads 3.
+        stamp(&state, &[6, 7, 8]);
+        state.write(|st| {
+            if let Some(u) = st.users.get_mut(&uid) {
+                u.daily.remove(&today_utc(at - 86_400));
+            }
+        });
+        let (s, v) = call(&app, "GET", "/api/daily", Some(&token), None).await;
+        assert_eq!(v["streak"], json!({"current": 1, "best": 3, "today_done": true}), "a broken run still shows how far it got: {:?}", v["streak"]);
     }
 
     /// The daily board is one fixed scramble all UTC day: the first clean, paced
