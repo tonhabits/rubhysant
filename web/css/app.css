@@ -379,6 +379,15 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .turn-hint.dragging .turn-hint-arrow { color: #ffc857; text-shadow: 0 0 12px rgba(255, 200, 87, 0.95); }
 .turn-hint.dragging .turn-hint-face { border-color: rgba(255, 200, 87, 0.7); color: #ffc857; }
 @media (prefers-reduced-motion: reduce) { .turn-hint, .turn-hint-arrow { transition: none; } }
+
+.play-tour { position: fixed; z-index: 70; width: min(360px, calc(100vw - 24px)); }
+.play-tour-card { background: rgba(7, 10, 22, 0.96); border: 1px solid rgba(94, 242, 255, 0.45); border-radius: 16px; padding: 15px 16px 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(94, 242, 255, 0.12); backdrop-filter: blur(14px); }
+.play-tour-card h3 { margin: 4px 0 6px; font-size: 17px; }
+.play-tour-card p { margin: 0 0 12px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.play-tour-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.tour-focus { outline: 2px solid rgba(94, 242, 255, 0.9); outline-offset: 3px; box-shadow: 0 0 0 4px rgba(94, 242, 255, 0.18), 0 0 26px rgba(94, 242, 255, 0.35); border-radius: 14px; }
+.play-stage .tour-focus { border-radius: 22px; }
+@media (prefers-reduced-motion: reduce) { .tour-focus { transition: none; } }
 .play-hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 3; }
 .play-hud-top > * { pointer-events: auto; }
 .hud-cluster { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -845,3 +854,12 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="tab
 .coach-box { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; }
 .coach-box.hidden { display: none; }
 .coach-move { font-weight: 700; color: var(--cyan); }
+
+/* Touch targets: kept at the end of the sheet so later Play rules cannot
+   override the 44 px floor on phones and tablets. */
+@media (pointer: coarse) {
+  .play-actions .btn, .play-hud-bottom .btn, .move-btn, .move-group-btn, .move-mode-row .chip-btn, .play-panel .btn-sm { min-height: 44px; min-width: 44px; }
+  .history span[role="button"] { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; }
+  .skin-dot { width: 44px; height: 44px; }
+  .lens-row button, .lens-row .lens-reset { min-width: 44px; min-height: 44px; }
+}

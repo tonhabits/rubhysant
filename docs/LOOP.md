@@ -5406,3 +5406,54 @@ Next: close the remaining `docs/QUALITY.md` items — true desktop app
 (no-console double-click), app icons, touch-target audit, interactive
 first-run onboarding, and 3×3 wide/slice parity (needs Rust core + WASM
 rebuild).
+
+### Onboarding interaktif + target sentuh 44 px + B-face 4D stream (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — onboarding, touch
+accessibility, 4D play correctness).**
+
+**What shipped.**
+- `web/js/pages/play.js`, `web/css/app.css`, `web/js/i18n.js`: a 4-step
+  **Cara bermain / How to play** tour (`tour.*` bilingual keys, seen flag
+  `rubhysant_play_tour_v1`) opens once on the first non-replay Play Lab visit,
+  highlights the real board, camera/keyboard, console/hints and inspection
+  controls (`.tour-focus`), advances with Next/ArrowLeft/ArrowRight, closes
+  with Skip/Esc and reopens from the actions button; the card is a labelled
+  dialog with a step counter.
+- Coarse-pointer rules moved to the end of `app.css` (later Play rules had
+  overridden `.skin-dot` and `.lens-reset`): on `(pointer: coarse)` action,
+  HUD, move, group, filter, history-chip, skin and lens controls are at least
+  44×44 px.
+- **4D B-face streaming fix**: `doToken` streams the equivalent axis-letter
+  spelling `Z-(XY)` (keeping `'`/`2`) while the history chip and spoken label
+  stay `B(XY)`. The Rust parser reads any token starting with `B(` as a mosaic
+  block coordinate, so every history containing a B-face turn returned 400 and
+  stopped recording the run. `play-a11y` smoke types `b` on the tesseract and
+  requires the `B(XY)` label with no page error.
+- `scripts/smoke-ui.mjs`: tour test (auto-open, 4 steps/targets, seen flag,
+  reopen + Esc); B-face console check; hint-plan result wait now waits for the
+  spoken `Rencana N langkah` line before counting history; next-face telemetry
+  accepts pair/plan arrows and the hint step plays arrow-separated tokens;
+  inspection waits for state `over` and the spoken +2 s line instead of a fixed
+  sleep.
+- Docs: `docs/QUALITY.md` marks B3/B5 done with computed-style evidence,
+  `docs/PLAYING.md`, `README.md`, `CHANGELOG.md`.
+
+**Verification.** `node --check` play.js/i18n.js/smoke-ui.mjs;
+`check-i18n` 1501 keys id/en, 1051 literal t(); `test-notation` ok;
+`test-hint` ok; Chromium 390×844 touch emulation (`(pointer: coarse)` true)
+computed 44×44 px for action/HUD/move/group/filter/history/skin/lens controls
+(skin-dot 44×44, lens-reset 44×44); full `smoke-ui --url
+http://127.0.0.1:8999 --room-flow` against the official v0.4.39 binary serving
+this worktree web passed (`smoke-ui: 11 routes ok`, `EXIT=0`, ~215.8 s) with
+`how-to-play guide 4 steps + targets + reopen/Esc` · `inspection 15s + penalty
+2.30s` · `TPS 0.44` · `next R(YZ)' → U(XZ)'` · `4D console b → B(XY) label +
+server-safe stream token` · `hinted turn B(XY)' improves` · `hint button plays
+1 move — Putar langkah yang disarankan: U(XZ)` · `history chip rewind → 1
+move + spoken + Ctrl+Y`.
+
+Next: true desktop app with no console (Windows GUI subsystem, Linux .desktop,
+macOS .app), app icons (window icon + .ico/.png used in app/README/release
+assets), C4 guided first-run puzzle → scramble → solve, 3×3 wide/slice parity
+(Rust core + WASM rebuild), and release v0.4.40 rolling up 439205e + this
+cycle.

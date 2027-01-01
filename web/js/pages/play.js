@@ -25,6 +25,7 @@ const MODE_LABEL = {
 
 const FACE_MAP = { R: [0, 1], L: [0, 0], U: [1, 1], D: [1, 0], F: [2, 1], B: [2, 0], A: [3, 1], K: [3, 0] };
 const SIMPLE_GROUPS = new Set(['R', 'L', 'U', 'D', 'F', 'B', 'A', 'K', 'Blok']);
+const TOUR_KEY = 'rubhysant_play_tour_v1';
 
 export async function renderPlay(view, param, query) {
   const replayId = query.replay || null;
@@ -157,6 +158,18 @@ export async function renderPlay(view, param, query) {
     h('span', { class: 'turn-hint-face' }, ''));
   const stage = h('section', { class: 'play-stage' }, canvas, turnHint, hudTop, hudBottom, burst, srStatus);
 
+  const tourTitleEl = h('h3', { id: 'play-tour-title', 'data-tour-title': '1' }, '');
+  const tourBodyEl = h('p', { 'data-tour-body': '1' }, '');
+  const tourStepEl = h('span', { class: 'small muted mono', 'data-tour-step': '1' }, '');
+  const tourNextBtn = h('button', { class: 'btn btn-sm btn-primary', 'data-tour-next': '1', onClick: () => nextTour() }, t('tour.next'));
+  const tourSkipBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-tour-skip': '1', onClick: () => closeTour(true) }, t('tour.skip'));
+  const tourCard = h('div', { class: 'play-tour hidden', 'data-play-tour': '1', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'play-tour-title' },
+    h('div', { class: 'play-tour-card' },
+      h('div', { class: 'eyebrow', 'data-tour-kicker': '1' }, t('tour.kicker')),
+      tourTitleEl,
+      tourBodyEl,
+      h('div', { class: 'play-tour-foot' }, tourStepEl, h('div', { class: 'row', style: { gap: '6px' } }, tourSkipBtn, tourNextBtn))));
+
   // The group strip picks which move grid is open, so it is a tablist over one
   // panel: the buttons used to show the open group only through `.active`.
   const moveGroupsEl = wireTablist(h('div', { class: 'move-groups', role: 'tablist', 'aria-label': t('play.groupAria') }));
@@ -204,6 +217,7 @@ export async function renderPlay(view, param, query) {
   const layout = h('div', { class: 'play-layout fade-up' }, leftPanel, stage, rightPanel);
   clear(view);
   view.appendChild(layout);
+  view.appendChild(tourCard);
 
   renderScramble();
 
@@ -271,6 +285,11 @@ export async function renderPlay(view, param, query) {
   let inspectionPenaltyMs = 0;
   let inspectionTimer = null;
   let inspectBtn = null;
+  let tourBtn = null;
+  let tourOpen = false;
+  let tourIndex = 0;
+  let tourTarget = null;
+  let tourTimer = null;
   let finished = false;
   let assisted = false;
   let sessionDone = false;
@@ -287,6 +306,82 @@ export async function renderPlay(view, param, query) {
   let lastWaitToastAt = 0;
   let coach = null;
   let coachBusy = false;
+
+  function tourSteps() {
+    const nd = puzzle.dim >= 4;
+    return [
+      { id: 'board', title: t('tour.s1.title'), body: nd ? t('tour.s1.bodyND') : t('tour.s1.body3D'), target: () => stage },
+      { id: 'camera', title: t('tour.s2.title'), body: nd ? t('tour.s2.bodyND') : t('tour.s2.body3D'), target: () => (nd ? rightPanel : canvas) },
+      { id: 'console', title: t('tour.s3.title'), body: t('tour.s3.body'), target: () => consoleBox },
+      { id: 'timer', title: t('tour.s4.title'), body: t('tour.s4.body'), target: () => inspectBtn || hudTop },
+    ];
+  }
+  function clearTourFocus() {
+    if (tourTarget) { tourTarget.classList.remove('tour-focus'); tourTarget = null; }
+  }
+  function placeTourCard(target) {
+    if (!tourOpen || !tourCard || tourCard.classList.contains('hidden')) return;
+    const cardRect = tourCard.getBoundingClientRect();
+    const cw = cardRect.width || 340, ch = cardRect.height || 180;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let left = (vw - cw) / 2, top = (vh - ch) / 2;
+    if (target && target.getBoundingClientRect) {
+      const r = target.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        const gap = 14;
+        if (r.right + gap + cw <= vw - 12) { left = r.right + gap; top = r.top; }
+        else if (r.left - gap - cw >= 12) { left = r.left - gap - cw; top = r.top; }
+        else if (r.bottom + gap + ch <= vh - 12) { left = r.left; top = r.bottom + gap; }
+        else { left = r.left; top = Math.max(12, r.top - ch - gap); }
+      }
+    }
+    left = Math.max(12, Math.min(vw - cw - 12, left));
+    top = Math.max(12, Math.min(vh - ch - 12, top));
+    tourCard.style.left = Math.round(left) + 'px';
+    tourCard.style.top = Math.round(top) + 'px';
+  }
+  function renderTour() {
+    const steps = tourSteps();
+    if (!steps.length) return;
+    tourIndex = Math.max(0, Math.min(steps.length - 1, tourIndex));
+    const step = steps[tourIndex];
+    clearTourFocus();
+    const target = step.target ? step.target() : null;
+    if (target && target !== tourCard) { target.classList.add('tour-focus'); tourTarget = target; }
+    tourTitleEl.textContent = step.title;
+    tourBodyEl.textContent = step.body;
+    tourStepEl.textContent = t('tour.step', { i: String(tourIndex + 1), n: String(steps.length) });
+    tourNextBtn.textContent = tourIndex === steps.length - 1 ? t('tour.done') : t('tour.next');
+    tourCard.classList.remove('hidden');
+    tourCard.dataset.step = String(tourIndex + 1);
+    tourCard.dataset.target = step.id || '';
+    requestAnimationFrame(() => { if (!disposed && tourOpen) placeTourCard(target); });
+    announce(t('tour.say', { i: String(tourIndex + 1), n: String(steps.length), title: step.title }));
+    setTimeout(() => { if (tourOpen && !disposed && tourNextBtn) tourNextBtn.focus({ preventScroll: true }); }, 0);
+  }
+  function startTour(index = 0) {
+    if (disposed) return;
+    tourOpen = true;
+    tourIndex = index;
+    renderTour();
+    sound.click();
+  }
+  function nextTour() {
+    if (!tourOpen) return;
+    const steps = tourSteps();
+    if (tourIndex >= steps.length - 1) { closeTour(true); return; }
+    tourIndex += 1;
+    sound.click();
+    renderTour();
+  }
+  function closeTour(done = false) {
+    if (!tourOpen) return;
+    tourOpen = false;
+    clearTourFocus();
+    tourCard.classList.add('hidden');
+    if (done) { try { localStorage.setItem(TOUR_KEY, '1'); } catch { /* ignore */ } }
+    if (!disposed) announce(t('tour.closed'));
+  }
   function updateRoom(r) {
     if (!r) return;
     if (latestRoom && r.id === latestRoom.id) {
@@ -1160,6 +1255,16 @@ export async function renderPlay(view, param, query) {
   renderPrizeHint();
 
   // ── Actions ───────────────────────────────────────────────────────────
+  // On 4D+ the B face takes a plane (`B(XY)`), but the Rust parser reads any
+  // token starting with `B(` as a mosaic block coordinate and rejects it. The
+  // axis-letter spelling `Z-(XY)` is the same face move to both engines and
+  // keeps its `'` / `2` modifier, so the history streams a token the server
+  // accepts while the player still sees the familiar `B(XY)` label.
+  function serverSafeToken(token) {
+    if (puzzle.dim < 4 || engine.family !== 'hypercube') return token;
+    if (!/^B\([A-Z]{2}\)['2]?$/.test(token)) return token;
+    return 'Z-(' + token.slice(2);
+  }
   function doToken(token, opts = {}) {
     if (finished || disposed) return false;
     if (blockIfRoomWaiting()) return false;
@@ -1176,7 +1281,7 @@ export async function renderPlay(view, param, query) {
     const ms = opts.ms ?? animMs(moves.length > 1);
     renderer.animateMove(moves, prev, cur, ms, { fromAngle: opts.fromAngle || 0 });
     state = cur;
-    history.push({ token, label: opts.label || token });
+    history.push({ token: serverSafeToken(token), label: opts.label || token });
     redoStack = [];
     if (!startedAt) startTimer();
     sound.move(history.length);
@@ -1767,6 +1872,7 @@ export async function renderPlay(view, param, query) {
     // asks for a move, and the solver does not cover these worlds - so the page a
     // new player needs is here, beside the console, instead of nowhere.
     const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(puzzle, engine.faceProgress(state)); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
+    tourBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-play-tour-open': '1', title: t('tour.openAria'), 'aria-label': t('tour.openAria'), onClick: () => startTour(0) }, icon('book') + '<span>' + t('tour.open') + '</span>');
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(inspectBtn);
     actionsBox.appendChild(undoBtn);
@@ -1774,6 +1880,7 @@ export async function renderPlay(view, param, query) {
     if (puzzle.solver) { actionsBox.appendChild(solverBtn); actionsBox.appendChild(coachBtn); }
     actionsBox.appendChild(shareBtn);
     if (puzzle.dim >= 4) actionsBox.appendChild(ndGuideBtn);
+    actionsBox.appendChild(tourBtn);
     actionsBox.appendChild(setBtn);
     actionsBox.appendChild(keyBtn);
   }
@@ -1842,6 +1949,11 @@ export async function renderPlay(view, param, query) {
     const tgt = e.target;
     const typing = tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable);
     if (document.getElementById('modal-root')?.firstChild) return;
+    if (tourOpen) {
+      if (e.key === 'Escape') { e.preventDefault(); closeTour(true); return; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); nextTour(); return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); if (tourIndex > 0) { tourIndex -= 1; renderTour(); } return; }
+    }
     if (typing) return;
     const onControl = !!(tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A' || tgt.tagName === 'SUMMARY' || tgt.getAttribute?.('role') === 'button'));
     const key = e.key;
@@ -1943,6 +2055,13 @@ export async function renderPlay(view, param, query) {
     timerEl.textContent = fmtTime(run?.time_ms || 0);
     movesEl.textContent = String(run?.moves || 0);
   }
+  if (mode !== 'replay') {
+    try {
+      if (!localStorage.getItem(TOUR_KEY)) {
+        tourTimer = setTimeout(() => { if (!disposed && !finished && !tourOpen) startTour(0); }, 450);
+      }
+    } catch { /* ignore */ }
+  }
 
   return () => {
     disposed = true;
@@ -1952,6 +2071,8 @@ export async function renderPlay(view, param, query) {
     if (scheduleTimer) clearInterval(scheduleTimer);
     if (wideTimer) clearTimeout(wideTimer);
     if (announceTimer) clearTimeout(announceTimer);
+    if (tourTimer) clearTimeout(tourTimer);
+    clearTourFocus();
     if (offRoom) offRoom();
     if (offRoomChat) offRoomChat();
     offSettings();

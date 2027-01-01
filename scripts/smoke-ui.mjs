@@ -197,6 +197,7 @@ async function main() {
   await cdp.send('Page.navigate', { url: base + '/?smoke=boot' });
   await loaded;
   await evaluate(cdp, 'localStorage.setItem("rubhysant_token", ' + JSON.stringify(token) + ')');
+  await evaluate(cdp, 'localStorage.setItem("rubhysant_play_tour_v1", "1")');
 
   const failures = [];
   const results = [];
@@ -854,6 +855,52 @@ async function main() {
           else if (swatches.named !== swatches.total || swatches.pressed !== swatches.total) a11yProblems.push('a palette swatch has no accessible name or pressed state: ' + JSON.stringify(swatches));
           else if (swatches.on !== 1) a11yProblems.push('the palette row does not mark exactly one swatch active: ' + JSON.stringify(swatches));
           else a11yNotes.push('palette swatches ' + swatches.named + '/' + swatches.total + ' named');
+          // First-run interactive how-to-play guide: auto-opens once, advances
+          // through real targets, stores the seen flag, reopens and closes with Esc.
+          await evaluate(cdp, `localStorage.removeItem('rubhysant_play_tour_v1')`);
+          const loadedTour = waitLoad();
+          await cdp.send('Page.navigate', { url: base + '/?smoke=tour#/play/cube-3' });
+          await loadedTour;
+          const tourReady = await waitForSolo(`document.querySelectorAll('.move-btn').length > 0 && !!document.querySelector('.play-stage canvas')`, 10000);
+          const tourShown = tourReady && await waitForSolo(`!document.querySelector('[data-play-tour]')?.classList.contains('hidden')`, 4000);
+          if (!tourShown) a11yProblems.push('the first-run how-to-play guide did not open automatically on the 3D Play board');
+          else {
+            const tour1 = await evaluate(cdp, `(() => { const t = document.querySelector('[data-play-tour]'); return { step: t.dataset.step, target: t.dataset.target, title: t.querySelector('[data-tour-title]')?.textContent || '', body: t.querySelector('[data-tour-body]')?.textContent || '', stepText: t.querySelector('[data-tour-step]')?.textContent || '', next: t.querySelector('[data-tour-next]')?.textContent || '', focus: document.querySelectorAll('.tour-focus').length, focusStage: document.querySelector('.play-stage')?.classList.contains('tour-focus') || false, role: t.getAttribute('role'), label: t.getAttribute('aria-labelledby') }; })()`);
+            if (tour1.step !== '1' || !tour1.title || !tour1.body || !tour1.focusStage || tour1.focus !== 1) a11yProblems.push('the how-to-play guide did not start on the board step with a highlighted target: ' + JSON.stringify(tour1));
+            else if (tour1.role !== 'dialog' || tour1.label !== 'play-tour-title') a11yProblems.push('the how-to-play guide is not a labelled dialog: ' + JSON.stringify(tour1));
+            else {
+              await evaluate(cdp, `document.querySelector('[data-tour-next]')?.click()`);
+              await sleep(80);
+              const tour2 = await evaluate(cdp, `(() => { const t = document.querySelector('[data-play-tour]'); return { step: t.dataset.step, target: t.dataset.target, title: t.querySelector('[data-tour-title]')?.textContent || '', body: t.querySelector('[data-tour-body]')?.textContent || '', focusCanvas: document.querySelector('.play-stage canvas')?.classList.contains('tour-focus') || false, focus: document.querySelectorAll('.tour-focus').length }; })()`);
+              await evaluate(cdp, `document.querySelector('[data-tour-next]')?.click()`);
+              await sleep(80);
+              const tour3 = await evaluate(cdp, `(() => { const t = document.querySelector('[data-play-tour]'); return { step: t.dataset.step, target: t.dataset.target, focusConsole: document.querySelector('.move-console')?.classList.contains('tour-focus') || false, focus: document.querySelectorAll('.tour-focus').length }; })()`);
+              if (tour2.step !== '2' || tour2.target !== 'camera' || !tour2.focusCanvas || tour2.focus !== 1) a11yProblems.push('the guide did not advance to the camera step: ' + JSON.stringify(tour2));
+              else if (tour3.step !== '3' || tour3.target !== 'console' || !tour3.focusConsole || tour3.focus !== 1) a11yProblems.push('the guide did not advance to the console step: ' + JSON.stringify(tour3));
+              else {
+                await evaluate(cdp, `document.querySelector('[data-tour-next]')?.click()`);
+                await sleep(80);
+                const tour4 = await evaluate(cdp, `(() => { const t = document.querySelector('[data-play-tour]'); return { step: t.dataset.step, target: t.dataset.target, focusTimer: document.querySelector('[data-inspection-start]')?.classList.contains('tour-focus') || false, next: t.querySelector('[data-tour-next]')?.textContent || '', focus: document.querySelectorAll('.tour-focus').length }; })()`);
+                if (tour4.step !== '4' || tour4.target !== 'timer' || !tour4.focusTimer || tour4.focus !== 1) a11yProblems.push('the guide did not finish on the timer step: ' + JSON.stringify(tour4));
+                else {
+                  await evaluate(cdp, `document.querySelector('[data-tour-next]')?.click()`);
+                  await sleep(100);
+                  const tourDone = await evaluate(cdp, `({ hidden: document.querySelector('[data-play-tour]')?.classList.contains('hidden'), flag: localStorage.getItem('rubhysant_play_tour_v1'), focus: document.querySelectorAll('.tour-focus').length, said: document.querySelector('.play-stage [role="status"]')?.textContent || '' })`);
+                  if (!tourDone.hidden || tourDone.flag !== '1' || tourDone.focus !== 0) a11yProblems.push('finishing the guide did not hide it and store the seen flag: ' + JSON.stringify(tourDone));
+                  else {
+                    await evaluate(cdp, `document.querySelector('[data-play-tour-open]')?.click()`);
+                    await sleep(100);
+                    const reopened = await evaluate(cdp, `!document.querySelector('[data-play-tour]')?.classList.contains('hidden')`);
+                    await evaluate(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+                    await sleep(80);
+                    const closedByEsc = await evaluate(cdp, `document.querySelector('[data-play-tour]')?.classList.contains('hidden')`);
+                    if (!reopened || !closedByEsc) a11yProblems.push('the how-to-play guide did not reopen from Cara bermain or close with Esc: ' + JSON.stringify({ reopened, closedByEsc }));
+                    else a11yNotes.push('how-to-play guide 4 steps + targets + reopen/Esc');
+                  }
+                }
+              }
+            }
+          }
           // Q3 play-quality sprint: 15 s inspection + penalty + TPS, then a fresh
           // board for hover highlight/arrow, pointer drag-to-turn and move queue.
           const loadedInteract = waitLoad();
@@ -871,9 +918,10 @@ async function main() {
               await sleep(300);
               const inspectTick = await evaluate(cdp, `document.querySelector('.play-stage [role="timer"] b')?.textContent || ''`);
               if (!/^1[45]\.\d\ds$/.test(inspectTick) || inspectTick === inspectStart.timer) a11yProblems.push('inspection countdown did not tick from 15 s: ' + JSON.stringify({ start: inspectStart.timer, tick: inspectTick }));
-              await sleep(15100);
+              const inspectEnded = await waitForSolo(`document.querySelector('.play-stage')?.dataset.inspection === 'over'`, 22000);
+              if (inspectEnded) await waitForSolo(`(document.querySelector('.play-stage [role="status"]')?.textContent || '').includes('+2') || (document.querySelector('.play-stage [role="status"]')?.textContent || '').includes('penalti')`, 2000);
               const inspectOver = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', said: document.querySelector('.play-stage [role="status"]')?.textContent || '' })`);
-              if (inspectOver.state !== 'over') a11yProblems.push('inspection did not end after 15 s: ' + JSON.stringify(inspectOver));
+              if (!inspectEnded || inspectOver.state !== 'over') a11yProblems.push('inspection did not end after 15 s: ' + JSON.stringify(inspectOver));
               if (!/\+2|penalti/.test(inspectOver.said)) a11yProblems.push('inspection overrun did not announce the +2 s penalty: ' + JSON.stringify(inspectOver.said));
               await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); inp.value = 'R'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
               await sleep(220);
@@ -1151,7 +1199,7 @@ async function main() {
             // which cell: the guide, the strip and the HUD chip all have to name
             // the first unfinished face and the turn that works it.
             else if (!/(Langkah berikutnya|Next step)/.test(ndGuide.next) || !/[A-Z]/.test(ndGuide.next)) a11yProblems.push('the ND guide does not name the face to work on next: ' + JSON.stringify(ndGuide.next));
-            else if (!ndGuide.telNext || !/^[A-Z][+\-]?(\([A-Z]{2}\))?'?$/.test(ndGuide.telNext[1] || '')) a11yProblems.push('the telemetry strip does not name the next face to work on: ' + JSON.stringify(ndGuide.telNext));
+            else if (!ndGuide.telNext || !String(ndGuide.telNext[1] || '').split(/\s*(?:→|->)\s*/).every((p) => /^[A-Z][+\-]?(\([A-Z]{2}\))?['2]?$/.test(p))) a11yProblems.push('the telemetry strip does not name the next face to work on: ' + JSON.stringify(ndGuide.telNext));
             else if (!/(Berikutnya|Next)/.test(ndGuide.hint || '')) a11yProblems.push('the Play HUD does not show the next-face hint chip: ' + JSON.stringify(ndGuide.hint));
             else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1] + ' · finished ' + ndGuide.telSettled[1] + ' (one colour ≠ solved) · next ' + ndGuide.telNext[1]);
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
@@ -1213,6 +1261,19 @@ const lowerBefore = await evaluate(cdp, `(() => {
                   if (!lowerPlane) a11yProblems.push('typing lowercase r(yz) in the 4D console did not apply R(YZ): ' + JSON.stringify(await evaluate(cdp, `({ hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) })`)));
                   else a11yNotes.push('lowercase console r / r(yz)→R(YZ)');
                 }
+                // The B face on 4D is written B(XY), which the Rust parser would
+                // read as a block coordinate; the board still shows the friendly
+                // label while the streamed history carries the safe Z-(XY) token.
+                const bPlane = await evaluate(cdp, `(() => {
+                  const inp = document.querySelector('.move-console input');
+                  if (!inp) return null;
+                  inp.value = 'b';
+                  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                  return { hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) };
+                })()`);
+                const bMove = await waitForSolo(`(document.querySelector('.history')?.innerText || '').includes('B(XY)')`, 3000);
+                if (!bPlane || !bMove) a11yProblems.push('typing b in the 4D console did not apply the B-face plane move: ' + JSON.stringify(bPlane));
+                else a11yNotes.push('4D console b → B(XY) label + server-safe stream token');
                 const consoleView = await evaluate(cdp, `(() => {
                   const inp = document.querySelector('.move-console input');
                   const canvas = document.querySelector('.play-stage canvas');
@@ -1246,7 +1307,7 @@ const lowerBefore = await evaluate(cdp, `(() => {
                     }
                     return out;
                   };
-                  const turn = (items()['wajah berikutnya'] || '').trim();
+                  const turn = (items()['wajah berikutnya'] || '').trim().replace(/\s*(?:→|->)\s*/g, ' ');
                   if (!turn) return { skipped: 'no hinted turn' };
                   const read = () => {
                     const it = items();
@@ -1295,24 +1356,22 @@ const lowerBefore = await evaluate(cdp, `(() => {
                 if (hintGo && hintGo.skipped === 'no button') a11yProblems.push('the Play HUD has no button to play the hinted moves');
                 else if (hintGo && hintGo.skipped === 'hidden') a11yProblems.push('the hint button stayed hidden while the hint chip was showing a move');
                 else if (hintGo) {
-                  const grew = await waitForSolo(`document.querySelectorAll('.history > span').length > ${hintGo.before}`, 3000);
-                  if (!grew) a11yProblems.push('the hint button played nothing: ' + JSON.stringify(hintGo));
+                  // Wait for the plan result announcement first: the queue adds
+                  // moves one at a time, so reading the history as soon as the
+                  // first chip lands would count a partial plan.
+                  const said = await waitForSolo(`/Rencana \\d+ langkah|move plan/i.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 4000);
+                  const line = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
+                  const after = await evaluate(cdp, `document.querySelectorAll('.history > span').length`);
+                  const played = after - hintGo.before;
+                  if (played <= 0) a11yProblems.push('the hint button played nothing: ' + JSON.stringify({ ...hintGo, said, line }));
+                  else if (played > 3) a11yProblems.push('the hint button played more than a three-move plan: ' + JSON.stringify({ before: hintGo.before, after }));
+                  else if (!/Putar|Play/.test(hintGo.label || '')) a11yProblems.push('the hint button is not labelled: ' + JSON.stringify(hintGo.label));
                   else {
-                    const after = await evaluate(cdp, `document.querySelectorAll('.history > span').length`);
-                    if (after - hintGo.before > 3) a11yProblems.push('the hint button played more than a three-move plan: ' + JSON.stringify({ before: hintGo.before, after }));
-                    else if (!/Putar|Play/.test(hintGo.label || '')) a11yProblems.push('the hint button is not labelled: ' + JSON.stringify(hintGo.label));
-                    else {
-                      // The plan lands and then says whether the board kept the
-                      // promise the chip made, with the counts it landed on.
-                      const played = after - hintGo.before;
-                      const said = await waitForSolo(`/Rencana \\d+ langkah|move plan/i.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
-                      const line = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
-                      const named = new RegExp('Rencana ' + played + ' langkah', 'i');
-                      const counts = /\d+\/\d+ wajah sewarna/i;
-                      if (!said) a11yProblems.push('the hint button played ' + played + ' move(s) and said nothing about the plan: ' + JSON.stringify(line));
-                      else if (!named.test(line) || !counts.test(line)) a11yProblems.push('the spoken plan result does not report the counts it landed on: ' + JSON.stringify(line));
-                      else a11yNotes.push('hint button plays ' + played + ' move — ' + hintGo.label + ' · said "' + line + '"');
-                    }
+                    const named = new RegExp('Rencana ' + played + ' langkah', 'i');
+                    const counts = /\d+\/\d+ wajah sewarna/i;
+                    if (!said) a11yProblems.push('the hint button played ' + played + ' move(s) and said nothing about the plan: ' + JSON.stringify(line));
+                    else if (!named.test(line) || !counts.test(line)) a11yProblems.push('the spoken plan result does not report the counts it landed on: ' + JSON.stringify(line));
+                    else a11yNotes.push('hint button plays ' + played + ' move — ' + hintGo.label + ' · said "' + line + '"');
                   }
                 }
               }

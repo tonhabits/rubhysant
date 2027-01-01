@@ -41,13 +41,21 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   Okabe–Ito (`COLORBLIND_PALETTE`) untuk semua sticker.
 - [x] **B2. Reduced motion** — `prefers-reduced-motion` dan toggle pengaturan
   mematikan auto-rotate serta animasi (durasi 0).
-- [ ] **B3. Target sentuh besar** — tombol gerakan dan kontrol HUD perlu
-  audit ukuran minimum 44×44 px di layar sentuh (sebagian sudah `btn-sm`).
+- [x] **B3. Target sentuh besar** — pada pointer kasar (`@media (pointer:
+  coarse)`) tombol aksi, gerakan, grup, filter, chip riwayat, swatch kulit
+  dan tombol lensa mendapat ukuran minimum 44×44 px (`web/css/app.css`).
+  Bukti: Chromium 390×844 dengan emulasi sentuh (`(pointer: coarse)`
+  cocok) menunjukkan tombol aksi/HUD/gerakan/grup/filter/riwayat/lensa
+  44×44 px (`.skin-dot` 44×44 px, `.lens-reset` 44×44 px).
 - [x] **B4. Label ARIA + live region** — kanvas berlabel, tombol gerakan
   bernama, status papan diumumkan lewat `role="status"`, hasil/penalti
   inspeksi diumumkan.
-- [ ] **B5. Onboarding interaktif "cara bermain"** — petunjuk drag/hover dan
-  tur singkat untuk pemain baru (sebagian lewat modal Panduan ND/pintasan).
+- [x] **B5. Onboarding interaktif "cara bermain"** — tur 4 langkah
+  (`tour.*`) menyorot papan, kamera/keyboard, konsol/petunjuk dan timer
+  inspeksi pada elemen nyata; terbuka otomatis sekali saat pertama membuka
+  Play Lab, tombol **Cara bermain** membukanya lagi, Langkah/Lewati/Esc
+  menutupnya, dan status tersimpan di `rubhysant_play_tour_v1`. Bukti:
+  smoke `how-to-play guide 4 steps + targets + reopen/Esc`.
 
 ## C. Pengalaman belajar dan bermain
 - [x] **C1. Hint terverifikasi** — langkah/pasangan/rencana 3 langkah yang
@@ -56,8 +64,9 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   tersebut, Ctrl+Y memutar ulang.
 - [x] **C3. Rekor pribadi + selisih** — target rekor di HUD, hasil rekor baru
   atau "terpaut X" yang diucapkan dan tampil di kartu hasil.
-- [ ] **C4. Onboarding terpandu untuk pemain pertama** — langkah pertama
-  (pilih puzzle → scramble → drag stiker → selesaikan) dengan progres.
+- [ ] **C4. Onboarding terpandu untuk pemain pertama** — tur kontrol sudah
+  ada (B5); alur terpandu dari pilih puzzle → scramble → selesaikan dengan
+  progres masih antrean berikutnya.
 - [ ] **C5. Statistik latihan lintas sesi** — riwayat waktu/TPS per puzzle di
   Profil (sebagian sudah ada daftar run).
 

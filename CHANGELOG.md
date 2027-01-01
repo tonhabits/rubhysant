@@ -8,6 +8,18 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Interactive "How to play" guide and 44 px touch targets**: a new 4-step
+  tour (`tour.*` bilingual keys) opens automatically once on the first Play Lab
+  visit, highlights the real board, camera/keyboard, console/hints and
+  inspection controls, advances with Next/Arrow keys, closes with Skip/Esc, and
+  reopens from the new **Cara bermain** / **How to play** action button; the
+  seen flag lives in `localStorage` (`rubhysant_play_tour_v1`). On coarse
+  pointers, action/move/group/filter/history-chip/skin/lens controls are at
+  least 44×44 px. `docs/QUALITY.md` marks B3/B5 done; `play-a11y` smoke
+  requires the guide to open, advance through all four highlighted targets,
+  store the flag, reopen and close with Esc. Priority: main product (expansive
+  rubik simulation — onboarding and accessibility).
+
 - **Hover highlight, pointer-following drag-to-turn and layer-only animations**:
   the WebGL2 Play Lab now lights the whole layer under the pointer with a
   direction arrow and face badge; dragging a sticker rotates that layer live
@@ -61,6 +73,18 @@ application archives plus the pinned WASM core and web bundle.
   L, F', U`), and `play-a11y` smoke now presses the button on the 4D board and
   requires the history to grow by at most three moves with a labelled button.
   Priority: main product (expansive rubik simulation — 4D learnability).
+
+### Fixed
+
+- **4D B-face turns stream to the server again**: on 4D+ boards the B face is
+  written `B(XY)`, but the Rust notation parser reads any token starting with
+  `B(` as a mosaic block coordinate (`B(0,1)+`) and rejected it, so every
+  streamed history containing a B-face turn returned 400 and stopped recording
+  the run. `doToken` now streams the equivalent axis-letter spelling
+  `Z-(XY)` (and keeps `'` / `2` modifiers) while the history chip and spoken
+  label keep the familiar `B(XY)`; `play-a11y` smoke types `b` on the
+  tesseract and requires the `B(XY)` label without a page error. Priority: main
+  product (expansive rubik simulation — 4D play correctness).
 
 ## [0.4.39] - 2027-01-01
 
