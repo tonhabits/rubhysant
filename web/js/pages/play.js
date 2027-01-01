@@ -730,10 +730,12 @@ export async function renderPlay(view, param, query) {
   function renderInfo() {
     clear(infoBox);
     if (mode === 'replay' && run) {
-      infoBox.appendChild(h('h3', {}, 'Replay Run'));
+      const modeKey = 'profile.history.mode.' + run.mode;
+      const modeLabel = t(modeKey);
+      infoBox.appendChild(h('h3', {}, t('play.replayRun')));
       infoBox.appendChild(h('p', {}, run.user_name + ' · ' + fmtTime(run.time_ms) + ' · ' + run.moves + ' ' + t('common.moves')));
-      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Mode'), h('span', {}, run.mode)));
-      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, 'Puzzle'), h('span', {}, L(puzzle, 'name'))));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, t('arena.col.mode')), h('span', {}, modeLabel === modeKey ? run.mode : modeLabel)));
+      infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, t('arena.col.puzzle')), h('span', {}, L(puzzle, 'name'))));
       infoBox.appendChild(h('div', { class: 'kv' }, h('span', {}, t('play.dateLabel')), h('span', {}, new Date(run.created_at * 1000).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'id-ID'))));
       return;
     }

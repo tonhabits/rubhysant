@@ -71,6 +71,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The replay info box follows the language toggle**: the replay theatre's left
+  panel still printed hard-coded English (`Replay Run`, `Mode`, `Puzzle`) and
+  the raw server mode key (`free`), so Indonesian players saw an English info
+  box on an otherwise Indonesian page. The heading now uses `play.replayRun`
+  (`Putar Ulang Run` / `Replay Run`), the labels reuse `arena.col.mode` and
+  `arena.col.puzzle`, and the mode value is rendered through the existing
+  `profile.history.mode.*` map (falling back to the raw key only for an unknown
+  mode). `play-a11y` smoke now requires the Indonesian replay info box to read
+  `Putar Ulang Run`, `Mode`/`Puzzle`, and a translated mode rather than `free`.
+  New key (1408 each). Follow-up to insight sources #2/#7 in `docs/INSIGHTS.md`.
 - **The replay Play/Pause button follows the language toggle**: the replay
   theatre built its transport button with hard-coded English (`Play` / `Pause`),
   so Indonesian players saw an English control in the middle of the replay bar

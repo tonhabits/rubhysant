@@ -4042,3 +4042,20 @@ official v0.4.32 binary with this worktree's `web/` served via
 `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... missed
 record gap card + spoken`).
 
+### Replay info box follows the language toggle (2026-12-31)
+
+Follow-up to insight sources #2/#7: the replay theatre's left panel still
+printed hard-coded English (`Replay Run`, `Mode`, `Puzzle`) and the raw server
+mode key (`free`), so Indonesian players saw an English info box on an otherwise
+Indonesian page. The heading now uses `play.replayRun` (`Putar Ulang Run` /
+`Replay Run`), the labels reuse `arena.col.mode` and `arena.col.puzzle`, and
+the mode value renders through the existing `profile.history.mode.*` map
+(falling back to the raw key only for an unknown mode); `play-a11y` smoke now
+requires the Indonesian replay info box to read `Putar Ulang Run`,
+`Mode`/`Puzzle`, and a translated mode rather than `free`. New key (1408 in
+`id` and `en`). Verification: `node --check` on play.js, i18n.js and
+smoke-ui.mjs; `node scripts/check-i18n.mjs` (1408 keys in `id` and `en`, 981
+literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32
+binary with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed
+(`smoke-ui: 11 routes ok`; `play-a11y ... replay info Indonesian`).
+

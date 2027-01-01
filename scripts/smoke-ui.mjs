@@ -806,6 +806,11 @@ async function main() {
               if (!replaySlider.label) a11yProblems.push('the replay slider has no accessible name');
               else if (!/^Langkah [0-9]+ dari [0-9]+$/.test(replaySlider.text)) a11yProblems.push('the replay slider has no Indonesian step aria-valuetext: ' + JSON.stringify(replaySlider));
               else a11yNotes.push('replay slider ' + JSON.stringify(replaySlider.text));
+              const replayInfo = await evaluate(cdp, `document.querySelector('.play-info')?.innerText || ''`);
+              if (!/Putar Ulang Run/.test(replayInfo)) a11yProblems.push('the Indonesian replay info box still shows an English title: ' + JSON.stringify(replayInfo.slice(0, 120)));
+              else if (!/\bMode\b/.test(replayInfo) || !/\bPuzzle\b/.test(replayInfo)) a11yProblems.push('the replay info box lacks Mode/Puzzle labels: ' + JSON.stringify(replayInfo.slice(0, 120)));
+              else if (/\bfree\b/i.test(replayInfo)) a11yProblems.push('the replay info box shows the raw mode key instead of its label: ' + JSON.stringify(replayInfo.slice(0, 160)));
+              else a11yNotes.push('replay info Indonesian');
               const replayBtn = await evaluate(cdp, `(() => { const b = document.querySelector('.move-console button.btn-primary'); if (!b) return null; const before = (b.innerText || '').trim(); b.click(); const during = (b.innerText || '').trim(); b.click(); const after = (b.innerText || '').trim(); return { before, during, after }; })()`);
               if (!replayBtn) a11yProblems.push('the replay page rendered no play/pause button');
               else if (replayBtn.before !== 'Putar' || replayBtn.during !== 'Jeda' || replayBtn.after !== 'Putar') a11yProblems.push('the replay play/pause labels are not Indonesian: ' + JSON.stringify(replayBtn));
