@@ -20,6 +20,18 @@ application archives plus the pinned WASM core and web bundle.
   untouched. `play-a11y` smoke opens the guide, presses the button and
   requires the walk panel, the step it will play, and the dialog closed.
   Priority: main product (expansive rubik simulation — 4D learnability).
+- **First-run guided flow (QUALITY C4)**: free Play Lab sessions now carry a
+  persistent **Panduan pertama** / **First-run guide** card with four real
+  steps — pick a puzzle, scramble the board, turn a sticker, solve the board —
+  and a live `n/4` progress chip. Picking another world from the list or the
+  **Coba 2×2** / **Try 2×2** shortcut marks step 1, the Scramble button marks
+  step 2, the first move marks step 3, and a solve marks step 4; progress and
+  the Hide choice persist in `localStorage` (`rubhysant_first_run_v1`), step
+  labels carry screen-reader state, and completing all four shows a green
+  completion line. New bilingual `firstrun.*` keys; `docs/QUALITY.md` marks C4
+  done; `play-a11y` smoke walks 0/4 → 4/4 on the 2×2 board, checks persistence
+  and hides the card. Priority: main product (expansive rubik simulation —
+  first-run learnability).
 
 - **Interactive "How to play" guide and 44 px touch targets**: a new 4-step
   tour (`tour.*` bilingual keys) opens automatically once on the first Play Lab

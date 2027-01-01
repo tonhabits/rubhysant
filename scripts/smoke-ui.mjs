@@ -855,6 +855,50 @@ async function main() {
           else if (swatches.named !== swatches.total || swatches.pressed !== swatches.total) a11yProblems.push('a palette swatch has no accessible name or pressed state: ' + JSON.stringify(swatches));
           else if (swatches.on !== 1) a11yProblems.push('the palette row does not mark exactly one swatch active: ' + JSON.stringify(swatches));
           else a11yNotes.push('palette swatches ' + swatches.named + '/' + swatches.total + ' named');
+          // First-run guided flow (QUALITY C4): pick puzzle -> scramble -> turn
+          // -> solve, with persisted progress and a hide control.
+          await evaluate(cdp, `localStorage.removeItem('rubhysant_first_run_v1')`);
+          const loadedFirstRun = waitLoad();
+          await cdp.send('Page.navigate', { url: base + '/?smoke=firstrun#/play/cube-3' });
+          await loadedFirstRun;
+          const firstRunReady = await waitForSolo(`document.querySelectorAll('.move-btn').length > 0 && !!document.querySelector('[data-first-run]:not(.hidden)')`, 10000);
+          if (!firstRunReady) a11yProblems.push('the first-run guide did not appear on the 3D Play board');
+          else {
+            const fr0 = await evaluate(cdp, `(() => { const p = document.querySelector('[data-first-run]'); return { progress: p.querySelector('[data-first-run-progress]')?.textContent || '', steps: p.querySelectorAll('[data-first-run-step]').length, done: p.querySelectorAll('[data-first-run-step][data-done="1"]').length, action: p.querySelector('[data-first-run-action="pick"]')?.textContent || '' }; })()`);
+            if (!/0\/4/.test(fr0.progress) || fr0.steps !== 4 || fr0.done !== 0) a11yProblems.push('the first-run guide did not start at 0/4 with four steps: ' + JSON.stringify(fr0));
+            else if (!fr0.action) a11yProblems.push('the first-run guide has no quick action to pick a puzzle: ' + JSON.stringify(fr0));
+            else {
+              await evaluate(cdp, `document.querySelector('[data-first-run-action="pick"]')?.click()`);
+              const picked = await waitForSolo(`location.hash.includes('#/play/cube-2') && /1\\/4/.test(document.querySelector('[data-first-run-progress]')?.textContent || '') && document.querySelector('[data-first-run-step="pick"]')?.dataset.done === '1'`, 10000);
+              if (!picked) a11yProblems.push('the first-run pick step did not open 2×2 at 1/4: ' + JSON.stringify(await evaluate(cdp, `({ hash: location.hash, progress: document.querySelector('[data-first-run-progress]')?.textContent || '', pick: document.querySelector('[data-first-run-step="pick"]')?.dataset.done || '' })`)));
+              else {
+                await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('.play-actions .btn')].find((x) => /Kocok|Scramble/.test(x.innerText || '')); if (b) b.click(); })()`);
+                const scrambled = await waitForSolo(`/2\\/4/.test(document.querySelector('[data-first-run-progress]')?.textContent || '') && document.querySelector('[data-first-run-step="scramble"]')?.dataset.done === '1' && [...document.querySelectorAll('.toast')].some((x) => /Kocok|Scramble/.test(x.innerText || ''))`, 6000);
+                if (!scrambled) a11yProblems.push('the first-run scramble step did not mark progress: ' + JSON.stringify(await evaluate(cdp, `({ progress: document.querySelector('[data-first-run-progress]')?.textContent || '', scramble: document.querySelector('[data-first-run-step="scramble"]')?.dataset.done || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) })`)));
+                else {
+                  await evaluate(cdp, `document.querySelector('.move-btn')?.click()`);
+                  const turned = await waitForSolo(`/3\\/4/.test(document.querySelector('[data-first-run-progress]')?.textContent || '') && document.querySelector('[data-first-run-step="turn"]')?.dataset.done === '1'`, 6000);
+                  if (!turned) a11yProblems.push('the first-run turn step did not mark progress after a move: ' + JSON.stringify(await evaluate(cdp, `({ progress: document.querySelector('[data-first-run-progress]')?.textContent || '', turn: document.querySelector('[data-first-run-step="turn"]')?.dataset.done || '' })`)));
+                  else {
+                    await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('.play-actions .btn')].find((x) => /Solver|Solve/.test(x.innerText || '')); if (b) b.click(); })()`);
+                    const solved = await waitForSolo(`/4\\/4/.test(document.querySelector('[data-first-run-progress]')?.textContent || '') && !!document.querySelector('[data-first-run-complete]')`, 20000);
+                    if (!solved) a11yProblems.push('the first-run solve step did not finish at 4/4: ' + JSON.stringify(await evaluate(cdp, `({ progress: document.querySelector('[data-first-run-progress]')?.textContent || '', solve: document.querySelector('[data-first-run-step="solve"]')?.dataset.done || '', complete: !!document.querySelector('[data-first-run-complete]') })`)));
+                    else {
+                      const frDone = await evaluate(cdp, `(() => { const raw = JSON.parse(localStorage.getItem('rubhysant_first_run_v1') || '{}'); return { pick: !!raw.pick, scramble: !!raw.scramble, turn: !!raw.turn, solve: !!raw.solve, hidden: !!raw.hidden }; })()`);
+                      if (!frDone.pick || !frDone.scramble || !frDone.turn || !frDone.solve) a11yProblems.push('the first-run progress was not persisted: ' + JSON.stringify(frDone));
+                      else {
+                        await evaluate(cdp, `document.querySelector('[data-first-run-hide]')?.click()`);
+                        await sleep(100);
+                        const hidden = await evaluate(cdp, `document.querySelector('[data-first-run]')?.classList.contains('hidden') && JSON.parse(localStorage.getItem('rubhysant_first_run_v1') || '{}').hidden === true`);
+                        if (!hidden) a11yProblems.push('hiding the first-run guide did not persist: ' + JSON.stringify(await evaluate(cdp, `({ hidden: document.querySelector('[data-first-run]')?.classList.contains('hidden'), raw: localStorage.getItem('rubhysant_first_run_v1') })`)));
+                        else a11yNotes.push('first-run guide 4 steps + progress + hide/persist');
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
           // First-run interactive how-to-play guide: auto-opens once, advances
           // through real targets, stores the seen flag, reopens and closes with Esc.
           await evaluate(cdp, `localStorage.removeItem('rubhysant_play_tour_v1')`);

@@ -26,6 +26,7 @@ const MODE_LABEL = {
 const FACE_MAP = { R: [0, 1], L: [0, 0], U: [1, 1], D: [1, 0], F: [2, 1], B: [2, 0], A: [3, 1], K: [3, 0] };
 const SIMPLE_GROUPS = new Set(['R', 'L', 'U', 'D', 'F', 'B', 'A', 'K', 'Blok']);
 const TOUR_KEY = 'rubhysant_play_tour_v1';
+const FIRST_RUN_KEY = 'rubhysant_first_run_v1';
 
 export async function renderPlay(view, param, query) {
   const replayId = query.replay || null;
@@ -84,6 +85,7 @@ export async function renderPlay(view, param, query) {
   const prizeBox = h('div', { class: 'play-prize', 'data-prize': 'hint' });
   const scheduleBox = h('div', { class: 'play-schedule', 'data-liveops': 'schedule' });
   const scrambleText = h('code', { class: 'scramble-tokens' }, '');
+  const firstRunBox = h('div', { class: 'first-run hidden', 'data-first-run': '1' });
   const scrambleSection = h('div', { class: 'scramble-section hidden', 'data-scramble': 'sequence' },
     h('div', { class: 'divider' }),
     h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', alignItems: 'center' } },
@@ -102,6 +104,7 @@ export async function renderPlay(view, param, query) {
   );
   const leftPanel = h('aside', { class: 'play-panel card' },
     h('h4', {}, t('play.puzzles')),
+    firstRunBox,
     pickList,
     h('div', { class: 'divider' }),
     infoBox,
@@ -169,6 +172,69 @@ export async function renderPlay(view, param, query) {
       tourTitleEl,
       tourBodyEl,
       h('div', { class: 'play-tour-foot' }, tourStepEl, h('div', { class: 'row', style: { gap: '6px' } }, tourSkipBtn, tourNextBtn))));
+
+  let firstRun = readFirstRun();
+  function readFirstRun() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(FIRST_RUN_KEY) || '{}');
+      return { pick: !!raw.pick, scramble: !!raw.scramble, turn: !!raw.turn, solve: !!raw.solve, hidden: !!raw.hidden };
+    } catch {
+      return { pick: false, scramble: false, turn: false, solve: false, hidden: false };
+    }
+  }
+  function saveFirstRun() {
+    try { localStorage.setItem(FIRST_RUN_KEY, JSON.stringify(firstRun)); } catch { /* ignore */ }
+  }
+  function firstRunSteps() {
+    return [
+      { id: 'pick', label: t('firstrun.pick'), hint: t('firstrun.pickHint') },
+      { id: 'scramble', label: t('firstrun.scramble'), hint: t('firstrun.scrambleHint') },
+      { id: 'turn', label: t('firstrun.turn'), hint: t('firstrun.turnHint') },
+      { id: 'solve', label: t('firstrun.solve'), hint: t('firstrun.solveHint') },
+    ];
+  }
+  function renderFirstRun() {
+    clear(firstRunBox);
+    const show = mode === 'free' && !firstRun.hidden;
+    firstRunBox.classList.toggle('hidden', !show);
+    if (!show) return;
+    const steps = firstRunSteps();
+    const done = steps.filter((step) => firstRun[step.id]).length;
+    firstRunBox.appendChild(h('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
+      h('h4', { style: { margin: '0' } }, t('firstrun.title')),
+      h('span', { class: 'chip cyan mono', 'data-first-run-progress': '1', 'aria-live': 'polite' }, t('firstrun.progress', { done: String(done), total: String(steps.length) }))));
+    firstRunBox.appendChild(h('p', { class: 'small muted', style: { margin: '4px 0 8px' } }, t('firstrun.intro')));
+    const list = h('ol', { class: 'first-run-steps' });
+    steps.forEach((step, i) => {
+      const ok = !!firstRun[step.id];
+      list.appendChild(h('li', {
+        class: ok ? 'done' : '',
+        'data-first-run-step': step.id,
+        'data-done': ok ? '1' : '0',
+        'aria-label': t('firstrun.stepAria', { i: String(i + 1), label: step.label, status: ok ? t('firstrun.doneAria') : t('firstrun.todoAria') }),
+      },
+        h('span', { class: 'first-run-mark', 'aria-hidden': 'true' }, ok ? '✓' : '○'),
+        h('span', {}, h('b', {}, step.label), h('small', {}, step.hint))));
+    });
+    firstRunBox.appendChild(list);
+    if (done === steps.length) firstRunBox.appendChild(h('p', { class: 'small', style: { color: 'var(--green)', margin: '6px 0' }, 'data-first-run-complete': '1' }, t('firstrun.allDone')));
+    const row = h('div', { class: 'row', style: { gap: '6px', marginTop: '6px' } });
+    if (!firstRun.pick) row.appendChild(h('button', {
+      class: 'btn btn-sm btn-primary', 'data-first-run-action': 'pick',
+      onClick: () => { sound.click(); markFirstRun('pick'); if (puzzle.id !== 'cube-2') app.go('#/play/cube-2'); },
+    }, t('firstrun.try2x2')));
+    row.appendChild(h('button', {
+      class: 'btn btn-sm btn-ghost', 'data-first-run-hide': '1',
+      onClick: () => { firstRun.hidden = true; saveFirstRun(); renderFirstRun(); announce(t('firstrun.hidden')); },
+    }, t('firstrun.hide')));
+    firstRunBox.appendChild(row);
+  }
+  function markFirstRun(step) {
+    if (mode !== 'free' || firstRun.hidden || firstRun[step]) return;
+    firstRun[step] = true;
+    saveFirstRun();
+    renderFirstRun();
+  }
 
   // The group strip picks which move grid is open, so it is a tablist over one
   // panel: the buttons used to show the open group only through `.active`.
@@ -975,7 +1041,7 @@ export async function renderPlay(view, param, query) {
       const trialP = trialForPuzzle(p.id);
       const cleared = trialP && progress[trialP.id];
       const active = p.id === puzzle.id;
-      const openPuzzle = () => { if (!active) app.go('#/play/' + p.id); };
+      const openPuzzle = () => { if (!active) { markFirstRun('pick'); app.go('#/play/' + p.id); } };
       pickList.appendChild(h('div', {
         class: 'puzzle-pick-item ' + (active ? 'active' : ''),
         style: { '--pc': p.accent },
@@ -1284,6 +1350,7 @@ export async function renderPlay(view, param, query) {
     if (!startedAt) startTimer();
     sound.move(history.length);
     refreshAll();
+    markFirstRun('turn');
     announce(`${opts.label || token}. ${boardSummary()}`);
     if (mode === 'room') scheduleRoomProgress();
     scheduleStream();
@@ -1702,6 +1769,7 @@ export async function renderPlay(view, param, query) {
     sound.solved();
     announce(t('play.say.solved', { time: fmtTime(timeMs), moves: history.length }));
     if (mode === 'replay') return;
+    markFirstRun('solve');
     burst.classList.remove('hidden');
     burst.querySelector('p').textContent = fmtTime(timeMs) + ' · ' + history.length + ' ' + t('common.moves');
     submitRun(timeMs);
@@ -1929,7 +1997,7 @@ export async function renderPlay(view, param, query) {
     hudBottom.appendChild(h('div', { class: 'move-console', style: { gap: '10px' } }, playBtn, backBtn, fwdBtn, progressEl, stepLabel, speedSel));
     setReplayIndex(0);
   } else {
-    const scrambleBtn = h('button', { class: 'btn btn-sm', onClick: () => { sound.click(); newSession(); } }, icon('shuffle') + '<span>' + t('play.scramble') + '</span>');
+    const scrambleBtn = h('button', { class: 'btn btn-sm', onClick: () => { sound.click(); markFirstRun('scramble'); newSession(); } }, icon('shuffle') + '<span>' + t('play.scramble') + '</span>');
     const undoBtn = h('button', { class: 'btn btn-sm', onClick: undo }, icon('undo') + '<span>' + t('play.undo') + '</span>');
     const resetBtn = h('button', { class: 'btn btn-sm', onClick: reset }, icon('reset') + '<span>' + t('play.reset') + '</span>');
     solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, icon('solve') + '<span>' + t('play.solve') + '</span>');
@@ -2117,6 +2185,7 @@ export async function renderPlay(view, param, query) {
   stage.dataset.inspection = 'idle';
   buildLens();
   refreshAll();
+  renderFirstRun();
   loadSchedule();
   if (mode === 'room' && latestRoom && latestRoom.status === 'racing') {
     const key = roomRaceKey(latestRoom);

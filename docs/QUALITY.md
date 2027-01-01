@@ -64,9 +64,12 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   tersebut, Ctrl+Y memutar ulang.
 - [x] **C3. Rekor pribadi + selisih** — target rekor di HUD, hasil rekor baru
   atau "terpaut X" yang diucapkan dan tampil di kartu hasil.
-- [ ] **C4. Onboarding terpandu untuk pemain pertama** — tur kontrol sudah
-  ada (B5); alur terpandu dari pilih puzzle → scramble → selesaikan dengan
-  progres masih antrean berikutnya.
+- [x] **C4. Onboarding terpandu untuk pemain pertama** — panduan pertama
+  (`firstrun.*`, flag `rubhysant_first_run_v1`) menampilkan empat langkah
+  nyata — pilih puzzle → kocok papan → putar stiker → selesaikan — dengan
+  progres `n/4`, aksi cepat **Coba 2×2**, tombol sembunyikan yang tersimpan,
+  dan pembaruan `aria-live`. Bukti: smoke `first-run guide 4 steps + progress
+  + hide/persist` (0/4 → 4/4, localStorage, hide).
 - [ ] **C5. Statistik latihan lintas sesi** — riwayat waktu/TPS per puzzle di
   Profil (sebagian sudah ada daftar run).
 

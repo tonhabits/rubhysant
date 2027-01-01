@@ -5565,3 +5565,37 @@ Linux `.desktop` entry) and app icons (E5) are the two open quality items with
 real consumer value; per-move submission still returns nothing to the *board*
 and the event / expedition consolation count is bounded only by the daily
 budget. The owner inbox is at 0 open items.
+
+### Panduan pertama terpandu — pilih → kocok → putar → selesaikan (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — first-run learnability).**
+
+**What shipped.**
+- `web/js/pages/play.js`, `web/css/app.css`, `web/js/i18n.js`: free Play Lab
+  sessions now show a persistent **Panduan pertama / First-run guide** card
+  (`firstrun.*` bilingual keys, flag `rubhysant_first_run_v1`) with four real
+  steps and live `n/4` progress: pick a puzzle (picker click or the **Coba
+  2×2** / **Try 2×2** shortcut), scramble (the Kocok/Scramble button), turn a
+  sticker (first move), solve the board (a solve, including the solver). Step
+  labels carry `aria-label` status, the progress chip is `aria-live=polite`,
+  completing all four shows a green completion line, and Hide persists.
+- `scripts/smoke-ui.mjs`: `play-a11y` walks the guide on the 2×2 board from
+  0/4 through the quick pick action, Scramble, a move button and Solver to
+  4/4, checks the persisted localStorage flags and the Hide state.
+- Docs: `docs/QUALITY.md` marks C4 done; `docs/PLAYING.md`, `README.md`,
+  `CHANGELOG.md`.
+
+**Verification.** `node --check` play.js/i18n.js/smoke-ui.mjs;
+`check-i18n` 1523 keys id/en, 1073 literal t(); `test-notation` ok; full
+`smoke-ui --url http://127.0.0.1:8999 --room-flow` against the official
+v0.4.39 binary serving this worktree web passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`, ~206.4 s merged over freepi's `356c573`) with `first-run guide 4
+steps + progress + hide/persist` · `how-to-play guide 4 steps + targets +
+reopen/Esc` · `ND guide starts the walk · Berikutnya L — putar L(YZ) · 8
+stiker` · `inspection 15s + penalty 2.40s` · `TPS 0.42` · `hinted turn L(YZ)
+improves` · `history chip rewind → 1 move + spoken + Ctrl+Y`.
+
+Next: true desktop app with no console (Windows GUI subsystem, Linux .desktop,
+macOS .app), app icons (window icon + .ico/.png used in app/README/release
+assets), 3×3 wide/slice parity plus a Rust parser fix for `B(XY)`, and release
+v0.4.40 rolling up 439205e + a6ab371 + this cycle.
