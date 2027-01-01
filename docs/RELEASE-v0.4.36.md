@@ -46,3 +46,21 @@ existing data directories load unchanged.
 - The full main `smoke-ui --room-flow` and the archive smoke run on the
   downloaded v0.4.36 artifacts in the proof turn. CI and release workflow on
   tag `v0.4.36` were pending at bump time.
+- CI run `53114053762` on `44b0368` succeeded (ubuntu, windows, macOS: core and
+  server tests, CLI build, JS syntax, `check-i18n`, headless UI smoke); release
+  workflow run `53114059521` succeeded and attached the Linux and Windows
+  archives, their per-archive `.sha256` files and `SHA256SUMS-packages`.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `1a9323c5988e0a647ae2917c97c0d7d29540b6d2736b5fd4c1a4d55a1955346b`, windows
+  `842cdb7abc2c5f77e733a716fb617fd040bd132c7e66839f162c3c0e1e7c2545`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 37 web files, `rubhysant 0.4.36`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8997 --room-flow` (script
+  from tag `v0.4.36`) against the downloaded official v0.4.36 binary on a fresh
+  data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`): `play-a11y` lens reset
+  `3/3 + spoken` · per-plane reset `Reset lensa XW → 0, other kept + Home/[ on
+  slider + spoken` · missed record `"Rekor tetap 2.68s — terpaut 2.22s."` ·
+  scramble sequence `11 tokens + copy` · `4D view roll 0.350→0.700` · console
+  ↑ recall; and `profile-lang` version `"Version RUBHYSANT v0.4.36"`.

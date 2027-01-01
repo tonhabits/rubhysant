@@ -4613,3 +4613,22 @@ increment passed full `smoke-ui --room-flow` against the official v0.4.35
 binary serving this worktree's web. Next: wait for CI and the release workflow
 on tag `v0.4.36`, verify downloaded assets, run archive smoke, add the proof
 commit and update the persistent server.
+
+### v0.4.36 published and verified (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation — N-dimensional
+lens controls).** Tag `v0.4.36` at `44b0368` built successfully: CI run
+`53114053762` and release workflow run `53114059521` both succeeded. Downloaded
+Linux and Windows archives matched `SHA256SUMS-packages` and their per-archive
+`.sha256` (linux `1a9323c5988e0a647ae2917c97c0d7d29540b6d2736b5fd4c1a4d55a1955346b`,
+windows `842cdb7abc2c5f77e733a716fb617fd040bd132c7e66839f162c3c0e1e7c2545`).
+`bash scripts/smoke-desktop.sh` reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.36`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok), and `smoke-ui --room-flow` from tag `v0.4.36` against the
+downloaded official v0.4.36 binary on a fresh data dir passed (`smoke-ui: 11
+routes ok`, `EXIT=0`; `play-a11y` lens reset `3/3 + spoken` · per-plane reset
+`Reset lensa XW → 0, other kept + Home/[ on slider + spoken` · missed record
+`"Rekor tetap 2.68s — terpaut 2.22s."` · scramble sequence `11 tokens + copy`
+· `4D view roll 0.350→0.700` · console ↑ recall; `profile-lang` version
+v0.4.36). `web/releases.json` now carries v0.4.36 and the release notes hold
+the proof. The persistent server is updated to v0.4.36 with all users intact.
