@@ -4,6 +4,21 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **Copy the played move history**: main-product follow-up for the expansive
+  rubik simulation. The history panel listed the played moves as chips, but
+  there was no way to copy the canonical token sequence to share or reproduce
+  a solve. A **Salin riwayat** / **Copy history** button now sits beside the
+  history heading (`play.historyCopy`), disabled until the session has moves;
+  clicking it copies the space-separated canonical tokens and confirms through
+  a toast (`play.historyCopied`, reusing `play.copyFailed` /
+  `play.manualCopy`). `docs/PLAYING.md` lists the button, and `play-a11y`
+  smoke requires the named button to be enabled after the first clean run with
+  its move chips rendered. Priority: main product (expansive rubik simulation —
+  Play Lab history controls).
 ## [0.4.36] - 2027-01-01
 
 ### Added

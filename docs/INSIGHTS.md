@@ -538,3 +538,17 @@ keputusan di bagian bawah.
   bidang pertama tetap `0.4`. Diverifikasi dengan `node --check`, `check-i18n`
   (1427 key), dan smoke `--room-flow` pada binary resmi v0.4.35 dengan web
   worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #20 (produk utama — Salin riwayat gerakan)**: arahan
+  owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama.
+  Panel riwayat menampilkan gerakan sebagai chip, tetapi tidak ada cara
+  menyalin urutan token kanonik untuk dibagikan atau direproduksi. Dipilih:
+  tombol **Salin riwayat** / **Copy history** di samping judul riwayat
+  (`play.historyCopy`), nonaktif sampai sesi punya gerakan; saat diklik
+  menyalin token kanonik dipisah spasi dan mengonfirmasi lewat toast
+  (`play.historyCopied`, memakai `play.copyFailed` / `play.manualCopy`);
+  `docs/PLAYING.md` mencantumkan tombolnya; smoke `play-a11y` mewajibkan
+  tombol bernama aktif setelah run bersih pertama dengan chip gerakan
+  dirender. Diverifikasi dengan `node --check`, `check-i18n` (1429 key), dan
+  smoke `--room-flow` pada binary resmi v0.4.36 dengan web worktree. Kategori:
+  utama (simulasi rubik ekspansif).

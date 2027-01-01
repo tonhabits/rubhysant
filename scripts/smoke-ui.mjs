@@ -659,6 +659,14 @@ async function main() {
           else if (scrambleUi.tokens.join(' ') !== firstScramble.join(' ')) a11yProblems.push('the scramble sequence shown does not match the session scramble: ' + JSON.stringify({ shown: scrambleUi.tokens, session: firstScramble }));
           else if (!/Salin scramble/.test(scrambleUi.label) || !/Salin scramble/.test(scrambleUi.buttonText)) a11yProblems.push('the scramble copy button has no accessible name: ' + JSON.stringify(scrambleUi));
           else a11yNotes.push('scramble sequence ' + scrambleUi.tokens.length + ' tokens + copy');
+          const historyUi = await evaluate(cdp, `(() => {
+            const btn = [...document.querySelectorAll('.play-panel button')].find((b) => (b.getAttribute('aria-label') || '') === 'Salin riwayat');
+            const chips = document.querySelectorAll('.history span').length;
+            return btn ? { found: true, disabled: btn.disabled, text: (btn.innerText || '').trim(), chips } : { found: false, chips };
+          })()`);
+          if (!historyUi || !historyUi.found) a11yProblems.push('the Play history panel has no Salin riwayat button: ' + JSON.stringify(historyUi));
+          else if (historyUi.disabled) a11yProblems.push('the Salin riwayat button is disabled after moves were played: ' + JSON.stringify(historyUi));
+          else a11yNotes.push('history copy button + ' + historyUi.chips + ' chips');
           if (firstDone?.personal_best?.time_ms && firstSessionId) {
             const lp = firstDone.leaderboard_place || null;
             if (!lp || !lp.rank || !lp.total) a11yProblems.push('the first clean run reported no board place: ' + JSON.stringify(lp));

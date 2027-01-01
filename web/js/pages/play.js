@@ -153,6 +153,16 @@ export async function renderPlay(view, param, query) {
   const historyEl = h('div', { class: 'history' });
   const skinRowEl = h('div', { class: 'skin-row', role: 'group', 'aria-label': t('play.paletteAria') });
   const autoBtn = h('button', { class: 'btn btn-sm btn-ghost', onClick: () => toggleAuto() }, t('play.auto'));
+  const historyCopyBtn = h('button', {
+    class: 'btn btn-sm btn-ghost', title: t('play.historyCopy'), 'aria-label': t('play.historyCopy'),
+    onClick: async () => {
+      const seq = history.map((x) => x.token).join(' ');
+      if (!seq) return;
+      const ok = await copyText(seq);
+      toast(ok ? t('play.historyCopy') : t('play.copyFailed'), ok ? t('play.historyCopied') : t('play.manualCopy', { code: seq }), ok ? 'success' : 'error');
+    },
+  }, t('play.historyCopy'));
+  historyCopyBtn.disabled = true;
   const lensResetBtn = h('button', { class: 'btn btn-sm btn-ghost hidden', title: t('play.lensReset'), 'aria-label': t('play.lensReset'), onClick: () => resetLens() }, t('play.lensReset'));
   const cameraResetBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.cameraReset'), 'aria-label': t('play.cameraReset'), onClick: () => resetCamera() }, t('play.cameraReset'));
 
@@ -169,7 +179,7 @@ export async function renderPlay(view, param, query) {
     telemetryEl,
     coachBox,
     h('div', { class: 'divider' }),
-    h('h4', {}, t('play.history')),
+    h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', alignItems: 'center' } }, h('h4', {}, t('play.history')), historyCopyBtn),
     historyEl,
     h('div', { class: 'divider' }),
     h('h4', {}, t('play.skin')),
@@ -344,6 +354,7 @@ export async function renderPlay(view, param, query) {
     const tail = history.slice(-40);
     tail.forEach((it, i) => historyEl.appendChild(h('span', { class: i === tail.length - 1 ? 'last' : '' }, it.label || it.token)));
     if (!tail.length) historyEl.appendChild(h('span', { class: 'muted' }, '—'));
+    historyCopyBtn.disabled = !history.length;
     historyEl.scrollTop = historyEl.scrollHeight;
   }
   function updateStatus() {

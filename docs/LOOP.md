@@ -4632,3 +4632,20 @@ routes ok`, `EXIT=0`; `play-a11y` lens reset `3/3 + spoken` · per-plane reset
 · `4D view roll 0.350→0.700` · console ↑ recall; `profile-lang` version
 v0.4.36). `web/releases.json` now carries v0.4.36 and the release notes hold
 the proof. The persistent server is updated to v0.4.36 with all users intact.
+
+### Copy the played move history (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — Play Lab history
+controls).** The history panel listed the played moves as chips, but there was
+no way to copy the canonical token sequence to share or reproduce a solve. A
+**Salin riwayat** / **Copy history** button now sits beside the history heading
+(`play.historyCopy`), disabled until the session has moves; clicking it copies
+the space-separated canonical tokens and confirms through a toast
+(`play.historyCopied`, reusing `play.copyFailed` / `play.manualCopy`).
+`docs/PLAYING.md` lists the button, and `play-a11y` smoke requires the named
+button to be enabled after the first clean run with its move chips rendered.
+Verification: `node --check` on play.js, i18n.js and smoke-ui.mjs; `node
+scripts/check-i18n.mjs` (1429 keys in `id` and `en`, 998 literal `t()`); full
+`smoke-ui --room-flow` against the official v0.4.36 binary serving this
+worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`; `play-a11y ... history copy button + 11 chips`).
