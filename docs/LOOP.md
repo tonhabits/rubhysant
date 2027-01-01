@@ -4510,3 +4510,18 @@ scripts/check-i18n.mjs` (1425 keys in `id` and `en`, 994 literal `t()`); full
 `smoke-ui --room-flow` against the official v0.4.34 binary serving this
 worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
 `EXIT=0`; `play-a11y ... scramble sequence 11 tokens + copy`).
+
+### v0.4.35 release bump (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation + race
+fairness).** Bumps the workspace from v0.4.34 to v0.4.35 and rolls up the
+queued work: Play Lab scramble sequence display + copy, per-plane lens reset,
+4D–10D view roll and the smoke slower-run pacing fix, plus freepi's proven
+race finish payout and podium (`cef511c`). `Cargo.toml`, `Cargo.lock`,
+`web/index.html`, `README.md`, `CHANGELOG.md` and `docs/RELEASE-v0.4.35.md`
+updated. Verification so far: `node --check` on changed client modules and
+`node scripts/check-i18n.mjs` (1425 keys in `id` and `en`, 994 literal `t()`);
+each client increment passed full `smoke-ui --room-flow` against the official
+v0.4.34 binary serving this worktree's web. Next: wait for CI and the release
+workflow on tag `v0.4.35`, verify downloaded assets, run archive smoke, add the
+proof commit and update the persistent server.
