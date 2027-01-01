@@ -2139,6 +2139,31 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         };
         st.runs.push(run.clone());
         trim_runs(st, MAX_RUNS);
+        // Where the run landed on the board it is allowed to appear on. A player
+        // who sets a record is making a competitive claim, and the one screen
+        // that could answer it - the result card - said nothing about it, so the
+        // standing had to be looked up on the Ladder by hand. The rank is read
+        // from the same per-user best-run rule `GET /api/leaderboards` applies
+        // (`leaderboard_rows`), after the write, so the card and the board can
+        // never disagree. A run that may not record holds no place at all.
+        let leaderboard_place = if recorded {
+            let board: Vec<&Run> = st
+                .runs
+                .iter()
+                .filter(|r| !r.assisted && r.recorded && r.puzzle_id == sess.puzzle_id)
+                .collect();
+            let rows = leaderboard_rows(st, board, usize::MAX);
+            let total = rows.len();
+            let rank = rows.iter().position(|r| r["user_id"] == json!(user.id)).map(|i| i + 1);
+            json!({
+                "scope": "alltime",
+                "puzzle_id": sess.puzzle_id.clone(),
+                "rank": rank,
+                "total": total,
+            })
+        } else {
+            Value::Null
+        };
         let new_ach = evaluate_achievements(st, &mut user, at);
         st.users.insert(user.id.clone(), user.clone());
         if let Some(s) = st.sessions.get_mut(&id) {
@@ -2160,6 +2185,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "free_progress": free_progress_out,
             "room_progress": room_progress_out,
             "personal_best": personal_best_out,
+            "leaderboard_place": leaderboard_place,
             "user": public_user(&user),
             "season": season_view(st, Some(&user)),
         }))
@@ -2207,16 +2233,27 @@ fn fmt_time(ms: u64) -> String {
 
 // ── leaderboards, replays, daily ────────────────────────────────────────
 
-pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap<String, String>>) -> Json<Value> {
+pub async fn leaderboards(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Json<Value> {
     let scope = q.get("scope").cloned().unwrap_or_else(|| "alltime".into());
     let puzzle_id = q.get("puzzle_id").cloned();
     let ref_id = q.get("ref_id").cloned();
     let limit = q.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(50).clamp(1, 100);
     let at = now();
+    // The caller's own standing on the board they asked for. The result card
+    // reports where a record landed (`leaderboard_place`) and the Arena board is
+    // where a player goes to confirm it, but that board stops at `limit` rows: a
+    // player outside the top 50 saw no row of their own and no answer to the
+    // number the card had just printed. `me` is read from the same full list the
+    // rows are cut from, so both screens quote one standing.
+    let me_id = auth_opt(&state, &headers).map(|u| u.id);
     let v = state.read(|st| {
         if scope == "xp" {
             let mut users: Vec<&User> = st.users.values().filter(|u| !u.is_guest).collect();
             users.sort_by_key(|u| std::cmp::Reverse(u.xp));
+            let me_xp = me_id
+                .as_ref()
+                .and_then(|id| users.iter().position(|u| &u.id == id))
+                .map(|i| json!({"rank": i + 1, "total": users.len()}));
             users.truncate(limit);
             let rows: Vec<Value> = users
                 .iter()
@@ -2237,7 +2274,7 @@ pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap
                     })
                 })
                 .collect();
-            return json!({"scope": scope, "rows": rows});
+            return json!({"scope": scope, "rows": rows, "me": me_xp});
         }
         let runs: Vec<&Run> = st
             .runs
@@ -2262,8 +2299,16 @@ pub async fn leaderboards(State(state): State<AppState>, Query(q): Query<HashMap
                 }
             })
             .collect();
-        let rows = leaderboard_rows(st, runs, limit);
-        json!({"scope": scope, "puzzle_id": puzzle_id, "ref_id": ref_id, "rows": rows})
+        let all_rows = leaderboard_rows(st, runs, usize::MAX);
+        let total = all_rows.len();
+        let me = me_id.as_ref().and_then(|id| {
+            all_rows
+                .iter()
+                .position(|r| r["user_id"] == json!(id))
+                .map(|i| json!({"rank": i + 1, "total": total}))
+        });
+        let rows: Vec<Value> = all_rows.into_iter().take(limit).collect();
+        json!({"scope": scope, "puzzle_id": puzzle_id, "ref_id": ref_id, "rows": rows, "total": total, "me": me})
     });
     Json(v)
 }

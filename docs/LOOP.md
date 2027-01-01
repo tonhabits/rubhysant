@@ -4214,3 +4214,59 @@ literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32 binary
 with this worktree's `web/` passed (`smoke-ui: 11 routes ok`). Next: wait for CI
 and the release workflow on tag `v0.4.33`, verify downloaded assets, run
 archive smoke, add the proof commit and update the persistent server.
+### The result card names the row the record took, and the board answers everyone (2027-01-01)
+
+**Critique that chose this cycle.** The previous cycle (`2b3a817`) shipped the
+missed-record gap and left one half of the record story untold: a run that *set*
+a record said only its own time. The standing that time just earned lived on
+another page (`#/arena`), against another puzzle's board, and had to be looked
+up by hand — and the Ladder stops at `limit` (50) rows, so a player outside the
+top 50 opened the board the result card pointed at and found no row of their own
+and no answer to the number the card had printed. The worktree also carried the
+half-finished client half of this answer (left uncommitted by a concurrent
+thread in `web/js/pages/play.js`, `web/js/pages/arena.js`, `web/js/i18n.js`,
+`scripts/smoke-ui.mjs`, `crates/rubhysant-server/src/{api,lib}.rs` and the
+CHANGELOG). Reviewing it against the live API found three real gaps: the server
+side of `leaderboard_place` had no changelog entry of its own (the only bullet
+described the Arena `me` field and mentioned the card in passing),
+`docs/API.md` documented neither `leaderboard_place` on the completion nor
+`total` / `me` on the board endpoint, and the key count in the pending bullet
+(1412) was stale after the concurrent 4D work landed.
+
+**What shipped.** `POST /api/sessions/{id}/complete` now returns
+`leaderboard_place { scope, puzzle_id, rank, total }` for a run that may record,
+read after the run is stored from the same `leaderboard_rows` best-run rule
+`GET /api/leaderboards` serves (`null` for assisted, unpaced, unwitnessed,
+custom-board, stale or repeat-prize practice runs, which hold no place at all).
+`GET /api/leaderboards` returns `me { rank, total }` for the signed-in caller
+plus the full `total` of the board, so a player outside the `limit` rows still
+gets an answer. The Play result card prints
+`Peringkat #3 dari 6 di papan Kubus 2×2.` under the record line
+(`data-board="place"`) and the live region speaks `Peringkat 3 dari 6.`; the
+Arena board prints `Peringkatmu #n dari m di papan ini.` when the caller's row
+is not on the visible page. `docs/API.md` now documents both shapes.
+
+**Verification.** Worktree rebased onto `origin/main` (`231f0c7`), the two
+CHANGELOG conflicts resolved by keeping both sides, and nothing overwritten.
+`cargo test -p rubhysant-server` **80 passed** (incl. the new
+`the_completion_reports_where_the_run_landed_on_the_board` and
+`the_board_reports_the_callers_own_standing`), `cargo test -p rubhysant-core`
+**23 passed**, `node --check` on `web/js/pages/play.js`, `web/js/pages/arena.js`,
+`web/js/i18n.js`, `scripts/smoke-ui.mjs`, `node scripts/check-i18n.mjs` (1419
+keys in `id` and `en`, 990 literal `t()`), `cargo build --release -p
+rubhysant-cli` 0.4.32, and a live release probe on a fresh data directory: two
+accounts streamed real 11-move solves of server-drawn cube-2 boards, the first
+came back `recorded: true` with `leaderboard_place {rank: 1, total: 4}` and the
+second (1800 ms against 2093 ms) `{rank: 1, total: 5}`, the board then read
+`alice rank 2 of 5` and `bob rank 1 of 5`, `limit=1` with bob's token still
+answered `me {rank: 1, total: 5}`, a signed-out read gave `me: null, total: 5`,
+and the `xp` board gave `me {rank: 13, total: 18}`.
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:9021 --room-flow` passed:
+`smoke-ui: 11 routes ok` with `play-a11y ... personal best on the result card ·
+board place Peringkat #3 dari 6`.
+
+**Next.** The `POST /api/rooms/{id}/finish` path still reports no
+`personal_best` and no board place, so a race win says nothing about what it
+did to the racer's records; per-move submission remains the one fairness item
+the loop keeps deferring with a documented reason. The owner inbox is still at
+0 open items.

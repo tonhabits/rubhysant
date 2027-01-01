@@ -149,6 +149,15 @@ export async function renderArena(view, param, query) {
       );
       card.appendChild(table);
     }
+    // The result card told the player where their record landed, but this board
+    // stops at `limit` rows: anyone past that saw no row of their own and no
+    // answer to the number the card printed. The board now reports the caller's
+    // own standing from the same full list its rows are cut from.
+    const me = boardData?.me;
+    if (me && me.rank && !rows.some((r) => r.user_id === app.user?.id)) {
+      card.appendChild(h('p', { class: 'small muted', style: { margin: '0', padding: '10px 14px', borderTop: '1px solid var(--line)' }, 'data-board': 'me' },
+        t('arena.myPlace', { rank: me.rank, total: me.total })));
+    }
     panel.appendChild(card);
   }
 

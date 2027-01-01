@@ -5090,6 +5090,202 @@ mod tests {
         assert_eq!(v["personal_best"]["improved"], json!(false), "an assisted run claims no record: {:?}", v["personal_best"]);
         assert_eq!(v["personal_best"]["time_ms"], json!(25_000), "and the record it did not break is still the old one: {:?}", v["personal_best"]);
         assert_eq!(v["personal_best"]["gap_ms"], json!(null), "a run that could not be a record states no gap: {:?}", v["personal_best"]);
+        assert_eq!(v["leaderboard_place"], json!(null), "a run that may not record holds no place on the board: {:?}", v["leaderboard_place"]);
+    }
+
+    /// A record run is a competitive claim, and the one screen that could answer
+    /// it - the result card - said nothing about it: the standing had to be
+    /// looked up on the Ladder by hand, on another page, against another
+    /// puzzle's board. The completion now reports the place the run just took,
+    /// read from the same per-user best-run rule `GET /api/leaderboards` applies,
+    /// and only for a run that is allowed to appear there at all.
+    #[tokio::test]
+    async fn the_completion_reports_where_the_run_landed_on_the_board() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |name: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": name, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                v["token"].as_str().unwrap().to_string()
+            }
+        };
+        // A clean, paced, witnessed free clear on `puzzle`: the only kind of run
+        // that takes a row on the all-time board.
+        let finish = |token: String, puzzle: &'static str, claim: u64, assisted: bool| {
+            let app = app.clone();
+            let state = state.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": puzzle, "mode": "free"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                let sid = v["session"]["id"].as_str().unwrap().to_string();
+                let proof = session_proof(&state, &sid);
+                backdate_session(&state, &sid, 600_000);
+                if assisted {
+                    let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/solve", sid), Some(&token), Some(json!({}))).await;
+                    assert_eq!(s, StatusCode::OK, "{:?}", v);
+                } else {
+                    stream_moves(&app, &state, &token, &sid, &proof).await;
+                }
+                let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": claim}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                v
+            }
+        };
+
+        let alice = register("board_place_alice").await;
+        let bob = register("board_place_bob").await;
+
+        // The universe ships with seeded players, so the test reads the place off
+        // the public board instead of assuming an empty one: whatever the card
+        // says is the row this player really holds there.
+        let board = |puzzle: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, lb) = call(&app, "GET", &format!("/api/leaderboards?scope=alltime&puzzle_id={}", puzzle), None, None).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", lb);
+                lb["rows"].as_array().cloned().unwrap_or_default()
+            }
+        };
+        // `(rank, total)` of a row whose name matches, read off the public board.
+        let standing = |rows: Vec<Value>, name: &str| -> (u64, u64) {
+            let rank = rows
+                .iter()
+                .position(|r| r["name"].as_str() == Some(name))
+                .map(|i| i as u64 + 1)
+                .unwrap_or(0);
+            (rank, rows.len() as u64)
+        };
+
+        // First record on the board: the card names the row it took.
+        let first = finish(alice.clone(), "cube-2", 40_000, false).await;
+        assert_eq!(first["recorded"], json!(true), "{:?}", first);
+        let alice_name = first["run"]["user_name"].as_str().unwrap().to_string();
+        let (rank, total) = standing(board("cube-2").await, &alice_name);
+        assert_eq!(first["leaderboard_place"]["rank"], json!(rank), "the card names the row the public board gives her: {:?}", first["leaderboard_place"]);
+        assert_eq!(first["leaderboard_place"]["total"], json!(total), "and the size of that board: {:?}", first["leaderboard_place"]);
+        assert_eq!(first["leaderboard_place"]["scope"], json!("alltime"), "{:?}", first["leaderboard_place"]);
+        assert_eq!(first["leaderboard_place"]["puzzle_id"], json!("cube-2"), "{:?}", first["leaderboard_place"]);
+
+        // A second player, slower: behind her, on a board of one more.
+        let second = finish(bob.clone(), "cube-2", 50_000, false).await;
+        let bob_name = second["run"]["user_name"].as_str().unwrap().to_string();
+        let (bob_rank, bob_total) = standing(board("cube-2").await, &bob_name);
+        assert_eq!(second["leaderboard_place"]["rank"], json!(bob_rank), "the slower run is told where it landed: {:?}", second["leaderboard_place"]);
+        assert_eq!(second["leaderboard_place"]["total"], json!(bob_total), "on the board both players share: {:?}", second["leaderboard_place"]);
+        assert!(bob_rank > rank, "a 50 s record sits behind a 40 s one: {:?} vs {:?}", bob_rank, rank);
+
+        // Faster the second time: the standing is the one the run just earned,
+        // not the one the player walked in with.
+        let third = finish(bob.clone(), "cube-2", 20_000, false).await;
+        let (bob_fast_rank, _) = standing(board("cube-2").await, &bob_name);
+        assert_eq!(third["leaderboard_place"]["rank"], json!(bob_fast_rank), "the faster run takes the top row it earned: {:?}", third["leaderboard_place"]);
+        assert!(bob_fast_rank < bob_rank, "and that row is higher than the one before it: {:?} vs {:?}", bob_fast_rank, bob_rank);
+        let (s, lb) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", lb);
+        assert_eq!(lb["rows"][0]["time_ms"], json!(20_000), "the board the card points at carries the time it printed: {:?}", lb["rows"]);
+        assert_eq!(lb["rows"][0]["name"], third["run"]["user_name"], "and it belongs to this run: {:?}", lb["rows"]);
+
+        // The board is per puzzle: a record on another board does not borrow a row.
+        let other = finish(alice.clone(), "cube-3", 90_000, false).await;
+        let cube3 = board("cube-3").await;
+        assert_eq!(other["leaderboard_place"]["puzzle_id"], json!("cube-3"), "{:?}", other["leaderboard_place"]);
+        assert_eq!(other["leaderboard_place"]["rank"], json!(standing(cube3.clone(), &alice_name).0), "another puzzle is another board: {:?}", other["leaderboard_place"]);
+        assert_eq!(other["leaderboard_place"]["total"], json!(cube3.len() as u64), "with its own size: {:?}", other["leaderboard_place"]);
+        let cube2 = board("cube-2").await;
+        assert_eq!(cube2.len() as u64, bob_total, "and the cube-2 board the earlier run joined is untouched: {:?}", cube2.len());
+
+        // A run that may not record holds no place: the assisted clear pays its
+        // practice reward and names no row it is not on.
+        let assisted = finish(alice.clone(), "cube-2", 5_000, true).await;
+        assert_eq!(assisted["recorded"], json!(false), "{:?}", assisted);
+        assert_eq!(assisted["leaderboard_place"], json!(null), "an assisted run holds no place: {:?}", assisted["leaderboard_place"]);
+    }
+
+    /// The result card now names the row a record took, but the screen a player
+    /// opens to confirm it - the Arena board - stops at `limit` rows, so anyone
+    /// outside the top 50 saw no row of their own and no answer to the number the
+    /// card had just printed. `GET /api/leaderboards` now carries the caller's own
+    /// standing (`me: {rank, total}`) read from the same full list the rows are cut
+    /// from, so both screens quote one number.
+    #[tokio::test]
+    async fn the_board_reports_the_callers_own_standing() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |name: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": name, "password": "board-standing-pw-1"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                v["token"].as_str().unwrap().to_string()
+            }
+        };
+        let finish = |token: String, puzzle: &'static str, claim: u64| {
+            let app = app.clone();
+            let state = state.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/sessions", Some(&token), Some(json!({"puzzle_id": puzzle, "mode": "free"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                let sid = v["session"]["id"].as_str().unwrap().to_string();
+                let proof = session_proof(&state, &sid);
+                backdate_session(&state, &sid, 600_000);
+                stream_moves(&app, &state, &token, &sid, &proof).await;
+                let (s, v) = call(&app, "POST", &format!("/api/sessions/{}/complete", sid), Some(&token), Some(json!({"moves": proof, "elapsed_ms": claim}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                assert_eq!(v["recorded"], json!(true), "{:?}", v);
+                v
+            }
+        };
+
+        let alice = register("standing_alice").await;
+        let bob = register("standing_bob").await;
+        finish(alice.clone(), "cube-2", 45_000).await;
+        finish(bob.clone(), "cube-2", 30_000).await;
+
+        // The whole board, read with a limit big enough to hold every row: the
+        // standing the endpoint reports has to be the position in this list.
+        let (s, full) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2&limit=100", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", full);
+        let rows = full["rows"].as_array().cloned().unwrap_or_default();
+        let pos = |name: &str| rows.iter().position(|r| r["name"].as_str() == Some(name)).map(|i| i as u64 + 1).unwrap_or(0);
+        let bob_rank = pos("standing_bob");
+        let alice_rank = pos("standing_alice");
+        assert!(bob_rank >= 1 && alice_rank > bob_rank, "a 45 s record sits behind a 30 s one: {:?} vs {:?}", alice_rank, bob_rank);
+
+        // One row visible: Alice is not on it, and the board still answers her.
+        let (s, cut) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2&limit=1", Some(&alice), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", cut);
+        assert_eq!(cut["rows"].as_array().map(|r| r.len()), Some(1), "the board still stops at the limit: {:?}", cut["rows"]);
+        assert_eq!(cut["me"]["rank"], json!(alice_rank), "and names the caller's own row: {:?}", cut["me"]);
+        assert_eq!(cut["me"]["total"], json!(rows.len() as u64), "on a board of the size the full list has: {:?}", cut["total"]);
+        assert!(cut["rows"].as_array().unwrap().iter().all(|r| r["name"].as_str() != Some("standing_alice")), "her row is genuinely off the visible page: {:?}", cut["rows"]);
+
+        // A signed-out reader gets the rows and no personal standing.
+        let (s, anon) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2&limit=1", None, None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", anon);
+        assert_eq!(anon["me"], json!(null), "a reader with no token holds no place: {:?}", anon["me"]);
+        assert_eq!(anon["total"], json!(rows.len() as u64), "the board size is public: {:?}", anon["total"]);
+
+        // The standing follows the board that was asked for: Bob on his own board.
+        let (s, bob_board) = call(&app, "GET", "/api/leaderboards?scope=alltime&puzzle_id=cube-2&limit=1", Some(&bob), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", bob_board);
+        assert_eq!(bob_board["me"]["rank"], json!(bob_rank), "{:?}", bob_board["me"]);
+        assert_eq!(bob_board["me"]["total"], json!(rows.len() as u64), "{:?}", bob_board["me"]);
+
+        // A scope the player holds no row on says so instead of guessing.
+        let (s, daily) = call(&app, "GET", "/api/leaderboards?scope=daily&limit=10", Some(&alice), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", daily);
+        assert_eq!(daily["me"], json!(null), "no daily record, no daily place: {:?}", daily["me"]);
+        assert!(daily["rows"].as_array().unwrap().iter().all(|r| r["name"].as_str() != Some("standing_alice")), "and her free-board record is not on the daily board: {:?}", daily["rows"]);
+
+        // The XP board answers the same way, from the same full user list.
+        let (s, xp) = call(&app, "GET", "/api/leaderboards?scope=xp&limit=1", Some(&alice), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", xp);
+        let xp_rank = xp["me"]["rank"].as_u64().unwrap_or(0);
+        let xp_total = xp["me"]["total"].as_u64().unwrap_or(0);
+        assert!(xp_rank >= 1 && xp_rank <= xp_total, "the xp board names the caller's place in it: {:?}", xp["me"]);
+        assert_eq!(xp["rows"].as_array().map(|r| r.len()), Some(1), "and still stops at the limit: {:?}", xp["rows"]);
     }
 
     /// The same lie the solo board just stopped, one door over: a race finish

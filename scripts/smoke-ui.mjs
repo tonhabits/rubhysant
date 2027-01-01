@@ -635,6 +635,25 @@ async function main() {
           const bestCard = await waitForSolo(`/Rekor pribadi baru/.test(document.querySelector('.modal')?.innerText || '')`, 3000);
           if (!bestCard) a11yProblems.push('the result card did not name the new personal best: ' + JSON.stringify((await evaluate(cdp, `document.querySelector('.modal')?.innerText || ''`)).slice(0, 140)));
           else a11yNotes.push('personal best on the result card');
+          // A record run is a competitive claim, and the card has to name the row
+          // the server put it on: the place the completion reported, not a number
+          // the page worked out for itself. Read here, while the live region still
+          // holds the result announcement - the Baca papan click below replaces it
+          // with the board summary.
+          const firstDone = watch.complete?.body ? JSON.parse(watch.complete.body) : null;
+          const firstSessionId = watch.session?.body ? JSON.parse(watch.session.body)?.session?.id : null;
+          if (firstDone?.personal_best?.time_ms && firstSessionId) {
+            const lp = firstDone.leaderboard_place || null;
+            if (!lp || !lp.rank || !lp.total) a11yProblems.push('the first clean run reported no board place: ' + JSON.stringify(lp));
+            else {
+              const wantPlace = `Peringkat #${lp.rank} dari ${lp.total}`;
+              const placeCard = await waitForSolo(`document.querySelector('#modal-root .modal')?.innerText.includes(${JSON.stringify(wantPlace)})`, 4000);
+              const placeSaid = await waitForSolo(`document.querySelector('.play-stage [role="status"]')?.textContent.includes(${JSON.stringify(`Peringkat ${lp.rank} dari ${lp.total}`)})`, 4000);
+              if (!placeCard) a11yProblems.push('the result card did not name the board place ' + JSON.stringify(wantPlace) + ': ' + JSON.stringify((await evaluate(cdp, `document.querySelector('#modal-root .modal')?.innerText || ''`)).slice(0, 200)));
+              if (!placeSaid) a11yProblems.push('the live region did not speak the board place: ' + JSON.stringify((await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`)).slice(0, 200)));
+              if (placeCard && placeSaid) a11yNotes.push('board place ' + wantPlace);
+            }
+          }
           if (!firstAnnounce) a11yProblems.push('a played move was not announced');
           else if (!/langkah/.test(firstAnnounce) || !/stiker/.test(firstAnnounce)) a11yProblems.push('the move announcement carried no board summary: ' + JSON.stringify(firstAnnounce.slice(0, 120)));
           const readBtn = await evaluate(cdp, `(() => {
@@ -692,8 +711,6 @@ async function main() {
           else a11yNotes.push('auto rotate ' + autoState.before + '→' + autoState.after);
           // A second, slower clean solve must say how far it stayed from the
           // record instead of only repeating the old best or staying silent.
-          const firstDone = watch.complete?.body ? JSON.parse(watch.complete.body) : null;
-          const firstSessionId = watch.session?.body ? JSON.parse(watch.session.body)?.session?.id : null;
           if (!firstDone?.personal_best?.time_ms || !firstSessionId) a11yProblems.push('no first-run record to measure a slower run against');
           else {
             watch.complete = null;

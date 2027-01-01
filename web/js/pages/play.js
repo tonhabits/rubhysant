@@ -1251,15 +1251,31 @@ export async function renderPlay(view, param, query) {
       // it stores both the record and the elapsed it judged the run by, while
       // this page only has its own stopwatch.
       const pbMissed = pb && !pb.improved && res.recorded && pb.time_ms && pb.gap_ms > 0;
+      // Where the run landed on the board it is allowed to appear on, as the
+      // server read it: a player who sets a record is making a competitive
+      // claim, so the standing is spoken with the rest of the result instead of
+      // waiting on another page.
+      const lp = boardPlace(res);
       // A beaten record is the one line a player carries away from a solve, so
       // it is spoken with the rest of the result, not left in the modal.
       announce(t('play.say.result', { time: fmtTime(shownMs), moves: history.length, xp: rw.xp || 0, credits: rw.credits || 0 })
         + (pb && pb.improved ? t('play.say.newBest', { time: fmtTime(pb.time_ms ?? timeMs) })
-          : pbMissed ? t('play.say.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(pb.gap_ms) }) : ''));
+          : pbMissed ? t('play.say.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(pb.gap_ms) }) : '')
+        + (lp ? t('play.say.boardPlace', { rank: lp.rank, total: lp.total }) : ''));
     } catch (e) {
       toast(t('toast.error'), e.message || t('play.runRejected'), 'error');
       sound.error();
     }
+  }
+
+  // The standing the completion reported: `{ rank, total }` only when the run
+  // recorded (an assisted, unpaced or practice run holds no row). The server
+  // reads it from the same board `GET /api/leaderboards` serves, so the card and
+  // the Ladder can never disagree.
+  function boardPlace(res) {
+    const lp = res && res.leaderboard_place;
+    if (!lp || !lp.rank || !lp.total) return null;
+    return { rank: lp.rank, total: lp.total };
   }
 
   function showResult(res, timeMs) {
@@ -1299,6 +1315,14 @@ export async function renderPlay(view, param, query) {
     } else if (pb && !pb.improved && res.recorded && pb.time_ms && pb.gap_ms > 0) {
       parts.push('<p style="margin:0 0 10px" data-pb="gap">'
         + esc(t('play.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(pb.gap_ms) }))
+        + '</p>');
+    }
+    // A record is a competitive claim, so the card says where the run landed on
+    // the board the server put it on.
+    const place = boardPlace(res);
+    if (place) {
+      parts.push('<p class="small muted" style="margin:0 0 10px" data-board="place">'
+        + esc(t('play.boardPlace', { rank: place.rank, total: place.total, puzzle: puzzle.name }))
         + '</p>');
     }
     parts.push('<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">' +
