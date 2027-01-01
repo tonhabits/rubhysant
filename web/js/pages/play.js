@@ -344,9 +344,15 @@ export async function renderPlay(view, param, query) {
     ];
     // Stickers in place only jumps on the last move; a face that already shows
     // one colour is a step a learner can see and aim at, so it sits next to the
-    // sticker count on every board that has faces.
+    // sticker count on every board that has faces. The Panduan ND guide tells
+    // the learner to watch "those counts" in this strip, so the faces that are
+    // really finished sit next to the monochrome ones: one colour is progress,
+    // not a solve (its stickers can still be swapped inside the face).
     const fp = engine.faceProgress(state);
-    if (fp) items.push([fp.done + '/' + fp.faces, t('play.tel.faces')]);
+    if (fp) {
+      items.push([fp.done + '/' + fp.faces, t('play.tel.faces')]);
+      items.push([fp.settled + '/' + fp.faces, t('play.tel.settled')]);
+    }
     items.push(
       [fmtNum(m.cycles), t('play.tel.cycles')],
       [fmtNum(m.order), t('play.tel.order')],
@@ -394,6 +400,7 @@ export async function renderPlay(view, param, query) {
     return t('play.say.summary', {
       name: L(puzzle, 'name'), moves: history.length, place: m.in_place, stickers: m.stickers,
       faces: fp ? fp.done + '/' + fp.faces : '—',
+      settled: fp ? fp.settled + '/' + fp.faces : '—',
       cycles: m.cycles, order: m.order, parity: m.parity > 0 ? t('play.say.even') : t('play.say.odd'),
       done: solved ? t('play.say.done') : '',
     });

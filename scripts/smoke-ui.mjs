@@ -1038,6 +1038,7 @@ async function main() {
               out.closed = !document.querySelector('[data-guide="nd"]');
               // The strip is uppercased by CSS, so match the label case-insensitively.
               out.tel = out.telAll.find(([k]) => k.toLowerCase() === 'wajah sewarna') || null;
+              out.telSettled = out.telAll.find(([k]) => k.toLowerCase() === 'wajah selesai') || null;
               return out;
             })()`);
             if (!ndGuide || !ndGuide.found) a11yProblems.push('the 4D Play page has no ND guide button: ' + JSON.stringify(ndGuide));
@@ -1056,7 +1057,10 @@ async function main() {
             // are really finished too.
             else if (!/(benar-benar selesai|really finished)/i.test(ndGuide.progress)) a11yProblems.push('the ND guide does not say how many faces are really finished, only how many are one colour: ' + JSON.stringify(ndGuide));
             else if (!ndGuide.tel || !/^\d+\/8$/.test(ndGuide.tel[1] || '')) a11yProblems.push('the telemetry strip has no monochrome-face count on the 4D board: ' + JSON.stringify(ndGuide.tel));
-            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1] + ' (one colour ≠ solved)');
+            // One colour is not a solve, so the strip the guide points at has to
+            // carry the really-finished count beside the monochrome one.
+            else if (!ndGuide.telSettled || !/^\d+\/8$/.test(ndGuide.telSettled[1] || '')) a11yProblems.push('the telemetry strip does not say how many faces are really finished: ' + JSON.stringify(ndGuide.telAll));
+            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1] + ' · finished ' + ndGuide.telSettled[1] + ' (one colour ≠ solved)');
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

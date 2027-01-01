@@ -8,6 +8,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The telemetry strip says which faces are really finished**: the Panduan ND
+  guide tells a 4D learner that both face counts live in the telemetry panel, but
+  the strip carried only the monochrome count — so after one `R(YZ)` on the 2⁴
+  tesseract it read `Wajah sewarna 4/8`, the number the guide had just called
+  `1/8` finished. The strip now shows **Wajah selesai** / **Finished faces**
+  (`1/8`) right after **Wajah sewarna** (`4/8`), and the spoken board summary
+  (`play.say.summary`) reads both out, so a blind player hears the same truth.
+  `play-a11y` smoke requires a `\d+/8` finished-face count in the strip on
+  `hyper-24`, and the gate was proved by serving a bundle without it.
+
 - **One colour is progress, not a solve**: the face count told a 4D learner their
   board was at 4/8 after a single `R(YZ)`, which invites the reading that four
   cells are finished — a monochrome face can still have its stickers swapped
