@@ -5070,3 +5070,59 @@ client modules, `node scripts/test-notation.mjs` ok, `node scripts/check-i18n.mj
 worktree's web. Next: wait for CI and the release workflow on tag `v0.4.38`,
 verify downloaded assets, run archive smoke, add the proof commit and update the
 persistent server.
+
+### v0.4.38+1 cycle note (2027-01-01)
+
+Critique of the previous cycles with evidence, in two parts.
+
+**The loop's own state.** The worktree arrived dirty again: `git status` showed
+the whole "the hint names a turn the board has checked" change
+(`web/js/engine.js`, `pages/play.js`, `settings-ui.js`, `i18n.js`,
+`smoke-ui.mjs`, `PLAYING.md`, `CHANGELOG.md` and a new
+`scripts/test-hint.mjs`) uncommitted on a `loopwork` branch that was also one
+commit behind `origin/main` (the v0.4.38 release bump). So the gate the release
+notes described was not on `main` at all. This cycle re-ran its proof
+(`node scripts/test-hint.mjs` 142 verified hints, `check-i18n` 1464 keys,
+`node --check` on the five changed modules) and landed it as 57d7d04 on top of
+the v0.4.38 bump.
+
+**The product.** That hint is honest about the *move* and silent about its
+*cost*. `faceProgress` now tries every face turn in both directions — `4·dim`
+candidate states, each scanned over the whole board — and the Play Lab reads it
+**twice per move on the same state**: `updateTelemetry()` and the spoken
+`boardSummary()`. Measured on the catalog's biggest puzzle, the 2¹⁰ dekeract
+(`hyper-210`, 10 240 stickers): `metrics` 19 ms and `faceProgress` 61 ms per
+call, so the two reads came to **~48 ms per move** on the largest board (3⁶
+`hyper-36`: ~11 ms). A player feels that as a stutter on every turn.
+
+**What shipped.** `PuzzleEngine.metrics` and `PuzzleEngine.faceProgress` keep
+the last answer keyed on the state array (`_metricsCache` / `_fpCache`); every
+move returns a fresh array, so the second read of a move is free and a new
+state always recomputes. Nothing about the counts, the hint or the solved check
+changes. The same allocation-free path is used by the Panduan ND button and
+`Baca papan`, which read the identical state too.
+
+**Verification.** `node scripts/test-hint.mjs` ok — the previous cycle's 142
+hints plus four new cache checks ("same state: the hint is computed once",
+"new state: the hint is recomputed", the same pair for the metrics);
+`node scripts/check-i18n.mjs` 1464 keys in `id` and `en`, 1016 literal `t()`;
+`node --check web/js/engine.js`; `cargo test -p rubhysant-core` **23 passed**;
+`cargo test -p rubhysant-server` **82 passed**; and
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:9312 --routes play
+--room-flow` against the 0.4.37 release binary serving this worktree's `web/`
+(`RUBHYSANT_WEB_DIR`) on a fresh data dir and a unique port: `play`, `room-flow`,
+`room-duo`, `solo-witness` (11 moves, 11 accepted flushes) and `play-a11y` green
+including the previous cycle's new step `hinted turn U(XZ)' improves`. A
+benchmark over the JS engine (16-move walks, both engines warm) measured the
+two reads per move at **48.5 → 13.9 ms on 2¹⁰** and **1.2 → 0.5 ms on 3⁶**. The
+smoke server was killed by pid; the persistent universe server on
+`127.0.0.1:8787` stayed up.
+
+Shipped as 06bf5d5 (with 57d7d04 landing the leftover hint work).
+
+Next: the hint is one ply — a greedy face turn — so a learner with a monochrome
+face still has no way to *settle* it, and the smallest honest follow-up is to
+say so in the guide (or to look two plies deep only when `next.turn` is null);
+per-move submission remains the real answer to client-side solving; and the
+event / expedition consolation count is still bounded only by the daily budget.
+The owner inbox is at 0 open items.
