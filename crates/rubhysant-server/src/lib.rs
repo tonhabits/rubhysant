@@ -5057,6 +5057,7 @@ mod tests {
         assert_eq!(first["personal_best"]["improved"], json!(true), "the first record improves on nothing: {:?}", first["personal_best"]);
         assert_eq!(first["personal_best"]["previous_ms"], json!(null), "there was no record before: {:?}", first["personal_best"]);
         assert_eq!(first["personal_best"]["puzzle_id"], json!("cube-2"), "{:?}", first["personal_best"]);
+        assert_eq!(first["personal_best"]["gap_ms"], json!(null), "a beaten record has no gap: {:?}", first["personal_best"]);
 
         // Faster: the card can say what the player just beat.
         let second = finish(25_000).await;
@@ -5068,6 +5069,10 @@ mod tests {
         let third = finish(33_000).await;
         assert_eq!(third["personal_best"]["improved"], json!(false), "a slower run breaks nothing: {:?}", third["personal_best"]);
         assert_eq!(third["personal_best"]["time_ms"], json!(25_000), "the best stays the best: {:?}", third["personal_best"]);
+        // The distance the card states is the server's own subtraction: the run
+        // it stored against the record it did not beat, not a client stopwatch.
+        assert_eq!(third["run"]["time_ms"], json!(33_000), "{:?}", third["run"]);
+        assert_eq!(third["personal_best"]["gap_ms"], json!(8_000), "the gap is the stored elapsed minus the record: {:?}", third["personal_best"]);
         let (s, me) = call(&app, "GET", "/api/me", Some(&token), None).await;
         assert_eq!(s, StatusCode::OK, "{:?}", me);
         assert_eq!(me["user"]["stats"]["best"]["cube-2"], json!(25_000), "the record on the profile agrees: {:?}", me["user"]["stats"]["best"]);
@@ -5084,6 +5089,7 @@ mod tests {
         assert_eq!(v["recorded"], json!(false), "an assisted run is no record: {:?}", v);
         assert_eq!(v["personal_best"]["improved"], json!(false), "an assisted run claims no record: {:?}", v["personal_best"]);
         assert_eq!(v["personal_best"]["time_ms"], json!(25_000), "and the record it did not break is still the old one: {:?}", v["personal_best"]);
+        assert_eq!(v["personal_best"]["gap_ms"], json!(null), "a run that could not be a record states no gap: {:?}", v["personal_best"]);
     }
 
     /// The same lie the solo board just stopped, one door over: a race finish

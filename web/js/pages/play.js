@@ -1239,15 +1239,23 @@ export async function renderPlay(view, param, query) {
           if (cur) { updateRoom(cur); renderRoomLive(); }
         } catch { /* ignore */ }
       }
-      showResult(res, timeMs);
+      // One clock on the card: the one the server stored the run under. A
+      // completion clamps a claim to the wall clock it saw, so the page's own
+      // stopwatch can print a number the run was never written with - and the
+      // record line next to it was already the server's.
+      const shownMs = res.run && Number.isFinite(res.run.time_ms) ? res.run.time_ms : timeMs;
+      showResult(res, shownMs);
       const rw = res.rewards || {};
       const pb = res.personal_best || null;
-      const pbMissed = pb && !pb.improved && res.recorded && pb.time_ms && timeMs > pb.time_ms;
+      // The distance to a record the run did not beat is the server's number:
+      // it stores both the record and the elapsed it judged the run by, while
+      // this page only has its own stopwatch.
+      const pbMissed = pb && !pb.improved && res.recorded && pb.time_ms && pb.gap_ms > 0;
       // A beaten record is the one line a player carries away from a solve, so
       // it is spoken with the rest of the result, not left in the modal.
-      announce(t('play.say.result', { time: fmtTime(timeMs), moves: history.length, xp: rw.xp || 0, credits: rw.credits || 0 })
+      announce(t('play.say.result', { time: fmtTime(shownMs), moves: history.length, xp: rw.xp || 0, credits: rw.credits || 0 })
         + (pb && pb.improved ? t('play.say.newBest', { time: fmtTime(pb.time_ms ?? timeMs) })
-          : pbMissed ? t('play.say.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(timeMs - pb.time_ms) }) : ''));
+          : pbMissed ? t('play.say.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(pb.gap_ms) }) : ''));
     } catch (e) {
       toast(t('toast.error'), e.message || t('play.runRejected'), 'error');
       sound.error();
@@ -1288,9 +1296,9 @@ export async function renderPlay(view, param, query) {
       parts.push('<p style="color:var(--green);margin:0 0 10px">'
         + esc(pb.previous_ms ? t('play.newBestPrev', { time: fmtTime(pb.previous_ms) }) : t('play.newBestFirst'))
         + '</p>');
-    } else if (pb && !pb.improved && res.recorded && pb.time_ms && timeMs > pb.time_ms) {
-      parts.push('<p style="margin:0 0 10px">'
-        + esc(t('play.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(timeMs - pb.time_ms) }))
+    } else if (pb && !pb.improved && res.recorded && pb.time_ms && pb.gap_ms > 0) {
+      parts.push('<p style="margin:0 0 10px" data-pb="gap">'
+        + esc(t('play.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(pb.gap_ms) }))
         + '</p>');
     }
     parts.push('<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">' +

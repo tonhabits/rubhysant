@@ -2084,11 +2084,24 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
         // `improved` is the only thing the result card needs; the two times let
         // it say what the record was before, so a beaten record is not just a
         // number but a step forward.
+        let improved = recorded && best_now.is_some_and(|b| previous_best.map_or(true, |p| b < p));
+        // A clean run that did not beat the record is told how far off it was,
+        // and the distance is stated by the same server that judged the run:
+        // the card used to subtract its own stopwatch from the stored record,
+        // two clocks that disagree exactly when the server clamped the claim.
+        // `gap_ms` is null whenever the run was not eligible for the record or
+        // did not come up short.
+        let gap_ms = if improved || !recorded {
+            None
+        } else {
+            best_now.map(|b| elapsed_ms.saturating_sub(b)).filter(|g| *g > 0)
+        };
         let personal_best_out = json!({
             "puzzle_id": sess.puzzle_id.clone(),
-            "improved": recorded && best_now.is_some_and(|b| previous_best.map_or(true, |p| b < p)),
+            "improved": improved,
             "time_ms": best_now,
             "previous_ms": previous_best,
+            "gap_ms": gap_ms,
         });
         let level_after = level_for(user.xp);
         let mut level_up = false;

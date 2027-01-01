@@ -736,12 +736,23 @@ async function main() {
                   const c2 = JSON.parse(watch.complete.body || '{}');
                   if (!c2.recorded || !c2.personal_best || c2.personal_best.improved !== false) a11yProblems.push('a slower clean run did not report the record it missed: ' + JSON.stringify(c2.personal_best));
                   else if (!(c2.personal_best.time_ms > 0)) a11yProblems.push('the missed record carried no best time: ' + JSON.stringify(c2.personal_best));
+                  // The distance is the server's number, not the page's stopwatch:
+                  // the card has to carry the exact gap the completion stored.
+                  else if (c2.personal_best.gap_ms !== c2.run.time_ms - c2.personal_best.time_ms) a11yProblems.push('the reported gap is not the stored run minus the record: ' + JSON.stringify({ run: c2.run.time_ms, best: c2.personal_best.time_ms, gap: c2.personal_best.gap_ms }));
                   else {
-                    const missedCard = await waitForSolo(`/Rekor tetap/.test(document.querySelector('#modal-root .modal')?.innerText || '')`, 4000);
-                    const missedSaid = await waitForSolo(`/Rekor tetap/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 4000);
-                    if (!missedCard) a11yProblems.push('the result card did not name the record the slower run missed: ' + JSON.stringify((await evaluate(cdp, `document.querySelector('#modal-root .modal')?.innerText || ''`)).slice(0, 200)));
+                    const gfmt = (ms) => (ms < 60000 ? (ms / 1000).toFixed(2) + 's' : `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, '0')}`);
+                    // The card's headline time is the number the server stored the
+                    // run under, not the page's stopwatch: a completion clamps a
+                    // claim to the wall clock it saw, and a card that printed its
+                    // own clock would disagree with the record line beside it.
+                    const shownFromServer = await waitForSolo(`document.querySelector('#modal-root .modal')?.innerText.includes(${JSON.stringify(gfmt(c2.run.time_ms))})`, 4000);
+                    if (!shownFromServer) a11yProblems.push('the result card did not print the time the server stored (' + gfmt(c2.run.time_ms) + '): ' + JSON.stringify((await evaluate(cdp, `document.querySelector('#modal-root .modal')?.innerText || ''`)).slice(0, 160)));
+                    const wantMissed = 'Rekor tetap ' + gfmt(c2.personal_best.time_ms) + ' — terpaut ' + gfmt(c2.personal_best.gap_ms) + '.';
+                    const missedCard = await waitForSolo(`document.querySelector('#modal-root .modal')?.innerText.includes(${JSON.stringify(wantMissed)})`, 4000);
+                    const missedSaid = await waitForSolo(`document.querySelector('.play-stage [role="status"]')?.textContent.includes(${JSON.stringify('terpaut ' + gfmt(c2.personal_best.gap_ms))})`, 4000);
+                    if (!missedCard) a11yProblems.push('the result card did not name the record the slower run missed as ' + JSON.stringify(wantMissed) + ': ' + JSON.stringify((await evaluate(cdp, `document.querySelector('#modal-root .modal')?.innerText || ''`)).slice(0, 200)));
                     if (!missedSaid) a11yProblems.push('the live region did not speak the missed record: ' + JSON.stringify((await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`)).slice(0, 200)));
-                    if (missedCard && missedSaid) a11yNotes.push('missed record gap card + spoken');
+                    if (missedCard && missedSaid) a11yNotes.push('missed record ' + JSON.stringify(wantMissed));
                   }
                 }
               }

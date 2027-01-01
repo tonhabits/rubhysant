@@ -76,6 +76,20 @@ application archives plus the pinned WASM core and web bundle.
   slider/output/`aria-valuetext` to read 0 / 0°. New key `play.lensReset`
   (1410 each). Priority: main product (expansive rubik simulation — WebGL2
   N-dimensional projection).
+- **The gap to the record is the server's number, not the page's stopwatch**:
+  the new missed-record line was computed in the browser as `timeMs -
+  personal_best.time_ms`, subtracting the page's own timer from a record the
+  server stores — two clocks that disagree exactly when the server clamped (or
+  floored) the run it judged, so the card could state a distance the server
+  never recorded. `POST /api/sessions/{id}/complete` now returns
+  `personal_best.gap_ms`: the stored `run.time_ms` minus the record that stood,
+  `null` when the run improved the record or was not eligible for one at all
+  (assisted, unpaced, unwitnessed, custom board, stale day/event). The card and
+  the live region print that number and drop the client subtraction, and the
+  gap line carries `data-pb="gap"`. The `play-a11y` smoke no longer settles for
+  the words `Rekor tetap`: it requires the exact sentence
+  `Rekor tetap 0:25.0 — terpaut 8.00s.` the completion reported, and fails when
+  `gap_ms` is not `run.time_ms - time_ms`.
 - **A clean run that misses the record says how far away it was**: the result
   card named a new personal best when one fell, but a clean, paced run that was
   slower than the record printed only its own time — the player had to remember
