@@ -4867,3 +4867,58 @@ is to say so in the guide (a face can be one colour with its stickers still
 permuted) or to count *cells* whose stickers each sit on their own face; the
 event/expedition consolation count is still bounded only by the daily budget;
 and the owner inbox is at 0 open items.
+
+### v0.4.37+1 cycle note (2027-01-01)
+
+Critique of the previous cycles with evidence, in two parts.
+
+**The loop's own proof.** The worktree arrived mid-rebase: `git status` said
+`interactive rebase in progress ... pick 4afcd8b / pick 79fd085`, with the
+face-progress patch staged and the two commits never continued, pushed or
+picked up by the release. This cycle finished that rebase onto `origin/main`
+(resolving `docs/LOOP.md` twice, once against the v0.4.37 release note and once
+against the published-hashes proof), fixed the note's own commit sha and pushed
+`537e663` + `53dd884`. The proof for it also had a false negative worth
+recording: `node scripts/smoke-ui.mjs --url http://127.0.0.1:9191` reported
+`typing lowercase r in the 4D console did not apply R(YZ)` — because a server
+from an earlier cycle was still holding port 9191, so the smoke drove the old
+binary's web bundle, and `smoke-serve.log` said
+`server berhenti: gagal bind 127.0.0.1:9191: Address already in use`. The same
+smoke on a free port against the freshly built binary was green. The lesson:
+a smoke run has to prove it is talking to the build it just made.
+
+**The product.** The face count added last cycle is real progress, but it lies
+by omission: one `R(YZ)` on the 2⁴ tesseract reports `4/8`, which reads as
+"four cells are done", while a monochrome face can still have its stickers
+swapped inside it. A node probe over the JS engine shows the gap exactly —
+after one `R(YZ)` the board is 4 faces one colour but only 1 face is truly
+finished; after `R` on a 3×3 it is 2 one colour and 1 finished.
+
+**What shipped.** `PuzzleEngine.faceProgress(state)` (`web/js/engine.js`) now
+also returns `settled`: the faces where every sticker is back in its own home
+position, counted in the same single pass. The Panduan ND page states both
+numbers and says in words that one colour is not a solve
+(`ndguide.progress` gains `{settled}` in `id` and `en`), and `docs/PLAYING.md`
+and the CHANGELOG say the same. The solved check, scoring and the paced rule
+are untouched — this is display only.
+
+**Verification.** node probe (solved `8/8 done, 8/8 settled`; `R(YZ)` → `4/8`
+done, `1/8` settled; cube-3 `R` → `2/6` vs `1/6`; mosaic `null`); `node --check`
+on `engine.js`, `settings-ui.js`, `i18n.js`, `pages/play.js`,
+`scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1453 keys in `id` and
+`en`, 1005 literal `t()`; `node scripts/test-notation.mjs` ok; `cargo test -p
+rubhysant-core` **23 passed**; `cargo test -p rubhysant-server` **82 passed**;
+`cargo build --release -p rubhysant-cli` 0.4.37; and `node scripts/smoke-ui.mjs
+--url http://127.0.0.1:9232 --routes play --room-flow` on a fresh data dir →
+`smoke-ui: 1 routes ok`, `play-a11y` green with `faces 0/8 (one colour ≠
+solved)` beside `goal states 64 stickers`, `lowercase console r / r(yz)→R(YZ)`
+and `4D view roll 0.350→0.700`.
+
+Shipped as 0b3c8d2.
+
+Next: a `settled` face is still not a solved board either, so the honest
+follow-up is the same count in the telemetry strip (or a hint that names the
+first unfinished cell); per-move submission remains the real answer to
+client-side solving; and the loop should keep its own smoke servers on unique
+ports so a stale install can never silently answer a proof. The owner inbox is
+at 0 open items.
