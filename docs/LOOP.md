@@ -4328,3 +4328,22 @@ keys in `id` and `en`, 990 literal `t()`); full `smoke-ui --room-flow` (tag
 binary serving the tag's `web/` with this cycle's change applied passed
 (`smoke-ui: 11 routes ok`; `play-a11y ... console ↑ recalls command + keeps
 draft`).
+
+### v0.4.34 release bump (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation + record standing).**
+Bumps the workspace from v0.4.33 to v0.4.34 and rolls up the queued work:
+Play Lab move-console command history and active lens plane marker, the result
+card's board place and the Arena board's caller standing, and the post-tag
+freepi record-gap work (`19d58ea`, `d374f3d`, `24cd9f5`). `Cargo.toml`,
+`Cargo.lock`, `web/index.html`, `README.md`, `CHANGELOG.md` and
+`docs/RELEASE-v0.4.34.md` updated. Verification so far: `node --check` on the
+changed client modules and `node scripts/check-i18n.mjs` (1421 keys in `id`
+and `en`, 990 literal `t()`); the two main-product increments passed
+`play-a11y` smoke on the official v0.4.33 binary serving the tag `web/` with
+each increment applied. Full main `smoke-ui --room-flow` and the archive smoke
+run on the downloaded v0.4.34 artifacts in the proof turn, since the main web
+client now requires the new server fields first present in this binary. Next:
+wait for CI and the release workflow on tag `v0.4.34`, verify downloaded
+assets, run archive smoke, add the proof commit and update the persistent
+server.
