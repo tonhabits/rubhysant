@@ -34,7 +34,7 @@ export async function renderCommons(view, param, query) {
   const channelTabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('commons.channelAria'), style: { marginBottom: '12px' } });
   wireTablist(channelTabs);
   const postsEl = h('div', { role: 'tabpanel', id: 'commons-panel' });
-  const chatMessages = h('div', { class: 'chat-messages' });
+  const chatMessages = h('div', { class: 'chat-messages', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': t('commons.chat') });
   const chatInput = h('input', { type: 'text', placeholder: t('commons.chat.placeholder'), 'aria-label': t('commons.chat.aria'), maxlength: '500', autocomplete: 'off' });
   const chatForm = h('form', { class: 'chat-form', onSubmit: (e) => { e.preventDefault(); sendChat(); } }, chatInput, h('button', { class: 'btn btn-primary btn-sm', type: 'submit', title: t('commons.chat.send'), 'aria-label': t('commons.chat.send') }, icon('send')));
   const chatCard = h('div', { class: 'card pad' },

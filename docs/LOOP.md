@@ -4074,3 +4074,18 @@ literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32
 binary with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed
 (`smoke-ui: 11 routes ok`; `manager-a11y ... copy labels 3/3`).
 
+### Live chat logs announce new messages (2026-12-31)
+
+Follow-up to insight sources #2/#7: the Commons live-comms list and the Play
+room chat list were plain `<div>`s, so a screen reader user heard no
+announcement when a message arrived and could not tell the list was a chat log.
+Both containers are now labelled `role="log"` with `aria-live="polite"` and
+`aria-relevant="additions"` (`commons.chat` and `room.chat` labels), so new
+lines are read without re-announcing the history. `commons-a11y` smoke requires
+the Commons log wiring and `room-flow` requires the Play room chat log.
+Verification: `node --check` on commons.js, play.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1409 keys in `id` and `en`, 983 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.32 binary with this
+worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `commons-a11y ... chat log polite`).
+

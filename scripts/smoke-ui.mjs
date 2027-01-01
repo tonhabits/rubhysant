@@ -317,6 +317,10 @@ async function main() {
         // room regression: the room state is still checked over the API and the UI
         // steps that need the renderer are skipped with a note.
         let noRenderer = false;
+        if (racing) {
+          const roomLog = await evaluate(cdp, `(() => { const el = document.querySelector('#view .room-chat'); return el ? { role: el.getAttribute('role'), live: el.getAttribute('aria-live'), label: el.getAttribute('aria-label') } : null; })()`);
+          if (!roomLog || roomLog.role !== 'log' || roomLog.live !== 'polite' || !roomLog.label) roomProblems.push('the room chat log lacks role=log/aria-live/label: ' + JSON.stringify(roomLog));
+        }
         if (!racing) {
           const diag = await evaluate(cdp, `location.hash + ' | ' + (document.getElementById('view')?.innerText || '').slice(0, 200)`);
           if (/WebGL2 tidak tersedia/.test(diag)) {
@@ -920,6 +924,9 @@ async function main() {
       } else {
         const commentLabels = await evaluate(cdp, `[...document.querySelectorAll('#view .comment-list input[type="text"]')].map((el) => el.getAttribute('aria-label') || '')`);
         if (commentLabels.some((x) => !x)) caProblems.push('a Commons comment input has no accessible name');
+        const chatLog = await evaluate(cdp, `(() => { const el = document.querySelector('#view .chat-messages'); return el ? { role: el.getAttribute('role'), live: el.getAttribute('aria-live'), label: el.getAttribute('aria-label') } : null; })()`);
+        if (!chatLog) caProblems.push('the Commons chat has no message log');
+        else if (chatLog.role !== 'log' || chatLog.live !== 'polite' || !chatLog.label) caProblems.push('the Commons chat log lacks role=log/aria-live/label: ' + JSON.stringify(chatLog));
         const postsReady = await waitCa(`document.querySelectorAll('#view .post-action').length > 0`, 8000);
         if (!postsReady) caProblems.push('the Commons page rendered no post actions');
         const postActions = await evaluate(cdp, `(() => {
@@ -952,7 +959,7 @@ async function main() {
         };
         await checkModal('/write transmission/i', 4, 'Write Transmission');
         await checkModal('/new crew/i', 2, 'New Crew');
-        caNote = 'comment input + ' + 'new post + new crew fields labelled · chat/like buttons named';
+        caNote = 'comment input + ' + 'new post + new crew fields labelled · chat/like buttons named · chat log polite';
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {

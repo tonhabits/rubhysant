@@ -71,6 +71,14 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **Live chat logs announce new messages**: the Commons live-comms list and the
+  Play room chat list were plain `<div>`s, so a screen reader user heard no
+  announcement when a message arrived and could not tell the list was a chat
+  log. Both containers are now labelled `role="log"` with `aria-live="polite"`
+  and `aria-relevant="additions"` (`commons.chat` and `room.chat` labels), so
+  new lines are read without re-announcing the history. `commons-a11y` smoke
+  requires the Commons log wiring and `room-flow` requires the Play room chat
+  log. Follow-up to insight sources #2/#7 in `docs/INSIGHTS.md`.
 - **Each Manager location copy button names the path it copies**: the three
   icon-only copy buttons in the Manager *Lokasi & Data* card shared the same
   `title` (`Salin` / `Copy`), so a screen reader heard three identical buttons

@@ -767,7 +767,7 @@ export async function renderPlay(view, param, query) {
         ' · host ' + room.host_name));
       roomStatusEl = h('div', { class: 'room-status row wrap' });
       roomLiveEl = h('div', { class: 'room-live' });
-      roomChatEl = h('div', { class: 'room-chat' });
+      roomChatEl = h('div', { class: 'room-chat', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': t('room.chat') });
       roomChatInput = h('input', { type: 'text', placeholder: t('play.chatPlaceholder'), 'aria-label': t('play.chatAria'), maxlength: '300', autocomplete: 'off' });
       const sendBtn = h('button', { class: 'btn btn-sm btn-soft', title: t('play.sendMessage'), 'aria-label': t('play.sendMessage'), onClick: () => sendRoomChat() }, h('span', { html: icon('send') }));
       roomChatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); sendRoomChat(); } });
