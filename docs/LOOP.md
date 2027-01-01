@@ -5224,3 +5224,18 @@ this worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
 `EXIT=0`; `play-a11y ... console z/Z turns 4D view 0.700→1.400 · hinted turn
 D(XZ) improves {"done":0,"settled":0,"home":0} · history chip rewind → 1 move
 + spoken + Ctrl+Y`).
+
+### v0.4.39 release bump (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation — checked hints and
+history controls).** Bumps the workspace from v0.4.38 to v0.4.39 and rolls up
+all post-tag commits `57d7d04..51c956b`: the checked next-step turn, the hint
+cache, the two-move pair and three-move plan for boards no cheap move helps,
+and history chips that rewind the board to that move. `Cargo.toml`,
+`Cargo.lock`, `web/index.html`, `README.md`, `CHANGELOG.md` and
+`docs/RELEASE-v0.4.39.md` updated. Verification so far: `node scripts/test-notation.mjs`
+ok, `node scripts/test-hint.mjs` ok, `node scripts/check-i18n.mjs` (1472 keys in
+`id` and `en`, 1024 literal `t()`); merged main passed full `smoke-ui --room-flow`
+against the official v0.4.38 binary serving this worktree's web. Next: wait for
+CI and the release workflow on tag `v0.4.39`, verify downloaded assets, run
+archive smoke, add the proof commit and update the persistent server.
