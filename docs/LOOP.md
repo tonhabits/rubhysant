@@ -5000,3 +5000,57 @@ passed (`smoke-ui: 11 routes ok`, `EXIT=0`; `play-a11y ... faces 0/8 · finished
 0/8 (one colour ≠ solved) · 4D console hint + bare R→R(YZ) · console ↑ recalls
 command + keeps draft · console (R U)*2 → 4 moves · lowercase console r /
 r(yz)→R(YZ) · console z/Z turns 4D view 0.700→1.400`).
+
+### v0.4.37+3 cycle note (2027-01-01)
+
+Critique of the previous cycle with evidence: two face counts now say how far a
+4D learner has got — `Wajah sewarna 0/8` next to `Wajah selesai 0/8` on
+`hyper-24` — and the Panduan ND page tells them to finish one cell at a time.
+Neither ever says *which* cell. A learner with eight projected faces and two
+fractions has to guess where the next step is, and the guide's own advice
+("ambil satu sel, putar sampai seluruh stikernya sewarna") is unusable without
+that name. A node probe over the JS engine confirms the number the board knows
+and never showed: after one `R(YZ)` on the 2⁴ tesseract `4/8` faces are one
+colour and `1/8` is finished, and the *first* face that is not even one colour is
+`D` — reachable with `D(XZ)`; on a 3×3 after `R` it is `D`, reachable with `D`.
+
+**What shipped.** `PuzzleEngine.faceProgress(state)` returns `next`
+(`{label, turn, mono, away}`) beside the counts: the first face that is not even
+one colour, or, once every face is one colour, the first whose stickers are
+still swapped, with the turn that works it (`faceTurn(axis, side)` adds the
+default plane on 4D+). Three places show it and one speaks it — the Panduan ND
+page (`Langkah berikutnya: wajah D — 4 stikernya belum pulang ke tempatnya.
+Coba D(XZ).`, `data-goal-next`), a Play HUD chip (`Berikutnya D — putar D(XZ) ·
+4 stiker`, `data-hint="face"`, hidden on a solved board), a telemetry strip item
+(**Wajah berikutnya** / **Next face**), and the spoken board summary
+(`play.say.summary` gains `{next}`), so a blind player hears the same hint. Four
+new bilingual keys; `docs/PLAYING.md` and the CHANGELOG say what the hint is and
+that it is a hint only — the solved check, scoring and the paced rule are
+untouched.
+
+**Verification.** node probe (2⁴ `R(YZ)` → `4/8` / `1/8` / `next D(XZ)` away 4;
+then `A(XY)` → `2/8` / `0/8` / `next L(YZ)`; solved → `next null`; 3×3 `R` →
+`next D`; 5D `X+(YZ)` → `next Y-(XZ)` and that token parses; mosaic → `null`);
+`node --check` on engine.js, play.js, i18n.js, settings-ui.js, smoke-ui.mjs;
+`node scripts/check-i18n.mjs` 1458 keys in `id` and `en`, 1010 literal `t()`;
+`cargo test -p rubhysant-core` **23 passed**; `cargo test -p rubhysant-server`
+**82 passed**; the release 0.4.37 binary serving this worktree web
+(`RUBHYSANT_WEB_DIR`) on a fresh data dir and a unique port →
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:9266 --room-flow` →
+`smoke-ui: 11 routes ok`, `play-a11y` green with `faces 0/8 · finished 0/8 (one
+colour ≠ solved) · next L(YZ)` beside the concurrent cycle's `console z/Z turns
+4D view`. The gate was proved rather than assumed: a copy of `web/` with the
+guide line, the strip item and the HUD chip removed fails the step with
+`the ND guide does not name the face to work on next: ""`. Servers were killed
+by pid; the persistent universe server on `127.0.0.1:8787` stayed up.
+
+One merge note: while this cycle ran, `main` moved to 805c122 (console view
+tokens), which touched `CHANGELOG.md`, `play.js` and `smoke-ui.mjs`; the work
+was rebased onto it and the CHANGELOG conflict resolved by keeping both entries,
+then the full smoke was re-run on the merged tree.
+
+Next: the hint still names a face, not a *move sequence* — a learner with eight
+faces finished and `next` pointing at a face whose stickers are swapped inside
+it has no way to settle it beyond trying turns (a "putar sekali, lihat apakah
+selesai" nudge is the smallest honest next step); per-move submission remains
+the real answer to client-side solving. The owner inbox is at 0 open items.
