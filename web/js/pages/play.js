@@ -513,12 +513,19 @@ export async function renderPlay(view, param, query) {
 
   function buildExtras() {
     const extras = [];
-    if (engine.family === 'hypercube' && puzzle.dim === 3) {
+    // The view buttons orbit the camera on every hypercube. They used to be 3D
+    // only, but the 4D-10D board is a projection of the same camera: without them
+    // (and without the X/Y/Z keys, gated the same way) a player could yaw and
+    // pitch a higher-dimensional board but never roll it, even though the
+    // renderer's `rotateView(2, ±1)` already does.
+    if (engine.family === 'hypercube') {
       extras.push({ key: t('play.viewGroup'), items: [
         { label: 'X', action: () => renderer.rotateView(0, 1) }, { label: "X'", action: () => renderer.rotateView(0, -1) },
         { label: 'Y', action: () => renderer.rotateView(1, 1) }, { label: "Y'", action: () => renderer.rotateView(1, -1) },
         { label: 'Z', action: () => renderer.rotateView(2, 1) }, { label: "Z'", action: () => renderer.rotateView(2, -1) },
       ] });
+    }
+    if (engine.family === 'hypercube' && puzzle.dim === 3) {
       const dims = puzzle.dims || [];
       const uniform3 = dims.length === 3 && dims.every((d) => d === 3);
       if (uniform3) {
@@ -1538,7 +1545,7 @@ export async function renderPlay(view, param, query) {
     if (mod) return;
     if (lower === 'n' && mode === 'free') { e.preventDefault(); newSession(); return; }
     if (lower === '0') { e.preventDefault(); reset(); return; }
-    if ((lower === 'x' || lower === 'y' || lower === 'z') && engine.family === 'hypercube' && puzzle.dim === 3) {
+    if ((lower === 'x' || lower === 'y' || lower === 'z') && engine.family === 'hypercube') {
       e.preventDefault();
       renderer.rotateView({ x: 0, y: 1, z: 2 }[lower], e.shiftKey ? -1 : 1);
       return;
