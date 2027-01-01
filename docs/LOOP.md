@@ -4140,3 +4140,22 @@ play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1411 keys in
 official v0.4.32 binary with this worktree's `web/` served via
 `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... 4D console
 hint + bare R→R(YZ)`).
+
+### `[` / `]` rotates the active lens plane (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional lens
+controls).** On 4D+ puzzles the keyboard lens shortcuts always turned the first
+plane (`XW` on 4D, `XV` on 5D) even while the player was adjusting another
+plane with the sliders, and `docs/PLAYING.md` described the keys as
+previous/next plane. The lens panel now remembers the plane whose slider was
+focused or moved (`activeLensKey`), `[` / `]` rotate that plane and fall back to
+the first plane when nothing was chosen, and the shortcuts overlay says "Putar
+lensa dimensi aktif" / "Rotate the active dimensional lens" (`shortcuts.nav.6`).
+`docs/PLAYING.md` now describes the actual behaviour. `play-a11y` smoke opens
+`hyper-24`, focuses the second lens plane, moves it to 0.5 rad, presses `]`,
+and requires the first plane to stay at 0 while the second moves to about
+0.7 rad. Verification: `node --check` on play.js, i18n.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1411 keys in `id` and `en`, 985 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.32 binary with this
+worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `play-a11y ... lens ] rotates active 0.7`).

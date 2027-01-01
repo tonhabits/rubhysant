@@ -160,6 +160,7 @@ export async function renderPlay(view, param, query) {
 
   // ── Renderer ──────────────────────────────────────────────────────────
   const lensInputs = new Map();
+  let activeLensKey = null;
   let renderer;
   try {
     renderer = new NdimRenderer(canvas, {
@@ -401,6 +402,7 @@ export async function renderPlay(view, param, query) {
   function buildLens() {
     clear(lensListEl);
     lensInputs.clear();
+    activeLensKey = null;
     const planes = renderer.lensPlanes();
     lensResetBtn.classList.toggle('hidden', !planes.length);
     if (!planes.length) {
@@ -412,10 +414,13 @@ export async function renderPlay(view, param, query) {
       const axes = axisLetter(i) + axisLetter(j);
       const inputId = 'lens-' + axes;
       const out = h('output', { for: inputId }, '0°');
+      if (!activeLensKey) activeLensKey = key;
       const input = h('input', {
         type: 'range', id: inputId, min: '-3.14', max: '3.14', step: '0.01', value: String(renderer.lens[key] || 0),
         'aria-label': t('play.lens') + ' ' + axes,
+        onFocus: () => { activeLensKey = key; },
         onInput: () => {
+          activeLensKey = key;
           renderer._lensTouched = true;
           renderer.lens[key] = parseFloat(input.value);
           const deg = Math.round((parseFloat(input.value) * 180) / Math.PI) + '°';
@@ -447,7 +452,10 @@ export async function renderPlay(view, param, query) {
   }
   function rotateLens(delta) {
     if (engine.dim < 4) return;
-    const key = '0,' + (engine.dim - 1);
+    const planes = renderer.lensPlanes();
+    if (!planes.length) return;
+    const keys = planes.map(([i, j]) => i + ',' + j);
+    const key = activeLensKey && keys.includes(activeLensKey) ? activeLensKey : keys[0];
     renderer._lensTouched = true;
     renderer.lens[key] = (renderer.lens[key] || 0) + delta;
     renderer._emitLens();

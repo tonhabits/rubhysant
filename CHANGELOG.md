@@ -8,6 +8,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **`[` / `]` rotates the active lens plane**: main-product increment for the
+  expansive rubik simulation. On 4D+ puzzles the keyboard lens shortcuts always
+  turned the first plane (`XW` on 4D, `XV` on 5D) even while the player was
+  adjusting another plane with the sliders, and `docs/PLAYING.md` described the
+  keys as previous/next plane. The lens panel now remembers the plane whose
+  slider was focused or moved (`activeLensKey`), `[` / `]` rotate that plane
+  and fall back to the first plane when nothing was chosen, and the shortcuts
+  overlay says "Putar lensa dimensi aktif" / "Rotate the active dimensional
+  lens" (`shortcuts.nav.6`). `docs/PLAYING.md` now describes the actual
+  behaviour. `play-a11y` smoke opens `hyper-24`, focuses the second lens plane,
+  moves it to 0.5 rad, presses `]`, and requires the first plane to stay at 0
+  while the second moves to about 0.7 rad. Priority: main product (expansive
+  rubik simulation — N-dimensional lens controls).
 - **The N-dimensional move console teaches its notation and fills the
   plane**: main-product increment for the expansive rubik simulation. On 4D+
   puzzles the Play Lab move console still showed the 3D example

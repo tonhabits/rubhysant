@@ -838,6 +838,21 @@ async function main() {
             else if (lensReset.before !== '1.57') a11yProblems.push('the lens slider did not take the test value: ' + JSON.stringify(lensReset));
             else if (!lensReset.after.every((v) => v === '0') || !lensReset.outs.every((v) => v === '0°') || !lensReset.valuetext.every((v) => v === '0°')) a11yProblems.push('Reset lensa did not zero every lens plane: ' + JSON.stringify(lensReset));
             else a11yNotes.push('lens reset ' + lensReset.after.length + '/' + lensReset.after.length);
+            const lensActive = await evaluate(cdp, `(() => {
+              const rows = [...document.querySelectorAll('.lens-row')];
+              if (rows.length < 2) return { rows: rows.length };
+              const second = rows[1].querySelector('input[type="range"]');
+              second.focus();
+              second.value = '0.5';
+              second.dispatchEvent(new Event('input', { bubbles: true }));
+              second.blur();
+              window.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true }));
+              const vals = [...document.querySelectorAll('.lens-row input[type="range"]')].map((i) => i.value);
+              return { rows: rows.length, vals };
+            })()`);
+            if (!lensActive || lensActive.rows < 2) a11yProblems.push('the 4D lens panel has fewer than two lens planes: ' + JSON.stringify(lensActive));
+            else if (lensActive.vals[0] !== '0' || Math.abs(parseFloat(lensActive.vals[1]) - 0.7) > 0.02) a11yProblems.push('] did not rotate the active lens plane: ' + JSON.stringify(lensActive));
+            else a11yNotes.push('lens ] rotates active ' + lensActive.vals[1]);
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

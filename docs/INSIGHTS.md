@@ -372,3 +372,18 @@ keputusan di bagian bawah.
   riwayat mencatat `R(YZ)`. Diverifikasi dengan `node --check`, `check-i18n`
   (1411 key), dan smoke `--room-flow` pada binary resmi v0.4.32 dengan web
   worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #10 (produk utama — Lensa aktif `[`/`]`)**: arahan owner
+  1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama. Di Play
+  Lab, pintasan `[` / `]` selalu memutar bidang lensa pertama (`XW` di 4D,
+  `XV` di 5D) meskipun pemain sedang menyetel bidang lain lewat slider, dan
+  `docs/PLAYING.md` menyebutnya previous/next plane. Dipilih: panel lensa
+  mengingat bidang yang slider-nya difokuskan atau digerakkan
+  (`activeLensKey`), `[` / `]` memutar bidang aktif itu dan kembali ke bidang
+  pertama bila belum ada pilihan, label pintasan menjadi "Putar lensa dimensi
+  aktif" / "Rotate the active dimensional lens", dan `docs/PLAYING.md`
+  diselaraskan. Smoke `play-a11y` membuka `hyper-24`, memfokuskan bidang kedua,
+  menggesernya ke 0.5 rad, menekan `]`, dan mewajibkan bidang pertama tetap 0
+  sementara bidang kedua sekitar 0.7 rad. Diverifikasi dengan `node --check`,
+  `check-i18n` (1411 key), dan smoke `--room-flow` pada binary resmi v0.4.32
+  dengan web worktree. Kategori: utama (simulasi rubik ekspansif).

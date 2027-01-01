@@ -59,7 +59,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | `M E S` | Middle slices (odd cubes ≥ 5×5) |
 | `X` / `Y` / `Z` | Rotate the view around the X / Y / Z axis |
 | Arrow keys | Orbit camera |
-| `[` / `]` | Previous / next lens plane |
+| `[` / `]` | Rotate the active lens plane (focus or move a lens slider to pick it; defaults to the first plane) |
 | `+` / `-` | Zoom in / out |
 | `Ctrl+Z` / `Cmd+Z` | Undo |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |
