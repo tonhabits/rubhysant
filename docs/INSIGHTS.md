@@ -357,3 +357,18 @@ keputusan di bagian bawah.
   semua slider/output/`aria-valuetext` bernilai 0 / 0°. Diverifikasi dengan
   `node --check`, `check-i18n` (1410 key), dan smoke `--room-flow` pada binary
   resmi v0.4.32 dengan web worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #9 (produk utama — Notasi konsol N-dimensi)**: arahan
+  owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama. Di
+  Play Lab, puzzle 4D+ masih menampilkan contoh konsol 3D `R U R' U'`, dan
+  mengetik wajah polos seperti `R` gagal dengan pesan "Puzzle 4D memerlukan
+  bidang rotasi", padahal pintasan keyboard sudah memilih bidang rotasi
+  bawaan. Dipilih: placeholder konsol 4D+ memakai `play.consoleND`
+  (`R(YZ) U(XZ)`), dan token wajah polos (`R`, `U'`, `F2`, `A`, `K`…)
+  diperluas lewat `engine.defaultPlaneForFace()` sebelum `doToken()` seperti
+  pintasan keyboard, sehingga `R` menjadi `R(YZ)` di papan 4D sementara
+  `R(YZ)` eksplisit tetap bekerja; smoke `play-a11y` membuka `hyper-24`,
+  mewajibkan placeholder menyebut `R(YZ)`, mengetik `R`, dan mewajibkan
+  riwayat mencatat `R(YZ)`. Diverifikasi dengan `node --check`, `check-i18n`
+  (1411 key), dan smoke `--room-flow` pada binary resmi v0.4.32 dengan web
+  worktree. Kategori: utama (simulasi rubik ekspansif).

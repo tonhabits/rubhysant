@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The N-dimensional move console teaches its notation and fills the
+  plane**: main-product increment for the expansive rubik simulation. On 4D+
+  puzzles the Play Lab move console still showed the 3D example
+  `R U R' U'` and typing a bare face such as `R` failed with "Puzzle 4D
+  memerlukan bidang rotasi", even though the keyboard shortcuts already picked
+  the default rotation plane. The console placeholder now uses
+  `play.consoleND` (`R(YZ) U(XZ)`) for 4D+ puzzles, and a bare face token
+  (`R`, `U'`, `F2`, `A`, `K`…) expands through `engine.defaultPlaneForFace()`
+  before `doToken()` just like the keyboard shortcuts, so `R` becomes `R(YZ)`
+  on a 4D board while explicit `R(YZ)` keeps working. `play-a11y` smoke opens
+  `hyper-24`, requires the 4D placeholder to name `R(YZ)`, types `R`, and
+  requires the move history to record `R(YZ)`. New key `play.consoleND`
+  (1411 each). Priority: main product (expansive rubik simulation — N-dimensional
+  move entry).
 - **Dimensional lens can be reset to neutral**: main-product increment for the
   N-dimensional simulation. On 4D–10D puzzles the Play Lab's lens sliders and
   right-drag could move every projection plane away from neutral with no way

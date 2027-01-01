@@ -838,6 +838,14 @@ async function main() {
             else if (lensReset.before !== '1.57') a11yProblems.push('the lens slider did not take the test value: ' + JSON.stringify(lensReset));
             else if (!lensReset.after.every((v) => v === '0') || !lensReset.outs.every((v) => v === '0°') || !lensReset.valuetext.every((v) => v === '0°')) a11yProblems.push('Reset lensa did not zero every lens plane: ' + JSON.stringify(lensReset));
             else a11yNotes.push('lens reset ' + lensReset.after.length + '/' + lensReset.after.length);
+            const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
+            if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
+            else {
+              await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); inp.value = 'R'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
+              const ndMove = await waitForSolo(`/R\\(YZ\\)/.test(document.querySelector('.history')?.innerText || '')`, 3000);
+              if (!ndMove) a11yProblems.push('typing R in the 4D console did not apply the default R(YZ) move: ' + JSON.stringify(await evaluate(cdp, `({ hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText), inputs: document.querySelectorAll('.move-console input').length })`)));
+              else a11yNotes.push('4D console hint + bare R→R(YZ)');
+            }
           }
           // The spoken text follows the player's language: switch the app to English,
           // reload the Play page and read the board there.

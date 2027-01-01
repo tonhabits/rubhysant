@@ -4121,3 +4121,22 @@ play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1410 keys in
 official v0.4.32 binary with this worktree's `web/` served via
 `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... lens reset
 3/3`).
+
+### N-dimensional move console hint and bare-face expansion (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional move
+entry).** On 4D+ puzzles the Play Lab move console still showed the 3D example
+`R U R' U'`, and typing a bare face such as `R` failed with "Puzzle 4D
+memerlukan bidang rotasi", even though the keyboard shortcuts already picked
+the default rotation plane. The console placeholder now uses `play.consoleND`
+(`R(YZ) U(XZ)`) for 4D+ puzzles, and a bare face token (`R`, `U'`, `F2`, `A`,
+`K`…) expands through `engine.defaultPlaneForFace()` before `doToken()` just
+like the keyboard shortcuts, so `R` becomes `R(YZ)` on a 4D board while explicit
+`R(YZ)` keeps working. `play-a11y` smoke opens `hyper-24`, requires the 4D
+placeholder to name `R(YZ)`, types `R`, and requires the move history to record
+`R(YZ)`. New key (1411 in `id` and `en`). Verification: `node --check` on
+play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1411 keys in
+`id` and `en`, 985 literal `t()`); full `smoke-ui --room-flow` against the
+official v0.4.32 binary with this worktree's `web/` served via
+`RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... 4D console
+hint + bare R→R(YZ)`).

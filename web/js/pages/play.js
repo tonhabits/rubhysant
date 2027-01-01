@@ -112,7 +112,7 @@ export async function renderPlay(view, param, query) {
     ),
   );
 
-  const consoleInput = h('input', { type: 'text', placeholder: t('play.console'), 'aria-label': t('play.consoleAria'), autocomplete: 'off', spellcheck: 'false' });
+  const consoleInput = h('input', { type: 'text', placeholder: puzzle.dim >= 4 ? t('play.consoleND') : t('play.console'), 'aria-label': t('play.consoleAria'), autocomplete: 'off', spellcheck: 'false' });
   const consoleBox = h('div', { class: 'move-console' }, h('span', {}, '›'), consoleInput);
   const actionsBox = h('div', { class: 'play-actions' });
   const hudBottom = h('div', { class: 'play-hud-bottom' }, consoleBox, actionsBox);
@@ -1402,6 +1402,15 @@ export async function renderPlay(view, param, query) {
     actionsBox.appendChild(keyBtn);
   }
 
+  function expandFaceToken(tok) {
+    if (puzzle.dim < 4 || engine.family !== 'hypercube') return tok;
+    const m = /^([RLUDFBAK])(['2]?)$/.exec(tok);
+    if (!m) return tok;
+    const [axis] = FACE_MAP[m[1]];
+    if (axis >= engine.dim) return tok;
+    const [b, c] = engine.defaultPlaneForFace(axis);
+    return m[1] + '(' + axisLetter(b) + axisLetter(c) + ')' + m[2];
+  }
   consoleInput.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
@@ -1417,7 +1426,7 @@ export async function renderPlay(view, param, query) {
         if (tok.includes('2')) renderer.rotateView(axis, dir);
         continue;
       }
-      if (!doToken(tok)) break;
+      if (!doToken(expandFaceToken(tok))) break;
     }
   });
 
