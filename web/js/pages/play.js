@@ -1548,6 +1548,13 @@ export async function renderPlay(view, param, query) {
     actionsBox.appendChild(keyBtn);
   }
 
+  function normalizeConsoleToken(tok) {
+    if (!tok) return tok;
+    if (tok.includes('@')) return tok.toUpperCase();
+    let out = tok.replace(/^([0-9]*)([a-z])/, (_, n, c) => n + c.toUpperCase());
+    out = out.replace(/\(([a-z]+)\)/i, (_, p) => '(' + p.toUpperCase() + ')');
+    return out;
+  }
   function expandFaceToken(tok) {
     if (puzzle.dim < 4 || engine.family !== 'hypercube') return tok;
     const m = /^([RLUDFBAK])(['2]?)$/.exec(tok);
@@ -1595,7 +1602,7 @@ export async function renderPlay(view, param, query) {
         if (tok.includes('2')) renderer.rotateView(axis, dir);
         continue;
       }
-      if (!doToken(expandFaceToken(tok))) break;
+      if (!doToken(expandFaceToken(normalizeConsoleToken(tok)))) break;
     }
   });
 

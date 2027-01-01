@@ -1081,6 +1081,27 @@ async function main() {
                 })()`);
                 if (!repeat || repeat.after - repeat.before !== 4) a11yProblems.push('the console repeat group did not expand into four moves: ' + JSON.stringify(repeat));
                 else a11yNotes.push('console (R U)*2 → 4 moves');
+const lowerBefore = await evaluate(cdp, `(() => {
+                  const inp = document.querySelector('.move-console input');
+                  const before = (document.querySelector('.history')?.innerText || '').split('R(YZ)').length;
+                  inp.value = 'r';
+                  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                  return before;
+                })()`);
+                const lowerMove = await waitForSolo(`(document.querySelector('.history')?.innerText || '').split('R(YZ)').length > ${lowerBefore}`, 3000);
+                if (!lowerMove) a11yProblems.push('typing lowercase r in the 4D console did not apply R(YZ): ' + JSON.stringify(await evaluate(cdp, `({ hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) })`)));
+                else {
+                  const planeBefore = await evaluate(cdp, `(() => {
+                    const inp = document.querySelector('.move-console input');
+                    const before = (document.querySelector('.history')?.innerText || '').split('R(YZ)').length;
+                    inp.value = 'r(yz)';
+                    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                    return before;
+                  })()`);
+                  const lowerPlane = await waitForSolo(`(document.querySelector('.history')?.innerText || '').split('R(YZ)').length > ${planeBefore}`, 3000);
+                  if (!lowerPlane) a11yProblems.push('typing lowercase r(yz) in the 4D console did not apply R(YZ): ' + JSON.stringify(await evaluate(cdp, `({ hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) })`)));
+                  else a11yNotes.push('lowercase console r / r(yz)→R(YZ)');
+                }
               }
             }
           }

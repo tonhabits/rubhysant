@@ -599,3 +599,18 @@ keputusan di bagian bawah.
   `node --check`, `check-i18n` (1440 key), `cargo test` (23 core, 81 server) dan
   smoke `--routes play --room-flow`, plus catatan siklus di `docs/LOOP.md`.
   Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #22 (produk utama — token konsol huruf kecil)**:
+  arahan owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas
+  utama. Konsol Play Lab menolak notasi huruf kecil (`r`, `r(yz)'`, `rw`,
+  `xy@z=2-`) padahal pemain mengetik gerakan manual di keyboard ponsel yang
+  mulai huruf kecil; parser hanya menerima huruf wajah dan bidang kapital.
+  Dipilih: token yang diketik dinormalkan sebelum diurai — huruf wajah/sumbu
+  di depan menjadi kapital, huruf bidang di dalam `(...)` dan token kanonik
+  ber-`@` menjadi kapital, sedangkan sufiks lebar `w` 3D tetap huruf kecil.
+  `docs/PLAYING.md` mendokumentasikan entri tidak peka huruf besar/kecil;
+  smoke `play-a11y` mengetik `r` dan `r(yz)` di konsol 4D dan mewajibkan
+  masing-masing menambah gerakan `R(YZ)` di riwayat. Diverifikasi dengan
+  `node --check`, `check-i18n` (1451 key), dan smoke `--room-flow` pada binary
+  resmi v0.4.36 dengan web worktree. Kategori: utama (simulasi rubik
+  ekspansif).

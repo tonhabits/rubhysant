@@ -68,6 +68,19 @@ application archives plus the pinned WASM core and web bundle.
   smoke requires the named button to be enabled after the first clean run with
   its move chips rendered. Priority: main product (expansive rubik simulation —
   Play Lab history controls).
+
+- **Lowercase move console tokens**: main-product follow-up for the expansive
+  rubik simulation. The Play Lab console rejected lowercase notation (`r`,
+  `r(yz)'`, `rw`, `xy@z=2-`) even though players type moves by hand on mobile
+  keyboards that start lowercase; the parser only accepted uppercase face and
+  plane letters. Typed tokens are now normalized before parsing: a lowercase
+  leading face/axis letter becomes uppercase, plane letters inside `(...)` and
+  canonical tokens containing `@` become uppercase, while the 3D wide suffix
+  `w` stays lowercase. `docs/PLAYING.md` documents the case-insensitive entry,
+  and `play-a11y` smoke types `r` and `r(yz)` in the 4D console and requires
+  each to add an `R(YZ)` move to the history. Priority: main product
+  (expansive rubik simulation — Play Lab move console).
+
 ## [0.4.36] - 2027-01-01
 
 ### Added

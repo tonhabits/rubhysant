@@ -4763,3 +4763,21 @@ side the open items stand: the event/expedition consolation count is bounded
 only by the daily budget, the 4D guide is prose and wants a landed solve for
 learners (a first hypercube ladder trial with a par, or a coach mode), and the
 owner inbox is at 0 open items.
+
+### Accept lowercase move console tokens (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — Play Lab move console).**
+The Play Lab console rejected lowercase notation (`r`, `r(yz)'`, `rw`,
+`xy@z=2-`) even though players type moves by hand on mobile keyboards that
+start lowercase; the parser accepted only uppercase face and plane letters.
+Typed tokens are now normalized before parsing: a lowercase leading face/axis
+letter becomes uppercase, plane letters inside `(...)` and canonical tokens
+containing `@` become uppercase, while the 3D wide suffix `w` stays lowercase.
+`docs/PLAYING.md` documents the case-insensitive entry, and `play-a11y` smoke
+types `r` and `r(yz)` in the 4D console and requires each to add an `R(YZ)`
+move to the history. Verification: `node --check` on play.js and
+smoke-ui.mjs; `node scripts/check-i18n.mjs` (1451 keys in `id` and `en`, 1003
+literal `t()`); full `smoke-ui --room-flow` against the official v0.4.36 binary
+serving this worktree's web on a fresh data dir passed (`smoke-ui: 11 routes
+ok`, `EXIT=0`; `play-a11y ... 4D console hint + bare R→R(YZ) · console ↑
+recalls command + keeps draft · lowercase console r / r(yz)→R(YZ)`).
