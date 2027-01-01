@@ -55,6 +55,23 @@ load unchanged.
 - Merged main passed full `smoke-ui --room-flow` against the official v0.4.38
   binary serving the worktree web (`smoke-ui: 11 routes ok`, `EXIT=0`;
   `play-a11y ... history chip rewind → 1 move + spoken + Ctrl+Y`).
-- The full main `smoke-ui --room-flow` and the archive smoke run on the
-  downloaded v0.4.39 artifacts in the proof turn. CI and release workflow on
-  tag `v0.4.39` were pending at bump time.
+- CI run `53151313739` on `9134a1b` succeeded (ubuntu, windows, macOS: core and
+  server tests, CLI build, JS syntax, `check-i18n`, headless UI smoke); release
+  workflow run `53151319516` succeeded and attached the Linux and Windows
+  archives, their per-archive `.sha256` files and `SHA256SUMS-packages`.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `3463cd25d56c595c40e45305a29cd38596f5c26b9611c0afeae984fef9916257`, windows
+  `8e19929dc460ba69f4f383e43d2411fc3b50e57312fada332cd2d032372a6b94`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 38 web files, `rubhysant 0.4.39`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8997 --room-flow` (script
+  from tag `v0.4.39`) against the downloaded official v0.4.39 binary on a fresh
+  data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`): `play-a11y` `hinted
+  turn L(YZ) improves` · `history chip rewind → 1 move + spoken + Ctrl+Y` ·
+  `faces 0/8 · finished 0/8 (one colour ≠ solved)` · `console z/Z turns 4D view
+  0.700→1.400` · `ND guide 4 groups / 10 rows · goal states 64 stickers` ·
+  missed record `"Rekor tetap 3.00s — terpaut 2.21s."` · scramble sequence `11
+  tokens + copy` · `4D view roll 0.350→0.700`; and `profile-lang` version
+  `"Version RUBHYSANT v0.4.39"`.

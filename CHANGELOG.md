@@ -21,10 +21,6 @@ application archives plus the pinned WASM core and web bundle.
   result and the counts it landed on. Priority: main product (expansive rubik
   simulation — 4D learnability).
 
-## [0.4.39] - 2027-01-01
-
-### Added
-
 - **The hint chip carries a button that plays the step it names**: the next-step
   hint now answers with a checked turn, a pair or a three-move plan, and on a
   4D+ board every one of those tokens carries a plane (`D(XZ)`), so a learner who
@@ -37,6 +33,10 @@ application archives plus the pinned WASM core and web bundle.
   L, F', U`), and `play-a11y` smoke now presses the button on the 4D board and
   requires the history to grow by at most three moves with a labelled button.
   Priority: main product (expansive rubik simulation — 4D learnability).
+
+## [0.4.39] - 2027-01-01
+
+### Added
 
 - **History chips rewind the board to that move**: main-product follow-up for
   the expansive rubik simulation. The Play Lab history listed the played moves

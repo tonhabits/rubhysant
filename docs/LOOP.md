@@ -5347,3 +5347,24 @@ guided walk at all — the smallest honest step is a 4D coach driven by the same
 checked hint; per-move submission remains the real answer to client-side
 solving; and the event / expedition consolation count is still bounded only by
 the daily budget. The owner inbox is at 0 open items.
+
+### v0.4.39 published and verified (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation — checked hints and
+history controls).** Tag `v0.4.39` at `9134a1b` built successfully: CI run
+`53151313739` and release workflow run `53151319516` both succeeded. Downloaded
+Linux and Windows archives matched `SHA256SUMS-packages` and their per-archive
+`.sha256` (linux `3463cd25d56c595c40e45305a29cd38596f5c26b9611c0afeae984fef9916257`,
+windows `8e19929dc460ba69f4f383e43d2411fc3b50e57312fada332cd2d032372a6b94`).
+`bash scripts/smoke-desktop.sh` reported `smoke-desktop: OK` (38 web files,
+`rubhysant 0.4.39`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok), and `smoke-ui --room-flow` from tag `v0.4.39` against the
+downloaded official v0.4.39 binary on a fresh data dir passed (`smoke-ui: 11
+routes ok`, `EXIT=0`; `play-a11y` `hinted turn L(YZ) improves` · `history chip
+rewind → 1 move + spoken + Ctrl+Y` · `faces 0/8 · finished 0/8 (one colour ≠
+solved)` · `console z/Z turns 4D view 0.700→1.400` · `ND guide 4 groups / 10
+rows · goal states 64 stickers` · missed record `"Rekor tetap 3.00s — terpaut
+2.21s."` · scramble sequence `11 tokens + copy` · `4D view roll 0.350→0.700`;
+`profile-lang` version v0.4.39). `web/releases.json` now carries v0.4.39 and
+the release notes hold the proof. The persistent server is updated to v0.4.39
+with all users intact.
