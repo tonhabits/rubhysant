@@ -1067,7 +1067,7 @@ async function main() {
             // which cell: the guide, the strip and the HUD chip all have to name
             // the first unfinished face and the turn that works it.
             else if (!/(Langkah berikutnya|Next step)/.test(ndGuide.next) || !/[A-Z]/.test(ndGuide.next)) a11yProblems.push('the ND guide does not name the face to work on next: ' + JSON.stringify(ndGuide.next));
-            else if (!ndGuide.telNext || !/^[A-Z][+\-]?(\([A-Z]{2}\))?$/.test(ndGuide.telNext[1] || '')) a11yProblems.push('the telemetry strip does not name the next face to work on: ' + JSON.stringify(ndGuide.telNext));
+            else if (!ndGuide.telNext || !/^[A-Z][+\-]?(\([A-Z]{2}\))?'?$/.test(ndGuide.telNext[1] || '')) a11yProblems.push('the telemetry strip does not name the next face to work on: ' + JSON.stringify(ndGuide.telNext));
             else if (!/(Berikutnya|Next)/.test(ndGuide.hint || '')) a11yProblems.push('the Play HUD does not show the next-face hint chip: ' + JSON.stringify(ndGuide.hint));
             else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1] + ' · finished ' + ndGuide.telSettled[1] + ' (one colour ≠ solved) · next ' + ndGuide.telNext[1]);
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
@@ -1146,6 +1146,55 @@ const lowerBefore = await evaluate(cdp, `(() => {
                 })()`);
                 if (!consoleView || Math.abs(parseFloat(consoleView.afterLower || '0') - (parseFloat(consoleView.before || '0') + 0.35)) > 0.02 || Math.abs(parseFloat(consoleView.afterUpper || '0') - (parseFloat(consoleView.before || '0') + 0.70)) > 0.02 || consoleView.chipsAfter !== consoleView.chips) a11yProblems.push('typing z / Z in the 4D console did not turn the board view: ' + JSON.stringify(consoleView));
                 else a11yNotes.push('console z/Z turns 4D view ' + consoleView.before + '→' + consoleView.afterUpper);
+              // The hint promises a turn that improves the board, so play it: the
+              // suggested token has to be accepted by the console and leave the
+              // face counts no worse — the named face's own turn fails this, it
+              // only shuffles that face's stickers.
+              if (!a11yProblems.length) {
+                const hintStep = await evaluate(cdp, `(() => {
+                  const inp = document.querySelector('.move-console input');
+                  if (!inp) return { skipped: 'no console input' };
+                  const items = () => {
+                    const out = {};
+                    for (const el of document.querySelectorAll('.telemetry .tel-item')) {
+                      const k = (el.querySelector('small')?.innerText || '').trim().toLowerCase();
+                      out[k] = (el.querySelector('b')?.innerText || '').trim();
+                    }
+                    return out;
+                  };
+                  const turn = (items()['wajah berikutnya'] || '').trim();
+                  if (!turn) return { skipped: 'no hinted turn' };
+                  const read = () => {
+                    const it = items();
+                    const pair = (v) => (String(v || '0/0').split('/')[0] | 0);
+                    return { done: pair(it['wajah sewarna']), settled: pair(it['wajah selesai']), home: String(it['di tempat'] || '0') | 0 };
+                  };
+                  const before = read();
+                  inp.value = turn;
+                  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+                  return { turn, before, toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) };
+                })()`);
+                const hintApplied = hintStep && !hintStep.skipped
+                  ? await waitForSolo(`(() => {
+                      const items = () => {
+                        const out = {};
+                        for (const el of document.querySelectorAll('.telemetry .tel-item')) {
+                          const k = (el.querySelector('small')?.innerText || '').trim().toLowerCase();
+                          out[k] = (el.querySelector('b')?.innerText || '').trim();
+                        }
+                        return out;
+                      };
+                      const it = items();
+                      const pair = (v) => (String(v || '0/0').split('/')[0] | 0);
+                      const now = { done: pair(it['wajah sewarna']), settled: pair(it['wajah selesai']), home: String(it['di tempat'] || '0') | 0 };
+                      const b = ${JSON.stringify(hintStep ? hintStep.before : {})};
+                      const improved = (now.done > b.done) || (now.done === b.done && now.settled > b.settled) || (now.done === b.done && now.settled === b.settled && now.home > b.home);
+                      return (now.done !== b.done || now.settled !== b.settled || now.home !== b.home) && improved && now.done >= b.done && now.settled >= b.settled;
+                    })()`, 3000)
+                  : false;
+                if (hintStep && !hintStep.skipped && !hintApplied) a11yProblems.push('the hinted turn did not improve the board: ' + JSON.stringify(hintStep));
+                else if (hintStep && hintStep.turn) a11yNotes.push('hinted turn ' + hintStep.turn + ' improves ' + JSON.stringify(hintStep.before));
+              }
               }
             }
           }

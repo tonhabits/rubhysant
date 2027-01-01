@@ -3,7 +3,7 @@
 import { h, icon, openModal, toast, confirmDialog, wireTablist } from './ui.js';
 import { settings, updateSetting, resetSettings, onSettings } from './settings.js';
 import { sound } from './audio.js';
-import { t } from './i18n.js';
+import { t, hintGainText } from './i18n.js';
 
 function sliderRow(label, path, min, max, step, fmt, hint = '') {
   const cur = () => {
@@ -207,10 +207,16 @@ export function openNdimGuideModal(puzzle, progress) {
       t('ndguide.progress', { done: String(progress.done), faces: String(progress.faces), settled: String(progress.settled ?? 0) })));
   }
   // "One cell at a time" still leaves the learner asking which cell. The board
-  // answers: the first face that is not finished and the turn that works it.
+  // answers: the first face that is not finished, plus the single turn it has
+  // checked on the board itself (`next.turn`) and what that turn adds. When no
+  // single turn adds anything, the guide says so rather than naming a move
+  // that would take the board backwards.
   if (progress && progress.next) {
+    const nx = progress.next;
     body.appendChild(h('p', { class: 'small', 'data-goal-next': 'nd', style: { margin: '0 0 12px', color: 'var(--cyan)' } },
-      t('ndguide.next', { face: progress.next.label, turn: progress.next.turn, away: String(progress.next.away) })));
+      nx.turn
+        ? t('ndguide.next', { face: nx.label, turn: nx.turn, away: String(nx.away), gain: hintGainText(nx.gain) })
+        : t('ndguide.nextNone', { face: nx.label, away: String(nx.away) })));
   }
   for (const [title, rows] of ND_GUIDE_GROUPS) {
     body.appendChild(h('div', { class: 'shortcut-group' },

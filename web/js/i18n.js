@@ -42,7 +42,10 @@ const DICT = {
     'play.puzzles': 'Pilih Dunia', 'play.moves': 'Palet Gerakan', 'play.lens': 'Lensa Dimensi', 'play.telemetry': 'Telemetri Grup', 'play.readBoard': 'Baca papan', 'play.history': 'Riwayat',
     'play.say.summary': '{name}: {moves} langkah, {place} dari {stickers} stiker di tempat, {faces} wajah sewarna, {settled} wajah selesai{next}, {cycles} siklus, orde {order}, paritas {parity}{done}.',
     'play.say.next': ', berikutnya wajah {face} — {away} stiker belum pulang, coba {turn}',
+    'play.say.nextNone': ', berikutnya wajah {face} — {away} stiker belum pulang, belum ada satu putaran yang menambah hitungan',
     'play.hintFace': 'Berikutnya {face} — putar {turn} · {away} stiker',
+    'play.hintFaceNone': 'Berikutnya {face} · belum ada satu putaran yang menambah hitungan',
+    'play.hintGainFaces': '+{n} wajah sewarna', 'play.hintGainSettled': '+{n} wajah selesai', 'play.hintGainAway': '{n} stiker pulang',
     'play.say.solved': 'Terpecahkan! {time}, {moves} langkah.', 'play.say.result': 'Hasil: {time}, {moves} langkah, +{xp} XP, +{credits} Kredit Prisma.', 'play.say.undo': 'Dibatalkan. ', 'play.say.redo': 'Diulang. ', 'play.say.reset': 'Papan diulang. ', 'play.say.cameraReset': 'Kamera direset ke tampilan awal. ', 'play.say.lensReset': 'Semua lensa dimensi direset. ', 'play.say.lensResetPlane': 'Lensa {plane} direset. ',
     'play.say.even': 'genap', 'play.say.odd': 'ganjil', 'play.say.done': ', sudah terpecahkan',
     'play.coach': 'Belajar', 'play.coachTitle': 'Mode Belajar', 'play.coachIntro': 'Ikuti solusi langkah demi langkah. Run ini ditandai dibantu solver dan tidak masuk rekor.', 'play.coachStep': 'Langkah {i} dari {n}', 'play.coachNextMove': 'Berikutnya: {move}', 'play.coachApply': 'Terapkan langkah berikutnya', 'play.coachExit': 'Keluar dari mode belajar', 'play.coachDone': 'Selesai! Semua langkah sudah diterapkan.', 'play.coachSay': 'Langkah {i} dari {n}: {move}.', 'play.coachStopped': 'Mode belajar ditutup.',
@@ -537,7 +540,8 @@ const DICT = {
     'ndguide.title': 'Panduan Dimensi N', 'ndguide.intro': 'Papan 4D+ tidak punya wajah yang bisa kamu lihat sekaligus: ia diproyeksikan ke layar dan diiris oleh lensa. Empat hal ini sudah cukup untuk mulai bermain.',
     'ndguide.goal': 'Tujuan papan ini: {stickers} stiker kembali rapi menjadi satu warna per sel — sama seperti kubus biasa dengan {dim} dimensi. Bingung mau mulai dari mana? Ambil satu sel, putar sampai seluruh stikernya sewarna, lalu pindah ke sel sebelah.',
     'ndguide.progress': 'Papan ini sekarang: {done} dari {faces} wajah sudah sewarna, dan {settled} benar-benar selesai. Sewarna belum berarti selesai — stikernya masih bisa tertukar di dalam satu wajah. Setiap gerakan mengubah angka itu di panel telemetri.',
-    'ndguide.next': 'Langkah berikutnya: wajah {face} — {away} stikernya belum pulang ke tempatnya. Coba {turn}.',
+    'ndguide.next': 'Langkah berikutnya: wajah {face} — {away} stikernya belum pulang. Putar {turn}: {gain}.',
+    'ndguide.nextNone': 'Langkah berikutnya: wajah {face} — {away} stikernya belum pulang. Belum ada satu putaran yang menambah hitungan; coba balik langkah terakhir.',
     'ndguide.g.faces': 'Wajah & bidang', 'ndguide.g.lens': 'Lensa & proyeksi', 'ndguide.g.view': 'Putar pandangan', 'ndguide.g.console': 'Konsol gerakan',
     'ndguide.face.1': 'Wajah 3D biasa. Di 4D+ gerakan ini memakai bidang default sumbunya.', 'ndguide.face.2': 'Dua wajah sumbu keempat.', 'ndguide.face.3': 'Nama bidang lengkap: sumbu X diputar pada bidang YZ. Pesan galat konsol menyebut bentuk ini.',
     'ndguide.lens.1': 'Geser lensa (slider di kanan atau Shift + seret) untuk mengiris papan pada sudut lain — potongan yang sama terlihat berbeda.', 'ndguide.lens.2': 'Mengembalikan semua bidang lensa ke 0°.',
@@ -646,7 +650,10 @@ const DICT = {
     'play.puzzles': 'Choose a World', 'play.moves': 'Move Palette', 'play.lens': 'Dimensional Lens', 'play.telemetry': 'Group Telemetry', 'play.readBoard': 'Read board', 'play.history': 'History',
     'play.say.summary': '{name}: {moves} moves, {place} of {stickers} stickers in place, {faces} faces one colour, {settled} faces finished{next}, {cycles} cycles, order {order}, {parity} parity{done}.',
     'play.say.next': ', next is face {face} — {away} stickers still away, try {turn}',
+    'play.say.nextNone': ', next is face {face} — {away} stickers still away, no single turn adds to the counts right now',
     'play.hintFace': 'Next {face} — turn {turn} · {away} stickers',
+    'play.hintFaceNone': 'Next {face} · no single turn adds to the counts right now',
+    'play.hintGainFaces': '+{n} monochrome faces', 'play.hintGainSettled': '+{n} finished faces', 'play.hintGainAway': '{n} stickers home',
     'play.say.solved': 'Solved! {time}, {moves} moves.', 'play.say.result': 'Result: {time}, {moves} moves, +{xp} XP, +{credits} Prism Credits.', 'play.say.undo': 'Undone. ', 'play.say.redo': 'Redone. ', 'play.say.reset': 'Board reset. ', 'play.say.cameraReset': 'Camera reset to the starting view. ', 'play.say.lensReset': 'All dimensional lenses reset. ', 'play.say.lensResetPlane': 'Lens {plane} reset. ',
     'play.say.even': 'even', 'play.say.odd': 'odd', 'play.say.done': ', solved already',
     'play.coach': 'Learn', 'play.coachTitle': 'Learn Mode', 'play.coachIntro': 'Follow the solution step by step. This run is marked solver-assisted and does not record.', 'play.coachStep': 'Step {i} of {n}', 'play.coachNextMove': 'Next: {move}', 'play.coachApply': 'Apply next step', 'play.coachExit': 'Exit learn mode', 'play.coachDone': 'Done! Every step has been applied.', 'play.coachSay': 'Step {i} of {n}: {move}.', 'play.coachStopped': 'Learn mode closed.',
@@ -1141,7 +1148,8 @@ const DICT = {
     'ndguide.title': 'N-Dimensional Guide', 'ndguide.intro': 'A 4D+ board has no faces you can see at once: it is projected onto the screen and cut by lenses. These four things are enough to start playing.',
     'ndguide.goal': 'The goal here: {stickers} stickers back in order, one colour per cell — the same as a normal cube, with {dim} dimensions. Not sure where to start? Pick one cell, turn until all its stickers match, then move to the next cell.',
     'ndguide.progress': 'This board right now: {done} of {faces} faces are already one colour, and {settled} are really finished. One colour is not a solve yet — the stickers can still be swapped inside a face. Every move updates those counts in the telemetry panel.',
-    'ndguide.next': 'Next step: face {face} — {away} of its stickers are still away from home. Try {turn}.',
+    'ndguide.next': 'Next step: face {face} — {away} of its stickers are still away from home. Turn {turn}: {gain}.',
+    'ndguide.nextNone': 'Next step: face {face} — {away} of its stickers are still away from home. No single turn adds to the counts right now; try undoing your last move.',
     'ndguide.g.faces': 'Faces & planes', 'ndguide.g.lens': 'Lens & projection', 'ndguide.g.view': 'Turn the view', 'ndguide.g.console': 'Move console',
     'ndguide.face.1': 'The usual 3D faces. On 4D+ the move uses the default plane of its axis.', 'ndguide.face.2': 'The two faces of the fourth axis.', 'ndguide.face.3': 'The full plane name: axis X turned on the YZ plane. Console errors name this form.',
     'ndguide.lens.1': 'Slide a lens (the sliders on the right, or Shift + drag) to cut the board at another angle — the same pieces look different.', 'ndguide.lens.2': 'Returns every lens plane to 0°.',
@@ -1241,6 +1249,16 @@ export function t(key, vars) {
   let s = DICT[lang]?.[key] ?? DICT.id[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
+}
+// What the suggested turn actually adds to the board, in the player's language:
+// the promise the hint makes is the number it reports.
+export function hintGainText(gain) {
+  if (!gain) return '';
+  const bits = [];
+  if (gain.faces) bits.push(t('play.hintGainFaces', { n: String(gain.faces) }));
+  if (gain.settled) bits.push(t('play.hintGainSettled', { n: String(gain.settled) }));
+  if (gain.away) bits.push(t('play.hintGainAway', { n: String(gain.away) }));
+  return bits.join(' · ');
 }
 // A server notification carries a language-neutral key and the numbers it was
 // built from (`key`, `vars`); `title`/`body` stay as the Indonesian fallback for

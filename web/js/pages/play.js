@@ -5,7 +5,7 @@
 
 import { api } from '../api.js';
 import { app, puzzleById, trialForPuzzle, ownedItems } from '../store.js';
-import { t, L, getLang, rankText } from '../i18n.js';
+import { t, L, getLang, rankText, hintGainText } from '../i18n.js';
 import { pickLiveops } from '../liveops.js';
 import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, starsHtml, orderRoomMembers, wireTablist } from '../ui.js';
 import { sound } from '../audio.js';
@@ -355,12 +355,19 @@ export async function renderPlay(view, param, query) {
     if (fp) {
       items.push([fp.done + '/' + fp.faces, t('play.tel.faces')]);
       items.push([fp.settled + '/' + fp.faces, t('play.tel.settled')]);
-      if (fp.next) items.push([fp.next.turn, t('play.tel.nextFace')]);
+      // The turn the board verified: `next.turn` is the one face turn out of
+      // every option that adds the most finished work, not the named face's own
+      // turn (turning a face only shuffles its own stickers, so a mixed face
+      // stays mixed). null when no single turn adds anything right now, and then
+      // the strip shows the face alone instead of a move that does not help.
+      if (fp.next) items.push([fp.next.turn || fp.next.label, t('play.tel.nextFace')]);
     }
     // The same face, spelled out where the player looks while playing.
     if (fp && fp.next && !engine.isSolved(state)) {
-      hintChip.textContent = t('play.hintFace', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) });
-      hintChip.title = hintChip.textContent;
+      hintChip.textContent = fp.next.turn
+        ? t('play.hintFace', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) })
+        : t('play.hintFaceNone', { face: fp.next.label, away: String(fp.next.away) });
+      hintChip.title = fp.next.turn ? hintGainText(fp.next.gain) : hintChip.textContent;
       hintChip.style.display = '';
     } else {
       hintChip.textContent = '';
@@ -414,7 +421,11 @@ export async function renderPlay(view, param, query) {
       name: L(puzzle, 'name'), moves: history.length, place: m.in_place, stickers: m.stickers,
       faces: fp ? fp.done + '/' + fp.faces : '—',
       settled: fp ? fp.settled + '/' + fp.faces : '—',
-      next: fp && fp.next && !solved ? t('play.say.next', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) }) : '',
+      next: fp && fp.next && !solved
+        ? (fp.next.turn
+          ? t('play.say.next', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) })
+          : t('play.say.nextNone', { face: fp.next.label, away: String(fp.next.away) }))
+        : '',
       cycles: m.cycles, order: m.order, parity: m.parity > 0 ? t('play.say.even') : t('play.say.odd'),
       done: solved ? t('play.say.done') : '',
     });

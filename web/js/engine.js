@@ -10,6 +10,14 @@ export const AXIS_LETTERS = ['X', 'Y', 'Z', 'W', 'V', 'U', 'T', 'S', 'P', 'Q'];
 export const axisLetter = (a) => AXIS_LETTERS[a] ?? '?';
 export const axisFromLetter = (c) => AXIS_LETTERS.indexOf(c);
 
+// Which of two candidate steps is better for a learner: more one-colour faces,
+// then more really finished faces, then more stickers back home.
+function betterGain(a, b) {
+  if (a.faces !== b.faces) return a.faces > b.faces;
+  if (a.settled !== b.settled) return a.settled > b.settled;
+  return a.away > b.away;
+}
+
 export function sign3(a, b, c) {
   const arr = [a, b, c];
   let inv = 0;
@@ -459,7 +467,10 @@ export class PuzzleEngine {
   }
 
   _parseTokenUncached(t) {
-    if (t.startsWith('B(') || t.includes('@')) return this.parseCanonical(t);
+    // A block move is a mosaic coordinate pair — `B(0,1)+`. On 4D the face
+    // letter B also takes a plane (`B(XY)`), and that token is a slice, not a
+    // block: the history chip shows it, so typing it back has to work.
+    if (t.includes('@') || /^B\(\s*-?\d+\s*,\s*-?\d+\s*\)/.test(t)) return this.parseCanonical(t);
     if (this.dim === 3 && this.family !== 'mosaic') {
       const chars = [...t];
       if (chars.length && 'MES'.includes(chars[0])) {
@@ -562,6 +573,39 @@ export class PuzzleEngine {
   // where every sticker is also back in its own home position.
   faceProgress(state) {
     if (this.family === 'mosaic') return null;
+    const fc = this._faceCounts(state);
+    // Which face the board is asking for next. A learner who is told to finish
+    // one cell at a time still has to be told *which* cell: the first face that
+    // is not even one colour is the step that shows progress, and once every
+    // face is one colour the first face whose stickers are still swapped is the
+    // one left to settle.
+    let openFace = -1, monoFace = -1;
+    for (let f = 0; f < fc.faces; f++) {
+      if (fc.home[f]) continue;
+      if (!fc.mono[f]) { if (openFace < 0) openFace = f; }
+      else if (monoFace < 0) monoFace = f;
+    }
+    let next = null;
+    const nf = openFace >= 0 ? openFace : monoFace;
+    if (nf >= 0) {
+      const axis = Math.floor(nf / 2), side = nf % 2;
+      const step = this.bestTurn(state, fc);
+      next = {
+        index: nf, axis, side,
+        label: this.faceLabel(axis, side),
+        ownTurn: this.faceTurn(axis, side),
+        turn: step ? step.token : null,
+        gain: step ? step.gain : null,
+        mono: !!fc.mono[nf],
+        away: fc.away[nf],
+      };
+    }
+    return { faces: fc.faces, done: fc.done, settled: fc.settled, next };
+  }
+
+  // Per-face counts on their own, so the hint can score candidate turns without
+  // recursing into the hint.
+  _faceCounts(state) {
     const faces = this.dim * 2;
     const first = new Int32Array(faces).fill(-1);
     const mono = new Uint8Array(faces).fill(1);
@@ -576,40 +620,63 @@ export class PuzzleEngine {
       if (id !== i) { home[f] = 0; away[f]++; }
     }
     let done = 0, settled = 0;
-    // Which face the board is asking for next. A learner who is told to finish
-    // one cell at a time still has to be told *which* cell: the first face that
-    // is not even one colour is the step that shows progress, and once every
-    // face is one colour the first face whose stickers are still swapped is the
-    // one left to settle.
-    let openFace = -1, monoFace = -1;
     for (let f = 0; f < faces; f++) {
       if (mono[f]) done++;
       if (home[f]) settled++;
-      else if (!mono[f]) { if (openFace < 0) openFace = f; }
-      else if (monoFace < 0) monoFace = f;
     }
-    let next = null;
-    const nf = openFace >= 0 ? openFace : monoFace;
-    if (nf >= 0) {
-      const axis = Math.floor(nf / 2), side = nf % 2;
-      next = {
-        index: nf, axis, side,
-        label: this.faceLabel(axis, side),
-        turn: this.faceTurn(axis, side),
-        mono: !!mono[nf],
-        away: away[nf],
-      };
+    return { faces, mono, home, away, done, settled };
+  }
+
+  // The face turn itself: the face's own slice moved on that axis's default
+  // plane. Built as a move object, not a token, so a board whose face letter is
+  // also a block letter (`B` on 4D) cannot produce an unplayable suggestion.
+  faceMove(axis, side) {
+    const plane = this.defaultPlaneForFace(axis);
+    const na = this.dims[axis];
+    return {
+      kind: 'slice', plane,
+      dir: baseDir(axis, side, plane[0], plane[1]),
+      fixed: [[axis, side === 1 ? na - 1 : 0]],
+    };
+  }
+
+  // The one turn the board is asking for right now, verified on the board
+  // itself. A face's own turn is not that move: turning a face only shuffles
+  // that face's own stickers, so a face that is not one colour stays that way
+  // (on 2⁴ after `R(YZ)` the own turn of the named face drops the monochrome
+  // count 4 → 2 and pushes 32 stickers away out to 46). So every face turn is
+  // tried in both directions and the one that adds the most finished work wins:
+  // more one-colour faces, then more really finished faces, then more stickers
+  // home. A turn that would take any of those away is never suggested.
+  bestTurn(state, base) {
+    const base_ = base ?? this._faceCounts(state);
+    let best = null;
+    for (let a = 0; a < this.dim; a++) {
+      for (const side of [0, 1]) {
+        const own = this.faceMove(a, side);
+        for (const mv of [own, this.inverseMove(own)]) {
+          let st;
+          try { st = this.applyMove(state, mv); } catch { continue; }
+          const f = this._faceCounts(st);
+          const gain = {
+            faces: f.done - base_.done,
+            settled: f.settled - base_.settled,
+            away: (base_.away.reduce((n, v) => n + v, 0) - f.away.reduce((n, v) => n + v, 0)),
+          };
+          if (gain.faces < 0 || gain.settled < 0) continue;
+          if (gain.faces === 0 && gain.settled === 0 && gain.away <= 0) continue;
+          if (best && !betterGain(gain, best.gain)) continue;
+          best = { token: this.labelForMove(mv), gain };
+        }
+      }
     }
-    return { faces, done, settled, next };
+    return best;
   }
 
   // The move that works one face: its own label, plus the plane it turns on for
   // a board whose console needs a plane (4D+ turns `R` on the default YZ plane).
   faceTurn(axis, side) {
-    const label = this.faceLabel(axis, side);
-    if (this.dim < 4) return label;
-    const plane = this.defaultPlaneForFace(axis);
-    return label + '(' + axisLetter(plane[0]) + axisLetter(plane[1]) + ')';
+    return this.labelForMove(this.faceMove(axis, side));
   }
 
   stateHash(state) {

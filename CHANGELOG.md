@@ -6,6 +6,30 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [0.4.38] - 2027-01-01
 
+### Fixed
+
+- **The next-step hint names a turn the board has checked**: the hint shipped
+  one cycle ago named the first unfinished face *and* that face's own turn, and
+  its own turn cannot help — turning a face only shuffles its own stickers, so
+  a face that is not one colour stays that way. Measured on the 2⁴ tesseract
+  after `R(YZ)`: the hinted `D(XZ)` dropped the monochrome count 4 → 2 and
+  pushed the away stickers 32 → 46. On the 3×3 after `R U` it read `L` and
+  made the board worse the same way. On top of that, the B face of a 4D board
+  produced the token `B(XY)`, which the console rejected with `Koordinat blok
+  tidak valid` because the parser sent every `B(`-token to the mosaic block
+  reader. `PuzzleEngine.bestTurn` now tries every face turn in both directions
+  and keeps the one that adds the most finished work (more one-colour faces,
+  then more finished faces, then more stickers home), never one that takes a
+  count backwards; `faceProgress().next` reports `turn` (null when no single
+  turn adds anything), `ownTurn` and `gain`, and the guide, the HUD chip, the
+  telemetry strip and the spoken summary say what the turn adds
+  (`Langkah berikutnya: wajah D — 4 stikernya belum pulang. Putar R(YZ)':
+  +2 wajah sewarna · 4 stiker pulang.`). The parser now reads `B(XY)` as the B
+  face on the XY plane, so the history chip can be typed back in. New gate
+  `scripts/test-hint.mjs` (every face-turn token round-trips, and 140 verified
+  hints across 2⁴ / 3⁴ / 2⁵ / 3×3 never lower a face count), and `play-a11y`
+  plays the hinted turn in the console and requires the counts to improve.
+
 ### Added
 
 - **The board names the cell to work on next**: two face counts tell a 4D
