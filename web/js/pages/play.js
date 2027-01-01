@@ -1328,7 +1328,7 @@ export async function renderPlay(view, param, query) {
   function stopReplay() {
     replayPlaying = false;
     if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
-    if (playBtn) { playBtn.innerHTML = icon('play') + '<span>Play</span>'; }
+    if (playBtn) { playBtn.innerHTML = icon('play') + '<span>' + esc(t('play.replayPlay')) + '</span>'; }
   }
   function stepReplay() {
     if (replayIdx >= solution.length) { stopReplay(); return; }
@@ -1349,7 +1349,7 @@ export async function renderPlay(view, param, query) {
     if (replayPlaying) { stopReplay(); return; }
     if (replayIdx >= solution.length) setReplayIndex(0);
     replayPlaying = true;
-    if (playBtn) playBtn.innerHTML = icon('pause') + '<span>Pause</span>';
+    if (playBtn) playBtn.innerHTML = icon('pause') + '<span>' + esc(t('play.replayPause')) + '</span>';
     replayTimer = setInterval(stepReplay, replaySpeed);
   }
 
@@ -1359,7 +1359,7 @@ export async function renderPlay(view, param, query) {
     clear(hudBottom);
     progressEl = h('input', { type: 'range', min: '0', max: String(solution.length), step: '1', value: '0', 'aria-label': t('play.replayPos'), onInput: () => { stopReplay(); setReplayIndex(parseInt(progressEl.value, 10) || 0); } });
     stepLabel = h('span', { class: 'mono small muted' }, '0/' + solution.length);
-    playBtn = h('button', { class: 'btn btn-primary btn-sm', onClick: toggleReplay, html: icon('play') + '<span>Play</span>' });
+    playBtn = h('button', { class: 'btn btn-primary btn-sm', onClick: toggleReplay, html: icon('play') + '<span>' + esc(t('play.replayPlay')) + '</span>' });
     const backBtn = h('button', { class: 'btn btn-sm', 'aria-label': t('play.prevStep'), onClick: () => { stopReplay(); setReplayIndex(replayIdx - 1); } }, '◀');
     const fwdBtn = h('button', { class: 'btn btn-sm', 'aria-label': t('play.nextStep'), onClick: () => { stopReplay(); stepReplay(); } }, '▶');
     const speedSel = h('select', { style: { width: '84px' }, 'aria-label': t('play.replaySpeed'), onChange: () => { replaySpeed = parseInt(speedSel.value, 10); if (replayPlaying) { stopReplay(); toggleReplay(); } } },

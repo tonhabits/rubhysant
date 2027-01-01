@@ -731,8 +731,10 @@ async function main() {
           const idLeft = enBody.match(/\b(Stiker|Siklus|Orde|Paritas|Mesin|Di tempat|Semua|Sederhana|Kompleks|Hadiah|Tanggal|tersedia|meditasi|Palet bawaan|Laporkan Bug|klasemen)\b/i);
           if (idLeft) a11yProblems.push('the English Play page still shows Indonesian text: ' + JSON.stringify(idLeft[0]));
           if (!/stickers/i.test(enBody) || !/in place/i.test(enBody) || !/engine/i.test(enBody)) a11yProblems.push('the English Play page telemetry is not English: ' + JSON.stringify(enBody.slice(0, 120)));
-          // The replay theatre has its own step slider; a screen reader should
-          // hear "Step 3 of 11" rather than a bare number.
+          await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
+          // The replay theatre has its own step slider and play/pause button; in
+          // Indonesian a screen reader should hear "Langkah 3 dari 11" and see
+          // Putar/Jeda, not a bare number or hard-coded English labels.
           const runsRes = await fetch(base + '/api/me/runs', { headers: { Authorization: 'Bearer ' + token } }).then((r) => r.json()).catch(() => null);
           const replayRun = (runsRes?.runs || [])[0];
           if (!replayRun) a11yProblems.push('no run available for the replay slider check');
@@ -745,11 +747,14 @@ async function main() {
             else {
               const replaySlider = await evaluate(cdp, `(() => { const el = document.querySelector('.move-console input[type="range"]'); return { label: el?.getAttribute('aria-label') || '', text: el?.getAttribute('aria-valuetext') || '', value: el?.value || '', max: el?.max || '' }; })()`);
               if (!replaySlider.label) a11yProblems.push('the replay slider has no accessible name');
-              else if (!/^Step [0-9]+ of [0-9]+$/.test(replaySlider.text)) a11yProblems.push('the replay slider has no step aria-valuetext: ' + JSON.stringify(replaySlider));
+              else if (!/^Langkah [0-9]+ dari [0-9]+$/.test(replaySlider.text)) a11yProblems.push('the replay slider has no Indonesian step aria-valuetext: ' + JSON.stringify(replaySlider));
               else a11yNotes.push('replay slider ' + JSON.stringify(replaySlider.text));
+              const replayBtn = await evaluate(cdp, `(() => { const b = document.querySelector('.move-console button.btn-primary'); if (!b) return null; const before = (b.innerText || '').trim(); b.click(); const during = (b.innerText || '').trim(); b.click(); const after = (b.innerText || '').trim(); return { before, during, after }; })()`);
+              if (!replayBtn) a11yProblems.push('the replay page rendered no play/pause button');
+              else if (replayBtn.before !== 'Putar' || replayBtn.during !== 'Jeda' || replayBtn.after !== 'Putar') a11yProblems.push('the replay play/pause labels are not Indonesian: ' + JSON.stringify(replayBtn));
+              else a11yNotes.push('replay button ' + replayBtn.before + '→' + replayBtn.during);
             }
           }
-          await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
           // Learn mode: fetch the solver once, then apply exactly one step per click.
           const loadedCoach = waitLoad();
           await cdp.send('Page.navigate', { url: base + '/?smoke=coach#/play/cube-2' });

@@ -57,6 +57,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The replay Play/Pause button follows the language toggle**: the replay
+  theatre built its transport button with hard-coded English (`Play` / `Pause`),
+  so Indonesian players saw an English control in the middle of the replay bar
+  and a screen reader announced the English word too. The button now uses two
+  bilingual keys, `play.replayPlay` (`Putar` / `Play`) and `play.replayPause`
+  (`Jeda` / `Pause`), in the initial build, `stopReplay()` and `toggleReplay()`.
+  `play-a11y` smoke opens a replay in Indonesian mode and requires the step
+  slider to read `Langkah n dari m` and the transport button to flip
+  `Putar` → `Jeda` → `Putar`. New keys (1405 each). Follow-up to insight sources
+  #2/#7 in `docs/INSIGHTS.md`.
 - **The Play Auto Rotate toggle reports its pressed state**: the button changed
   only its `.btn-soft` / `.btn-ghost` class when pressed, so a screen reader
   heard the same label before and after and could not tell whether auto rotation

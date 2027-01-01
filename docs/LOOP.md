@@ -4006,3 +4006,19 @@ run that missed the record was from it, and the `POST /api/rooms/{id}/finish`
 path still reports no `personal_best` at all. Per-move submission remains the
 one fairness item the loop keeps deferring with a documented reason. The owner
 inbox is still at 0 open items.
+### Replay Play/Pause labels follow the language toggle (2026-12-31)
+
+Follow-up to insight sources #2/#7: the replay theatre built its transport
+button with hard-coded English (`Play` / `Pause`), so Indonesian players saw
+an English control in the middle of the replay bar and a screen reader
+announced the English word too. The button now uses `play.replayPlay` (`Putar` /
+`Play`) and `play.replayPause` (`Jeda` / `Pause`) in the initial build,
+`stopReplay()` and `toggleReplay()`; `play-a11y` smoke opens a replay in
+Indonesian mode and requires the slider to read `Langkah n dari m` and the
+button to flip `Putar` → `Jeda` → `Putar`. New keys (1405 in `id` and `en`).
+Verification: `node --check` on play.js, i18n.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1405 keys in `id` and `en`, 978 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.32 binary with this
+merged worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `play-a11y ... replay slider "Langkah 0 dari 11" · replay button
+Putar→Jeda`).
