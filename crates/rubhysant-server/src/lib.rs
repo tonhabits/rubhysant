@@ -4043,6 +4043,68 @@ mod tests {
         assert_eq!(row["paced"], true, "a rematch resets the pace mark: {:?}", row);
     }
 
+    /// A race can be finished two ways - a `room` session completion and
+    /// `POST /api/rooms/{id}/finish` - and both hand the server the same proof.
+    /// The finish endpoint used to answer with the room alone and pay nothing,
+    /// so an honest, streamed, paced race was worth 32 XP through one endpoint
+    /// and 0 XP through the other, and the racer was never told where they
+    /// placed. Both now go through the same payout and the finish reports the
+    /// podium row it just wrote.
+    #[tokio::test]
+    async fn a_proven_race_finish_pays_the_prize_and_reports_the_podium() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, host_id) = register("payout_host").await;
+        let (guest, guest_id) = register("payout_guest").await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Hadiah", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        backdate_room(&state, &rid, 10000);
+        let proof = room_proof(&state, &rid);
+        // The host plays the race properly: a room session that streams every
+        // move as it lands, so the server itself watches the pace.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&host), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        stream_moves(&app, &state, &host, &sid, &proof).await;
+        let xp_before = call(&app, "GET", "/api/me", Some(&host), None).await.1["user"]["xp"].as_u64().unwrap();
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": proof, "time_ms": 8_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["podium"]["rank"], json!(1), "the first clean finisher leads: {:?}", v["podium"]);
+        assert_eq!(v["podium"]["total"], json!(2), "{:?}", v["podium"]);
+        assert_eq!(v["podium"]["paced"], json!(true), "{:?}", v["podium"]);
+        assert_eq!(v["podium"]["witnessed"], json!(true), "{:?}", v["podium"]);
+        assert_eq!(v["room_progress"]["counted"], json!(true), "{:?}", v["room_progress"]);
+        assert_eq!(v["room_progress"]["prize_paid"], json!(true), "{:?}", v["room_progress"]);
+        // cube-2 is difficulty 2: 20 + 4*2 XP and 10 + 3*2 credits.
+        assert_eq!(v["rewards"]["xp"], json!(28), "a clean paced race pays the full prize: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(16), "{:?}", v["rewards"]);
+        assert_eq!(v["user"]["xp"].as_u64().unwrap(), xp_before + 28, "the payout is stored, not just reported: {:?}", v["user"]);
+        // The guest posts the real solution at the gun with no stream behind it:
+        // proven, but not a race the server watched.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"tokens": proof, "time_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["podium"]["rank"], json!(2), "an unwatched finish ranks behind the honest one: {:?}", v["podium"]);
+        assert_eq!(v["podium"]["paced"], json!(false), "{:?}", v["podium"]);
+        assert_eq!(v["room_progress"]["counted"], json!(false), "{:?}", v["room_progress"]);
+        assert_eq!(v["room_progress"]["prize_paid"], json!(false), "{:?}", v["room_progress"]);
+        assert_eq!(v["rewards"]["xp"], json!(2), "an unpaced finish pays only the practice consolation: {:?}", v["rewards"]);
+        assert_eq!(v["rewards"]["credits"], json!(0), "{:?}", v["rewards"]);
+        let _ = (host_id, guest_id);
+    }
+
     /// A race board is public to the room, so a proven finish is not yet a played
     /// one: a racer could read the board, solve it offline, wait out
     /// `moves * 80 ms` and post the solution for a paced-looking win. The pace of

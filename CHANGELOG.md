@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **A proven race finish is paid like a race**: a room race can be finished two
+  ways — a `room` session completion and `POST /api/rooms/{id}/finish` — and
+  both hand the server the same proof (the race board's tokens, replayed on it).
+  The finish endpoint used to answer with the room alone and pay nothing, so an
+  honest, streamed, human-paced race was worth `28 XP + 16 credits` on a cube-2
+  through one endpoint and **0 XP** through the other, and the racer was never
+  told where they placed. The payout now lives in one place (`pay_race`, with
+  `pay_level_up` beside it) that both endpoints call, so a race finish takes the
+  day's full prize while the `MAX_ROOM_PRIZES_PER_DAY` allowance lasts and a
+  practice consolation otherwise, and the finish answers with
+  `podium { rank, total, time_ms, moves, paced, witnessed, assisted }`,
+  `room_progress` and `rewards` — the same shapes the session completion
+  already returned. No `Run` is stored and no personal record is written by
+  that path: a record still needs a `room` session completion.
 - **A 4D–10D board can be rolled like a 3D one**: the Play Lab's **Putar
   Pandangan** / **Turn View** button group and the `X` / `Y` / `Z` view keys
   were gated to `puzzle.dim === 3`, so on a hypercube the only view control a

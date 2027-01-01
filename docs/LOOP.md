@@ -4419,3 +4419,57 @@ meant to miss. Verification: `node --check scripts/smoke-ui.mjs`; full
 worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`, `EXIT=0`;
 `play-a11y` missed record `"Rekor tetap 3.09s — terpaut 3.00s."` · `4D view roll
 0.350→0.700`).
+
+### A proven race finish is paid like a race (2027-01-01)
+
+**Priority: main product fairness + record chase (room race payout, one rule).**
+The open item from the previous cycle was that `POST /api/rooms/{id}/finish`
+answers with the room alone. Checking it one level down found a bigger gap than
+the reporting: that endpoint paid **nothing at all**. A race can be finished two
+ways — a `room` session completion and this endpoint — and both hand the server
+the *same proof* (the race board's tokens, replayed on it, plus the same
+witnessed move stream). Evidence from `room_finish`: it marked the member
+finished, set `moves`, `paced`, `witnessed`, `assisted`, and returned
+`{"room": rv}` — no XP, no credits, no place. So an honest, streamed,
+human-paced race was worth `28 XP + 16 credits` on a cube-2 through one endpoint
+and **0 XP + 0 credits** through the other, and the racer was never told where
+they placed. Two proofs of the same work with two different rewards is a rule
+that depends on which button a client happened to wire up.
+
+**What shipped.** The race payout now lives in one place: `pay_race(user, at,
+diff, assisted, paced)` decides counted/prize/consolation and returns the XP,
+credits and `notif.why.*` reason, with `pay_level_up` beside it for the level-up
+bonus. The `room` branch of `session_complete` and `room_finish` both call them,
+so the race prize, the `MAX_ROOM_PRIZES_PER_DAY` allowance and the once-a-day
+practice consolation cannot drift between the two doors. `room_finish` now
+answers with `podium { rank, total, time_ms, moves, paced, witnessed, assisted }`
+(read from `room_ranking` after the finish, so it matches `RoomView.ranking`),
+`room_progress { room_id, counted, prize_paid, races_today, assisted, paced }`,
+`rewards { xp, credits, level_up, level, rank, rank_key }` and `user` — the same
+shapes the completion already returned. A record is still out of reach here: no
+`Run` is stored, so a personal best and a leaderboard place keep needing a
+`room` session completion, and the daily race allowance is shared, so calling
+both endpoints cannot pay twice.
+
+**Verification.** `cargo test -p rubhysant-server` **81 passed** (new
+`a_proven_race_finish_pays_the_prize_and_reports_the_podium`: the host streams a
+real paced solve and finishes through `/finish` for 28 XP + 16 credits, stored on
+the user, `podium.rank 1` of 2 and `prize_paid: true`; the guest posts the same
+proven solution at the gun with no stream for 2 XP, 0 credits, `paced: false` and
+`podium.rank 2`), `cargo test -p rubhysant-core` **23 passed**, `cargo build
+--release -p rubhysant-cli --no-default-features` 0.4.34, and
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:9137 --room-flow` against that
+release binary on a fresh data directory: `smoke-ui: 11 routes ok` (room-flow,
+room-duo, solo-witness, play-a11y all green). A live probe of the exact path on
+the release server: the host's streamed 19-move cube-2 race came back
+`podium {rank 1, total 2, time_ms 2699, paced true, witnessed true}`,
+`room_progress {counted true, prize_paid true, races_today 1}`,
+`rewards {xp 28, credits 16}` with `xp 0 → 28` on `/api/me`; the guest's 1 ms
+claim came back `podium {rank 2, paced false}`, `counted false`, `xp 2,
+credits 0`. `docs/API.md`, `docs/PLAYING.md` and `CHANGELOG.md` (Unreleased)
+describe the new response.
+
+Next: the event/expedition consolations are still uncapped in *count* across
+different boards (the daily consolation budget is the only ceiling), and a
+`room` race finish still writes no `Run`, so a fast race win appears on no board
+at all. The owner inbox is still at 0 open items.

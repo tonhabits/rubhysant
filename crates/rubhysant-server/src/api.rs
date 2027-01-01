@@ -1406,6 +1406,65 @@ impl ClonedMoves for Result<Vec<rubhysant_core::Move>, String> {
     }
 }
 
+/// What one finished race paid. A race can be finished two ways - a `room`
+/// session completion and `POST /api/rooms/{id}/finish` - and both hand the same
+/// proof (the race board's tokens, replayed on the server) for the same honest
+/// work, so they have to go through the same payout. Before this the finish
+/// endpoint marked the podium and paid nothing at all, which made the reward for
+/// a clean race depend on which endpoint the client happened to call.
+#[derive(Debug, Clone)]
+pub struct RacePay {
+    /// Clean and paced: the finish could earn a prize at all.
+    pub counted: bool,
+    /// The day's full race prize was still on the allowance and got paid.
+    pub prize_paid: bool,
+    /// The once-a-day practice consolation was paid instead.
+    pub consolation_paid: bool,
+    pub xp: u64,
+    pub credits: u64,
+    /// `notif.why.*` key naming why the race was only a practice lap.
+    pub why: Option<&'static str>,
+}
+
+/// One race payout for both finish endpoints: a clean, paced race takes the
+/// day's full prize while `MAX_ROOM_PRIZES_PER_DAY` lasts, and anything else is
+/// a practice lap worth the once-a-day consolation and no credits.
+pub fn pay_race(user: &mut User, at: i64, diff: u64, assisted: bool, paced: bool) -> RacePay {
+    let full_xp = 20 + diff * 4;
+    let full_credits = 10 + diff * 3;
+    let day = today_utc(at);
+    let counted = !assisted && paced;
+    let prize_paid = counted && claim_room_prize(user, &day);
+    if prize_paid {
+        return RacePay { counted, prize_paid, consolation_paid: false, xp: full_xp, credits: full_credits, why: None };
+    }
+    let consolation_paid = claim_consolation(user, &day);
+    let why = if assisted {
+        "notif.why.solver"
+    } else if !paced {
+        "notif.why.pace"
+    } else {
+        "notif.why.quota"
+    };
+    RacePay { counted, prize_paid, consolation_paid, xp: if consolation_paid { full_xp / 10 } else { 0 }, credits: 0, why: Some(why) }
+}
+
+/// The level-up bonus is the same reward whichever screen a player levelled up
+/// on, so the race finish and the session completion both pay it from here.
+pub fn pay_level_up(user: &mut User, level_before: u32, notes: &mut Vec<Note>) -> (bool, u32) {
+    let level_after = level_for(user.xp);
+    if level_after <= level_before {
+        return (false, level_after);
+    }
+    let bonus = level_after as u64 * 25;
+    user.credits += bonus;
+    // `vars.rank` is the rank *key*, not the Indonesian title: notifText()
+    // translates a var that is itself a dictionary key, so the level-up
+    // notification reads its title in the player's language too.
+    notes.push(Note::new("level", "notif.level.up", json!({"level": level_after, "rank": rank_key_for(level_after), "bonus": bonus}), format!("Naik ke Level {}!", level_after), format!("Gelar: {}. Bonus {} Kredit Prisma.", rank_for(level_after), bonus)));
+    (true, level_after)
+}
+
 /// Consolation payments are a small courtesy for a practice lap, not an income:
 /// A full room-race prize is an income too, so it follows the free-board rule:
 /// at most `MAX_ROOM_PRIZES_PER_DAY` full prizes per UTC day.
@@ -1913,8 +1972,6 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 }));
             }
             "room" => {
-                let full_xp = 20 + diff * 4;
-                let full_credits = 10 + diff * 3;
                 let rid = sess.ref_id.clone().unwrap_or_default();
                 // Same witness rule as the finish endpoint: the pace of a race is
                 // the span the server watched the race board's moves land in, not
@@ -1960,29 +2017,21 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
                 // full and anything after that - a solver-assisted or impossibly
                 // paced finish, or the race past the budget - is a practice lap that
                 // pays only the once-a-day consolation.
-                let day = today_utc(at);
-                let counted = !assisted && paced;
-                let race_prize = counted && claim_room_prize(&mut user, &day);
-                if race_prize {
-                    xp = full_xp;
-                    credits = full_credits;
-                } else {
-                    room_consolation_paid = claim_consolation(&mut user, &day);
-                    xp = if room_consolation_paid { full_xp / 10 } else { 0 };
-                    credits = 0;
-                    let why = if assisted {
-                        "notif.why.solver"
-                    } else if !paced {
-                        "notif.why.pace"
-                    } else {
-                        "notif.why.quota"
-                    };
+                // The payout itself lives in `pay_race` so that both ways of
+                // finishing a race - this completion and `POST
+                // /api/rooms/{id}/finish` - pay the same prize for the same
+                // proof under the same daily allowance.
+                let pay = pay_race(&mut user, at, diff, assisted, paced);
+                xp = pay.xp;
+                credits = pay.credits;
+                room_consolation_paid = pay.consolation_paid;
+                if let Some(why) = pay.why {
                     notes.push(Note::new("room", "notif.room.practice", json!({"why": why}), format!("Balapan latihan ({})", why_id(why)), "Hadiah penuh untuk balapan bersih dan wajar, dibatasi per hari."));
                 }
                 room_progress_out = Some(json!({
                     "room_id": rid,
-                    "counted": counted,
-                    "prize_paid": race_prize,
+                    "counted": pay.counted,
+                    "prize_paid": pay.prize_paid,
                     "races_today": user.room_prize_count,
                     "assisted": assisted,
                     "paced": paced,
@@ -2103,17 +2152,7 @@ pub async fn session_complete(State(state): State<AppState>, headers: HeaderMap,
             "previous_ms": previous_best,
             "gap_ms": gap_ms,
         });
-        let level_after = level_for(user.xp);
-        let mut level_up = false;
-        if level_after > level_before {
-            level_up = true;
-            let bonus = level_after as u64 * 25;
-            user.credits += bonus;
-            // `vars.rank` is the rank *key*, not the Indonesian title: notifText()
-            // translates a var that is itself a dictionary key, so the level-up
-            // notification reads its title in the player's language too.
-            notes.push(Note::new("level", "notif.level.up", json!({"level": level_after, "rank": rank_key_for(level_after), "bonus": bonus}), format!("Naik ke Level {}!", level_after), format!("Gelar: {}. Bonus {} Kredit Prisma.", rank_for(level_after), bonus)));
-        }
+        let (level_up, level_after) = pay_level_up(&mut user, level_before, &mut notes);
         for n in &notes {
             add_notification_keyed(&mut user, &n.kind, &n.key, n.vars.clone(), &n.title, &n.body, at);
         }
@@ -3595,10 +3634,69 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         m.witnessed = watched_ms.is_some();
         m.paced = matches!(watched_ms, Some(ms) if paced_span_ok(move_count, ms));
         m.assisted = claimed_assisted || round_solver;
+        let paced = m.paced;
+        let assisted = m.assisted;
+        let time_ms_stored = m.time_ms;
         refresh_room(room, at);
         let rc = room.clone();
         let rv = room_view(st, &rc);
-        Ok(json!({"room": rv}))
+        // A race can be finished through this endpoint or through a `room`
+        // session completion, and both hand the server the same proof: the race
+        // board's tokens, replayed on it. This endpoint used to answer with the
+        // room alone and pay nothing, so the reward for an honest race depended
+        // on which of the two endpoints the client had picked, and the racer was
+        // never told where they placed. The payout and the standing come from the
+        // same helpers the session path uses.
+        let (rank, total) = {
+            let order = room_ranking(&rc);
+            (order.iter().position(|x| x == &u.id).map(|i| i + 1), order.len())
+        };
+        let mut user = st.users.get(&u.id).cloned().ok_or_else(ApiError::unauthorized)?;
+        let level_before = level_for(user.xp);
+        let pay = pay_race(&mut user, at, def.difficulty as u64, assisted, paced);
+        let mut notes: Vec<Note> = Vec::new();
+        if let Some(why) = pay.why {
+            notes.push(Note::new("room", "notif.room.practice", json!({"why": why}), format!("Balapan latihan ({})", why_id(why)), "Hadiah penuh untuk balapan bersih dan wajar, dibatasi per hari."));
+        }
+        user.xp += pay.xp;
+        user.season_xp += pay.xp;
+        user.credits += pay.credits;
+        let (level_up, level_after) = pay_level_up(&mut user, level_before, &mut notes);
+        let races_today = user.room_prize_count;
+        for n in &notes {
+            add_notification_keyed(&mut user, &n.kind, &n.key, n.vars.clone(), &n.title, &n.body, at);
+        }
+        let public = public_user(&user);
+        st.users.insert(user.id.clone(), user);
+        Ok(json!({
+            "room": rv,
+            "podium": {
+                "rank": rank,
+                "total": total,
+                "time_ms": time_ms_stored,
+                "moves": move_count,
+                "paced": paced,
+                "witnessed": watched_ms.is_some(),
+                "assisted": assisted,
+            },
+            "room_progress": {
+                "room_id": id,
+                "counted": pay.counted,
+                "prize_paid": pay.prize_paid,
+                "races_today": races_today,
+                "assisted": assisted,
+                "paced": paced,
+            },
+            "rewards": {
+                "xp": pay.xp,
+                "credits": pay.credits,
+                "level_up": level_up,
+                "level": level_after,
+                "rank": rank_for(level_after),
+                "rank_key": rank_key_for(level_after),
+            },
+            "user": public,
+        }))
     })?;
     broadcast_rooms(&state);
     state.broadcast(json!({"type": "room", "room": out["room"].clone()}));
