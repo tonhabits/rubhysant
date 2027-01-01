@@ -4708,3 +4708,58 @@ currently exists only where the solver does. Also still open from the previous
 note: the event/expedition consolation count is bounded only by the daily
 budget, and a proven race finish writes no `Run`. The owner inbox is at 0 open
 items.
+
+### v0.4.36+1 cycle note (2027-01-01)
+
+Critique of the previous cycles with evidence: the fairness work was sound, but
+three things on `loopwork` were **not on `main` at all**. `git log
+origin/main..HEAD` showed three commits that never got pushed (`b33aa74` console
+repeat, `f187f5e` Panduan ND guide, `cd4731b` the race-finish record) while
+`origin/main` had run ten commits ahead of them, and the worktree still carried
+the uncommitted "the 4D guide names the goal" edit. So a consumer on the public
+build had none of the last three cycles: no console repeat syntax, no ND guide,
+no record from a proven race finish. The tree also had to be reconciled: the
+dirty edits predated `main`'s `web/` work (Salin scramble, Salin riwayat, the
+focused-lens keys), so their `docs/PLAYING.md` and `web/js/i18n.js` hunks
+conflicted with newer text.
+
+This cycle rebased all three commits onto `origin/main` (resolving
+`CHANGELOG.md`, `docs/INSIGHTS.md`, `docs/LOOP.md`, `docs/PLAYING.md` and
+`web/js/i18n.js` by keeping `main`'s newer lines and appending the new work),
+finished the leftover docs the race-record commit was missing — `docs/API.md`
+listed neither `run`/`recorded`/`witnessed`/`achievements`/`personal_best` nor
+`leaderboard_place` in the `/finish` response, and `docs/PLAYING.md` still said
+that path writes no record — and amended them into that commit. It also
+refreshed the insight log's cycle number (#21 for the ND guide) so the record
+does not repeat #16.
+
+**What shipped on top.** The Panduan ND page opened by listing which key moves
+which plane and never said what the board wants, so a first-time 4D player read
+four control groups with nothing to aim at. The guide now opens with the goal
+of *this* board, read from the puzzle the page is showing:
+`64 stiker kembali rapi menjadi satu warna per sel` on `hyper-24`
+(`ndguide.goal`, bilingual, `data-goal="nd"`), plus how to start when every cell
+looks scrambled at once — fix one cell, then move to the next.
+`openNdimGuideModal(puzzle)` takes the board, the Play Lab button passes it,
+and `play-a11y` smoke requires the goal line to name 64 stickers.
+
+**Verification.** `cargo test -p rubhysant-core` **23 passed**; `cargo test -p
+rubhysant-server` **82 passed**; `node --check` on `web/js/pages/play.js`,
+`web/js/settings-ui.js`, `web/js/i18n.js`, `web/js/notation.js`,
+`scripts/smoke-ui.mjs`; `node scripts/test-notation.mjs` ok (23);
+`node scripts/check-i18n.mjs` 1451 keys in `id` and `en`, 1003 literal `t()`
+all resolve; and `node scripts/smoke-ui.mjs --url http://127.0.0.1:9191
+--routes play --room-flow` — the v0.4.36 release binary serving this worktree's
+`web/` over a fresh data dir — green end to end: `play`, `room-flow`,
+`room-duo`, `solo-witness` (11 moves, 11 accepted flushes) and `play-a11y` with
+`ND guide 4 groups / 10 rows · goal states 64 stickers` beside the existing
+`4D view roll 0.350→0.700`, `console (R U)*2 → 4 moves` and `history copy
+button + 11 chips`.
+
+Next: the loop must keep `main` and the worktree in step — every cycle here
+ends with a push, and the missing docs on the race-finish commit are the second
+time a commit shipped code without its matching API/PLAYING text. On the product
+side the open items stand: the event/expedition consolation count is bounded
+only by the daily budget, the 4D guide is prose and wants a landed solve for
+learners (a first hypercube ladder trial with a par, or a coach mode), and the
+owner inbox is at 0 open items.

@@ -8,6 +8,15 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The 4D guide names the goal**: the Panduan ND page listed the four controls
+  but never said what the board is asking for, so a learner read which key moves
+  which plane and still had nothing to aim at. The guide now opens with the goal
+  of *this* board — `{stickers} stiker kembali rapi menjadi satu warna per sel`,
+  read from the puzzle the page is showing (`64` on `hyper-24`) — and how to
+  start when every cell looks scrambled at once: fix one cell, then move to the
+  next. Bilingual `ndguide.goal`, and `play-a11y` smoke requires the goal line
+  on `hyper-24`.
+
 - **A proven race finish writes the record it earned**: a room race can be
   finished two ways — a `room` session completion and
   `POST /api/rooms/{id}/finish` — and both hand the server the same proof (the
