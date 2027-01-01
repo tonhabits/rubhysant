@@ -147,6 +147,8 @@ const SHORTCUT_GROUPS = [
     ['shortcuts.keys.arrows', 'shortcuts.nav.5'],
     ['[ / ]', 'shortcuts.nav.6'],
     ['+ / -', 'shortcuts.nav.7'],
+    ['Home', 'shortcuts.nav.8'],
+    ['shortcuts.keys.shiftHome', 'shortcuts.nav.9'],
   ]],
   ['shortcuts.g.quick', [
     ['Ctrl + Z', 'shortcuts.quick.1'],

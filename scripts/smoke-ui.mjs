@@ -866,6 +866,18 @@ async function main() {
               if (!camSaid) a11yProblems.push('Reset kamera did not announce the camera reset');
               else if (Math.abs(parseFloat(lensAfterCam[1] || '0') - 0.7) > 0.02) a11yProblems.push('Reset kamera changed the lens angles: ' + JSON.stringify(lensAfterCam));
               else a11yNotes.push('camera reset + lens kept');
+              await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.replaceChildren()`);
+              await evaluate(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))`);
+              const homeSaid = await waitForSolo(`/Kamera direset/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 2500);
+              const lensAfterHome = await evaluate(cdp, `[...document.querySelectorAll('.lens-row input[type="range"]')].map((i) => i.value)`);
+              if (!homeSaid) a11yProblems.push('Home did not reset the camera');
+              else if (Math.abs(parseFloat(lensAfterHome[1] || '0') - 0.7) > 0.02) a11yProblems.push('Home changed the lens angles: ' + JSON.stringify(lensAfterHome));
+              else {
+                await evaluate(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', shiftKey: true, bubbles: true }))`);
+                const lensAfterShiftHome = await evaluate(cdp, `[...document.querySelectorAll('.lens-row input[type="range"]')].map((i) => i.value)`);
+                if (!lensAfterShiftHome.every((v) => v === '0')) a11yProblems.push('Shift+Home did not reset every lens plane: ' + JSON.stringify(lensAfterShiftHome));
+                else a11yNotes.push('Home + Shift+Home reset camera/lens');
+              }
             }
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));

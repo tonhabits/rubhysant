@@ -1462,6 +1462,7 @@ export async function renderPlay(view, param, query) {
     if (key === ' ') { if (onControl) return; e.preventDefault(); toggleAuto(); return; }
     if (key === 'Enter') { if (onControl) return; e.preventDefault(); consoleInput.focus(); return; }
     if (key === 'Escape') { consoleInput.blur(); return; }
+    if (key === 'Home') { e.preventDefault(); if (e.shiftKey) { if (engine.dim >= 4) resetLens(); } else resetCamera(); return; }
     if (key === 'ArrowLeft') { e.preventDefault(); renderer.rotateView(1, -1); return; }
     if (key === 'ArrowRight') { e.preventDefault(); renderer.rotateView(1, 1); return; }
     if (key === 'ArrowUp') { e.preventDefault(); renderer.rotateView(0, -1); return; }

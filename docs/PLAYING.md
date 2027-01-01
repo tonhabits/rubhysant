@@ -61,6 +61,8 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | Arrow keys | Orbit camera |
 | `[` / `]` | Rotate the active lens plane (focus or move a lens slider to pick it; defaults to the first plane) |
 | `+` / `-` | Zoom in / out |
+| `Home` | Reset camera to the starting view |
+| `Shift+Home` | Reset the dimensional lens (4D+) |
 | `Ctrl+Z` / `Cmd+Z` | Undo |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |
 | `Space` | Toggle auto-rotate camera |

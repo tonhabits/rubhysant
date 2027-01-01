@@ -403,3 +403,18 @@ keputusan di bagian bawah.
   baru `play.cameraReset` dan `play.say.cameraReset`. Diverifikasi dengan
   `node --check`, `check-i18n` (1413 key), dan smoke `--room-flow` pada binary
   resmi v0.4.32 dengan web worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #12 (produk utama — Pintasan Home kamera/lensa)**: arahan
+  owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama.
+  Play Lab sudah punya tombol **Reset kamera** dan **Reset lensa**, tetapi
+  pemain keyboard tidak punya tombol pintas untuk keduanya dan overlay pintasan
+  tidak mencantumkannya. Dipilih: `Home` memanggil `resetCamera()` (mengumumkan
+  `play.say.cameraReset` lewat live region dan tidak mengubah sudut lensa),
+  `Shift+Home` memanggil `resetLens()` pada puzzle 4D+, overlay pintasan
+  menampilkan kedua baris (`shortcuts.nav.8`, `shortcuts.nav.9`,
+  `shortcuts.keys.shiftHome`), dan `docs/PLAYING.md` mendokumentasikan keduanya;
+  smoke `play-a11y` mengosongkan live region, menekan `Home`, mewajibkan
+  pengumuman reset kamera dengan sudut lensa tetap, lalu menekan `Shift+Home`
+  dan mewajibkan semua slider lensa kembali 0. Diverifikasi dengan
+  `node --check`, `check-i18n` (1416 key), dan smoke `--room-flow` pada binary
+  resmi v0.4.32 dengan web worktree. Kategori: utama (simulasi rubik ekspansif).

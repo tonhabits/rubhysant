@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **`Home` resets the camera and `Shift+Home` resets the lens**: main-product
+  keyboard increment for the expansive rubik simulation. The Play Lab added
+  **Reset kamera** and **Reset lensa** buttons, but a keyboard player had no key
+  for either and the shortcuts overlay did not list them. `Home` now calls
+  `resetCamera()` (announcing `play.say.cameraReset` through the polite live
+  region and keeping lens angles intact), `Shift+Home` calls `resetLens()` on
+  4D+ puzzles, and the shortcuts overlay lists both rows (`shortcuts.nav.8`,
+  `shortcuts.nav.9`, `shortcuts.keys.shiftHome`). `docs/PLAYING.md` documents
+  both keys. `play-a11y` smoke clears the live region, presses `Home`, requires
+  the camera reset announcement with the lens angle unchanged, then presses
+  `Shift+Home` and requires every lens slider back at 0. New keys
+  `shortcuts.nav.8`, `shortcuts.nav.9`, `shortcuts.keys.shiftHome` (1416
+  each). Priority: main product (expansive rubik simulation — keyboard
+  controls).
 - **Reset kamera brings the orbit camera back to its starting view**: main-product
   increment for the expansive rubik simulation. After orbiting, rolling or
   zooming a 3D or 4D–10D board there was no way back to the default camera pose

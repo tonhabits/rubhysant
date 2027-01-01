@@ -4180,3 +4180,22 @@ renderer.js, play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs`
 against the official v0.4.32 binary with this worktree's `web/` served via
 `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... camera
 reset + lens kept`).
+
+### `Home` / `Shift+Home` reset the camera and lens (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — keyboard controls).**
+The Play Lab added **Reset kamera** and **Reset lensa** buttons, but a keyboard
+player had no key for either and the shortcuts overlay did not list them.
+`Home` now calls `resetCamera()` (announcing `play.say.cameraReset` through the
+polite live region and keeping lens angles intact), `Shift+Home` calls
+`resetLens()` on 4D+ puzzles, and the shortcuts overlay lists both rows
+(`shortcuts.nav.8`, `shortcuts.nav.9`, `shortcuts.keys.shiftHome`).
+`docs/PLAYING.md` documents both keys. `play-a11y` smoke clears the live region,
+presses `Home`, requires the camera reset announcement with the lens angle
+unchanged, then presses `Shift+Home` and requires every lens slider back at 0.
+New keys (1416 in `id` and `en`). Verification: `node --check` on play.js,
+settings-ui.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1416
+keys in `id` and `en`, 987 literal `t()`); full `smoke-ui --room-flow` against
+the official v0.4.32 binary with this worktree's `web/` served via
+`RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... Home +
+Shift+Home reset camera/lens`).
