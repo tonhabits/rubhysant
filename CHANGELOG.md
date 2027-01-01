@@ -4,6 +4,46 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **The result card names the row a record just took**: a clean run that fell
+  short said how far away it was, but a run that *set* a record only said the
+  time — where that time landed on the Ladder was another page, another
+  puzzle's board and a manual look-up, and for a player outside the top 50 the
+  board showed no row of their own at all. `POST /api/sessions/{id}/complete`
+  now returns `leaderboard_place { scope, puzzle_id, rank, total }`, read after
+  the run is stored from the same per-user best-run rule (`leaderboard_rows`)
+  that `GET /api/leaderboards` serves, so the card and the board can never quote
+  different numbers; a run that may not record (assisted, unpaced, unwitnessed,
+  custom board, stale board, repeat-prize practice lap) holds no place and
+  reports `null`. The Play card prints `Peringkat #3 dari 6 di papan Kubus
+  2×2.` / `Rank #3 of 6 on the Cube 2×2 board.` under the record line
+  (`data-board="place"`) and the polite live region speaks `Peringkat 3 dari
+  6.` with the rest of the result. New keys `play.boardPlace`,
+  `play.say.boardPlace` (1417/1418). `play-a11y` smoke now requires the card
+  *and* the live region to name the exact place the completion reported
+  (`board place Peringkat #3 dari 6`). Priority: main product (competition —
+  the record has a standing).
+- **The board answers with your own standing, not just the top rows**: the
+  result card now names the row a record took (`leaderboard_place`), but the
+  Arena board is where a player goes to confirm it and it stops at `limit`
+  rows — anyone past the top 50 saw no row of their own and no answer to the
+  number the card had just printed. `GET /api/leaderboards` now returns
+  `me { rank, total }` for the signed-in caller (null when signed out or when
+  the caller holds no row on that board), read from the same full list the
+  rows are cut from, plus `total` for every scope, so both screens quote one
+  standing. The Arena board prints `Peringkatmu #n dari m di papan ini.` /
+  `You are rank #n of m on this board.` under the table whenever the caller's
+  row is not among the visible ones. New key `arena.myPlace` (1419 in `id` and
+  `en`). Verification: 80 server tests (new
+  `the_board_reports_the_callers_own_standing`: two records on cube-2, a
+  one-row page that does not contain the caller still reports her true rank and
+  the full board size, a signed-out reader gets `me: null` and the same
+  `total`, a scope with no row gives `me: null`, and the `xp` board reports the
+  caller's place from the full user list).
+
 ## [0.4.33] - 2027-01-01
 
 ### Added
