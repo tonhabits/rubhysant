@@ -1120,6 +1120,23 @@ const lowerBefore = await evaluate(cdp, `(() => {
                   if (!lowerPlane) a11yProblems.push('typing lowercase r(yz) in the 4D console did not apply R(YZ): ' + JSON.stringify(await evaluate(cdp, `({ hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) })`)));
                   else a11yNotes.push('lowercase console r / r(yz)→R(YZ)');
                 }
+                const consoleView = await evaluate(cdp, `(() => {
+                  const inp = document.querySelector('.move-console input');
+                  const canvas = document.querySelector('.play-stage canvas');
+                  if (!inp || !canvas) return null;
+                  const before = canvas.dataset.roll || '';
+                  const chips = document.querySelectorAll('.history > span').length;
+                  const run = (value) => {
+                    inp.value = value;
+                    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+                    return canvas.dataset.roll || '';
+                  };
+                  const afterLower = run('z');
+                  const afterUpper = run('Z');
+                  return { before, afterLower, afterUpper, chips, chipsAfter: document.querySelectorAll('.history > span').length };
+                })()`);
+                if (!consoleView || Math.abs(parseFloat(consoleView.afterLower || '0') - (parseFloat(consoleView.before || '0') + 0.35)) > 0.02 || Math.abs(parseFloat(consoleView.afterUpper || '0') - (parseFloat(consoleView.before || '0') + 0.70)) > 0.02 || consoleView.chipsAfter !== consoleView.chips) a11yProblems.push('typing z / Z in the 4D console did not turn the board view: ' + JSON.stringify(consoleView));
+                else a11yNotes.push('console z/Z turns 4D view ' + consoleView.before + '→' + consoleView.afterUpper);
               }
             }
           }

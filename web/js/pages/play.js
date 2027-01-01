@@ -1611,8 +1611,8 @@ export async function renderPlay(view, param, query) {
       return;
     }
     for (const tok of tokens) {
-      if (/^[xyz]('|2)?$/.test(tok) && engine.family === 'hypercube' && puzzle.dim === 3) {
-        const axis = { x: 0, y: 1, z: 2 }[tok[0]];
+      if (/^[xyzXYZ]('|2)?$/.test(tok) && engine.family === 'hypercube') {
+        const axis = { x: 0, y: 1, z: 2 }[tok[0].toLowerCase()];
         const dir = tok.includes("'") ? -1 : 1;
         renderer.rotateView(axis, dir);
         if (tok.includes('2')) renderer.rotateView(axis, dir);

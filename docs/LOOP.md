@@ -4977,3 +4977,26 @@ hint that names the *first* unfinished cell instead of a bare count; per-move
 submission remains the real answer to client-side solving; and the event /
 expedition consolation count is still bounded only by the daily budget. The
 owner inbox is at 0 open items.
+
+### Console view tokens turn every hypercube (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — Play Lab view
+controls).** On 4D–10D boards the view buttons and `X` / `Y` / `Z` keys rolled
+the projection, but typing `z` or `X` in the move console did not: the
+console's view-token branch was still gated to 3D, and uppercase view letters
+fell through to the move parser as unknown faces. The console now turns the
+board view with `x` / `y` / `z` on every hypercube (optionally `'` for the
+opposite turn or `2` for a double turn, any case), without adding a move chip
+to the history. `docs/PLAYING.md` documents it, and `play-a11y` smoke types
+`z` and `Z` in the 4D console and requires the roll to advance by 0.35 each
+without adding a history chip. CHANGELOG `[Unreleased]` Added, INSIGHTS cycle
+#23, LOOP and LOOP-LOG updated; post-tag face-progress entries were moved from
+released `[0.4.37]` into `[Unreleased]` so the shipped changelog matches the
+tag. Verification: `node --check` on play.js and smoke-ui.mjs;
+`node scripts/test-notation.mjs` ok; `node scripts/check-i18n.mjs` (1454 keys in
+`id` and `en`, 1006 literal `t()`); full `smoke-ui --room-flow` against the
+official v0.4.37 binary serving this worktree's web on a fresh data dir
+passed (`smoke-ui: 11 routes ok`, `EXIT=0`; `play-a11y ... faces 0/8 · finished
+0/8 (one colour ≠ solved) · 4D console hint + bare R→R(YZ) · console ↑ recalls
+command + keeps draft · console (R U)*2 → 4 moves · lowercase console r /
+r(yz)→R(YZ) · console z/Z turns 4D view 0.700→1.400`).

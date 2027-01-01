@@ -614,3 +614,18 @@ keputusan di bagian bawah.
   `node --check`, `check-i18n` (1451 key), dan smoke `--room-flow` pada binary
   resmi v0.4.36 dengan web worktree. Kategori: utama (simulasi rubik
   ekspansif).
+
+- **2027-01-01 — siklus #23 (produk utama — token pandangan konsol di semua
+  hypercube)**: arahan owner 1 Jan menempatkan simulasi rubik ekspansif
+  sebagai prioritas utama. Di papan 4D–10D tombol pandangan dan tombol `X` /
+  `Y` / `Z` sudah memutar proyeksi, tetapi mengetik `z` atau `X` di konsol
+  gerakan tidak: cabang token pandangan konsol masih dibatasi ke 3D, dan huruf
+  pandangan kapital jatuh ke parser gerakan sebagai wajah tak dikenal.
+  Dipilih: konsol memutar pandangan dengan `x` / `y` / `z` di semua hypercube
+  (opsional `'` untuk arah berlawanan atau `2` untuk putaran ganda, huruf
+  besar/kecil sama), tanpa menambah chip di riwayat gerakan. `docs/PLAYING.md`
+  mendokumentasikannya; smoke `play-a11y` mengetik `z` dan `Z` di konsol 4D
+  dan mewajibkan roll bertambah 0,35 masing-masing tanpa chip riwayat baru.
+  Diverifikasi dengan `node --check`, `check-i18n` (1454 key), dan smoke
+  `--room-flow` pada binary resmi v0.4.37 dengan web worktree. Kategori:
+  utama (simulasi rubik ekspansif).

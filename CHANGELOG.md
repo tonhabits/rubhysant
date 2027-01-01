@@ -4,9 +4,21 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
-## [0.4.37] - 2027-01-01
+## [Unreleased]
 
 ### Added
+
+- **Move console turns the board view on every hypercube**: main-product
+  follow-up for the expansive rubik simulation. On 4D–10D boards the Play Lab's
+  view buttons and `X` / `Y` / `Z` keys rolled the projection, but typing `z`
+  or `X` in the move console did not: the console's view-token branch was
+  still gated to 3D, and uppercase view letters fell through to the move parser
+  as unknown faces. The console now turns the board view with `x` / `y` / `z`
+  on every hypercube (optionally `'` for the opposite turn or `2` for a double
+  turn, any case), and leaves the move history untouched. `docs/PLAYING.md`
+  documents it, and `play-a11y` smoke types `z` and `Z` in the 4D console and
+  requires the roll to advance by 0.35 each without adding a history chip.
+  Priority: main product (expansive rubik simulation — Play Lab view controls).
 
 - **The telemetry strip says which faces are really finished**: the Panduan ND
   guide tells a 4D learner that both face counts live in the telemetry panel, but
@@ -40,6 +52,10 @@ application archives plus the pinned WASM core and web bundle.
   The solved check is unchanged — still sticker-exact. Bilingual `play.tel.faces`
   and `ndguide.progress`; `play-a11y` smoke requires the count in both the
   telemetry strip and the guide on `hyper-24`.
+
+## [0.4.37] - 2027-01-01
+
+### Added
 
 - **The 4D guide names the goal**: the Panduan ND page listed the four controls
   but never said what the board is asking for, so a learner read which key moves
