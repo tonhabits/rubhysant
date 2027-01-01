@@ -1029,6 +1029,7 @@ async function main() {
                 groups: guide ? guide.querySelectorAll('.shortcut-group').length : 0,
                 rows: guide ? guide.querySelectorAll('.shortcut-row').length : 0,
                 intro: guide ? (guide.querySelector('p')?.innerText || '').length : 0,
+                goal: guide ? (guide.querySelector('[data-goal="nd"]')?.innerText || '') : '',
               };
               document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
               out.closed = !document.querySelector('[data-guide="nd"]');
@@ -1036,8 +1037,12 @@ async function main() {
             })()`);
             if (!ndGuide || !ndGuide.found) a11yProblems.push('the 4D Play page has no ND guide button: ' + JSON.stringify(ndGuide));
             else if (ndGuide.groups !== 4 || ndGuide.rows !== 10 || !ndGuide.intro) a11yProblems.push('the ND guide does not explain the four 4D controls: ' + JSON.stringify(ndGuide));
+            // The controls say which key does what; a learner also has to know what
+            // the board is asking for. The guide states the goal of *this* board, so
+            // the hyper-24 page has to name its 64 stickers.
+            else if (!/64/.test(ndGuide.goal)) a11yProblems.push('the ND guide does not state the goal of the board it is on: ' + JSON.stringify(ndGuide));
             else if (!ndGuide.closed) a11yProblems.push('the ND guide did not close on Escape: ' + JSON.stringify(ndGuide));
-            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows');
+            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers');
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

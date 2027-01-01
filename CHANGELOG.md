@@ -8,6 +8,22 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **A proven race finish writes the record it earned**: a room race can be
+  finished two ways — a `room` session completion and
+  `POST /api/rooms/{id}/finish` — and both hand the server the same proof (the
+  race board's tokens, replayed on it, with the same witnessed move stream). The
+  prize was already the same through both doors; the *record* was not. The
+  finish endpoint stored nothing, so an honest, streamed, human-paced race win
+  left the racer on no board, in no Profile history and with nothing to replay,
+  while the same race through a session completion wrote a `Run`, `stats.best`
+  and a board place. The finish now stores the run under the same rule (clean,
+  paced, watched, on the board the server drew at the gun at catalog length),
+  counts the solve, evaluates achievements and answers with `run`, `recorded`,
+  `witnessed`, `achievements`, `personal_best` and `leaderboard_place` — the
+  same shapes the completion returns. A proven but unwatched finish still
+  records nothing (`recorded: false`, no board row). Both doors share the daily
+  race allowance and the one finish per round, so a race cannot pay twice.
+
 - **A guide for 4D+ boards**: a first-time hypercube player had no way in — the
   solver does not cover these worlds and the shortcuts list named keys without
   saying what a lens plane or an `A` face is. Every 4D+ Play Lab page now carries

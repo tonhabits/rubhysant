@@ -3661,6 +3661,70 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         user.xp += pay.xp;
         user.season_xp += pay.xp;
         user.credits += pay.credits;
+        user.stats.solves += 1;
+        user.stats.total_moves += move_count as u64;
+        user.stats.total_time_ms += time_ms_stored;
+        // The prize was already the same through both doors; the *record* was not.
+        // A `room` session completion stores a `Run`, writes `stats.best` and takes
+        // a place on the board, while this endpoint stored nothing - so the same
+        // proven, witnessed, human-paced race left the winner on no board at all,
+        // with no row in their Profile history and nothing to replay. The run is
+        // stored under the same rule the session path applies: clean, watched and
+        // paced, on a board the server drew at the gun at catalog length.
+        let catalog_board = scramble.len() >= def.scramble_len as usize;
+        let witnessed = watched_ms.is_some();
+        let recorded = !assisted && paced && witnessed && catalog_board;
+        let previous_best = user.stats.best.get(&puzzle_id).copied().filter(|v| *v != u64::MAX);
+        let mut best_now = previous_best;
+        if recorded {
+            let best = user.stats.best.entry(puzzle_id.clone()).or_insert(u64::MAX);
+            if time_ms_stored < *best {
+                *best = time_ms_stored;
+            }
+            best_now = Some(*best);
+        }
+        let improved = recorded && best_now.is_some_and(|b| previous_best.map_or(true, |p| b < p));
+        // The distance to a record the race did not beat, stated by the server that
+        // judged the run, exactly like the solo result card.
+        let gap_ms = if improved || !recorded {
+            None
+        } else {
+            best_now.map(|b| time_ms_stored.saturating_sub(b)).filter(|g| *g > 0)
+        };
+        let run = Run {
+            id: st.next_id("run"),
+            user_id: user.id.clone(),
+            user_name: user.display_name.clone(),
+            puzzle_id: puzzle_id.clone(),
+            mode: "room".into(),
+            ref_id: Some(id.clone()),
+            challenge_id: None,
+            time_ms: time_ms_stored,
+            moves: move_count,
+            assisted,
+            recorded,
+            paced,
+            simulated: false,
+            scramble: scramble.clone(),
+            solution: tokens.clone(),
+            created_at: at,
+            stars: 0,
+        };
+        st.runs.push(run.clone());
+        trim_runs(st, MAX_RUNS);
+        // Where the race landed on the board it is allowed to appear on. A race win
+        // is a competitive claim too, and the Arena board is the one screen that can
+        // confirm it.
+        let leaderboard_place = if recorded {
+            let board: Vec<&Run> = st.runs.iter().filter(|r| !r.assisted && r.recorded && r.puzzle_id == puzzle_id).collect();
+            let rows = leaderboard_rows(st, board, usize::MAX);
+            let total_rows = rows.len();
+            let place = rows.iter().position(|r| r["user_id"] == json!(user.id)).map(|i| i + 1);
+            json!({"scope": "alltime", "puzzle_id": puzzle_id.clone(), "rank": place, "total": total_rows})
+        } else {
+            Value::Null
+        };
+        let new_ach = evaluate_achievements(st, &mut user, at);
         let (level_up, level_after) = pay_level_up(&mut user, level_before, &mut notes);
         let races_today = user.room_prize_count;
         for n in &notes {
@@ -3670,6 +3734,18 @@ pub async fn room_finish(State(state): State<AppState>, headers: HeaderMap, Path
         st.users.insert(user.id.clone(), user);
         Ok(json!({
             "room": rv,
+            "run": run,
+            "recorded": recorded,
+            "witnessed": witnessed,
+            "achievements": new_ach,
+            "personal_best": {
+                "puzzle_id": puzzle_id.clone(),
+                "improved": improved,
+                "time_ms": best_now,
+                "previous_ms": previous_best,
+                "gap_ms": gap_ms,
+            },
+            "leaderboard_place": leaderboard_place,
             "podium": {
                 "rank": rank,
                 "total": total,

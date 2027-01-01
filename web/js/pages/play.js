@@ -1537,7 +1537,7 @@ export async function renderPlay(view, param, query) {
     // A 4D+ board asks for a lens plane, an A-face and a projected view before it
     // asks for a move, and the solver does not cover these worlds - so the page a
     // new player needs is here, beside the console, instead of nowhere.
-    const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
+    const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(puzzle); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);

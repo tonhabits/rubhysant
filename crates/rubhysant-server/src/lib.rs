@@ -4091,7 +4091,12 @@ mod tests {
         // cube-2 is difficulty 2: 20 + 4*2 XP and 10 + 3*2 credits.
         assert_eq!(v["rewards"]["xp"], json!(28), "a clean paced race pays the full prize: {:?}", v["rewards"]);
         assert_eq!(v["rewards"]["credits"], json!(16), "{:?}", v["rewards"]);
-        assert_eq!(v["user"]["xp"].as_u64().unwrap(), xp_before + 28, "the payout is stored, not just reported: {:?}", v["user"]);
+        assert_eq!(v["user"]["credits"].as_u64().unwrap() >= 16, true, "the credits are stored: {:?}", v["user"]["credits"]);
+        // The race is a solve, so it counts as one and its first one unlocks the
+        // first-solve achievement (+50 XP) like any other first solve.
+        assert_eq!(v["user"]["stats"]["solves"], json!(1), "a finished race is a solve: {:?}", v["user"]["stats"]);
+        assert_eq!(v["achievements"][0]["id"], json!("first-light"), "the first race unlocks the first solve: {:?}", v["achievements"]);
+        assert_eq!(v["user"]["xp"].as_u64().unwrap(), xp_before + 28 + 50, "the payout is stored, not just reported: {:?}", v["user"]);
         // The guest posts the real solution at the gun with no stream behind it:
         // proven, but not a race the server watched.
         let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"tokens": proof, "time_ms": 1}))).await;
@@ -4103,6 +4108,80 @@ mod tests {
         assert_eq!(v["rewards"]["xp"], json!(2), "an unpaced finish pays only the practice consolation: {:?}", v["rewards"]);
         assert_eq!(v["rewards"]["credits"], json!(0), "{:?}", v["rewards"]);
         let _ = (host_id, guest_id);
+    }
+
+    /// A race can be finished two ways and both hand the server the same proof.
+    /// The prize was already the same through both doors, but the *record* was
+    /// not: a `room` session completion stored a `Run`, wrote `stats.best` and
+    /// took a place on the Arena board, while `POST /api/rooms/{id}/finish` stored
+    /// nothing at all - so an honest, witnessed, human-paced race win left the
+    /// winner on no board, in no Profile history and with no replay. The race
+    /// board is drawn by the server at the gun, so a clean, watched and paced
+    /// finish earns exactly the record the session path gives it.
+    #[tokio::test]
+    async fn a_proven_race_finish_writes_the_record_it_earned() {
+        let state = AppState::new(None, true);
+        let app = build_router(state.clone());
+        let register = |username: &'static str| {
+            let app = app.clone();
+            async move {
+                let (s, v) = call(&app, "POST", "/api/auth/register", None, Some(json!({"username": username, "password": "rahasia123"}))).await;
+                assert_eq!(s, StatusCode::OK, "{:?}", v);
+                (v["token"].as_str().unwrap().to_string(), v["user"]["id"].as_str().unwrap().to_string())
+            }
+        };
+        let (host, _host_id) = register("record_host").await;
+        let (guest, _guest_id) = register("record_guest").await;
+        let (s, v) = call(&app, "POST", "/api/rooms", Some(&host), Some(json!({"puzzle_id": "cube-2", "name": "Rekor", "simulated": false}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let rid = v["room"]["id"].as_str().unwrap().to_string();
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/join", rid), Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&app, "POST", &format!("/api/rooms/{}/start", rid), Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK);
+        backdate_room(&state, &rid, 10000);
+        let proof = room_proof(&state, &rid);
+
+        // The host races the board properly: a room session streams every move as
+        // it lands, so the server itself watched the pace.
+        let (s, v) = call(&app, "POST", "/api/sessions", Some(&host), Some(json!({"puzzle_id": "cube-2", "mode": "room", "room_id": rid}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let sid = v["session"]["id"].as_str().unwrap().to_string();
+        stream_moves(&app, &state, &host, &sid, &proof).await;
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&host), Some(json!({"tokens": proof, "time_ms": 8_000}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(true), "a clean paced race records: {:?}", v);
+        assert_eq!(v["personal_best"]["improved"], json!(true), "the first race is a first record: {:?}", v["personal_best"]);
+        assert_eq!(v["personal_best"]["puzzle_id"], json!("cube-2"), "{:?}", v["personal_best"]);
+        assert_eq!(v["leaderboard_place"]["rank"], json!(1), "the race win takes a board place: {:?}", v["leaderboard_place"]);
+        assert!(v["leaderboard_place"]["total"].as_u64().unwrap() >= 1, "{:?}", v["leaderboard_place"]);
+        assert_eq!(v["run"]["mode"], json!("room"), "the race is stored as a room run: {:?}", v["run"]);
+
+        // The records are stored, not just reported: the board, the stats and the
+        // Profile history all read the run the finish wrote.
+        let (s, v) = call(&app, "GET", "/api/leaderboards?puzzle_id=cube-2", Some(&host), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        let board_before = v["rows"].as_array().unwrap().len();
+        assert_eq!(v["rows"][0]["user_id"], json!(_host_id.clone()), "the race win is on the board: {:?}", v["rows"]);
+        assert_eq!(v["me"]["rank"], json!(1), "{:?}", v["me"]);
+        let (_, me) = call(&app, "GET", "/api/me", Some(&host), None).await;
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_some(), "the race wrote stats.best: {:?}", me["user"]["stats"]["best"]);
+        let (_, runs) = call(&app, "GET", "/api/me/runs", Some(&host), None).await;
+        assert_eq!(runs["counted"], json!(1), "the race is a counted run in the history: {:?}", runs);
+        assert_eq!(runs["runs"][0]["mode"], json!("room"), "{:?}", runs["runs"][0]);
+
+        // The guest posts the real solution at the gun with no stream behind it:
+        // proven, but not a race the server watched - so no record either.
+        let (s, v) = call(&app, "POST", &format!("/api/rooms/{}/finish", rid), Some(&guest), Some(json!({"tokens": proof, "time_ms": 1}))).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["recorded"], json!(false), "no witness, no record: {:?}", v);
+        assert_eq!(v["leaderboard_place"], Value::Null, "an unwatched finish holds no place: {:?}", v["leaderboard_place"]);
+        let (_, me) = call(&app, "GET", "/api/me", Some(&guest), None).await;
+        assert!(me["user"]["stats"]["best"].get("cube-2").is_none(), "an unwatched finish must not set stats.best: {:?}", me["user"]["stats"]["best"]);
+        let (s, v) = call(&app, "GET", "/api/leaderboards?puzzle_id=cube-2", Some(&guest), None).await;
+        assert_eq!(s, StatusCode::OK, "{:?}", v);
+        assert_eq!(v["rows"].as_array().unwrap().len(), board_before, "the board still holds only the honest race: {:?}", v["rows"]);
+        assert!(v["rows"].as_array().unwrap().iter().all(|r| r["user_id"] != json!(_guest_id)), "the unwatched finish is on no row: {:?}", v["rows"]);
     }
 
     /// A race board is public to the room, so a proven finish is not yet a played
