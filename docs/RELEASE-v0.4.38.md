@@ -64,6 +64,23 @@ change, so existing data directories load unchanged.
   merged worktree web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
   `EXIT=0`; `play-a11y ... faces 0/8 · finished 0/8 (one colour ≠ solved) ·
   console z/Z turns 4D view 0.700→1.400` and the next-face hint checks).
-- The full main `smoke-ui --room-flow` and the archive smoke run on the
-  downloaded v0.4.38 artifacts in the proof turn. CI and release workflow on
-  tag `v0.4.38` were pending at bump time.
+- CI run `53133244751` on `8ef86e4` succeeded (ubuntu, windows, macOS: core and
+  server tests, CLI build, JS syntax, `check-i18n`, headless UI smoke); release
+  workflow run `53133251301` succeeded and attached the Linux and Windows
+  archives, their per-archive `.sha256` files and `SHA256SUMS-packages`.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `ad6d0f9202b5dc6cc5779eadf8afb01cfc36d788632c5ce6c26399a28ac0b2db`, windows
+  `af519887feef414cd2d3181a485dded755c5359afcd98a718357130ef0a38396`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 38 web files, `rubhysant 0.4.38`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8997 --room-flow` (script
+  from tag `v0.4.38`) against the downloaded official v0.4.38 binary on a fresh
+  data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`): `play-a11y` `next
+  L(YZ)` · `faces 0/8 · finished 0/8 (one colour ≠ solved)` · `console z/Z turns
+  4D view 0.700→1.400` · `ND guide 4 groups / 10 rows · goal states 64
+  stickers` · history copy `button + 11 chips` · missed record `"Rekor tetap
+  2.80s — terpaut 2.61s."` · scramble sequence `11 tokens + copy` · `4D view
+  roll 0.350→0.700`; and `profile-lang` version `"Version RUBHYSANT
+  v0.4.38"`.

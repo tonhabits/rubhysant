@@ -5126,3 +5126,23 @@ say so in the guide (or to look two plies deep only when `next.turn` is null);
 per-move submission remains the real answer to client-side solving; and the
 event / expedition consolation count is still bounded only by the daily budget.
 The owner inbox is at 0 open items.
+
+### v0.4.38 published and verified (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation — 4D learnability
+and view controls).** Tag `v0.4.38` at `8ef86e4` built successfully: CI run
+`53133244751` and release workflow run `53133251301` both succeeded. Downloaded
+Linux and Windows archives matched `SHA256SUMS-packages` and their per-archive
+`.sha256` (linux `ad6d0f9202b5dc6cc5779eadf8afb01cfc36d788632c5ce6c26399a28ac0b2db`,
+windows `af519887feef414cd2d3181a485dded755c5359afcd98a718357130ef0a38396`).
+`bash scripts/smoke-desktop.sh` reported `smoke-desktop: OK` (38 web files,
+`rubhysant 0.4.38`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok), and `smoke-ui --room-flow` from tag `v0.4.38` against the
+downloaded official v0.4.38 binary on a fresh data dir passed (`smoke-ui: 11
+routes ok`, `EXIT=0`; `play-a11y` `next L(YZ)` · `faces 0/8 · finished 0/8 (one
+colour ≠ solved)` · `console z/Z turns 4D view 0.700→1.400` · `ND guide 4
+groups / 10 rows · goal states 64 stickers` · missed record `"Rekor tetap
+2.80s — terpaut 2.61s."` · scramble sequence `11 tokens + copy` · `4D view
+roll 0.350→0.700`; `profile-lang` version v0.4.38). `web/releases.json` now
+carries v0.4.38 and the release notes hold the proof. The persistent server is
+updated to v0.4.38 with all users intact.

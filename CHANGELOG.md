@@ -20,10 +20,6 @@ application archives plus the pinned WASM core and web bundle.
   `scripts/test-hint.mjs` pin both halves: the same state is answered once, and
   a new state is never answered from the old cache.
 
-## [0.4.38] - 2027-01-01
-
-### Fixed
-
 - **The next-step hint names a turn the board has checked**: the hint shipped
   one cycle ago named the first unfinished face *and* that face's own turn, and
   its own turn cannot help — turning a face only shuffles its own stickers, so
@@ -45,6 +41,8 @@ application archives plus the pinned WASM core and web bundle.
   `scripts/test-hint.mjs` (every face-turn token round-trips, and 140 verified
   hints across 2⁴ / 3⁴ / 2⁵ / 3×3 never lower a face count), and `play-a11y`
   plays the hinted turn in the console and requires the counts to improve.
+
+## [0.4.38] - 2027-01-01
 
 ### Added
 
