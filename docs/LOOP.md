@@ -5239,3 +5239,61 @@ ok, `node scripts/test-hint.mjs` ok, `node scripts/check-i18n.mjs` (1472 keys in
 against the official v0.4.38 binary serving this worktree's web. Next: wait for
 CI and the release workflow on tag `v0.4.39`, verify downloaded assets, run
 archive smoke, add the proof commit and update the persistent server.
+
+### v0.4.38+3 cycle note (2027-01-01)
+
+**Critique of the previous cycles with evidence.** The worktree arrived dirty a
+third time: the whole "a board out of cheap moves answers with three moves"
+change (`web/js/engine.js` `bestTurnPlan`, `play.js`, `settings-ui.js`,
+`i18n.js`, `scripts/test-hint.mjs`, `PLAYING.md`, `CHANGELOG.md`) was
+uncommitted on a `loopwork` branch one commit behind `origin/main` (`dd59c4d`,
+history-chip rewind), so the gate those notes described was not on `main`. This
+cycle re-ran its proof (`node scripts/test-hint.mjs` ok — 5.6/5.7/7.3 hinted
+moves per board against the 3.9/3.5/5.1 baseline, 51–62 % of the silent states
+lifted; `check-i18n` 1472 keys), rebased it onto `origin/main` and landed it as
+51c956b.
+
+**The product gap.** That hint is honest about the *plan* and unusable for the
+learner it is written for. On a 4D+ board every token of a hint carries a plane
+(`D(XZ)`, `L(YZ)'`), the chip names one, a pair or three of them, and the only
+way to take the step is to type the token into the move console. A learner who
+opened the Panduan ND page precisely because they do not yet know the notation
+had no way to act on the guidance. The Play Lab already had the button pattern
+(history chips, palette, Belajar) — the hint itself had none.
+
+**What shipped.** `hintTokens(next)` reads the tokens a hint really asks for (one
+turn, a pair, a three-move plan) and `playHint()` plays them through `doMacro`,
+the same `doToken` path as the console and the palette, so history, the move
+stream, the room progress and the solved check all see the moves. A
+`Putar N` / `Play N` chip-style button (`data-hint-go`) sits beside the HUD hint
+chip, its accessible name lists the moves (`Putar langkah yang disarankan: L,
+F', U`), and it is hidden whenever the board has no answer — no button, no
+dead control. Two new bilingual keys; `docs/PLAYING.md` and the CHANGELOG say
+what the button does and that the hint is still a hint: scoring and the paced
+rule are untouched.
+
+**Verification.** `node --check` on `web/js/pages/play.js`, `web/js/i18n.js`,
+`scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` **1474 keys in `id` and
+`en`, 1026 literal `t()`**; `node scripts/test-hint.mjs` ok; `cargo test -p
+rubhysant-core` **23 passed**; `cargo test -p rubhysant-server` **82 passed**;
+and the 0.4.37 release binary serving this worktree's `web/`
+(`RUBHYSANT_WEB_DIR`) on a fresh data dir and port 9613 →
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:9613 --routes play
+--room-flow` → `play`, `room-flow`, `room-duo`, `solo-witness` and `play-a11y`
+green, including the new step `hint button plays 1 move — Putar langkah yang
+disarankan: L(YZ)'`. The gate was proved rather than assumed: serving a copy of
+`web/` with the button's visibility branch disabled fails the same run with
+`the hint button stayed hidden while the hint chip was showing a move`. Both
+probe servers were killed by pid; no Rust changed, so no rebuild was needed and
+the persistent universe server on `127.0.0.1:8787` stayed up.
+
+Shipped as 51c956b (verified three-move plan, carried over) + df79afe (the
+hint button).
+
+Next: the button plays the hint and then forgets it — a learner who presses
+`Putar 3` on a plan sees three moves land with no word on whether the plan
+worked, so the smallest honest follow-up is to announce the plan's promise and
+whether the board kept it; the `Belajar` coach is still solver-only (3D), so a
+4D learner has no equivalent; per-move submission remains the real answer to
+client-side solving; and the event / expedition consolation count is still
+bounded only by the daily budget. The owner inbox is at 0 open items.
