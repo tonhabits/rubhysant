@@ -4159,3 +4159,24 @@ and requires the first plane to stay at 0 while the second moves to about
 full `smoke-ui --room-flow` against the official v0.4.32 binary with this
 worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `play-a11y ... lens ] rotates active 0.7`).
+
+### Reset kamera brings the orbit camera home (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — WebGL2 camera
+controls).** After orbiting, rolling or zooming a 3D or 4D–10D board there was
+no way back to the default camera pose except reloading the page, and the
+default pose logic lived inline in `NdimRenderer.setPuzzle`. `NdimRenderer` now
+owns `_defaultCameraPose()` and `resetCamera()` (same per-topology and
+per-dimension defaults, clears velocity and roll), the Play Lab lens header
+carries a **Reset kamera** / **Reset camera** button (`play.cameraReset`) that
+resets the camera without touching the lens angles and announces
+`play.say.cameraReset` through the polite live region, and `docs/PLAYING.md`
+names both reset buttons. `play-a11y` smoke opens `hyper-24`, moves the second
+lens plane, presses **Reset kamera**, and requires the camera reset announcement
+while the lens angle stays unchanged. New keys `play.cameraReset` and
+`play.say.cameraReset` (1413 in `id` and `en`). Verification: `node --check` on
+renderer.js, play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs`
+(1413 keys in `id` and `en`, 987 literal `t()`); full `smoke-ui --room-flow`
+against the official v0.4.32 binary with this worktree's `web/` served via
+`RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... camera
+reset + lens kept`).

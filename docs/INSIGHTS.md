@@ -387,3 +387,19 @@ keputusan di bagian bawah.
   sementara bidang kedua sekitar 0.7 rad. Diverifikasi dengan `node --check`,
   `check-i18n` (1411 key), dan smoke `--room-flow` pada binary resmi v0.4.32
   dengan web worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #11 (produk utama — Reset kamera WebGL2)**: arahan owner
+  1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama. Setelah
+  orbit, roll, atau zoom papan 3D/4D–10D tidak ada cara kembali ke pose kamera
+  awal selain memuat ulang halaman, dan logika pose bawaan masih inline di
+  `NdimRenderer.setPuzzle`. Dipilih: `NdimRenderer` memiliki
+  `_defaultCameraPose()` dan `resetCamera()` (default per topologi dan dimensi,
+  membersihkan velocity dan roll), header lensa Play Lab memiliki tombol
+  **Reset kamera** / **Reset camera** (`play.cameraReset`) yang mereset kamera
+  tanpa mengubah sudut lensa dan mengumumkan `play.say.cameraReset` lewat live
+  region, dan `docs/PLAYING.md` menyebut kedua tombol reset; smoke `play-a11y`
+  membuka `hyper-24`, menggeser bidang lensa kedua, menekan **Reset kamera**,
+  dan mewajibkan pengumuman reset kamera sementara sudut lensa tetap. Kunci
+  baru `play.cameraReset` dan `play.say.cameraReset`. Diverifikasi dengan
+  `node --check`, `check-i18n` (1413 key), dan smoke `--room-flow` pada binary
+  resmi v0.4.32 dengan web worktree. Kategori: utama (simulasi rubik ekspansif).

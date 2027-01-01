@@ -8,6 +8,21 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Reset kamera brings the orbit camera back to its starting view**: main-product
+  increment for the expansive rubik simulation. After orbiting, rolling or
+  zooming a 3D or 4D–10D board there was no way back to the default camera pose
+  except reloading the page, and the default pose logic lived inline in
+  `NdimRenderer.setPuzzle`. `NdimRenderer` now owns `_defaultCameraPose()` and
+  `resetCamera()` (same per-topology and per-dimension defaults, clears
+  velocity and roll), the Play Lab lens header carries a **Reset kamera** /
+  **Reset camera** button (`play.cameraReset`) that resets the camera without
+  touching the lens angles and announces `play.say.cameraReset` through the
+  polite live region, and `docs/PLAYING.md` names both reset buttons.
+  `play-a11y` smoke opens `hyper-24`, moves the second lens plane, presses
+  **Reset kamera**, and requires the camera reset announcement while the lens
+  angle stays unchanged. New keys `play.cameraReset` and
+  `play.say.cameraReset` (1413 each). Priority: main product (expansive rubik
+  simulation — WebGL2 camera controls).
 - **`[` / `]` rotates the active lens plane**: main-product increment for the
   expansive rubik simulation. On 4D+ puzzles the keyboard lens shortcuts always
   turned the first plane (`XW` on 4D, `XV` on 5D) even while the player was

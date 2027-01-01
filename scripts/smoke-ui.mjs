@@ -853,6 +853,20 @@ async function main() {
             if (!lensActive || lensActive.rows < 2) a11yProblems.push('the 4D lens panel has fewer than two lens planes: ' + JSON.stringify(lensActive));
             else if (lensActive.vals[0] !== '0' || Math.abs(parseFloat(lensActive.vals[1]) - 0.7) > 0.02) a11yProblems.push('] did not rotate the active lens plane: ' + JSON.stringify(lensActive));
             else a11yNotes.push('lens ] rotates active ' + lensActive.vals[1]);
+            const camReset = await evaluate(cdp, `(() => {
+              const btn = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || '') === 'Reset kamera');
+              if (!btn) return { button: false };
+              btn.click();
+              return { button: true };
+            })()`);
+            if (!camReset || !camReset.button) a11yProblems.push('the Play panel has no Reset kamera button');
+            else {
+              const camSaid = await waitForSolo(`/Kamera direset/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 2500);
+              const lensAfterCam = await evaluate(cdp, `[...document.querySelectorAll('.lens-row input[type="range"]')].map((i) => i.value)`);
+              if (!camSaid) a11yProblems.push('Reset kamera did not announce the camera reset');
+              else if (Math.abs(parseFloat(lensAfterCam[1] || '0') - 0.7) > 0.02) a11yProblems.push('Reset kamera changed the lens angles: ' + JSON.stringify(lensAfterCam));
+              else a11yNotes.push('camera reset + lens kept');
+            }
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

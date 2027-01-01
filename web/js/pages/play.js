@@ -133,6 +133,7 @@ export async function renderPlay(view, param, query) {
   const skinRowEl = h('div', { class: 'skin-row', role: 'group', 'aria-label': t('play.paletteAria') });
   const autoBtn = h('button', { class: 'btn btn-sm btn-ghost', onClick: () => toggleAuto() }, t('play.auto'));
   const lensResetBtn = h('button', { class: 'btn btn-sm btn-ghost hidden', title: t('play.lensReset'), 'aria-label': t('play.lensReset'), onClick: () => resetLens() }, t('play.lensReset'));
+  const cameraResetBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.cameraReset'), 'aria-label': t('play.cameraReset'), onClick: () => resetCamera() }, t('play.cameraReset'));
 
   const rightPanel = h('aside', { class: 'play-panel card' },
     h('h4', {}, t('play.moves')),
@@ -140,7 +141,7 @@ export async function renderPlay(view, param, query) {
     moveGroupsEl,
     moveGridEl,
     h('div', { class: 'divider' }),
-    h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' } }, h('h4', {}, t('play.lens')), h('div', { class: 'row', style: { gap: '6px' } }, lensResetBtn, autoBtn)),
+    h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' } }, h('h4', {}, t('play.lens')), h('div', { class: 'row', style: { gap: '6px' } }, lensResetBtn, cameraResetBtn, autoBtn)),
     lensListEl,
     h('div', { class: 'divider' }),
     h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h4', {}, t('play.telemetry')), h('button', { class: 'btn btn-sm btn-soft', title: t('play.readBoard'), 'aria-label': t('play.readBoard'), onClick: () => announce(boardSummary()) }, t('play.readBoard'))),
@@ -441,6 +442,12 @@ export async function renderPlay(view, param, query) {
       out.textContent = deg;
       input.setAttribute('aria-valuetext', deg);
     }
+  }
+  function resetCamera() {
+    if (!renderer) return;
+    renderer.resetCamera();
+    announce(t('play.say.cameraReset'));
+    sound.click();
   }
   function resetLens() {
     if (!renderer) return;

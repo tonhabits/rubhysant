@@ -315,6 +315,24 @@ export class NdimRenderer {
     this.gl.viewport(0, 0, w, h);
   }
 
+  _defaultCameraPose() {
+    const e = this.engine;
+    if (!e) return { yaw: 0.62, pitch: 0.3, camDist: 5.6 };
+    if (e.family === 'mosaic') {
+      return {
+        yaw: e.topology === 'plane' ? 0 : 0.7,
+        pitch: e.topology === 'plane' ? 0 : 0.42,
+        camDist: e.topology === 'plane' ? 7.6 : e.topology === 'torus' ? 7.0 : 7.2,
+      };
+    }
+    if (e.dim === 3) return { yaw: 0.62, pitch: 0.34, camDist: 6.5 };
+    return { yaw: 0.5, pitch: 0.28, camDist: 6.8 + (e.dim - 4) * 0.3 };
+  }
+  resetCamera() {
+    const pose = this._defaultCameraPose();
+    this.yaw = pose.yaw; this.pitch = pose.pitch; this.camDist = pose.camDist;
+    this.roll = 0; this.velYaw = 0; this.velPitch = 0;
+  }
   lensPlanes() {
     const D = this.engine?.dim ?? 3;
     if (D < 4) return [];
@@ -334,23 +352,13 @@ export class NdimRenderer {
     this.state = engine.solvedState();
     this.anim = null;
     this.lens = {};
-    this.roll = 0;
-    this.velYaw = 0; this.velPitch = 0;
     const D = engine.dim;
     this._lensTouched = false;
     if (D >= 4) {
       const planes = this.lensPlanes();
       planes.forEach(([i, j]) => { this.lens[`${i},${j}`] = 0; });
     }
-    if (engine.family === 'mosaic') {
-      this.yaw = engine.topology === 'plane' ? 0 : 0.7;
-      this.pitch = engine.topology === 'plane' ? 0 : 0.42;
-      this.camDist = engine.topology === 'plane' ? 7.6 : engine.topology === 'torus' ? 7.0 : 7.2;
-    } else if (D === 3) {
-      this.yaw = 0.62; this.pitch = 0.34; this.camDist = 6.5;
-    } else {
-      this.yaw = 0.5; this.pitch = 0.28; this.camDist = 6.8 + (D - 4) * 0.3;
-    }
+    this.resetCamera();
     this._pp = this._projParams();
     this._buildGeometry(def);
     this._buildColors();
