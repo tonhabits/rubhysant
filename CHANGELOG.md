@@ -42,6 +42,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The replay step slider announces its step and position**: the replay theatre's
+  progress range carried only an `aria-label` (`Posisi langkah replay`), so a
+  screen reader heard a bare number without the total; `stepReplay()` and
+  `setReplayIndex()` now share `syncReplaySlider()`, which sets `aria-valuetext`
+  to the existing bilingual `play.coachStep` phrase (`Langkah 3 dari 11` /
+  `Step 3 of 11`) whenever the slider moves. `play-a11y` smoke opens a replay
+  from `GET /api/me/runs` and requires the slider's `Step n of m` value. Also
+  hardened `commons-a11y` smoke to wait for post actions to render before
+  checking them after a slow Commons load exposed the race. Follow-up to insight
+  sources #2/#7 in `docs/INSIGHTS.md`.
 - **The Commons chat send button has a name and the post actions report their state**:
   the live-chat submit button carried only an `aria-hidden` send icon, so a
   screen reader announced an unnamed button; the post like button read out just

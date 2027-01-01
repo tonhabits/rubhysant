@@ -707,6 +707,24 @@ async function main() {
           const idLeft = enBody.match(/\b(Stiker|Siklus|Orde|Paritas|Mesin|Di tempat|Semua|Sederhana|Kompleks|Hadiah|Tanggal|tersedia|meditasi|Palet bawaan|Laporkan Bug|klasemen)\b/i);
           if (idLeft) a11yProblems.push('the English Play page still shows Indonesian text: ' + JSON.stringify(idLeft[0]));
           if (!/stickers/i.test(enBody) || !/in place/i.test(enBody) || !/engine/i.test(enBody)) a11yProblems.push('the English Play page telemetry is not English: ' + JSON.stringify(enBody.slice(0, 120)));
+          // The replay theatre has its own step slider; a screen reader should
+          // hear "Step 3 of 11" rather than a bare number.
+          const runsRes = await fetch(base + '/api/me/runs', { headers: { Authorization: 'Bearer ' + token } }).then((r) => r.json()).catch(() => null);
+          const replayRun = (runsRes?.runs || [])[0];
+          if (!replayRun) a11yProblems.push('no run available for the replay slider check');
+          else {
+            const loadedReplay = waitLoad();
+            await cdp.send('Page.navigate', { url: base + '/?smoke=replay#/play/' + encodeURIComponent(replayRun.puzzle_id) + '?replay=' + encodeURIComponent(replayRun.id) });
+            await loadedReplay;
+            const replayReady = await waitForSolo(`!!document.querySelector('.move-console input[type="range"]')`, 10000);
+            if (!replayReady) a11yProblems.push('the replay page rendered no progress slider');
+            else {
+              const replaySlider = await evaluate(cdp, `(() => { const el = document.querySelector('.move-console input[type="range"]'); return { label: el?.getAttribute('aria-label') || '', text: el?.getAttribute('aria-valuetext') || '', value: el?.value || '', max: el?.max || '' }; })()`);
+              if (!replaySlider.label) a11yProblems.push('the replay slider has no accessible name');
+              else if (!/^Step [0-9]+ of [0-9]+$/.test(replaySlider.text)) a11yProblems.push('the replay slider has no step aria-valuetext: ' + JSON.stringify(replaySlider));
+              else a11yNotes.push('replay slider ' + JSON.stringify(replaySlider.text));
+            }
+          }
           await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
           // Learn mode: fetch the solver once, then apply exactly one step per click.
           const loadedCoach = waitLoad();
@@ -811,6 +829,8 @@ async function main() {
       } else {
         const commentLabels = await evaluate(cdp, `[...document.querySelectorAll('#view .comment-list input[type="text"]')].map((el) => el.getAttribute('aria-label') || '')`);
         if (commentLabels.some((x) => !x)) caProblems.push('a Commons comment input has no accessible name');
+        const postsReady = await waitCa(`document.querySelectorAll('#view .post-action').length > 0`, 8000);
+        if (!postsReady) caProblems.push('the Commons page rendered no post actions');
         const postActions = await evaluate(cdp, `(() => {
           const btns = [...document.querySelectorAll('#view .post-action')];
           const likes = btns.filter((b) => b.hasAttribute('aria-pressed'));

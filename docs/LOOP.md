@@ -3925,3 +3925,21 @@ full `smoke-ui --room-flow` against the official v0.4.32 binary with this
 worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `commons-a11y comment input + new post + new crew fields labelled ·
 chat/like buttons named`).
+
+### Replay step slider announces its position (2026-12-31)
+
+Follow-up to insight sources #2/#7: the replay theatre's progress range carried
+only an `aria-label` (`Posisi langkah replay`), so a screen reader heard a bare
+number without the total. `stepReplay()` and `setReplayIndex()` now share
+`syncReplaySlider()`, which sets `aria-valuetext` to the existing bilingual
+`play.coachStep` phrase (`Langkah 3 dari 11` / `Step 3 of 11`) whenever the
+slider moves; `play-a11y` smoke opens a replay from `GET /api/me/runs` and
+requires the `Step n of m` value. The first smoke run of this cycle exposed a
+race in the previous cycle's `commons-a11y` check (it read post actions before
+the posts rendered); the check now waits for `.post-action` to appear.
+Verification: `node --check` on play.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1401 keys in `id` and `en`, 974 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.32 binary with this
+worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `play-a11y ... replay slider "Step 0 of 11"`, `commons-a11y ... chat/like
+buttons named`).

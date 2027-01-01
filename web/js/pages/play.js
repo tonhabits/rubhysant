@@ -1281,6 +1281,13 @@ export async function renderPlay(view, param, query) {
   let progressEl = null;
   let stepLabel = null;
   let playBtn = null;
+  function syncReplaySlider() {
+    if (progressEl) {
+      progressEl.value = String(replayIdx);
+      progressEl.setAttribute('aria-valuetext', t('play.coachStep', { i: replayIdx, n: solution.length }));
+    }
+    if (stepLabel) stepLabel.textContent = replayIdx + '/' + solution.length;
+  }
 
   function setReplayIndex(idx) {
     replayIdx = Math.max(0, Math.min(solution.length, idx));
@@ -1290,8 +1297,7 @@ export async function renderPlay(view, param, query) {
     renderer.setState(s);
     updateTelemetry();
     updateStatus();
-    if (progressEl) progressEl.value = String(replayIdx);
-    if (stepLabel) stepLabel.textContent = replayIdx + '/' + solution.length;
+    syncReplaySlider();
   }
   function stopReplay() {
     replayPlaying = false;
@@ -1310,8 +1316,7 @@ export async function renderPlay(view, param, query) {
     replayIdx++;
     updateTelemetry();
     updateStatus();
-    if (progressEl) progressEl.value = String(replayIdx);
-    if (stepLabel) stepLabel.textContent = replayIdx + '/' + solution.length;
+    syncReplaySlider();
     if (replayIdx >= solution.length) { stopReplay(); sound.solved(); }
   }
   function toggleReplay() {
