@@ -69,6 +69,22 @@ finish response fields; existing data directories load unchanged.
   moves · lowercase console r / r(yz)→R(YZ)`.
 - Server tests recorded in the merged freepi commits: `cargo test -p
   rubhysant-core` 23 passed; `cargo test -p rubhysant-server` 82 passed.
-- The full main `smoke-ui --room-flow` and the archive smoke run on the
-  downloaded v0.4.37 artifacts in the proof turn. CI and release workflow on
-  tag `v0.4.37` were pending at bump time.
+- CI run `53122417747` on `3377db7` succeeded (ubuntu, windows, macOS: core and
+  server tests, CLI build, JS syntax, `check-i18n`, headless UI smoke); release
+  workflow run `53122421572` succeeded and attached the Linux and Windows
+  archives, their per-archive `.sha256` files and `SHA256SUMS-packages`.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `b28313599951cf1a86487ce8b429eacd469722a3f026790294418835766dac84`, windows
+  `903c20514a591be8412e0454cb067cef4fc622a0b8a419ee3fce24fd54a3562f`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 38 web files, `rubhysant 0.4.37`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8997 --room-flow` (script
+  from tag `v0.4.37`) against the downloaded official v0.4.37 binary on a fresh
+  data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`): `play-a11y` history
+  copy `button + 11 chips` · ND guide `4 groups / 10 rows · goal states 64
+  stickers` · console `(R U)*2 → 4 moves` · `lowercase console r / r(yz)→R(YZ)`
+  · `4D view roll 0.350→0.700` · missed record `"Rekor tetap 4.09s — terpaut
+  2.70s."` · scramble sequence `11 tokens + copy`; and `profile-lang` version
+  `"Version RUBHYSANT v0.4.37"`.

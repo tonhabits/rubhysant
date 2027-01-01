@@ -4800,3 +4800,25 @@ in `id` and `en`, 1003 literal `t()`); merged main passed full
 worktree's web. Next: wait for CI and the release workflow on tag `v0.4.37`,
 verify downloaded assets, run archive smoke, add the proof commit and update
 the persistent server.
+
+### v0.4.37 published and verified (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation — Panduan ND guide
+and goal, console repeat groups and lowercase tokens, copy history), with one
+secondary server roll-up (race finish record).** Tag `v0.4.37` at `3377db7`
+built successfully: CI run `53122417747` and release workflow run `53122421572`
+both succeeded. Downloaded Linux and Windows archives matched
+`SHA256SUMS-packages` and their per-archive `.sha256` (linux
+`b28313599951cf1a86487ce8b429eacd469722a3f026790294418835766dac84`, windows
+`903c20514a591be8412e0454cb067cef4fc622a0b8a419ee3fce24fd54a3562f`).
+`bash scripts/smoke-desktop.sh` reported `smoke-desktop: OK` (38 web files,
+`rubhysant 0.4.37`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok), and `smoke-ui --room-flow` from tag `v0.4.37` against the
+downloaded official v0.4.37 binary on a fresh data dir passed (`smoke-ui: 11
+routes ok`, `EXIT=0`; `play-a11y` history copy `button + 11 chips` · ND guide
+`4 groups / 10 rows · goal states 64 stickers` · console `(R U)*2 → 4 moves` ·
+`lowercase console r / r(yz)→R(YZ)` · missed record `"Rekor tetap 4.09s —
+terpaut 2.70s."` · scramble sequence `11 tokens + copy` · `4D view roll
+0.350→0.700`; `profile-lang` version v0.4.37). `web/releases.json` now carries
+v0.4.37 and the release notes hold the proof. The persistent server is updated
+to v0.4.37 with all users intact.
