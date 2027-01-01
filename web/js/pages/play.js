@@ -95,13 +95,16 @@ export async function renderPlay(view, param, query) {
   const canvas = h('canvas', { role: 'application', 'aria-label': t('play.canvasAria', { name: L(puzzle, 'name') }) });
   const modeChip = h('span', { class: 'chip cyan' }, t(MODE_LABEL[mode] || 'play.free'));
   const puzzleChip = h('span', { class: 'chip' }, puzzle.dim + 'D · ' + puzzle.size_label);
+  // The time a player arrives to beat. `renderBestTarget` fills it from
+  // `stats.best`; it stays out of the way until the board has a record.
+  const bestChip = h('span', { class: 'chip', 'data-pb': 'target', style: { display: 'none' } });
   const timerEl = h('b', {}, '0.00s');
   const movesEl = h('b', {}, '0');
   const fpsEl = h('b', {}, '60');
   const solvedBox = h('div', { class: 'hud-box' }, h('b', {}, '—'), h('small', {}, 'status'));
   const statusBox = solvedBox;
   const hudTop = h('div', { class: 'play-hud-top' },
-    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
+    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, bestChip, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
     h('div', { class: 'hud-cluster' },
       h('div', { class: 'hud-box', role: 'timer', 'aria-label': t('play.timer') }, timerEl, h('small', {}, t('play.timer'))),
       h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
@@ -224,6 +227,25 @@ export async function renderPlay(view, param, query) {
     const key = roomRaceKey(latestRoom);
     return !!session && sessionRaceKey(session) === key && boundRaceKey === key;
   }
+  // The Profile records card can open a board to beat a record, and the result
+  // card names a record once it falls, but the board itself never said what
+  // time was being chased: a player arrived from "Kalahkan" with no target in
+  // front of them. The HUD now carries the stored personal best for this board
+  // (the one in `stats.best`, the same number the Profile row and the result
+  // card read) and refreshes the moment a run improves it.
+  function renderBestTarget() {
+    const ms = app.user?.stats?.best?.[puzzle.id];
+    if (!ms || mode === 'replay') {
+      bestChip.style.display = 'none';
+      bestChip.textContent = '';
+      bestChip.removeAttribute('aria-label');
+      return;
+    }
+    bestChip.style.display = '';
+    bestChip.textContent = t('play.recordTarget') + ' ' + fmtTime(ms);
+    bestChip.setAttribute('aria-label', t('play.recordTargetAria', { time: fmtTime(ms) }));
+  }
+  renderBestTarget();
   function blockIfRoomWaiting() {
     if (mode !== 'room') return false;
     if (raceSessionBound()) return false;
@@ -1178,6 +1200,7 @@ export async function renderPlay(view, param, query) {
       app.toastRewards(res);
       if (res.user) { app.me.user = res.user; app.user = res.user; }
       if (res.season) app.me.season = res.season;
+      renderBestTarget();
       app.updateChrome();
       // The run just spent the prize, so re-read the rules from /api/me
       // instead of repeating the hint this board was dealt with.

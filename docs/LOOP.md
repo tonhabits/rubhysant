@@ -3957,3 +3957,52 @@ presses the button to confirm the state flips, and restores it. Verification:
 against the official v0.4.32 binary with this worktree's `web/` served via
 `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... auto rotate
 true→false ... lens sliders 3/3 labelled`).
+---
+
+## Cycle — the board names the record to beat
+
+**Critique that chose this cycle.** The previous cycle shipped the **Kalahkan** /
+**Beat it** button on the Profile records card and proved, by breaking the
+router, that the button opens the board it names. What it did not check was
+what the player finds when they arrive. The worktree carried the half-finished
+client half of the answer (left uncommitted by a concurrent thread in
+`web/js/pages/play.js`, `web/js/i18n.js` and `scripts/smoke-ui.mjs`); reading it
+against the live page showed the gap it fills: `#/play/cube-2` opened with the
+HUD reading `Bebas · 2D · 2×2` and a timer, and the record the Profile row had
+just named appeared nowhere on the board, so the one number a player came to
+beat had to be remembered across two screens. The previous three cycles on main
+(`073cc40`, `c62c07a`, `74eff85`) were again ARIA metadata only; this one is a
+number a player reads while solving.
+
+**What shipped.** The Play HUD carries `data-pb="target"` — a chip fed from
+`app.user.stats.best[puzzle.id]` (the same `stats.best` the Profile row and the
+result card read), rendered as `Rekor 0:25.0` / `Record 0:25.0` with a spoken
+`play.recordTargetAria` (`Rekor untuk dikalahkan: …` / `Record to beat: …`),
+hidden for a board with no record and in the replay theatre, and re-read on
+every completion so a record a run just broke is immediately the new target.
+New bilingual keys `play.recordTarget`, `play.recordTargetAria`.
+
+**Verification.** Worktree was rebased onto `origin/main` (`74eff85`) with the
+uncommitted work stashed and re-applied cleanly — nothing overwritten.
+`cargo test -p rubhysant-server` **78 passed**, `cargo test -p rubhysant-core`
+**23 passed**, `node --check` on `web/js/i18n.js`, `web/js/pages/play.js`,
+`scripts/smoke-ui.mjs`, `node scripts/check-i18n.mjs` (1403 keys in `id` and
+`en`, 976 literal `t()` keys resolve), `cargo build --release -p rubhysant-cli`
+0.4.32, and `node scripts/smoke-ui.mjs --url http://127.0.0.1:9010 --room-flow`
+on the release binary serving this worktree's `web/` over a fresh data
+directory: `smoke-ui: 11 routes ok` plus room-flow, room-duo, solo-witness
+(`target chip "Rekor 3.19s" · 11 moves · 11 accepted flushes`), play-a11y and
+every language step, with `profile-lang … target "Record 3.19s|Record to beat:
+3.19s"`. The gate was then proved by breaking the product on purpose: a copy of
+`web/` with the chip showing `fmtTime(ms + 700)` served on a second port failed
+**both** checks — `solo-witness … the board names "Rekor 3.69s" after a record
+of 2995 ms` and `profile-lang … the board names "3.69s" instead of the record it
+was opened for: "3.00s"` (`smoke-ui: 2 failure(s)`) — while the real build
+stayed green.
+
+**Next.** The record story is now told on both ends (card names the record that
+fell, board names the record standing); what is still silent is how far a clean
+run that missed the record was from it, and the `POST /api/rooms/{id}/finish`
+path still reports no `personal_best` at all. Per-move submission remains the
+one fairness item the loop keeps deferring with a documented reason. The owner
+inbox is still at 0 open items.

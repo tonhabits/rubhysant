@@ -544,6 +544,14 @@ async function main() {
             else if (!c.personal_best || c.personal_best.improved !== true) soloProblems.push('a clean browser solve broke no personal best: ' + JSON.stringify(c.personal_best));
             else if (!(c.personal_best.time_ms > 0)) soloProblems.push('the reported personal best carries no time: ' + JSON.stringify(c.personal_best));
             else if (c.personal_best.previous_ms != null && c.personal_best.previous_ms <= c.personal_best.time_ms) soloProblems.push('the beaten record was not slower than the new one: ' + JSON.stringify(c.personal_best));
+            // The board carried the target before the run and has to carry the
+            // new one after it: a chip still naming the old time is a target the
+            // player already beat.
+            const fmt = (ms) => (ms < 60000 ? (ms / 1000).toFixed(2) + 's' : `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, '0')}`);
+            const chipText = await evaluate(cdp, `(() => { const el = document.querySelector('#view [data-pb="target"]'); return el && el.offsetParent !== null ? (el.textContent || '').trim() : ''; })()`);
+            if (!chipText) soloProblems.push('the board no longer names a record target after a record was set');
+            else if (c.personal_best && c.personal_best.time_ms > 0 && chipText !== 'Rekor ' + fmt(c.personal_best.time_ms)) soloProblems.push('the board names ' + JSON.stringify(chipText) + ' after a record of ' + (c.personal_best ? c.personal_best.time_ms : '?') + ' ms');
+            else soloNotes.push('target chip ' + JSON.stringify(chipText));
           }
           soloNotes.push(tokens.length + ' moves · ' + streamed + ' accepted flushes');
 
@@ -1367,6 +1375,8 @@ async function main() {
       // A record is worth chasing only if the button that chases it really opens
       // the board: counting the buttons would pass even if the row routed
       // nowhere, so the check presses the first one and reads what opens.
+      // The time the Profile row printed is the record the next board has to name.
+      const beatTime = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#view button')].find((x) => /^beat it$/i.test((x.innerText || '').trim()) && /^Beat it: /.test(x.getAttribute('aria-label') || '')); const row = b && b.closest('.kv'); const m = row ? (row.innerText || '').match(/\\d+:\\d\\d\\.\\d|\\d+\\.\\d\\ds/) : null; return m ? m[0] : ''; })()`);
       const beatTarget = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#view button')].find((x) => /^beat it$/i.test((x.innerText || '').trim()) && /^Beat it: /.test(x.getAttribute('aria-label') || '')); if (!b) return ''; const name = (b.getAttribute('aria-label') || '').replace(/^Beat it: /, ''); b.click(); return name; })()`);
       if (!beatTarget) {
         profileProblems.push('the English Profile records card has no Beat it button to press');
@@ -1395,7 +1405,28 @@ async function main() {
           } else if (!canvasLabel.toLowerCase().includes(beatTarget.toLowerCase())) {
             profileProblems.push('the Beat it button opened ' + JSON.stringify(beatHash) + ' which is not the board it named: ' + JSON.stringify(canvasLabel) + ' vs ' + JSON.stringify(beatTarget));
           }
-          profileNotes.push('beat ' + JSON.stringify(beatTarget) + ' → ' + beatHash + ' · canvas ' + JSON.stringify(canvasLabel));
+          // The board opened to beat a record has to name the record: the HUD
+          // chip must carry the same time the Profile row read. Counting the
+          // route alone would pass a page that gives the player no target.
+          let targetChip = '';
+          const chipEnd = Date.now() + 6000;
+          while (Date.now() < chipEnd) {
+            targetChip = await evaluate(cdp, `(() => { const c = document.querySelector('#view [data-pb="target"]'); if (!c || c.offsetParent === null) return ''; return (c.textContent || '').trim() + '|' + (c.getAttribute('aria-label') || ''); })()`);
+            if (targetChip) break;
+            await sleep(120);
+          }
+          // The time is compared whole, not by substring: `7.20s` contains
+          // `2.20s`, so a chip showing the wrong record would pass a
+          // `includes` check (proved by breaking the board on purpose).
+          const targetTime = (targetChip.match(/\d+:\d\d\.\d|\d+\.\d\ds/) || [''])[0];
+          if (!targetChip) {
+            profileProblems.push('the board opened to beat a record does not name the record to beat');
+          } else if (!targetTime) {
+            profileProblems.push('the record target chip carries no time: ' + JSON.stringify(targetChip));
+          } else if (beatTime && targetTime !== beatTime) {
+            profileProblems.push('the board names ' + JSON.stringify(targetTime) + ' instead of the record it was opened for: ' + JSON.stringify(beatTime));
+          }
+          profileNotes.push('beat ' + JSON.stringify(beatTarget) + ' → ' + beatHash + ' · canvas ' + JSON.stringify(canvasLabel) + ' · target ' + JSON.stringify(targetChip));
         }
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);

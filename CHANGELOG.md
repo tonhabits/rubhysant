@@ -8,6 +8,21 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The board names the record it is asking you to beat**: the Profile's
+  **Kalahkan** / **Beat it** button opened the board but the board itself never
+  said what time was being chased — a player arrived from a record row with no
+  target in front of them, and the only place a personal best could be read was
+  the Profile or the result card after the run. The Play HUD now carries the
+  stored personal best for the open board (`data-pb="target"`, `Rekor 0:25.0` /
+  `Record 0:25.0`, bilingual `play.recordTarget` + `play.recordTargetAria` for
+  the spoken form) and refreshes the moment a completion replaces it, so the
+  target a player was just told about is also the one they see while solving.
+  It hides itself for a board with no record and in the replay theatre. The
+  `solo-witness` smoke now fails unless the chip after a clean solve names the
+  record the server stored, and `profile-lang` fails unless the board opened
+  from a **Beat it** row names the same time the row read — proved by making
+  the chip lie (`ms + 700`): both checks fail with the wrong time, the real
+  build stays green.
 - **The Profile record list reads in catalogue order and every record can be
   chased**: the Best Times card sorted by seconds, so a 2×2 record at 1.8 s
   always sat above a 5×5 record at nine minutes, the order said nothing about
