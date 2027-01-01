@@ -5054,3 +5054,19 @@ faces finished and `next` pointing at a face whose stickers are swapped inside
 it has no way to settle it beyond trying turns (a "putar sekali, lihat apakah
 selesai" nudge is the smallest honest next step); per-move submission remains
 the real answer to client-side solving. The owner inbox is at 0 open items.
+
+### v0.4.38 release bump (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation — 4D learnability
+and view controls).** Bumps the workspace from v0.4.37 to v0.4.38 and rolls up
+all post-tag commits `537e663..b7cbd2b`: monochrome and finished face counts,
+the telemetry strip's finished-face item, the board naming the cell to work on
+next, and console view tokens turning every hypercube. `Cargo.toml`,
+`Cargo.lock`, `web/index.html`, `README.md`, `CHANGELOG.md` and
+`docs/RELEASE-v0.4.38.md` updated. Verification so far: `node --check` on changed
+client modules, `node scripts/test-notation.mjs` ok, `node scripts/check-i18n.mjs`
+(1458 keys in `id` and `en`, 1010 literal `t()`); merged main passed full
+`smoke-ui --room-flow` against the official v0.4.37 binary serving this
+worktree's web. Next: wait for CI and the release workflow on tag `v0.4.38`,
+verify downloaded assets, run archive smoke, add the proof commit and update the
+persistent server.
