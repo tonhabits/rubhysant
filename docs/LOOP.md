@@ -4922,3 +4922,58 @@ first unfinished cell); per-move submission remains the real answer to
 client-side solving; and the loop should keep its own smoke servers on unique
 ports so a stale install can never silently answer a proof. The owner inbox is
 at 0 open items.
+
+### v0.4.37+2 cycle note (2027-01-01)
+
+Critique of the previous cycle with evidence: the Panduan ND guide now states
+both face counts and says in words that one colour is not a solve, and its
+opening sentence points the learner at the telemetry panel — "Setiap gerakan
+mengubah angka itu di panel telemetri" / "Every move updates those counts in
+the telemetry panel". Both are plurals. The strip has only ever carried one of
+them: a live read of the telemetry items on `hyper-24` returned
+`[["STIKER","64"],["DI TEMPAT","0"],["WAJAH SEWARNA","0/8"],["SIKLUS","8"],…]`
+and no finished-face count at all. A node probe over the JS engine shows
+exactly what that hides: after one `R(YZ)` on the 2⁴ tesseract the strip said
+`4/8` while only `1/8` face was really finished (cube-3 after `R`: `2/6` one
+colour vs `1/6` finished; `U(XZ)` on the tesseract `2/8` vs `0/8`). So the guide
+told the learner to watch a number that was not on screen, and the number that
+*was* on screen overstated the work.
+
+**What shipped.** The telemetry strip carries **Wajah selesai** / **Finished
+faces** (`1/8`) immediately after **Wajah sewarna** (`4/8`), built from the same
+single `faceProgress(state)` pass — display only, the solved check, scoring and
+the paced rule are untouched. The spoken board summary (`play.say.summary`)
+reads both counts out (`{settled} wajah selesai` / `faces finished`), because a
+blind player has no strip to look at. New bilingual `play.tel.settled`;
+`docs/PLAYING.md` and the CHANGELOG say what the two numbers mean; the
+`play-a11y` smoke step now requires a `\d+/8` finished-face item in the strip
+on `hyper-24` next to the monochrome one.
+
+**Verification.** node probe over the JS engine (hyper-24 solved `8/8` + `8/8`,
+`R(YZ)` → `4/8` monochrome vs `1/8` finished, `U(XZ)` → `2/8` vs `0/8`; cube-3
+`R` → `2/6` vs `1/6`); `node --check` on `web/js/pages/play.js`,
+`web/js/i18n.js`, `scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1454
+keys in `id` and `en`, 1006 literal `t()`; `cargo test -p rubhysant-core` **23
+passed**; `cargo test -p rubhysant-server` **82 passed**; `cargo build --release
+-p rubhysant-cli --no-default-features` 0.4.37; `node scripts/smoke-ui.mjs --url
+http://127.0.0.1:9250 --routes play --room-flow` on a fresh data dir →
+`smoke-ui: 1 routes ok`, `play-a11y` green with `faces 0/8 · finished 0/8 (one
+colour ≠ solved)`. The gate was proved rather than assumed: the same release
+binary serving a `/tmp/web-nogate` bundle with that one line removed
+(`RUBHYSANT_WEB_DIR`) fails the step with `the telemetry strip does not say how
+many faces are really finished: [["STIKER","64"],["DI TEMPAT","0"],["WAJAH
+SEWARNA","0/8"],…]`.
+
+One operational slip to record: cleaning up this cycle's smoke servers with
+`pkill -f "rubhysant serve"` matched every leftover server on the box — including
+the persistent universe server on `127.0.0.1:8787` (data dir
+`/data/home/capy/tonhabits/rubhysant/data`) and the whole earlier probe set. It
+was restarted immediately, `/api/health` answered 0.4.37 and the universe file
+was intact (166 KB, all users and boards present). Kill servers by pid, never by
+pattern.
+
+Next: a finished face is still not a solved board, so the honest follow-up is a
+hint that names the *first* unfinished cell instead of a bare count; per-move
+submission remains the real answer to client-side solving; and the event /
+expedition consolation count is still bounded only by the daily budget. The
+owner inbox is at 0 open items.
