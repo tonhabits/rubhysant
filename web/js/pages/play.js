@@ -1108,12 +1108,38 @@ export async function renderPlay(view, param, query) {
     if (nx.plan && nx.plan.tokens) return nx.plan.tokens;
     return [];
   }
-  function playHint() {
+  // What the hint promised: the net gain the board verified when it named the
+  // turn, the pair or the plan. Null when the board answered with a face and no
+  // move, so the caller has nothing to hold the board to.
+  function hintPromise(nx) {
+    if (!nx) return null;
+    const g = nx.turn ? nx.gain : nx.pair ? nx.pair.gain : nx.plan ? nx.plan.gain : null;
+    if (!g) return null;
+    return { faces: g.faces || 0, settled: g.settled || 0 };
+  }
+  async function playHint() {
     if (finished || disposed || coach) return;
     const fp = engine.faceProgress(state);
-    const toks = hintTokens(fp && fp.next);
+    const nx = fp && fp.next;
+    const toks = hintTokens(nx);
     if (!toks.length) return;
-    doMacro(toks);
+    const promised = hintPromise(nx);
+    const before = fp ? { done: fp.done, settled: fp.settled } : null;
+    await doMacro(toks);
+    // The button played the board's own answer, so the board has to be asked
+    // what it got out of it: a learner who pressed `Putar 3` saw three moves
+    // land with no word on whether the promise held. Solving the board ends the
+    // run and speaks its own line, so there is nothing left to report.
+    if (finished || disposed || !before) return;
+    const after = engine.faceProgress(state);
+    if (!after) return;
+    const got = { faces: after.done - before.done, settled: after.settled - before.settled };
+    const kept = !promised || (got.faces >= promised.faces && got.settled >= promised.settled);
+    announce(t(kept ? 'play.say.hintKept' : 'play.say.hintMissed', {
+      n: String(toks.length),
+      faces: String(after.done), total: String(after.faces),
+      settled: String(after.settled),
+    }));
   }
   function doMove(mv) {
     try {

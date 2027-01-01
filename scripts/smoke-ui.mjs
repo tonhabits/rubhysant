@@ -1217,7 +1217,18 @@ const lowerBefore = await evaluate(cdp, `(() => {
                     const after = await evaluate(cdp, `document.querySelectorAll('.history > span').length`);
                     if (after - hintGo.before > 3) a11yProblems.push('the hint button played more than a three-move plan: ' + JSON.stringify({ before: hintGo.before, after }));
                     else if (!/Putar|Play/.test(hintGo.label || '')) a11yProblems.push('the hint button is not labelled: ' + JSON.stringify(hintGo.label));
-                    else a11yNotes.push('hint button plays ' + (after - hintGo.before) + ' move — ' + hintGo.label);
+                    else {
+                      // The plan lands and then says whether the board kept the
+                      // promise the chip made, with the counts it landed on.
+                      const played = after - hintGo.before;
+                      const said = await waitForSolo(`/Rencana \\d+ langkah|move plan/i.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
+                      const line = await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`);
+                      const named = new RegExp('Rencana ' + played + ' langkah', 'i');
+                      const counts = /\d+\/\d+ wajah sewarna/i;
+                      if (!said) a11yProblems.push('the hint button played ' + played + ' move(s) and said nothing about the plan: ' + JSON.stringify(line));
+                      else if (!named.test(line) || !counts.test(line)) a11yProblems.push('the spoken plan result does not report the counts it landed on: ' + JSON.stringify(line));
+                      else a11yNotes.push('hint button plays ' + played + ' move — ' + hintGo.label + ' · said "' + line + '"');
+                    }
                   }
                 }
               }

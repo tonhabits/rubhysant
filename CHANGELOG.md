@@ -4,6 +4,23 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **The hint button now says what the plan came to**: the `Putar N` / `Play N`
+  button plays the turn, the pair or the three-move plan the board checked, and
+  then reads the board again to report the promise against the result —
+  `Rencana 3 langkah selesai: 4/8 wajah sewarna, 1/8 selesai — sesuai janji
+  papan.` (`The 3-move plan finished: … — what the board promised.`) when the
+  counts the chip named held or were beaten, and a `papan berubah, ikuti
+  petunjuk baru` line when they did not. A learner who pressed the button used
+  to see three moves land with no word on whether they helped; a solved board
+  still speaks its own result instead. New bilingual keys `play.say.hintKept`
+  and `play.say.hintMissed`; `play-a11y` smoke now requires the spoken plan
+  result and the counts it landed on. Priority: main product (expansive rubik
+  simulation — 4D learnability).
+
 ## [0.4.39] - 2027-01-01
 
 ### Added
