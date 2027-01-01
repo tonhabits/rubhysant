@@ -478,3 +478,19 @@ keputusan di bagian bawah.
   dengan `node --check`, `check-i18n` (1422 key), dan smoke `--room-flow` pada
   binary resmi v0.4.34 dengan web worktree. Kategori: utama (simulasi rubik
   ekspansif).
+
+- **2027-01-01 — siklus #16 (produk utama — Urutan scramble Play Lab)**: arahan
+  owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama.
+  Mengocok run bebas hanya menampilkan toast jumlah langkah, sehingga token
+  scramble yang menghasilkan papan tidak bisa dibaca, disalin, atau direproduksi
+  dari UI. Dipilih: panel kiri Play Lab menampilkan token scramble sesi dalam
+  blok monospace di bawah **Urutan scramble** (`data-scramble="sequence"`),
+  dengan tombol **Salin scramble** yang menyalin token dipisah spasi dan
+  mengonfirmasi lewat toast; blok diperbarui setelah Main Lagi dan tersembunyi
+  bila sesi tidak punya scramble. Kunci baru `play.scrambleSequence`,
+  `play.copyScramble`, `play.scrambleCopied`; `docs/PLAYING.md` mencantumkan
+  blok dan tombolnya; smoke `play-a11y` mewajibkan token yang tampil sama
+  dengan scramble sesi, tombol salin punya nama aksesibel, dan urutan
+  diperbarui setelah Main Lagi. Diverifikasi dengan `node --check`,
+  `check-i18n` (1425 key), dan smoke `--room-flow` pada binary resmi v0.4.34
+  dengan web worktree. Kategori: utama (simulasi rubik ekspansif).

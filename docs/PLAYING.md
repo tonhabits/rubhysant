@@ -20,7 +20,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | **HUD** | Mode chip, puzzle chip, par (for trials), timer, move count, FPS, solved status, WASM/JS engine badge. |
 | **Move console** | Type moves and press Enter: `R U R' U'`, `R(YZ) U(XW)'`, `B(0,0)+`. Multiple tokens separated by spaces run in order. |
 | **Actions** | Scramble (free mode), Undo, Redo, Reset, Solver (when available), Share, Settings, Shortcuts, Report feedback. |
-| **Left panel** | Puzzle picker (all 34 worlds) and mode info: trial brief, event challenge, expedition, room (members, chat, ready/start/rematch), or replay details. |
+| **Left panel** | Puzzle picker (all 34 worlds), mode info (trial brief, event challenge, expedition, room members/chat/ready/start/rematch, replay details), and the current scramble sequence with a **Salin scramble** / **Copy scramble** button. |
 | **Right panel** | Move palette (grouped by face, with simple/complex/all filter, the **Putar Pandangan** / **Turn View** camera buttons and macros), lens sliders (with **Reset lensa** on 4D+ and **Reset kamera** for the orbit camera), group telemetry, history, skins. |
 
 ### Modes

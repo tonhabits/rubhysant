@@ -81,12 +81,30 @@ export async function renderPlay(view, param, query) {
   const infoBox = h('div', { class: 'play-info' });
   const prizeBox = h('div', { class: 'play-prize', 'data-prize': 'hint' });
   const scheduleBox = h('div', { class: 'play-schedule', 'data-liveops': 'schedule' });
+  const scrambleText = h('code', { class: 'scramble-tokens' }, '');
+  const scrambleSection = h('div', { class: 'scramble-section hidden', 'data-scramble': 'sequence' },
+    h('div', { class: 'divider' }),
+    h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', alignItems: 'center' } },
+      h('h4', {}, t('play.scrambleSequence')),
+      h('button', {
+        class: 'btn btn-sm btn-ghost', title: t('play.copyScramble'), 'aria-label': t('play.copyScramble'),
+        onClick: async () => {
+          const seq = scrambleTokens().join(' ');
+          if (!seq) return;
+          const ok = await copyText(seq);
+          toast(ok ? t('play.copyScramble') : t('play.copyFailed'), ok ? t('play.scrambleCopied') : t('play.manualCopy', { code: seq }), ok ? 'success' : 'error');
+        },
+      }, t('play.copyScramble')),
+    ),
+    scrambleText,
+  );
   const leftPanel = h('aside', { class: 'play-panel card' },
     h('h4', {}, t('play.puzzles')),
     pickList,
     h('div', { class: 'divider' }),
     infoBox,
     prizeBox,
+    scrambleSection,
     h('div', { class: 'divider' }),
     h('h4', {}, t('play.schedule')),
     scheduleBox,
@@ -161,6 +179,8 @@ export async function renderPlay(view, param, query) {
   const layout = h('div', { class: 'play-layout fade-up' }, leftPanel, stage, rightPanel);
   clear(view);
   view.appendChild(layout);
+
+  renderScramble();
 
   // ── Renderer ──────────────────────────────────────────────────────────
   const lensInputs = new Map();
@@ -272,6 +292,14 @@ export async function renderPlay(view, param, query) {
   function movesOf(item) {
     if (item && Array.isArray(item.moves) && item.moves.length) return item.moves;
     return engine.parseToken(item.token);
+  }
+  function scrambleTokens() {
+    return scramble.map((mv) => (typeof mv === 'string' ? mv : (mv.token || ''))).filter(Boolean);
+  }
+  function renderScramble() {
+    const seq = scrambleTokens().join(' ');
+    scrambleSection.classList.toggle('hidden', !seq);
+    scrambleText.textContent = seq || '—';
   }
   function applyScramble(s) {
     for (const sc of scramble) for (const mv of movesOf(sc)) s = engine.applyMove(s, mv);
@@ -1099,6 +1127,7 @@ export async function renderPlay(view, param, query) {
       if (disposed || seq !== sessionSeq) return;
       session = res.session;
       scramble = session.scramble || [];
+      renderScramble();
       sessionDone = false;
       if (res.room) { updateRoom(res.room); room = res.room; }
       if (mode === 'room') {

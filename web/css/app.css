@@ -403,6 +403,7 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .move-btn.wide { grid-column: span 2; }
 .lens-row { display: grid; grid-template-columns: 44px 1fr 38px 26px; align-items: center; gap: 8px; margin-bottom: 7px; }
 .lens-row .lens-reset { padding: 2px 5px; min-height: 0; font-size: 12px; line-height: 1.2; }
+.scramble-section .scramble-tokens { display: block; margin-top: 4px; padding: 7px 9px; border-radius: 8px; background: rgba(140, 160, 255, 0.06); font-family: var(--font-mono); font-size: 11px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
 .lens-row label { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-2); }
 .lens-row output { font-family: var(--font-mono); font-size: 10px; color: var(--muted); text-align: right; }
 .lens-row.active label, .lens-row.active output { color: var(--cyan); font-weight: 700; }

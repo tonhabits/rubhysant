@@ -642,6 +642,23 @@ async function main() {
           // with the board summary.
           const firstDone = watch.complete?.body ? JSON.parse(watch.complete.body) : null;
           const firstSessionId = watch.session?.body ? JSON.parse(watch.session.body)?.session?.id : null;
+          const firstScramble = watch.session?.body ? (JSON.parse(watch.session.body)?.session?.scramble || []).map((mv) => (typeof mv === 'string' ? mv : mv.token)).filter(Boolean) : [];
+          const scrambleUi = await evaluate(cdp, `(() => {
+            const box = document.querySelector('[data-scramble="sequence"]');
+            if (!box) return null;
+            const text = box.querySelector('.scramble-tokens')?.textContent || '';
+            const btn = box.querySelector('button');
+            return {
+              visible: !box.classList.contains('hidden') && box.offsetParent !== null,
+              tokens: text.trim().split(/\\s+/).filter(Boolean),
+              label: btn ? (btn.getAttribute('aria-label') || '') : '',
+              buttonText: btn ? (btn.innerText || '').trim() : '',
+            };
+          })()`);
+          if (!scrambleUi || !scrambleUi.visible) a11yProblems.push('the Play left panel does not show the current scramble sequence: ' + JSON.stringify(scrambleUi));
+          else if (scrambleUi.tokens.join(' ') !== firstScramble.join(' ')) a11yProblems.push('the scramble sequence shown does not match the session scramble: ' + JSON.stringify({ shown: scrambleUi.tokens, session: firstScramble }));
+          else if (!/Salin scramble/.test(scrambleUi.label) || !/Salin scramble/.test(scrambleUi.buttonText)) a11yProblems.push('the scramble copy button has no accessible name: ' + JSON.stringify(scrambleUi));
+          else a11yNotes.push('scramble sequence ' + scrambleUi.tokens.length + ' tokens + copy');
           if (firstDone?.personal_best?.time_ms && firstSessionId) {
             const lp = firstDone.leaderboard_place || null;
             if (!lp || !lp.rank || !lp.total) a11yProblems.push('the first clean run reported no board place: ' + JSON.stringify(lp));
@@ -734,6 +751,8 @@ async function main() {
                     : /-$/.test(tok) ? tok.slice(0, -1) + '+'
                       : tok + "'");
                 const scramble2 = (secondOpened.session.scramble || []).map((mv) => (typeof mv === 'string' ? mv : mv.token)).filter(Boolean);
+                const scrambleShown2 = await waitForSolo(`document.querySelector('[data-scramble="sequence"] .scramble-tokens')?.textContent.trim() === ${JSON.stringify(scramble2.join(' '))}`, 3000);
+                if (!scrambleShown2) a11yProblems.push('the scramble sequence did not update after Play Again: ' + JSON.stringify(await evaluate(cdp, `document.querySelector('[data-scramble="sequence"] .scramble-tokens')?.textContent || ''`)));
                 const tokens2 = scramble2.slice().reverse().map(invert2);
                 // The first run reads the live region and prize panel between moves,
                 // so its stored time varies with machine load; a fixed 320 ms per move

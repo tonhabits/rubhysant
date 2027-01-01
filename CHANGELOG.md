@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The Play Lab shows the current scramble sequence**: main-product follow-up
+  for the expansive rubik simulation. Scrambling a free run only flashed a
+  toast with the move count, so the tokens that produced the board were not
+  readable anywhere and could not be copied or reproduced. The left panel now
+  shows the session's scramble tokens in a monospace block under **Urutan
+  scramble** / **Scramble sequence** (`data-scramble="sequence"`), with a
+  **Salin scramble** / **Copy scramble** button that copies the space-separated
+  tokens and confirms through a toast; the block updates after Play Again and
+  stays hidden when a session has no scramble. New keys
+  `play.scrambleSequence`, `play.copyScramble`, `play.scrambleCopied`.
+  `docs/PLAYING.md` lists the block and button, and `play-a11y` smoke requires
+  the shown tokens to equal the session scramble, the copy button to carry its
+  accessible name, and the sequence to update after Play Again. Priority: main
+  product (expansive rubik simulation — Play Lab session controls).
 - **A proven race finish is paid like a race**: a room race can be finished two
   ways — a `room` session completion and `POST /api/rooms/{id}/finish` — and
   both hand the server the same proof (the race board's tokens, replayed on it).

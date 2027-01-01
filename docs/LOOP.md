@@ -4490,3 +4490,23 @@ play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1422 keys in
 official v0.4.34 binary serving this worktree's web on a fresh data dir passed
 (`smoke-ui: 11 routes ok`, `EXIT=0`; `play-a11y ... per-plane reset Reset
 lensa XW → 0, other kept`).
+
+### The Play Lab shows the current scramble sequence (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — Play Lab session
+controls).** Scrambling a free run only flashed a toast with the move count,
+so the tokens that produced the board were not readable anywhere and could not
+be copied or reproduced. The left panel now shows the session's scramble tokens
+in a monospace block under **Urutan scramble** / **Scramble sequence**
+(`data-scramble="sequence"`), with a **Salin scramble** / **Copy scramble**
+button that copies the space-separated tokens and confirms through a toast; the
+block updates after Play Again and stays hidden when a session has no scramble.
+New keys `play.scrambleSequence`, `play.copyScramble`, `play.scrambleCopied`.
+`docs/PLAYING.md` lists the block and button, and `play-a11y` smoke requires
+the shown tokens to equal the session scramble, the copy button to carry its
+accessible name, and the sequence to update after Play Again. Verification:
+`node --check` on play.js, i18n.js and smoke-ui.mjs; `node
+scripts/check-i18n.mjs` (1425 keys in `id` and `en`, 994 literal `t()`); full
+`smoke-ui --room-flow` against the official v0.4.34 binary serving this
+worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`; `play-a11y ... scramble sequence 11 tokens + copy`).
