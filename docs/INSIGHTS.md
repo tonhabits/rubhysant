@@ -494,3 +494,18 @@ keputusan di bagian bawah.
   diperbarui setelah Main Lagi. Diverifikasi dengan `node --check`,
   `check-i18n` (1425 key), dan smoke `--room-flow` pada binary resmi v0.4.34
   dengan web worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #17 (produk utama — Home mereset bidang lensa yang
+  difokuskan)**: arahan owner 1 Jan menempatkan simulasi rubik ekspansif
+  sebagai prioritas utama. Tombol `↺` per bidang menolkan satu bidang lensa,
+  tetapi pemain keyboard yang sedang menggarap slider harus meninggalkannya
+  dan menekan tombol dengan penunjuk; `Home` saat slider difokuskan tidak
+  melakukan hal berguna. Dipilih: pada slider lensa 4D+, `Home` menolkan bidang
+  slider itu (memperbarui nilai, output, dan `aria-valuetext` meski sedang
+  difokuskan) dan `Shift+Home` mereset semua bidang lensa dari dalam slider;
+  di luar input, `Home` / `Shift+Home` tetap mereset kamera / semua bidang.
+  `docs/PLAYING.md` mendokumentasikan keduanya; smoke `play-a11y` mengisi dua
+  bidang, memfokuskan slider kedua, menekan `Home`, dan mewajibkan bidang kedua
+  `0°` sementara bidang pertama tetap `0.4`. Diverifikasi dengan `node --check`,
+  `check-i18n` (1425 key), dan smoke `--room-flow` pada binary resmi v0.4.35
+  dengan web worktree. Kategori: utama (simulasi rubik ekspansif).

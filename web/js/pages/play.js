@@ -451,6 +451,11 @@ export async function renderPlay(view, param, query) {
         type: 'range', id: inputId, min: '-3.14', max: '3.14', step: '0.01', value: String(renderer.lens[key] || 0),
         'aria-label': t('play.lens') + ' ' + axes,
         onFocus: () => { activeLensKey = key; syncLensActive(); },
+        onKeyDown: (e) => {
+          if (e.key !== 'Home') return;
+          e.preventDefault();
+          if (e.shiftKey) resetLens(); else resetLensPlane(key);
+        },
         onInput: () => {
           activeLensKey = key;
           syncLensActive();
@@ -483,10 +488,10 @@ export async function renderPlay(view, param, query) {
       else row.removeAttribute('aria-current');
     }
   }
-  function syncLens(lens) {
+  function syncLens(lens, force = false) {
     for (const [key, { input, out }] of lensInputs) {
       const v = lens[key] || 0;
-      if (document.activeElement !== input) input.value = String(v);
+      if (force || document.activeElement !== input) input.value = String(v);
       const deg = Math.round((v * 180) / Math.PI) + '°';
       out.textContent = deg;
       input.setAttribute('aria-valuetext', deg);
@@ -503,7 +508,7 @@ export async function renderPlay(view, param, query) {
     renderer._lensTouched = true;
     for (const [i, j] of renderer.lensPlanes()) renderer.lens[i + ',' + j] = 0;
     renderer._emitLens();
-    syncLens(renderer.lens);
+    syncLens(renderer.lens, true);
     sound.click();
   }
   function resetLensPlane(key) {
@@ -512,7 +517,7 @@ export async function renderPlay(view, param, query) {
     renderer.lens[key] = 0;
     renderer._emitLens();
     activeLensKey = key;
-    syncLens(renderer.lens);
+    syncLens(renderer.lens, true);
     syncLensActive();
     sound.click();
   }

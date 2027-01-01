@@ -947,13 +947,21 @@ async function main() {
                   const vals = [first.value, second.value];
                   const out = rows[0].querySelector('output')?.textContent || '';
                   const vt = first.getAttribute('aria-valuetext') || '';
+                  first.value = '0.4'; first.dispatchEvent(new Event('input', { bubbles: true }));
+                  second.value = '0.5'; second.dispatchEvent(new Event('input', { bubbles: true }));
+                  second.focus();
+                  second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+                  const keyVals = [first.value, second.value];
+                  const keyOut = rows[1].querySelector('output')?.textContent || '';
                   second.value = '0'; second.dispatchEvent(new Event('input', { bubbles: true }));
-                  return { rows: rows.length, label, vals, out, vt };
+                  second.blur();
+                  return { rows: rows.length, label, vals, out, vt, keyVals, keyOut };
                 })()`);
                 if (!planeReset || planeReset.rows < 2) a11yProblems.push('the 4D lens panel has fewer than two lens planes for a per-plane reset: ' + JSON.stringify(planeReset));
                 else if (!/^Reset lensa /.test(planeReset.label)) a11yProblems.push('the lens row reset button has no plane name: ' + JSON.stringify(planeReset));
                 else if (planeReset.vals[0] !== '0' || planeReset.vals[1] !== '0.5' || planeReset.out !== '0°' || planeReset.vt !== '0°') a11yProblems.push('the per-plane lens reset did not zero only that plane: ' + JSON.stringify(planeReset));
-                else a11yNotes.push('per-plane reset ' + planeReset.label + ' → 0, other kept');
+                else if (planeReset.keyVals[0] !== '0.4' || planeReset.keyVals[1] !== '0' || planeReset.keyOut !== '0°') a11yProblems.push('Home on a focused lens slider did not reset only that plane: ' + JSON.stringify(planeReset));
+                else a11yNotes.push('per-plane reset ' + planeReset.label + ' → 0, other kept + Home on slider');
               }
             }
             // The view buttons used to be 3D only, so a 4D board could be yawed and

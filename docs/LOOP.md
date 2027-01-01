@@ -4544,3 +4544,21 @@ place `Peringkat #1 dari 4` · missed record `"Rekor tetap 2.20s — terpaut
 0.350→0.700` · console ↑ recall; `profile-lang` version v0.4.35).
 `web/releases.json` now carries v0.4.35 and the release notes hold the proof.
 The persistent server is updated to v0.4.35 with all users intact.
+
+### Home resets the focused lens plane (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional lens
+controls).** The per-plane `↺` button zeroed one lens plane, but a keyboard
+player working a slider still had to leave it and press the button with a
+pointer, and `Home` while a slider was focused did nothing useful. On 4D+ lens
+sliders, `Home` now zeroes that slider's plane (updating its value, output and
+`aria-valuetext` even while focused) and `Shift+Home` resets every lens plane
+from inside the slider; outside inputs `Home` / `Shift+Home` keep resetting
+the camera / all lens planes. `docs/PLAYING.md` documents both keys, and
+`play-a11y` smoke sets two planes, focuses the second slider, presses `Home`,
+and requires the second at `0°` while the first keeps `0.4`. Verification:
+`node --check` on play.js and smoke-ui.mjs; `node scripts/check-i18n.mjs`
+(1425 keys in `id` and `en`, 994 literal `t()`); full `smoke-ui --room-flow`
+against the official v0.4.35 binary serving this worktree's web on a fresh
+data dir passed (`smoke-ui: 11 routes ok`, `EXIT=0`; `play-a11y ...
+per-plane reset Reset lensa XW → 0, other kept + Home on slider`).
