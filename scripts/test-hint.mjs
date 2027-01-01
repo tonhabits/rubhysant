@@ -107,5 +107,23 @@ for (const [name, dims] of BOARDS) {
   ok('mosaic: faceProgress is null', e.faceProgress(e.solvedState()) === null);
 }
 
+// The hint is the most expensive read the page makes and the Play Lab asks for
+// it twice per move on the same state, so the engine keeps the last answer.
+// The gate pins both halves of that: the same state is answered once, and a new
+// state is never answered from the old cache.
+{
+  const e = new PuzzleEngine({ family: 'hypercube', dims: [2, 2, 2, 2] });
+  const s1 = e.applyToken(e.solvedState(), 'R(YZ)').state;
+  const a = e.faceProgress(s1);
+  const b = e.faceProgress(s1);
+  ok('same state: the hint is computed once', a === b);
+  const s2 = e.applyToken(s1, a.next.turn).state;
+  const c = e.faceProgress(s2);
+  ok('new state: the hint is recomputed', c !== a && c.done !== a.done && c.done > a.done, { before: a.done, after: c.done });
+  const m1 = e.metrics(s1);
+  ok('same state: the metrics are computed once', m1 === e.metrics(s1));
+  ok('new state: the metrics are recomputed', e.metrics(s2).in_place !== m1.in_place, { before: m1.in_place, after: e.metrics(s2).in_place });
+}
+
 if (failed) { console.error('test-hint: ' + failed + ' failure(s)'); process.exit(1); }
 console.log('test-hint: ok');

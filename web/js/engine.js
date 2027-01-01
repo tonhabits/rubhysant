@@ -516,7 +516,20 @@ export class PuzzleEngine {
     return true;
   }
 
+  // The Play Lab reads the metrics twice per move — the telemetry strip and the
+  // spoken board summary both ask for the same state — and on the 2¹⁰ dekeract
+  // (10 240 stickers) one call is tens of milliseconds. Every move returns a
+  // new array, so the state's identity is a sound cache key: same array, same
+  // answer; a new state always recomputes.
   metrics(state) {
+    const hit = this._metricsCache;
+    if (hit && hit.state === state) return hit.value;
+    const value = this._metrics(state);
+    this._metricsCache = { state, value };
+    return value;
+  }
+
+  _metrics(state) {
     if (this._wasm) {
       const w = this._wasm;
       const n = this.stickerCount;
@@ -571,7 +584,18 @@ export class PuzzleEngine {
   // One colour is progress, not a solve: a face can show a single colour while
   // its stickers are still swapped inside it, so `settled` counts the faces
   // where every sticker is also back in its own home position.
+  // Same cache for the face counts and the next-step hint: the hint searches
+  // every face turn on the board, so one call is by far the most expensive read
+  // the page makes, and it is made twice per move on the very same state.
   faceProgress(state) {
+    const hit = this._fpCache;
+    if (hit && hit.state === state) return hit.value;
+    const value = this._faceProgress(state);
+    this._fpCache = { state, value };
+    return value;
+  }
+
+  _faceProgress(state) {
     if (this.family === 'mosaic') return null;
     const fc = this._faceCounts(state);
     // Which face the board is asking for next. A learner who is told to finish

@@ -4,6 +4,22 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Fixed
+
+- **The face hint no longer costs the biggest board a pause on every move**:
+  the hint searches every face turn on the board, and the Play Lab reads it
+  twice for the same state on every move — the telemetry strip and the spoken
+  board summary (`metrics` the same way). On the 2¹⁰ dekeract (10 240 stickers)
+  one call is tens of milliseconds, so those two reads came to ~48 ms per move
+  on the largest puzzle in the catalog. `PuzzleEngine.metrics` and
+  `faceProgress` now keep the last answer keyed on the state, which every move
+  returns fresh, so the second read is free and a new state always recomputes
+  (~14 ms per move on the 2¹⁰, ~0.5 ms on the 3⁶). New checks in
+  `scripts/test-hint.mjs` pin both halves: the same state is answered once, and
+  a new state is never answered from the old cache.
+
 ## [0.4.38] - 2027-01-01
 
 ### Fixed
