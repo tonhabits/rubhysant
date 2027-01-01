@@ -5297,3 +5297,53 @@ whether the board kept it; the `Belajar` coach is still solver-only (3D), so a
 4D learner has no equivalent; per-move submission remains the real answer to
 client-side solving; and the event / expedition consolation count is still
 bounded only by the daily budget. The owner inbox is at 0 open items.
+
+### v0.4.39+1 cycle note (2027-01-01)
+
+**Critique of the previous cycle with evidence.** The hint button shipped in
+350ad1a (`playHint()` → `doMacro(toks)`) is honest about the *moves* and silent
+about the *outcome*. Evidence from the code: `playHint` played the tokens and
+returned — the only word the learner got was the per-move `doToken`
+announcement of the last token plus `boardSummary()`, which reports the board,
+not the plan. So a learner who pressed `Putar 3` on a three-move plan saw three
+moves land and had no way to tell whether the 5 stickers the chip promised had
+come home. The chip is the promise; nobody checked it on the board.
+
+**What shipped.** `playHint()` is now async and holds the board to its word.
+`hintPromise(nx)` reads the gain the board verified (`next.gain` for a turn,
+`next.pair.gain`, `next.plan.gain`); `playHint` snapshots `done` / `settled`,
+awaits the macro, then re-reads `engine.faceProgress(state)` and announces the
+outcome through the existing polite live region: `Rencana 3 langkah selesai:
+4/8 wajah sewarna, 1/8 selesai — sesuai janji papan.` (`play.say.hintKept`)
+when the promised counts held or were beaten, and `Rencana 3 langkah berakhir
+di 4/8 wajah sewarna, 1/8 selesai — papan berubah, ikuti petunjuk baru.`
+(`play.say.hintMissed`) when the board answered differently. A board that the
+plan solves speaks its own `Terpecahkan!` line instead — there is nothing left
+to compare. Two new bilingual keys, `docs/PLAYING.md` and the CHANGELOG
+`[Unreleased]` say what is spoken; the hint stays a hint, scoring and the paced
+rule untouched.
+
+**Verification.** `node --input-type=module --check` on `web/js/pages/play.js`
+and `web/js/i18n.js`, `node --check scripts/smoke-ui.mjs`,
+`node scripts/check-i18n.mjs` **1476 keys in `id` and `en`, 1026 literal `t()`**,
+`node scripts/test-hint.mjs` ok, `cargo test -p rubhysant-core` **23 passed**,
+`cargo test -p rubhysant-server` **82 passed**, and the 0.4.37 release binary
+serving this worktree's `web/` on a fresh data dir and port 9671 →
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:9671 --routes play --room-flow`
+→ `smoke-ui: 1 routes ok` with `play`, `room-flow`, `room-duo`, `solo-witness`
+and `play-a11y` green, including `hint button plays 1 move — Putar langkah yang
+disarankan: L(YZ)' · said "Rencana 1 langkah selesai: 0/8 wajah sewarna, 0/8
+selesai — sesuai janji papan."`. The gate was proved rather than assumed:
+serving a copy of `web/` with the announcement replaced by `announce(String(kept))`
+fails the same run with `the hint button played 1 move(s) and said nothing about
+the plan: "true"`. Both probe servers were killed by pid; no Rust changed, so no
+rebuild was needed and the persistent universe server on `127.0.0.1:8787`
+stayed up.
+
+Shipped as 4353454.
+
+Next: the `Belajar` coach is still solver-only (3D), so a 4D+ learner has no
+guided walk at all — the smallest honest step is a 4D coach driven by the same
+checked hint; per-move submission remains the real answer to client-side
+solving; and the event / expedition consolation count is still bounded only by
+the daily budget. The owner inbox is at 0 open items.
