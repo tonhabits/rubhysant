@@ -4199,3 +4199,18 @@ keys in `id` and `en`, 987 literal `t()`); full `smoke-ui --room-flow` against
 the official v0.4.32 binary with this worktree's `web/` served via
 `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... Home +
 Shift+Home reset camera/lens`).
+
+### v0.4.33 release bump (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation + record chase +
+accessibility).** Bumps the workspace from v0.4.32 to v0.4.33 and rolls up the
+queued main work: N-dimensional lens reset, active-plane `[` / `]`, 4D+ console
+notation and bare-face expansion, Reset kamera + `Home` / `Shift+Home`, record
+chase / result gap / Profile records, accessible tablists and live chat logs.
+`Cargo.toml`, `Cargo.lock`, `web/index.html`, `README.md`, `CHANGELOG.md` and
+`docs/RELEASE-v0.4.33.md` updated. Verification so far: `node --check` on
+changed JS and `node scripts/check-i18n.mjs` (1416 keys in `id` and `en`, 987
+literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32 binary
+with this worktree's `web/` passed (`smoke-ui: 11 routes ok`). Next: wait for CI
+and the release workflow on tag `v0.4.33`, verify downloaded assets, run
+archive smoke, add the proof commit and update the persistent server.
