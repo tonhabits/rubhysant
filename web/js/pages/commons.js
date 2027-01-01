@@ -36,7 +36,7 @@ export async function renderCommons(view, param, query) {
   const postsEl = h('div', { role: 'tabpanel', id: 'commons-panel' });
   const chatMessages = h('div', { class: 'chat-messages' });
   const chatInput = h('input', { type: 'text', placeholder: t('commons.chat.placeholder'), 'aria-label': t('commons.chat.aria'), maxlength: '500', autocomplete: 'off' });
-  const chatForm = h('form', { class: 'chat-form', onSubmit: (e) => { e.preventDefault(); sendChat(); } }, chatInput, h('button', { class: 'btn btn-primary btn-sm', type: 'submit' }, icon('send')));
+  const chatForm = h('form', { class: 'chat-form', onSubmit: (e) => { e.preventDefault(); sendChat(); } }, chatInput, h('button', { class: 'btn btn-primary btn-sm', type: 'submit', title: t('commons.chat.send'), 'aria-label': t('commons.chat.send') }, icon('send')));
   const chatCard = h('div', { class: 'card pad' },
     h('div', { class: 'section-head', style: { margin: '0 0 8px' } },
       h('div', {}, h('div', { class: 'eyebrow' }, t('commons.eyebrow.live')), h('h3', {}, t('commons.chat'))),
@@ -124,8 +124,8 @@ export async function renderCommons(view, param, query) {
         h('p', { class: 'post-body' }, p.body),
         (p.tags || []).length ? h('div', { class: 'row wrap', style: { marginBottom: '10px' } }, ...p.tags.map((tg) => h('span', { class: 'tag' }, `#${tg}`))) : null,
         h('div', { class: 'post-foot' },
-          h('button', { class: `post-action ${p.liked ? 'liked' : ''}`, onClick: () => toggleLike(p) }, h('span', { html: icon('heart') }), h('span', {}, String(p.like_count || 0))),
-          h('button', { class: 'post-action', onClick: () => { if (expanded.has(p.id)) expanded.delete(p.id); else expanded.add(p.id); renderPosts(); } }, h('span', { html: icon('comment') }), h('span', {}, t('commons.comments.count', { n: p.comment_count || 0 }))),
+          h('button', { class: `post-action ${p.liked ? 'liked' : ''}`, 'aria-label': t('commons.likeAria', { n: p.like_count || 0 }), 'aria-pressed': String(!!p.liked), onClick: () => toggleLike(p) }, h('span', { html: icon('heart') }), h('span', {}, String(p.like_count || 0))),
+          h('button', { class: 'post-action', 'aria-expanded': String(expanded.has(p.id)), onClick: () => { if (expanded.has(p.id)) expanded.delete(p.id); else expanded.add(p.id); renderPosts(); } }, h('span', { html: icon('comment') }), h('span', {}, t('commons.comments.count', { n: p.comment_count || 0 }))),
         ),
         commentsOpen ? renderComments(p) : null,
       );

@@ -42,6 +42,18 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Commons chat send button has a name and the post actions report their state**:
+  the live-chat submit button carried only an `aria-hidden` send icon, so a
+  screen reader announced an unnamed button; the post like button read out just
+  its count (`3`) with no pressed state, and the comment toggle showed whether a
+  thread was open only through the DOM. The chat button now carries
+  `title` + `aria-label` (`commons.chat.send`), each like button has
+  `aria-label` (`commons.likeAria`, e.g. `Like this post (3)`) and
+  `aria-pressed`, and each comment toggle reports `aria-expanded`. `commons-a11y`
+  smoke fails unless the chat submit is named, every like button is named and
+  reports pressed, and every comment toggle reports expanded. New keys
+  `commons.chat.send`, `commons.likeAria` (1401 each). Follow-up to insight
+  sources #2/#7 in `docs/INSIGHTS.md`.
 - **The Settings sliders expose their formatted value and link their readout**:
   every range row in the Settings modal had an `aria-label` but left its
   `<output>` readout unlinked and told a screen reader only the raw number, so

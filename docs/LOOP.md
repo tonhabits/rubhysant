@@ -3908,3 +3908,20 @@ Verification: `node --check` on settings-ui.js and smoke-ui.mjs;
 full `smoke-ui --room-flow` against the official v0.4.32 binary with this
 worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `shell-lang ... sliders 4/4`).
+
+### Commons chat and post actions accessible (2026-12-31)
+
+Follow-up to insight sources #2/#7: the Commons live-chat submit button carried
+only an `aria-hidden` send icon, so it had no accessible name; the post like
+button read out only its count with no pressed state, and the comment toggle
+never said whether its thread was open. The chat button now carries `title` +
+`aria-label` (`commons.chat.send`), every like button has `aria-label`
+(`commons.likeAria`) and `aria-pressed`, and every comment toggle reports
+`aria-expanded`; `commons-a11y` smoke requires all three. New keys
+`commons.chat.send`, `commons.likeAria` (1401 in `id` and `en`). Verification:
+`node --check` on commons.js, i18n.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1401 keys in `id` and `en`, 974 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.32 binary with this
+worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `commons-a11y comment input + new post + new crew fields labelled ·
+chat/like buttons named`).

@@ -811,6 +811,24 @@ async function main() {
       } else {
         const commentLabels = await evaluate(cdp, `[...document.querySelectorAll('#view .comment-list input[type="text"]')].map((el) => el.getAttribute('aria-label') || '')`);
         if (commentLabels.some((x) => !x)) caProblems.push('a Commons comment input has no accessible name');
+        const postActions = await evaluate(cdp, `(() => {
+          const btns = [...document.querySelectorAll('#view .post-action')];
+          const likes = btns.filter((b) => b.hasAttribute('aria-pressed'));
+          const comments = btns.filter((b) => b.hasAttribute('aria-expanded'));
+          const chatBtn = document.querySelector('#view .chat-form button[type="submit"]');
+          return {
+            total: btns.length,
+            likes: likes.length,
+            comments: comments.length,
+            likeNamed: likes.filter((b) => /^Like this post \\(\\d+\\)$/.test(b.getAttribute('aria-label') || '')).length,
+            likePressed: likes.filter((b) => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-pressed') === 'false').length,
+            commentExpanded: comments.filter((b) => b.getAttribute('aria-expanded') === 'true' || b.getAttribute('aria-expanded') === 'false').length,
+            chatLabel: chatBtn ? (chatBtn.getAttribute('aria-label') || '') : '',
+          };
+        })()`);
+        if (!postActions.chatLabel) caProblems.push('the Commons chat send button has no accessible name');
+        if (!postActions.likes || postActions.likes !== postActions.likeNamed || postActions.likePressed !== postActions.likes) caProblems.push('Commons like buttons lack names or pressed state: ' + JSON.stringify(postActions));
+        if (!postActions.comments || postActions.commentExpanded !== postActions.comments) caProblems.push('Commons comment toggles lack expanded state: ' + JSON.stringify(postActions));
         const checkModal = async (opener, minFields, label) => {
           const clicked = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#view button')].find((x) => ${opener}.test(x.innerText || '')); if (!b) return false; b.click(); return true; })()`);
           if (!clicked) { caProblems.push('the Commons page has no ' + label + ' button'); return; }
@@ -823,7 +841,7 @@ async function main() {
         };
         await checkModal('/write transmission/i', 4, 'Write Transmission');
         await checkModal('/new crew/i', 2, 'New Crew');
-        caNote = 'comment input + ' + 'new post + new crew fields labelled';
+        caNote = 'comment input + ' + 'new post + new crew fields labelled · chat/like buttons named';
       }
       await evaluate(cdp, `localStorage.setItem('rubhysant_lang', 'id')`);
     } catch (err) {

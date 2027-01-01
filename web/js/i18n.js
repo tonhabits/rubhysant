@@ -382,6 +382,7 @@ const DICT = {
     'commons.channel.pengumuman': 'Pengumuman', 'commons.channel.strategi': 'Strategi', 'commons.channel.karya': 'Karya',
     'commons.channel.tanya': 'Tanya', 'commons.channel.lore': 'Lore', 'commons.channel.temuan': 'Temuan', 'commons.channelAria': 'Saluran transmisi',
     'commons.chat.placeholder': 'Tulis pesan ke semesta…', 'commons.chat.aria': 'Tulis pesan ke chat publik',
+    'commons.chat.send': 'Kirim pesan ke chat publik', 'commons.likeAria': 'Sukai kiriman ini ({n})',
     'commons.chat.notReady': 'Koneksi realtime belum siap.', 'commons.toast.posted': 'Transmisi diterbitkan',
     // The Archivists' archived chat lines, rendered by chatText() from the
     // server's `chat.seed.*` key so the chat follows the language toggle.
@@ -971,6 +972,7 @@ const DICT = {
     'commons.channel.pengumuman': 'Announcements', 'commons.channel.strategi': 'Strategy', 'commons.channel.karya': 'Works',
     'commons.channel.tanya': 'Questions', 'commons.channel.lore': 'Lore', 'commons.channel.temuan': 'Findings', 'commons.channelAria': 'Transmission channels',
     'commons.chat.placeholder': 'Write a message to the universe…', 'commons.chat.aria': 'Write a message to the public chat',
+    'commons.chat.send': 'Send message to the public chat', 'commons.likeAria': 'Like this post ({n})',
     'commons.chat.notReady': 'The realtime connection is not ready yet.', 'commons.toast.posted': 'Transmission published',
     // The Archivists' archived chat lines, rendered by chatText() from the
     // server's `chat.seed.*` key so the chat follows the language toggle.
