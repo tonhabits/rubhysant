@@ -53,3 +53,26 @@ existing data directories load unchanged.
   (`leaderboard_place`, board `me` / `total`, `personal_best.gap_ms`) are
   required by the main web client and are first present in this release's
   binary. CI and release workflow on tag `v0.4.34` were pending at bump time.
+- CI run `53096263628` on `8a0ac25` succeeded (ubuntu, windows, macOS: core and
+  server tests, CLI build, JS syntax, `check-i18n`, headless UI smoke); release
+  workflow run `53096267280` succeeded and attached the Linux and Windows
+  archives, their per-archive `.sha256` files and `SHA256SUMS-packages`.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `973697d94d735112a5a4b71d24131470825e663b08b76f5739ef34874fdecc15`, windows
+  `5bdcfd4a3dc1a1530d946f39639303d7b08db589cd6a8270dce526b6beda85eb`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 37 web files, `rubhysant 0.4.34`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8997 --room-flow` (script
+  from tag `v0.4.34`) against the downloaded official v0.4.34 binary on a fresh
+  data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`): `play-a11y` personal
+  best on the result card · board place `Peringkat #1 dari 4` · missed record
+  `"Rekor tetap 2.80s — terpaut 1.61s."` · lens `]` rotates active 0.7 + marker
+  · Home + Shift+Home reset camera/lens · 4D console hint + bare R→R(YZ) ·
+  console ↑ recalls command + keeps draft; `profile-lang` version
+  `"Version RUBHYSANT v0.4.34"`. One earlier attempt on the same binary hit a
+  timing flake in the smoke's slower-run check (the second run at 4.30 s came
+  in under the first run's 5.49 s, so the server rightly reported
+  `improved: true`); a fresh-data rerun passed. Hardening that smoke pacing is
+  queued for main.

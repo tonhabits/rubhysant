@@ -4347,6 +4347,29 @@ client now requires the new server fields first present in this binary. Next:
 wait for CI and the release workflow on tag `v0.4.34`, verify downloaded
 assets, run archive smoke, add the proof commit and update the persistent
 server.
+### v0.4.34 published and verified (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation + record
+standing).** Tag `v0.4.34` at `8a0ac25` built successfully: CI run
+`53096263628` and release workflow run `53096267280` both succeeded. Downloaded
+Linux and Windows archives matched `SHA256SUMS-packages` and their per-archive
+`.sha256` (linux `973697d94d735112a5a4b71d24131470825e663b08b76f5739ef34874fdecc15`,
+windows `5bdcfd4a3dc1a1530d946f39639303d7b08db589cd6a8270dce526b6beda85eb`).
+`bash scripts/smoke-desktop.sh` reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.34`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok), and `smoke-ui --room-flow` from tag `v0.4.34` against the
+downloaded official v0.4.34 binary on a fresh data dir passed (`smoke-ui: 11
+routes ok`, `EXIT=0`; `play-a11y` board place `Peringkat #1 dari 4` · missed
+record `"Rekor tetap 2.80s — terpaut 1.61s."` · lens `]` rotates active 0.7 +
+marker · Home + Shift+Home reset camera/lens · 4D console hint + bare
+R→R(YZ) · console ↑ recalls command + keeps draft; `profile-lang` version
+v0.4.34). One earlier attempt on the same binary hit a timing flake in the
+smoke's slower-run check (second run 4.30 s under first run 5.49 s, server
+rightly `improved: true`); a fresh-data rerun passed, and hardening that smoke
+pacing is queued for main. `web/releases.json` now carries v0.4.34 and the
+release notes hold the proof. The persistent server is updated to v0.4.34 with
+all users intact.
+
 ### 4D–10D boards can be rolled (2027-01-01)
 
 **Priority: main product (expansive rubik simulation — N-dimensional controls).**
