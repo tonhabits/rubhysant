@@ -1554,6 +1554,24 @@ async function main() {
         const switches = await evaluate(cdp, `[...document.querySelectorAll('#modal-root [role="switch"]')].map((s) => s.getAttribute('aria-checked'))`);
         if (!switches.length) shellProblems.push('the settings modal has no role=switch toggle with aria-checked');
         if (switches.some((v) => v !== 'true' && v !== 'false')) shellProblems.push('a settings switch has a non-boolean aria-checked: ' + JSON.stringify(switches));
+        // Sliders expose the formatted value a player sees, not only the raw
+        // number, and their readout is linked to the control by id.
+        const sliders = await evaluate(cdp, `(() => {
+          const ins = [...document.querySelectorAll('#modal-root input[type="range"]')];
+          return {
+            n: ins.length,
+            named: ins.filter((i) => (i.getAttribute('aria-label') || '').trim().length > 0).length,
+            valued: ins.filter((i) => (i.getAttribute('aria-valuetext') || '').trim().length > 0).length,
+            linked: ins.filter((i) => {
+              if (!i.id) return false;
+              const out = [...document.querySelectorAll('#modal-root output')].find((o) => o.getAttribute('for') === i.id);
+              return !!out && (out.textContent || '') === (i.getAttribute('aria-valuetext') || '');
+            }).length,
+          };
+        })()`);
+        if (!sliders.n) shellProblems.push('the settings modal has no range sliders');
+        else if (sliders.named !== sliders.n || sliders.valued !== sliders.n || sliders.linked !== sliders.n) shellProblems.push('settings sliders lack accessible names, formatted values or linked readouts: ' + JSON.stringify(sliders));
+        else shellNotes.push('sliders ' + sliders.linked + '/' + sliders.n);
         const tabSem = await evaluate(cdp, `(() => { const tl = document.querySelector('#modal-root [role="tablist"]'); const tab = document.querySelector('#modal-root [role="tab"][aria-selected="true"]'); const panel = document.querySelector('#modal-root [role="tabpanel"]'); if (!tl || !tab || !panel) return 'missing'; return (tl.getAttribute('aria-label') || '') + '|' + (tab.getAttribute('aria-controls') === panel.id) + '|' + (panel.getAttribute('aria-labelledby') === tab.id) + '|' + tab.tabIndex; })()`);
         if (!/^.+\|true\|true\|0$/.test(tabSem)) shellProblems.push('settings tabs lack tablist/tabpanel wiring: ' + tabSem);
         // Arrow keys are the shared wireTablist() wiring now, so the modal tabs

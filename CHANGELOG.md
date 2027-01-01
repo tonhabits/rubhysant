@@ -42,6 +42,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Settings sliders expose their formatted value and link their readout**:
+  every range row in the Settings modal had an `aria-label` but left its
+  `<output>` readout unlinked and told a screen reader only the raw number, so
+  "Move animation duration" read as `180` rather than `180 ms` and the visible
+  percentage or degree sat outside the control. Each slider now has an id, an
+  `aria-valuetext` carrying the same formatted string the player sees
+  (`180 ms`, `45%`, `1.00×`, `45°`) updated on input, and an `<output for=...>`
+  tied to that id; `shell-lang` smoke requires every rendered slider to be
+  named, valued and linked to a matching readout. Follow-up to insight sources
+  #2/#7 in `docs/INSIGHTS.md`.
 - **The Manager docs chips are a real tablist**: the in-app docs row was a pile
   of `aria-pressed` chips whose open document lived only in the `.active`
   class — no tablist, no owner for the markdown panel below and no arrow-key

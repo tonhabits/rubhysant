@@ -3893,3 +3893,18 @@ The prize-rule chips on the result card (now twelve) could be folded behind one
 expander. The owner inbox is still at 0 open items, so this cycle again chose
 from the previous cycle's note and the audit rather than from consumer
 feedback.
+
+### Settings sliders expose formatted values and linked readouts (2026-12-31)
+
+Follow-up to insight sources #2/#7: every range row in the Settings modal
+already carried an `aria-label`, but its `<output>` readout was unlinked and no
+`aria-valuetext` was set, so a screen reader heard the raw number instead of
+the value the player sees (`180 ms`, `45%`, `1.00×`, `45°`). Each slider now
+has an id, an `aria-valuetext` set from the same formatter and updated on
+input, and an `<output for=...>` tied to that id; `shell-lang` smoke requires
+every rendered slider to be named, valued and linked to a matching readout.
+Verification: `node --check` on settings-ui.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1399 keys in `id` and `en`, 972 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.32 binary with this
+worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
+ok`; `shell-lang ... sliders 4/4`).

@@ -10,12 +10,16 @@ function sliderRow(label, path, min, max, step, fmt, hint = '') {
     const parts = path.split('.');
     return Number(parts.reduce((o, k) => o[k], settings));
   };
-  const out = h('output', { class: 'set-val' }, fmt(cur()));
+  const inputId = 'set-' + path.replace(/\./g, '-');
+  const initial = fmt(cur());
+  const out = h('output', { class: 'set-val', for: inputId }, initial);
   const input = h('input', {
-    type: 'range', 'aria-label': label, min: String(min), max: String(max), step: String(step), value: String(cur()),
+    type: 'range', id: inputId, 'aria-label': label, 'aria-valuetext': initial, min: String(min), max: String(max), step: String(step), value: String(cur()),
     onInput: () => {
       const v = parseFloat(input.value);
-      out.textContent = fmt(v);
+      const text = fmt(v);
+      out.textContent = text;
+      input.setAttribute('aria-valuetext', text);
       updateSetting(path, v);
     },
   });
