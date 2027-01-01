@@ -870,7 +870,7 @@ async function main() {
             else if (lens.named !== lens.rows) a11yProblems.push('a 4D lens slider name lacks its axis plane: ' + JSON.stringify(lens.labels));
             else if (lens.valuetext !== lens.rows) a11yProblems.push('a 4D lens slider has no degree aria-valuetext: ' + JSON.stringify(lens.labels));
             else a11yNotes.push('lens sliders ' + lens.labelled + '/' + lens.rows + ' labelled');
-            const lensReset = await evaluate(cdp, `(() => {
+            const lensReset = await evaluate(cdp, `(async () => {
               const first = document.querySelector('.lens-row input[type="range"]');
               if (!first) return null;
               first.value = '1.57';
@@ -879,6 +879,7 @@ async function main() {
               const btn = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || '') === 'Reset lensa');
               if (!btn) return { before, button: false };
               btn.click();
+              await new Promise((r) => setTimeout(r, 120));
               const inputs = [...document.querySelectorAll('.lens-row input[type="range"]')];
               const outs = [...document.querySelectorAll('.lens-row output')];
               return {
@@ -887,12 +888,14 @@ async function main() {
                 after: inputs.map((i) => i.value),
                 outs: outs.map((o) => o.textContent),
                 valuetext: inputs.map((i) => i.getAttribute('aria-valuetext')),
+                said: document.querySelector('.play-stage [role="status"]')?.textContent || '',
               };
             })()`);
             if (!lensReset || !lensReset.button) a11yProblems.push('the 4D lens panel has no Reset lensa button: ' + JSON.stringify(lensReset));
             else if (lensReset.before !== '1.57') a11yProblems.push('the lens slider did not take the test value: ' + JSON.stringify(lensReset));
             else if (!lensReset.after.every((v) => v === '0') || !lensReset.outs.every((v) => v === '0°') || !lensReset.valuetext.every((v) => v === '0°')) a11yProblems.push('Reset lensa did not zero every lens plane: ' + JSON.stringify(lensReset));
-            else a11yNotes.push('lens reset ' + lensReset.after.length + '/' + lensReset.after.length);
+            else if (!/Semua lensa dimensi direset/.test(lensReset.said)) a11yProblems.push('Reset lensa did not announce the lens reset: ' + JSON.stringify(lensReset.said));
+            else a11yNotes.push('lens reset ' + lensReset.after.length + '/' + lensReset.after.length + ' + spoken');
             const lensActive = await evaluate(cdp, `(() => {
               const rows = [...document.querySelectorAll('.lens-row')];
               if (rows.length < 2) return { rows: rows.length };
@@ -934,7 +937,7 @@ async function main() {
                 const lensAfterShiftHome = await evaluate(cdp, `[...document.querySelectorAll('.lens-row input[type="range"]')].map((i) => i.value)`);
                 if (!lensAfterShiftHome.every((v) => v === '0')) a11yProblems.push('Shift+Home did not reset every lens plane: ' + JSON.stringify(lensAfterShiftHome));
                 else a11yNotes.push('Home + Shift+Home reset camera/lens');
-                const planeReset = await evaluate(cdp, `(() => {
+                const planeReset = await evaluate(cdp, `(async () => {
                   const rows = [...document.querySelectorAll('.lens-row')];
                   if (rows.length < 2) return { rows: rows.length };
                   const first = rows[0].querySelector('input[type="range"]');
@@ -943,7 +946,10 @@ async function main() {
                   second.value = '0.5'; second.dispatchEvent(new Event('input', { bubbles: true }));
                   const btn = rows[0].querySelector('button');
                   const label = btn ? (btn.getAttribute('aria-label') || '') : '';
+                  const label2 = rows[1].querySelector('button')?.getAttribute('aria-label') || '';
                   if (btn) btn.click();
+                  await new Promise((r) => setTimeout(r, 120));
+                  const said = document.querySelector('.play-stage [role="status"]')?.textContent || '';
                   const vals = [first.value, second.value];
                   const out = rows[0].querySelector('output')?.textContent || '';
                   const vt = first.getAttribute('aria-valuetext') || '';
@@ -951,17 +957,21 @@ async function main() {
                   second.value = '0.5'; second.dispatchEvent(new Event('input', { bubbles: true }));
                   second.focus();
                   second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+                  await new Promise((r) => setTimeout(r, 120));
+                  const keySaid = document.querySelector('.play-stage [role="status"]')?.textContent || '';
                   const keyVals = [first.value, second.value];
                   const keyOut = rows[1].querySelector('output')?.textContent || '';
                   second.value = '0'; second.dispatchEvent(new Event('input', { bubbles: true }));
                   second.blur();
-                  return { rows: rows.length, label, vals, out, vt, keyVals, keyOut };
+                  return { rows: rows.length, label, label2, vals, out, vt, keyVals, keyOut, said, keySaid };
                 })()`);
                 if (!planeReset || planeReset.rows < 2) a11yProblems.push('the 4D lens panel has fewer than two lens planes for a per-plane reset: ' + JSON.stringify(planeReset));
                 else if (!/^Reset lensa /.test(planeReset.label)) a11yProblems.push('the lens row reset button has no plane name: ' + JSON.stringify(planeReset));
                 else if (planeReset.vals[0] !== '0' || planeReset.vals[1] !== '0.5' || planeReset.out !== '0°' || planeReset.vt !== '0°') a11yProblems.push('the per-plane lens reset did not zero only that plane: ' + JSON.stringify(planeReset));
                 else if (planeReset.keyVals[0] !== '0.4' || planeReset.keyVals[1] !== '0' || planeReset.keyOut !== '0°') a11yProblems.push('Home on a focused lens slider did not reset only that plane: ' + JSON.stringify(planeReset));
-                else a11yNotes.push('per-plane reset ' + planeReset.label + ' → 0, other kept + Home on slider');
+                else if (!planeReset.said.includes('Lensa ' + planeReset.label.replace(/^Reset lensa /, '') + ' direset')) a11yProblems.push('the per-plane reset button did not announce the plane reset: ' + JSON.stringify(planeReset));
+                else if (!planeReset.keySaid.includes('Lensa ' + planeReset.label2.replace(/^Reset lensa /, '') + ' direset')) a11yProblems.push('Home on a lens slider did not announce the plane reset: ' + JSON.stringify(planeReset));
+                else a11yNotes.push('per-plane reset ' + planeReset.label + ' → 0, other kept + Home on slider + spoken');
               }
             }
             // The view buttons used to be 3D only, so a 4D board could be yawed and

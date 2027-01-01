@@ -21,7 +21,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | **Move console** | Type moves and press Enter: `R U R' U'`, `R(YZ) U(XW)'`, `B(0,0)+`. Multiple tokens separated by spaces run in order. |
 | **Actions** | Scramble (free mode), Undo, Redo, Reset, Solver (when available), Share, Settings, Shortcuts, Report feedback. |
 | **Left panel** | Puzzle picker (all 34 worlds), mode info (trial brief, event challenge, expedition, room members/chat/ready/start/rematch, replay details), and the current scramble sequence with a **Salin scramble** / **Copy scramble** button. |
-| **Right panel** | Move palette (grouped by face, with simple/complex/all filter, the **Putar Pandangan** / **Turn View** camera buttons and macros), lens sliders (with **Reset lensa** on 4D+ and **Reset kamera** for the orbit camera), group telemetry, history, skins. |
+| **Right panel** | Move palette (grouped by face, with simple/complex/all filter, the **Putar Pandangan** / **Turn View** camera buttons and macros), lens sliders (with **Reset lensa** on 4D+ and **Reset kamera** for the orbit camera; both resets are spoken through the polite live region), group telemetry, history, skins. |
 
 ### Modes
 
@@ -46,7 +46,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | Move palette buttons | Apply a move |
 | Move console + Enter | Apply typed moves; `↑` / `↓` recall earlier commands and return to the draft |
 | Lens sliders | Set any lens plane angle directly |
-| Lens row ↺ button | Zero that lens plane only, leaving the other planes as they are |
+| Lens row ↺ button | Zero that lens plane only, leaving the other planes as they are; the reset is announced through the live region |
 
 ### Keyboard shortcuts
 

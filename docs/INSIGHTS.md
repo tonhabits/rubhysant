@@ -509,3 +509,18 @@ keputusan di bagian bawah.
   `0°` sementara bidang pertama tetap `0.4`. Diverifikasi dengan `node --check`,
   `check-i18n` (1425 key), dan smoke `--room-flow` pada binary resmi v0.4.35
   dengan web worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #18 (produk utama — pengumuman reset lensa lewat live
+  region)**: arahan owner 1 Jan menempatkan simulasi rubik ekspansif sebagai
+  prioritas utama. Play Lab mengumumkan reset kamera lewat live region, tetapi
+  **Reset lensa**, tombol `↺` per bidang, dan `Home` pada slider lensa mengubah
+  proyeksi tanpa suara bagi pembaca layar. Dipilih: `resetLens()` mengumumkan
+  `Semua lensa dimensi direset.` / `All dimensional lenses reset.` dan
+  `resetLensPlane()` mengumumkan `Lensa XW direset.` / `Lens XW reset.` dengan
+  nama bidang (kunci `play.say.lensReset`, `play.say.lensResetPlane`);
+  `docs/PLAYING.md` menyebut reset lensa dan reset kamera diumumkan lewat live
+  region; smoke `play-a11y` mewajibkan live region menyebut reset global, reset
+  bidang lewat tombol, dan reset bidang lewat `Home` pada slider yang
+  difokuskan. Diverifikasi dengan `node --check`, `check-i18n` (1427 key), dan
+  smoke `--room-flow` pada binary resmi v0.4.35 dengan web worktree. Kategori:
+  utama (simulasi rubik ekspansif).

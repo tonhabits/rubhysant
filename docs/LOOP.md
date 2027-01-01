@@ -4562,3 +4562,21 @@ and requires the second at `0°` while the first keeps `0.4`. Verification:
 against the official v0.4.35 binary serving this worktree's web on a fresh
 data dir passed (`smoke-ui: 11 routes ok`, `EXIT=0`; `play-a11y ...
 per-plane reset Reset lensa XW → 0, other kept + Home on slider`).
+
+### Lens resets are announced through the live region (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional lens
+controls).** The Play Lab speaks camera resets, but **Reset lensa**, a lens
+row's `↺` button and `Home` on a focused lens slider changed the projection
+silently for a screen-reader player. `resetLens()` now announces `Semua lensa
+dimensi direset.` / `All dimensional lenses reset.` and `resetLensPlane()`
+announces `Lensa XW direset.` / `Lens XW reset.` with the plane name
+(`play.say.lensReset`, `play.say.lensResetPlane`). `docs/PLAYING.md` notes the
+announcement, and `play-a11y` smoke requires the live region to name the
+global reset, the button's plane reset, and the focused-slider `Home` plane
+reset. Verification: `node --check` on play.js, i18n.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1427 keys in `id` and `en`, 996 literal `t()`);
+full `smoke-ui --room-flow` against the official v0.4.35 binary serving this
+worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`; `play-a11y ... lens reset 3/3 + spoken` · `per-plane reset Reset
+lensa XW → 0, other kept + Home on slider + spoken`).

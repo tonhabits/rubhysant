@@ -503,12 +503,16 @@ export async function renderPlay(view, param, query) {
     announce(t('play.say.cameraReset'));
     sound.click();
   }
+  function lensPlaneName(key) {
+    return key.split(',').map((n) => axisLetter(Number(n))).join('');
+  }
   function resetLens() {
     if (!renderer) return;
     renderer._lensTouched = true;
     for (const [i, j] of renderer.lensPlanes()) renderer.lens[i + ',' + j] = 0;
     renderer._emitLens();
     syncLens(renderer.lens, true);
+    announce(t('play.say.lensReset'));
     sound.click();
   }
   function resetLensPlane(key) {
@@ -519,6 +523,7 @@ export async function renderPlay(view, param, query) {
     activeLensKey = key;
     syncLens(renderer.lens, true);
     syncLensActive();
+    announce(t('play.say.lensResetPlane', { plane: lensPlaneName(key) }));
     sound.click();
   }
   function rotateLens(delta) {

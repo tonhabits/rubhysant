@@ -21,6 +21,18 @@ application archives plus the pinned WASM core and web bundle.
   while the first keeps `0.4`. Priority: main product (expansive rubik
   simulation — N-dimensional lens controls).
 
+### Fixed
+
+- **Lens resets are announced through the live region**: the Play Lab speaks
+  camera resets, but **Reset lensa**, a lens row's `↺` button and `Home` on a
+  focused lens slider changed the projection silently for a screen-reader
+  player. `resetLens()` now announces `Semua lensa dimensi direset.` / `All
+  dimensional lenses reset.` and `resetLensPlane()` announces `Lensa XW
+  direset.` / `Lens XW reset.` with the plane name (`play.say.lensReset`,
+  `play.say.lensResetPlane`). `play-a11y` smoke requires the live region to
+  name the global reset, the button's plane reset, and the focused-slider
+  `Home` plane reset.
+
 ## [0.4.35] - 2027-01-01
 
 ### Added
