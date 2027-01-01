@@ -219,6 +219,7 @@ export async function renderManager(view) {
         copy && value ? h('button', {
           class: 'btn btn-sm btn-ghost',
           title: t('mgr.loc.copyTitle'),
+          'aria-label': t('mgr.loc.copyAria', { label }),
           onClick: async () => {
             const ok = await copyText(value);
             toast(ok ? t('mgr.loc.copied') : t('mgr.loc.copyFailedTitle'), value, ok ? 'success' : 'info');

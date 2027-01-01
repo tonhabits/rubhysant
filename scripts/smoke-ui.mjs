@@ -1057,6 +1057,23 @@ async function main() {
           maNote = `docs tablist ${st.count} tabs · ${st.label} · arrow ${before}>${after}`;
         }
       }
+      // The location rows have icon-only copy buttons: each needs its own name
+      // (not just the shared title "Salin") so a screen reader can tell which
+      // path it is about to copy.
+      let copies = { n: 0, labels: [] };
+      const copyEnd = Date.now() + 6000;
+      while (Date.now() < copyEnd) {
+        copies = await evaluate(cdp, `(() => {
+          const btns = [...document.querySelectorAll('.manager-grid button')].filter((b) => b.querySelector('svg') && !(b.innerText || '').trim());
+          return { n: btns.length, labels: btns.map((b) => (b.getAttribute('aria-label') || '').trim()) };
+        })()`);
+        if (copies.n > 0 && copies.labels.every(Boolean)) break;
+        await sleep(150);
+      }
+      if (!copies.n) maProblems.push('the Manager locations rendered no icon-only copy buttons');
+      else if (copies.labels.some((l) => !l)) maProblems.push('a Manager location copy button has no accessible name: ' + JSON.stringify(copies.labels));
+      else if (new Set(copies.labels).size !== copies.n) maProblems.push('Manager location copy buttons share the same accessible name: ' + JSON.stringify(copies.labels));
+      else maNote += ' · copy labels ' + copies.n + '/' + copies.n;
     } catch (err) {
       maProblems.push('manager accessibility check failed: ' + (err?.message || String(err)).slice(0, 200));
     }

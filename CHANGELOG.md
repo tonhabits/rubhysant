@@ -71,6 +71,15 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **Each Manager location copy button names the path it copies**: the three
+  icon-only copy buttons in the Manager *Lokasi & Data* card shared the same
+  `title` (`Salin` / `Copy`), so a screen reader heard three identical buttons
+  and could not tell whether pressing one copied the manager home, the versions
+  folder or the user data directory. Every button now carries
+  `aria-label` `Salin {label}` / `Copy {label}` (`mgr.loc.copyAria`) beside its
+  title; `manager-a11y` smoke requires every icon-only Manager button to have a
+  distinct accessible name. New key (1409 each). Follow-up to insight sources
+  #2/#7 in `docs/INSIGHTS.md`.
 - **The replay info box follows the language toggle**: the replay theatre's left
   panel still printed hard-coded English (`Replay Run`, `Mode`, `Puzzle`) and
   the raw server mode key (`free`), so Indonesian players saw an English info

@@ -4059,3 +4059,18 @@ literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32
 binary with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed
 (`smoke-ui: 11 routes ok`; `play-a11y ... replay info Indonesian`).
 
+### Manager location copy buttons have distinct names (2026-12-31)
+
+Follow-up to insight sources #2/#7: the three icon-only copy buttons in the
+Manager *Lokasi & Data* card shared the same `title` (`Salin` / `Copy`), so a
+screen reader heard three identical buttons and could not tell whether one
+copied the manager home, the versions folder or the user data directory. Every
+button now carries `aria-label` `Salin {label}` / `Copy {label}`
+(`mgr.loc.copyAria`) beside its title; `manager-a11y` smoke requires every
+icon-only Manager button to have a distinct accessible name. New key (1409 in
+`id` and `en`). Verification: `node --check` on manager.js, i18n.js and
+smoke-ui.mjs; `node scripts/check-i18n.mjs` (1409 keys in `id` and `en`, 982
+literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32
+binary with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed
+(`smoke-ui: 11 routes ok`; `manager-a11y ... copy labels 3/3`).
+
