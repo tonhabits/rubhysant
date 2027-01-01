@@ -11,6 +11,7 @@ import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, stars
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 import { axisLetter } from '../engine.js';
+import { expandConsoleTokens } from '../notation.js';
 import { settings, onSettings } from '../settings.js';
 import { openSettingsModal, openShortcutsModal } from '../settings-ui.js';
 import { openFeedbackModal } from './feedback.js';
@@ -1575,7 +1576,12 @@ export async function renderPlay(view, param, query) {
     if (consoleHistory[consoleHistory.length - 1] !== raw) consoleHistory.push(raw);
     consoleCursor = consoleHistory.length;
     consoleDraft = '';
-    const tokens = raw.split(/\s+/);
+    let tokens;
+    try { tokens = expandConsoleTokens(raw); } catch (err) {
+      toast(t('toast.error'), err.message || String(err), 'error');
+      sound.error();
+      return;
+    }
     for (const tok of tokens) {
       if (/^[xyz]('|2)?$/.test(tok) && engine.family === 'hypercube' && puzzle.dim === 3) {
         const axis = { x: 0, y: 1, z: 2 }[tok[0]];

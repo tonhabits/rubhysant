@@ -1038,6 +1038,20 @@ async function main() {
                 })()`);
                 if (!recalled || recalled.up1 !== 'R' || recalled.up2 !== 'R' || recalled.down !== '' || recalled.draftUp !== 'R' || recalled.draftDown !== 'U') a11yProblems.push('console history recall failed: ' + JSON.stringify(recalled));
                 else a11yNotes.push('console ↑ recalls command + keeps draft');
+                // A hypercube is solved by running the same short algorithm over and
+                // over, so a parenthesised group takes a repeat count and expands into
+                // the flat token list the move loop plays.
+                const repeat = await evaluate(cdp, `(() => {
+                  const inp = document.querySelector('.move-console input');
+                  if (!inp) return null;
+                  const count = () => document.querySelectorAll('.history > span').length;
+                  const before = count();
+                  inp.value = '(R U)*2';
+                  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+                  return { before, after: count(), hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) };
+                })()`);
+                if (!repeat || repeat.after - repeat.before !== 4) a11yProblems.push('the console repeat group did not expand into four moves: ' + JSON.stringify(repeat));
+                else a11yNotes.push('console (R U)*2 → 4 moves');
               }
             }
           }

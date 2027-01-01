@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The move console repeats an algorithm**: a big or hyper board is solved by
+  running the same short algorithm over and over, but the console took exactly
+  one move per token — `R U R' U'` six times meant typing 24 tokens, and on a
+  4D+ board each of them also carries its own plane, so a long algorithm had to
+  be retyped by hand. A group in brackets now takes a repeat count —
+  `(R U R' U')*6`, `(R U)6`, `(R(YZ) U(XZ))*120`, with `*`, `×`, `x` or `^`
+  before the number — and `(R U)'` plays the group backwards. Groups nest, one
+  command is capped at 512 moves, and a malformed form (unclosed bracket, stray
+  `)`, empty group, `*0`, a missing count) is refused with a toast instead of
+  being half-played. The expansion lives in `web/js/notation.js`
+  (`expandConsoleTokens`, `invertToken`) so it is testable without a browser:
+  `node scripts/test-notation.mjs`. The console placeholders name the syntax and
+  `play-a11y` smoke now types `(R U)*2` on `hyper-24` and requires four moves.
+
 - **Copy the played move history**: main-product follow-up for the expansive
   rubik simulation. The history panel listed the played moves as chips, but
   there was no way to copy the canonical token sequence to share or reproduce
