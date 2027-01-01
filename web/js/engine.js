@@ -18,6 +18,19 @@ function betterGain(a, b) {
   return a.away > b.away;
 }
 
+// A two-ply hint search costs (4·dim)² board scans, so it runs only on boards
+// that answer inside a frame: the 3×3 (7.8k), the tesseract (16k), the 3⁴
+// (55k) and the 2⁵ (64k) are far under this; the 3⁵ (324k) and the 2¹⁰
+// dekeract (16M) are skipped and keep the plain "no single turn helps" line.
+const TWO_PLY_BUDGET = 250000;
+
+// Stickers still away from home, summed over every face.
+function awaySum(fc) {
+  let n = 0;
+  for (let f = 0; f < fc.faces; f++) n += fc.away[f];
+  return n;
+}
+
 export function sign3(a, b, c) {
   const arr = [a, b, c];
   let inv = 0;
@@ -614,12 +627,18 @@ export class PuzzleEngine {
     if (nf >= 0) {
       const axis = Math.floor(nf / 2), side = nf % 2;
       const step = this.bestTurn(state, fc);
+      // One ply is the whole story most of the time. When every single turn
+      // costs something, the board still has an answer one ply deeper - a
+      // setup turn and the turn that pays - so the learner is not left to
+      // guess in the one position where the counts alone cannot help.
+      const pair = step ? null : this.bestTurnPair(state, fc);
       next = {
         index: nf, axis, side,
         label: this.faceLabel(axis, side),
         ownTurn: this.faceTurn(axis, side),
         turn: step ? step.token : null,
         gain: step ? step.gain : null,
+        pair,
         mono: !!fc.mono[nf],
         away: fc.away[nf],
       };
@@ -685,12 +704,50 @@ export class PuzzleEngine {
           const gain = {
             faces: f.done - base_.done,
             settled: f.settled - base_.settled,
-            away: (base_.away.reduce((n, v) => n + v, 0) - f.away.reduce((n, v) => n + v, 0)),
+            away: awaySum(base_) - awaySum(f),
           };
           if (gain.faces < 0 || gain.settled < 0) continue;
           if (gain.faces === 0 && gain.settled === 0 && gain.away <= 0) continue;
           if (best && !betterGain(gain, best.gain)) continue;
           best = { token: this.labelForMove(mv), gain };
+        }
+      }
+    }
+    return best;
+  }
+
+  // The answer when no single turn adds anything: a setup turn that costs a
+  // little, then the best turn from there. The promise is on the pair, not on
+  // its halves - a face often has to be broken before it can be finished - and
+  // the pair is only offered when it nets progress over the board as it stands,
+  // never when it takes a count backwards. Checked on the board itself, like
+  // `bestTurn`, and skipped on boards too big to search inside a frame.
+  bestTurnPair(state, base) {
+    if (this.family === 'mosaic') return null;
+    if ((4 * this.dim) * (4 * this.dim) * state.length > TWO_PLY_BUDGET) return null;
+    const base_ = base ?? this._faceCounts(state);
+    const away0 = awaySum(base_);
+    let best = null;
+    for (let a = 0; a < this.dim; a++) {
+      for (const side of [0, 1]) {
+        const own = this.faceMove(a, side);
+        for (const mv of [own, this.inverseMove(own)]) {
+          let mid;
+          try { mid = this.applyMove(state, mv); } catch { continue; }
+          const step = this.bestTurn(mid);
+          if (!step) continue;
+          let fin;
+          try { fin = this.applyToken(mid, step.token).state; } catch { continue; }
+          const f = this._faceCounts(fin);
+          const gain = {
+            faces: f.done - base_.done,
+            settled: f.settled - base_.settled,
+            away: away0 - awaySum(f),
+          };
+          if (gain.faces < 0 || gain.settled < 0) continue;
+          if (gain.faces === 0 && gain.settled === 0 && gain.away <= 0) continue;
+          if (best && !betterGain(gain, best.gain)) continue;
+          best = { first: this.labelForMove(mv), second: step.token, gain };
         }
       }
     }

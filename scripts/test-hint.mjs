@@ -80,6 +80,67 @@ for (const [name, dims] of BOARDS) {
   console.log('     ' + name + ': ' + seen + ' verified hints, ' + hintless + ' boards with no single-turn gain');
 }
 
+// ── One ply is not always enough ────────────────────────────────────────────
+// When no single turn adds anything the board may still have an answer one ply
+// deeper: a setup turn and the turn that pays. The pair makes the same promise
+// the single turn makes, so it is checked the same way: both tokens parse and
+// play, and the pair nets progress over the board as it stands (a face often
+// has to be broken first, so the middle of the pair may cost something).
+for (const [name, dims] of BOARDS) {
+  const e = new PuzzleEngine({ family: 'hypercube', dims });
+  let stats = { boards: 0, pairs: 0, both: 0, bad: 0 };
+  for (let seed = 1; seed <= 40; seed++) {
+    for (const len of [8, 16, 24, 40]) {
+      const { state } = walk(e, seed * 7919, len);
+      const fp = e.faceProgress(state);
+      if (!fp || !fp.next) continue;
+      if (fp.next.turn && fp.next.pair) stats.both++;
+      if (fp.next.turn) continue;
+      stats.boards++;
+      const pr = fp.next.pair;
+      if (!pr) continue;
+      stats.pairs++;
+      let mid, fin;
+      try {
+        mid = e.applyToken(state, pr.first).state;
+        fin = e.applyToken(mid, pr.second).state;
+      } catch { stats.bad++; continue; }
+      const f2 = e._faceCounts(fin);
+      const net = [f2.done - fp.done, f2.settled - fp.settled, awayTotal(state) - awayTotal(fin)];
+      if (net[0] !== pr.gain.faces || net[1] !== pr.gain.settled || net[2] !== pr.gain.away) stats.bad++;
+      else if (net[0] < 0 || net[1] < 0) stats.bad++;
+      else if (net[0] === 0 && net[1] === 0 && net[2] <= 0) stats.bad++;
+    }
+  }
+  ok(name + ': a two-move plan really nets progress', stats.bad === 0, stats.bad);
+  ok(name + ': a single turn and a pair are never offered together', stats.both === 0, stats.both);
+  // A board stuck past every single turn has to get a plan, not silence: the
+  // gate above is only worth its salt if the fallback actually fires.
+  ok(name + ': a stuck board still gets a plan', stats.boards === 0 || stats.pairs > 0, stats);
+  console.log('     ' + name + ': ' + stats.boards + ' boards with no single-turn gain, ' + stats.pairs + ' answered with a pair');
+}
+
+// The pair search costs (4·dim)² board scans, so it is skipped on a board too
+// big to answer inside a frame: the dekeract must return in one breath, not
+// half a second later, and it keeps the plain "no single turn helps" line.
+{
+  const e = new PuzzleEngine({ family: 'hypercube', dims: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2] });
+  const s = walk(e, 7919, 20).state;
+  const t0 = process.hrtime.bigint();
+  const pr = e.bestTurnPair(s);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  ok('2x2x2x2x2x2x2x2x2x2: the pair search is skipped on a 10 240-sticker board', pr === null, pr);
+  ok('2x2x2x2x2x2x2x2x2x2: the skip is immediate', ms < 5, ms);
+  // The tesseract is far inside the budget, so it does get a pair.
+  const small = new PuzzleEngine({ family: 'hypercube', dims: [2, 2, 2, 2, 2] });
+  const sp = walk(small, 7919, 20).state;
+  const t1 = process.hrtime.bigint();
+  small.bestTurnPair(sp);
+  const ms2 = Number(process.hrtime.bigint() - t1) / 1e6;
+  ok('2x2x2x2x2: the pair search answers inside a frame', ms2 < 60, ms2);
+  console.log('     pair search: 2\u00b9\u2070 skipped in ' + ms.toFixed(2) + ' ms, 2\u2075 answered in ' + ms2.toFixed(1) + ' ms');
+}
+
 // The measured case from the cycle note: on 2⁴ after R(YZ) the named face's own
 // turn drops the monochrome count 4 → 2. The hint must not suggest it.
 {

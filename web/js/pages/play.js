@@ -358,16 +358,19 @@ export async function renderPlay(view, param, query) {
       // The turn the board verified: `next.turn` is the one face turn out of
       // every option that adds the most finished work, not the named face's own
       // turn (turning a face only shuffles its own stickers, so a mixed face
-      // stays mixed). null when no single turn adds anything right now, and then
-      // the strip shows the face alone instead of a move that does not help.
-      if (fp.next) items.push([fp.next.turn || fp.next.label, t('play.tel.nextFace')]);
+      // stays mixed). When no single turn adds anything the board answers one
+      // ply deeper with a pair (`next.pair`), and only when that is missing too
+      // does the strip show the face alone instead of a move that does not help.
+      if (fp.next) items.push([fp.next.turn || (fp.next.pair ? fp.next.pair.first + ' → ' + fp.next.pair.second : fp.next.label), t('play.tel.nextFace')]);
     }
     // The same face, spelled out where the player looks while playing.
     if (fp && fp.next && !engine.isSolved(state)) {
       hintChip.textContent = fp.next.turn
         ? t('play.hintFace', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) })
-        : t('play.hintFaceNone', { face: fp.next.label, away: String(fp.next.away) });
-      hintChip.title = fp.next.turn ? hintGainText(fp.next.gain) : hintChip.textContent;
+        : fp.next.pair
+          ? t('play.hintFacePair', { face: fp.next.label, first: fp.next.pair.first, second: fp.next.pair.second, gain: hintGainText(fp.next.pair.gain) })
+          : t('play.hintFaceNone', { face: fp.next.label, away: String(fp.next.away) });
+      hintChip.title = fp.next.turn || fp.next.pair ? hintGainText((fp.next.turn ? fp.next.gain : fp.next.pair.gain)) : hintChip.textContent;
       hintChip.style.display = '';
     } else {
       hintChip.textContent = '';
@@ -424,7 +427,9 @@ export async function renderPlay(view, param, query) {
       next: fp && fp.next && !solved
         ? (fp.next.turn
           ? t('play.say.next', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) })
-          : t('play.say.nextNone', { face: fp.next.label, away: String(fp.next.away) }))
+          : fp.next.pair
+            ? t('play.say.nextPair', { face: fp.next.label, first: fp.next.pair.first, second: fp.next.pair.second, away: String(fp.next.away) })
+            : t('play.say.nextNone', { face: fp.next.label, away: String(fp.next.away) }))
         : '',
       cycles: m.cycles, order: m.order, parity: m.parity > 0 ? t('play.say.even') : t('play.say.odd'),
       done: solved ? t('play.say.done') : '',

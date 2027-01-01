@@ -6,6 +6,29 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Added
+
+- **A stuck board answers with two moves instead of silence**: the next-step
+  hint looks one ply deep, so a board where every single face turn costs
+  something named the cell to work on and then said `belum ada satu putaran yang
+  menambah hitungan` — a guess left to the player. Measured over 400 scrambled
+  positions per family, that is 3–4 % of boards (14 of 400 on the 3×3 and on the
+  2⁴). `PuzzleEngine.bestTurnPair` now searches one ply further: every face
+  turn, then the best turn from there, and it reports the pair that nets
+  progress (`{ first, second, gain }`) — measured over the 400-board walk, 14 of
+  14 stuck tesseract boards, 11 of 14 on the 3×3, 3 of 3 on the 3⁴ and 11 of 12 on
+  the 2⁵ come back with a playable plan. The promise is on the pair, not on its halves
+  (a face often has to be broken before it can be finished), so a pair is only
+  offered when it nets progress and never when it takes a count backwards. The
+  search costs (4·dim)² board scans, so it runs only on boards small enough to
+  answer inside a frame (3×3, 4D, 2⁵ — 0.5–3.7 ms); the 3⁵ and the 2¹⁰ dekeract
+  skip it in 0.01 ms and keep the plain line. The Play HUD chip
+  (`Berikutnya D — belum ada satu putaran yang menambah; dua langkah: L lalu F'
+  · 3 stiker pulang`), the telemetry strip (`L → F'`), the Panduan ND page and
+  the spoken board summary all read it. New checks in `scripts/test-hint.mjs`
+  pin the pair, its net gain, the big-board skip, and that the gate fails when
+  the fallback is removed.
+
 ### Fixed
 
 - **The face hint no longer costs the biggest board a pause on every move**:

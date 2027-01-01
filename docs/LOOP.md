@@ -5146,3 +5146,59 @@ groups / 10 rows · goal states 64 stickers` · missed record `"Rekor tetap
 roll 0.350→0.700`; `profile-lang` version v0.4.38). `web/releases.json` now
 carries v0.4.38 and the release notes hold the proof. The persistent server is
 updated to v0.4.38 with all users intact.
+
+### v0.4.38+2 cycle note (2027-01-01)
+
+**Critique of the previous cycle with evidence.** The last two cycles taught the
+board to name the cell to work on next and to name a turn it had checked, and
+then cached that answer so the 2¹⁰ board stopped stuttering. The hint is one ply
+though, and the previous note already said so: "a learner with a monochrome face
+still has no way to *settle* it". Counting it over a fixed walk (400 scrambled
+positions per board family, lengths 8/16/24/40): **14 of 400 boards on the 3×3
+and 14 of 400 on the 2⁴** land where every single face turn costs something, and
+there the whole hint collapses to `Berikutnya D · belum ada satu putaran yang
+menambah hitungan` — the guide's fallback told the player to undo their last
+move, which is a guess, not something the board checked. That is exactly the
+position a learner gets stuck in.
+
+**What shipped.** `PuzzleEngine.bestTurnPair(state, base)` searches one ply
+further: every face turn, then `bestTurn` from there, and reports the pair that
+nets progress over the board as it stands (`{ first, second, gain }`).
+`faceProgress().next` carries it as `pair` when `turn` is null, so a single turn
+and a pair are never offered together. The promise is on the pair, not on its
+halves — a face often has to be broken before it can be finished — but the pair
+must net progress and may never take a face count backwards. A two-ply search
+costs `(4·dim)²` board scans, so it is budgeted (`TWO_PLY_BUDGET = 250 000`):
+the 3×3 (7.8k), tesseract (16k), 3⁴ (55k) and 2⁵ (64k) answer in 0.5–3.7 ms and
+the 3⁵ (324k) and 2¹⁰ dekeract (16M) skip in 0.01 ms, keeping the plain line.
+Four surfaces read it: the Play HUD chip (`Berikutnya D — belum ada satu putaran
+yang menambah; dua langkah: L lalu F' · 3 stiker pulang`), the telemetry strip
+(`L → F'`), the Panduan ND page and the spoken board summary; three new
+bilingual keys each way. `docs/PLAYING.md` says what a pair promises and what it
+does not.
+
+**Verification.** `node scripts/test-hint.mjs` ok, with the new checks: the pair's
+tokens parse and play, the pair's net gain matches the board, a single turn and
+a pair are never offered together, a stuck board always gets a plan, the 2¹⁰
+skip is immediate (< 5 ms) and the 2⁵ answers inside a frame (< 60 ms); measured
+14/14 stuck tesseract boards, 11/14 on the 3×3, 3/3 on the 3⁴, 11/12 on the 2⁵
+answered with a playable plan and 0 bad. The gate was proved, not assumed: with
+`bestTurnPair` stubbed to `return null` the run fails with
+`FAIL 2x2x2x2: a stuck board still gets a plan` (and the same for 3×3, 3⁴, 2⁵).
+`node scripts/check-i18n.mjs` 1467 keys in `id` and `en`, 1019 literal `t()`;
+`node --check` on engine.js, play.js, i18n.js, settings-ui.js, test-hint.mjs;
+`cargo test -p rubhysant-core` **23 passed**; `cargo test -p rubhysant-server`
+**82 passed**; and the 0.4.38 release binary serving this worktree's `web/`
+(`RUBHYSANT_WEB_DIR`) on a fresh data dir and port 9412 →
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:9412 --routes play
+--room-flow` → `smoke-ui: 1 routes ok`, with `room-flow`, `room-duo`,
+`solo-witness` (11 moves, 11 accepted flushes) and `play-a11y` green including
+`next D(XZ)` and `hinted turn L(YZ)' improves`. The smoke server was killed by
+pid; the persistent universe server on `127.0.0.1:8787` stayed up.
+
+Next: the pair is still only two moves — a learner who follows A then B lands on
+a board the hint re-reads from scratch, which is honest but forgetful; a "play
+both moves" button next to the chip is the smallest follow-up. Per-move
+submission remains the real answer to client-side solving, and the event /
+expedition consolation count is still bounded only by the daily budget. The
+owner inbox is at 0 open items.
