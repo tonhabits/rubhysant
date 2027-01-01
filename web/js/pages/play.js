@@ -419,9 +419,10 @@ export async function renderPlay(view, param, query) {
       const input = h('input', {
         type: 'range', id: inputId, min: '-3.14', max: '3.14', step: '0.01', value: String(renderer.lens[key] || 0),
         'aria-label': t('play.lens') + ' ' + axes,
-        onFocus: () => { activeLensKey = key; },
+        onFocus: () => { activeLensKey = key; syncLensActive(); },
         onInput: () => {
           activeLensKey = key;
+          syncLensActive();
           renderer._lensTouched = true;
           renderer.lens[key] = parseFloat(input.value);
           const deg = Math.round((parseFloat(input.value) * 180) / Math.PI) + '°';
@@ -433,6 +434,17 @@ export async function renderPlay(view, param, query) {
       lensListEl.appendChild(h('div', { class: 'lens-row' }, h('label', { for: inputId }, axes), input, out));
     }
     syncLens(renderer.lens);
+    syncLensActive();
+  }
+  function syncLensActive() {
+    for (const [key, { input }] of lensInputs) {
+      const row = input.closest('.lens-row');
+      if (!row) continue;
+      const on = key === activeLensKey;
+      row.classList.toggle('active', on);
+      if (on) row.setAttribute('aria-current', 'true');
+      else row.removeAttribute('aria-current');
+    }
   }
   function syncLens(lens) {
     for (const [key, { input, out }] of lensInputs) {

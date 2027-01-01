@@ -4290,3 +4290,22 @@ bare R→R(YZ); `commons-a11y` chat log polite; `manager-a11y` copy labels 3/3;
 `profile-lang` version v0.4.33). `web/releases.json` now carries v0.4.33 and
 the release notes hold the proof. Post-tag commit `19d58ea` (record gap from
 the server) is queued for the next release.
+
+### Active lens plane is marked in the slider list (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional lens
+controls).** After the lens panel learned to remember the plane whose slider
+was focused or moved, `[` / `]` rotated that plane but nothing showed which row
+was active once focus left the slider. The active `.lens-row` now carries the
+`active` class (cyan label and output) and `aria-current="true"`;
+`syncLensActive()` runs on build, focus and input so the marker follows the
+chosen plane while `[` / `]` keep rotating it. `docs/PLAYING.md` names the
+active plane, and `play-a11y` smoke requires exactly the second lens row to be
+marked active/current after it is focused and rotated. Verification:
+`node --check` on play.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1419
+keys in `id` and `en`, 990 literal `t()`); full `smoke-ui --room-flow` (tag `de46f7e` script plus the new marker
+assertion) against the official v0.4.33 binary serving the tag's `web/` with
+this cycle's marker change applied passed (`smoke-ui: 11 routes ok`; `play-a11y
+... lens ] rotates active 0.7 + marker`). Main worktree `web/` also carries
+post-tag freepi client changes that expect server fields from `d374f3d`, so the
+tag `web/` copy isolates this cycle's client change against the v0.4.33 binary.

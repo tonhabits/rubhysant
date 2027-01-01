@@ -8,6 +8,17 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The active lens plane is marked in the slider list**: main-product
+  follow-up for the expansive rubik simulation. After the lens panel learned
+  to remember the plane whose slider was focused or moved, `[` / `]` rotated
+  that plane but nothing showed which row was active once focus left the
+  slider. The active `.lens-row` now carries the `active` class (cyan label and
+  output) and `aria-current="true"`; `syncLensActive()` runs on build, focus
+  and input so the marker follows the chosen plane while `[` / `]` keep
+  rotating it. `docs/PLAYING.md` names the active plane, and `play-a11y` smoke
+  requires exactly the second lens row to be marked active/current after it is
+  focused and rotated. Priority: main product (expansive rubik simulation —
+  N-dimensional lens controls).
 - **The result card names the row a record just took**: a clean run that fell
   short said how far away it was, but a run that *set* a record only said the
   time — where that time landed on the Ladder was another page, another

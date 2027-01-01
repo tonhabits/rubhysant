@@ -418,3 +418,18 @@ keputusan di bagian bawah.
   dan mewajibkan semua slider lensa kembali 0. Diverifikasi dengan
   `node --check`, `check-i18n` (1416 key), dan smoke `--room-flow` pada binary
   resmi v0.4.32 dengan web worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #13 (produk utama — Penanda lensa aktif)**: arahan owner
+  1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama. Setelah
+  panel lensa Play Lab mengingat bidang yang slider-nya difokuskan atau
+  digerakkan, `[` / `]` memutar bidang itu tetapi tidak ada penanda yang
+  terlihat setelah fokus meninggalkan slider. Dipilih: baris `.lens-row` aktif
+  membawa kelas `active` (label dan output cyan) serta `aria-current="true"`;
+  `syncLensActive()` berjalan saat build, fokus, dan input sehingga penanda
+  mengikuti bidang pilihan sementara `[` / `]` tetap memutarnya;
+  `docs/PLAYING.md` menyebut lensa aktif, dan smoke `play-a11y` mewajibkan
+  baris lensa kedua saja yang bertanda aktif/current setelah difokuskan dan
+  diputar. Diverifikasi dengan `node --check`, `check-i18n` (1419 key), dan
+  smoke `--room-flow` pada binary resmi v0.4.33 dengan salinan web tag v0.4.33
+  plus perubahan penanda ini. Kategori:
+  utama (simulasi rubik ekspansif).

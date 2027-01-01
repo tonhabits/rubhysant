@@ -876,11 +876,13 @@ async function main() {
               second.blur();
               window.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true }));
               const vals = [...document.querySelectorAll('.lens-row input[type="range"]')].map((i) => i.value);
-              return { rows: rows.length, vals };
+              const marks = [...document.querySelectorAll('.lens-row')].map((r) => ({ active: r.classList.contains('active'), current: r.getAttribute('aria-current') || '' }));
+              return { rows: rows.length, vals, marks };
             })()`);
             if (!lensActive || lensActive.rows < 2) a11yProblems.push('the 4D lens panel has fewer than two lens planes: ' + JSON.stringify(lensActive));
             else if (lensActive.vals[0] !== '0' || Math.abs(parseFloat(lensActive.vals[1]) - 0.7) > 0.02) a11yProblems.push('] did not rotate the active lens plane: ' + JSON.stringify(lensActive));
-            else a11yNotes.push('lens ] rotates active ' + lensActive.vals[1]);
+            else if (!lensActive.marks[1]?.active || lensActive.marks[1]?.current !== 'true' || lensActive.marks[0]?.active) a11yProblems.push('the active lens plane is not marked in the slider list: ' + JSON.stringify(lensActive.marks));
+            else a11yNotes.push('lens ] rotates active ' + lensActive.vals[1] + ' + marker');
             const camReset = await evaluate(cdp, `(() => {
               const btn = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || '') === 'Reset kamera');
               if (!btn) return { button: false };

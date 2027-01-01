@@ -155,6 +155,7 @@ The server stores and verifies canonical tokens: `XY@Z=2-` (plane XY, fixed axis
 
 - **Telemetry** shows the group-theoretic fingerprint of the current state: stickers, stickers in place, cycles, order (how many repetitions return to solved), parity and longest cycle.
 - **Lens sliders** (`XY`, `XZ`, `XW`, `YW`, …) control how higher dimensions fold into 3D. Rotating a lens plane "opens" the inner cells; if two stickers look stacked, they are separated along a higher axis.
+- The **active lens plane** — the plane that `[` / `]` rotate — is highlighted and marked current as soon as you focus or move its slider; it defaults to the first plane.
 - **Skins** change the sticker palette. Equip skins from the Bazaar or Profile; the Play Lab also offers a quick skin row.
 
 ## Progression
