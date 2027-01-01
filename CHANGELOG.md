@@ -23,6 +23,18 @@ application archives plus the pinned WASM core and web bundle.
   button to roll the board to `0.35` and the `Z` key to take it to `0.70`.
   Priority: main product (expansive rubik simulation — N-dimensional controls).
 
+### Fixed
+
+- **The slower-run smoke solve is paced from the first run's stored time**: the
+  `play-a11y` smoke proves a slower clean solve names the record it missed, but
+  the first run reads the live region and prize panel between moves, so under
+  load its stored time can exceed the second run's fixed 320 ms per move (a
+  v0.4.34 archive smoke attempt measured 5.49 s then 4.30 s, so the server
+  rightly reported `improved: true` and the check failed). The second run now
+  adds a bounded pause after its first move, sized from the first run's stored
+  `run.time_ms` (`first + 1.2 s` minus the base per-move sleep, capped at 8 s),
+  so it always outlasts the record it is meant to miss.
+
 ## [0.4.34] - 2027-01-01
 
 ### Added

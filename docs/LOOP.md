@@ -4402,3 +4402,20 @@ Next: the earlier open item still stands — `POST /api/rooms/{id}/finish` repor
 only the room view, so an API race finish says nothing about the racer's own
 record or podium place — and the Move palette `Macro 3×3` group stays 3D-only
 on purpose (it is a 3×3 algorithm list).
+
+### Slower-run smoke solve paced from the first run (2027-01-01)
+
+**Priority: main product support (expansive rubik simulation — release
+verification).** The `play-a11y` smoke proves a slower clean solve names the
+record it missed, but its second run used a fixed 320 ms per move while the
+first run reads the live region and prize panel between moves. Under load the
+first run can take longer than the second (a v0.4.34 archive smoke attempt
+measured 5.49 s then 4.30 s, so the server rightly reported `improved: true`
+and the check failed). The second run now adds a bounded pause after its first
+move sized from the first run's stored `run.time_ms` (`first + 1.2 s` minus the
+base per-move sleep, capped at 8 s), so it always outlasts the record it is
+meant to miss. Verification: `node --check scripts/smoke-ui.mjs`; full
+`smoke-ui --room-flow` against the official v0.4.34 binary serving this
+worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`, `EXIT=0`;
+`play-a11y` missed record `"Rekor tetap 3.09s — terpaut 3.00s."` · `4D view roll
+0.350→0.700`).

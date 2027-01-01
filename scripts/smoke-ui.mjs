@@ -735,8 +735,15 @@ async function main() {
                       : tok + "'");
                 const scramble2 = (secondOpened.session.scramble || []).map((mv) => (typeof mv === 'string' ? mv : mv.token)).filter(Boolean);
                 const tokens2 = scramble2.slice().reverse().map(invert2);
+                // The first run reads the live region and prize panel between moves,
+                // so its stored time varies with machine load; a fixed 320 ms per move
+                // on the second run can still come in under it. Size the second run
+                // from the first run's stored time so it is always slower, bounded.
+                const firstRunMs = firstDone?.run?.time_ms || firstDone?.personal_best?.time_ms || 0;
+                const secondBaseMs = Math.max(0, tokens2.length - 1) * 320;
+                const extraPauseMs = Math.min(8000, Math.max(0, firstRunMs + 1200 - secondBaseMs));
                 await sleep(150);
-                for (const tok of tokens2) {
+                for (const [i, tok] of tokens2.entries()) {
                   await evaluate(cdp, `(() => {
                     const inp = document.querySelector('.move-console input');
                     if (!inp) return false;
@@ -745,6 +752,7 @@ async function main() {
                     return true;
                   })()`);
                   await sleep(320);
+                  if (i === 0 && extraPauseMs > 0) await sleep(extraPauseMs);
                 }
                 const end2 = Date.now() + 8000;
                 while (!watch.complete && Date.now() < end2) await sleep(150);
