@@ -4783,3 +4783,20 @@ dir passed (`smoke-ui: 11 routes ok`, `EXIT=0`; `play-a11y ... ND guide 4
 groups / 10 rows · goal states 64 stickers · 4D console hint + bare R→R(YZ) ·
 console ↑ recalls command + keeps draft · console (R U)*2 → 4 moves ·
 lowercase console r / r(yz)→R(YZ)`).
+
+### v0.4.37 release bump (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation — Play Lab guide,
+console and history controls), with one secondary server roll-up (race finish
+record).** Bumps the workspace from v0.4.36 to v0.4.37 and rolls up all
+post-tag commits `78caeb1..35c486c`: the Panduan ND guide and its goal line,
+console repeat groups, lowercase console tokens, copy played history, and the
+proven race finish writing its record. `Cargo.toml`, `Cargo.lock`,
+`web/index.html`, `README.md`, `CHANGELOG.md` and `docs/RELEASE-v0.4.37.md`
+updated. Verification so far: `node --check` on changed client modules,
+`node scripts/test-notation.mjs` ok, `node scripts/check-i18n.mjs` (1451 keys
+in `id` and `en`, 1003 literal `t()`); merged main passed full
+`smoke-ui --room-flow` against the official v0.4.36 binary serving this
+worktree's web. Next: wait for CI and the release workflow on tag `v0.4.37`,
+verify downloaded assets, run archive smoke, add the proof commit and update
+the persistent server.
