@@ -4473,3 +4473,20 @@ Next: the event/expedition consolations are still uncapped in *count* across
 different boards (the daily consolation budget is the only ceiling), and a
 `room` race finish still writes no `Run`, so a fast race win appears on no board
 at all. The owner inbox is still at 0 open items.
+### Each lens plane has its own reset button (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional lens
+controls).** **Reset lensa** zeroed every projection plane at once, so
+returning one plane to neutral while keeping the others meant nudging its
+slider back by hand or losing the whole lens setup. Every `.lens-row` now
+carries a `↺` button named for its plane (`Reset lensa XW` / `Reset lens XW`,
+new key `play.lensResetPlane`) that zeroes only that plane, updates its output
+and `aria-valuetext`, marks the plane active, and leaves the other planes
+untouched. `docs/PLAYING.md` lists the row button, and `play-a11y` smoke sets
+two planes, clicks the first row's reset button, and requires the first at
+`0°` while the second keeps its value. Verification: `node --check` on
+play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1422 keys in
+`id` and `en`, 991 literal `t()`); full `smoke-ui --room-flow` against the
+official v0.4.34 binary serving this worktree's web on a fresh data dir passed
+(`smoke-ui: 11 routes ok`, `EXIT=0`; `play-a11y ... per-plane reset Reset
+lensa XW → 0, other kept`).

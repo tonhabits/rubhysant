@@ -915,6 +915,26 @@ async function main() {
                 const lensAfterShiftHome = await evaluate(cdp, `[...document.querySelectorAll('.lens-row input[type="range"]')].map((i) => i.value)`);
                 if (!lensAfterShiftHome.every((v) => v === '0')) a11yProblems.push('Shift+Home did not reset every lens plane: ' + JSON.stringify(lensAfterShiftHome));
                 else a11yNotes.push('Home + Shift+Home reset camera/lens');
+                const planeReset = await evaluate(cdp, `(() => {
+                  const rows = [...document.querySelectorAll('.lens-row')];
+                  if (rows.length < 2) return { rows: rows.length };
+                  const first = rows[0].querySelector('input[type="range"]');
+                  const second = rows[1].querySelector('input[type="range"]');
+                  first.value = '0.4'; first.dispatchEvent(new Event('input', { bubbles: true }));
+                  second.value = '0.5'; second.dispatchEvent(new Event('input', { bubbles: true }));
+                  const btn = rows[0].querySelector('button');
+                  const label = btn ? (btn.getAttribute('aria-label') || '') : '';
+                  if (btn) btn.click();
+                  const vals = [first.value, second.value];
+                  const out = rows[0].querySelector('output')?.textContent || '';
+                  const vt = first.getAttribute('aria-valuetext') || '';
+                  second.value = '0'; second.dispatchEvent(new Event('input', { bubbles: true }));
+                  return { rows: rows.length, label, vals, out, vt };
+                })()`);
+                if (!planeReset || planeReset.rows < 2) a11yProblems.push('the 4D lens panel has fewer than two lens planes for a per-plane reset: ' + JSON.stringify(planeReset));
+                else if (!/^Reset lensa /.test(planeReset.label)) a11yProblems.push('the lens row reset button has no plane name: ' + JSON.stringify(planeReset));
+                else if (planeReset.vals[0] !== '0' || planeReset.vals[1] !== '0.5' || planeReset.out !== '0°' || planeReset.vt !== '0°') a11yProblems.push('the per-plane lens reset did not zero only that plane: ' + JSON.stringify(planeReset));
+                else a11yNotes.push('per-plane reset ' + planeReset.label + ' → 0, other kept');
               }
             }
             // The view buttons used to be 3D only, so a 4D board could be yawed and

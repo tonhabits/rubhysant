@@ -401,7 +401,8 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .move-btn:hover { background: rgba(94, 242, 255, 0.14); border-color: rgba(94, 242, 255, 0.35); transform: translateY(-1px); }
 .move-btn:active { transform: translateY(0) scale(0.97); background: rgba(94, 242, 255, 0.24); }
 .move-btn.wide { grid-column: span 2; }
-.lens-row { display: grid; grid-template-columns: 44px 1fr 38px; align-items: center; gap: 8px; margin-bottom: 7px; }
+.lens-row { display: grid; grid-template-columns: 44px 1fr 38px 26px; align-items: center; gap: 8px; margin-bottom: 7px; }
+.lens-row .lens-reset { padding: 2px 5px; min-height: 0; font-size: 12px; line-height: 1.2; }
 .lens-row label { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-2); }
 .lens-row output { font-family: var(--font-mono); font-size: 10px; color: var(--muted); text-align: right; }
 .lens-row.active label, .lens-row.active output { color: var(--cyan); font-weight: 700; }

@@ -46,6 +46,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | Move palette buttons | Apply a move |
 | Move console + Enter | Apply typed moves; `↑` / `↓` recall earlier commands and return to the draft |
 | Lens sliders | Set any lens plane angle directly |
+| Lens row ↺ button | Zero that lens plane only, leaving the other planes as they are |
 
 ### Keyboard shortcuts
 

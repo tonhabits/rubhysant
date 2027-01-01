@@ -22,6 +22,17 @@ application archives plus the pinned WASM core and web bundle.
   `room_progress` and `rewards` — the same shapes the session completion
   already returned. No `Run` is stored and no personal record is written by
   that path: a record still needs a `room` session completion.
+- **Each lens plane has its own reset button**: main-product follow-up for the
+  expansive rubik simulation. **Reset lensa** zeroed every projection plane at
+  once, so returning one plane to neutral while keeping the others meant
+  nudging its slider back by hand or losing the whole lens setup. Every
+  `.lens-row` now carries a `↺` button named for its plane (`Reset lensa XW` /
+  `Reset lens XW`, new key `play.lensResetPlane`), which zeroes that plane
+  only, updates its output and `aria-valuetext`, marks the plane active, and
+  leaves the other planes untouched. `docs/PLAYING.md` lists the row button,
+  and `play-a11y` smoke sets two planes, clicks the first row's reset button,
+  and requires the first at `0°` while the second keeps its value. Priority:
+  main product (expansive rubik simulation — N-dimensional lens controls).
 - **A 4D–10D board can be rolled like a 3D one**: the Play Lab's **Putar
   Pandangan** / **Turn View** button group and the `X` / `Y` / `Z` view keys
   were gated to `puzzle.dim === 3`, so on a hypercube the only view control a

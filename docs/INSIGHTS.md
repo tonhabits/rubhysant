@@ -463,3 +463,18 @@ keputusan di bagian bawah.
   menggulir papan ke 0.35 dan tombol pintas `Z` ke 0.70. Diverifikasi dengan
   `node --check`, `check-i18n`, dan smoke `--room-flow` pada binary v0.4.33
   dengan `web/` worktree. Kategori: utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #15 (produk utama — Reset per bidang lensa)**: arahan
+  owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama.
+  Tombol **Reset lensa** menolkan semua bidang proyeksi sekaligus, sehingga
+  mengembalikan satu bidang ke netral sambil mempertahankan bidang lain harus
+  menggeser slider-nya manual atau kehilangan seluruh susunan lensa. Dipilih:
+  setiap `.lens-row` membawa tombol `↺` bernama bidangnya (`Reset lensa XW` /
+  `Reset lens XW`, kunci baru `play.lensResetPlane`) yang menolkan bidang itu
+  saja, memperbarui output dan `aria-valuetext`, menandai bidang aktif, dan
+  membiarkan bidang lain; `docs/PLAYING.md` mencantumkan tombol baris; smoke
+  `play-a11y` mengisi dua bidang, menekan tombol reset baris pertama, dan
+  mewajibkan bidang pertama `0°` sementara bidang kedua tetap. Diverifikasi
+  dengan `node --check`, `check-i18n` (1422 key), dan smoke `--room-flow` pada
+  binary resmi v0.4.34 dengan web worktree. Kategori: utama (simulasi rubik
+  ekspansif).

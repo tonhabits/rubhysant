@@ -433,8 +433,14 @@ export async function renderPlay(view, param, query) {
           input.setAttribute('aria-valuetext', deg);
         },
       });
+      const resetBtn = h('button', {
+        type: 'button', class: 'btn btn-sm btn-ghost lens-reset',
+        title: t('play.lensResetPlane', { plane: axes }),
+        'aria-label': t('play.lensResetPlane', { plane: axes }),
+        onClick: () => resetLensPlane(key),
+      }, '↺');
       lensInputs.set(key, { input, out });
-      lensListEl.appendChild(h('div', { class: 'lens-row' }, h('label', { for: inputId }, axes), input, out));
+      lensListEl.appendChild(h('div', { class: 'lens-row' }, h('label', { for: inputId }, axes), input, out, resetBtn));
     }
     syncLens(renderer.lens);
     syncLensActive();
@@ -470,6 +476,16 @@ export async function renderPlay(view, param, query) {
     for (const [i, j] of renderer.lensPlanes()) renderer.lens[i + ',' + j] = 0;
     renderer._emitLens();
     syncLens(renderer.lens);
+    sound.click();
+  }
+  function resetLensPlane(key) {
+    if (!renderer) return;
+    renderer._lensTouched = true;
+    renderer.lens[key] = 0;
+    renderer._emitLens();
+    activeLensKey = key;
+    syncLens(renderer.lens);
+    syncLensActive();
     sound.click();
   }
   function rotateLens(delta) {
