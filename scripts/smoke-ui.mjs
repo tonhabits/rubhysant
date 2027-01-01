@@ -1195,6 +1195,32 @@ const lowerBefore = await evaluate(cdp, `(() => {
                 if (hintStep && !hintStep.skipped && !hintApplied) a11yProblems.push('the hinted turn did not improve the board: ' + JSON.stringify(hintStep));
                 else if (hintStep && hintStep.turn) a11yNotes.push('hinted turn ' + hintStep.turn + ' improves ' + JSON.stringify(hintStep.before));
               }
+              // The hint on a 4D board is one to three plane-carrying tokens, so
+              // the chip carries a button that plays exactly what it names: a
+              // learner who cannot type `D(XZ)` yet still gets the checked step.
+              if (!a11yProblems.length) {
+                const hintGo = await evaluate(cdp, `(() => {
+                  const btn = document.querySelector('[data-hint-go]');
+                  if (!btn) return { skipped: 'no button' };
+                  if (btn.style.display === 'none') return { skipped: 'hidden' };
+                  const before = document.querySelectorAll('.history > span').length;
+                  const label = btn.getAttribute('aria-label') || '';
+                  btn.click();
+                  return { before, label };
+                })()`);
+                if (hintGo && hintGo.skipped === 'no button') a11yProblems.push('the Play HUD has no button to play the hinted moves');
+                else if (hintGo && hintGo.skipped === 'hidden') a11yProblems.push('the hint button stayed hidden while the hint chip was showing a move');
+                else if (hintGo) {
+                  const grew = await waitForSolo(`document.querySelectorAll('.history > span').length > ${hintGo.before}`, 3000);
+                  if (!grew) a11yProblems.push('the hint button played nothing: ' + JSON.stringify(hintGo));
+                  else {
+                    const after = await evaluate(cdp, `document.querySelectorAll('.history > span').length`);
+                    if (after - hintGo.before > 3) a11yProblems.push('the hint button played more than a three-move plan: ' + JSON.stringify({ before: hintGo.before, after }));
+                    else if (!/Putar|Play/.test(hintGo.label || '')) a11yProblems.push('the hint button is not labelled: ' + JSON.stringify(hintGo.label));
+                    else a11yNotes.push('hint button plays ' + (after - hintGo.before) + ' move — ' + hintGo.label);
+                  }
+                }
+              }
               const rewind = await evaluate(cdp, `(() => {
                 const chips = [...document.querySelectorAll('.history span')];
                 if (chips.length < 2) return { before: chips.length };

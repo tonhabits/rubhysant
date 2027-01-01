@@ -120,13 +120,18 @@ export async function renderPlay(view, param, query) {
   // A learner told to "finish one cell at a time" needs to know which cell: the
   // chip names the first unfinished face and the turn that works it.
   const hintChip = h('span', { class: 'chip', 'data-hint': 'face', style: { display: 'none' } });
+  // A hinted turn, pair or plan is one to three tokens, and on a 4D+ board each
+  // token carries a plane (`D(XZ)`), so a learner who cannot yet type one has no
+  // way to take the step the board just verified. The button plays exactly what
+  // the chip names, through the same `doToken` path as the console.
+  const hintGoBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-hint-go': '1', style: { display: 'none' }, onClick: () => playHint() });
   const timerEl = h('b', {}, '0.00s');
   const movesEl = h('b', {}, '0');
   const fpsEl = h('b', {}, '60');
   const solvedBox = h('div', { class: 'hud-box' }, h('b', {}, '—'), h('small', {}, 'status'));
   const statusBox = solvedBox;
   const hudTop = h('div', { class: 'play-hud-top' },
-    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, bestChip, hintChip, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
+    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, bestChip, hintChip, hintGoBtn, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
     h('div', { class: 'hud-cluster' },
       h('div', { class: 'hud-box', role: 'timer', 'aria-label': t('play.timer') }, timerEl, h('small', {}, t('play.timer'))),
       h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
@@ -379,9 +384,19 @@ export async function renderPlay(view, param, query) {
         ? hintGainText((fp.next.turn ? fp.next.gain : fp.next.pair ? fp.next.pair.gain : fp.next.plan.gain))
         : hintChip.textContent;
       hintChip.style.display = '';
+      const toks = hintTokens(fp.next);
+      if (toks.length) {
+        hintGoBtn.textContent = t('play.hintPlay', { n: String(toks.length) });
+        hintGoBtn.setAttribute('aria-label', t('play.hintPlayAria', { moves: toks.join(', ') }));
+        hintGoBtn.title = toks.join(' ');
+        hintGoBtn.style.display = '';
+      } else {
+        hintGoBtn.style.display = 'none';
+      }
     } else {
       hintChip.textContent = '';
       hintChip.style.display = 'none';
+      hintGoBtn.style.display = 'none';
     }
     items.push(
       [fmtNum(m.cycles), t('play.tel.cycles')],
@@ -1083,6 +1098,22 @@ export async function renderPlay(view, param, query) {
     scheduleStream();
     if (engine.isSolved(state)) onSolved();
     return true;
+  }
+  // The tokens a hint actually asks for, in the order the board checked them:
+  // one turn, a pair, or a three-move plan. Empty when the board has no answer.
+  function hintTokens(nx) {
+    if (!nx) return [];
+    if (nx.turn) return [nx.turn];
+    if (nx.pair) return [nx.pair.first, nx.pair.second];
+    if (nx.plan && nx.plan.tokens) return nx.plan.tokens;
+    return [];
+  }
+  function playHint() {
+    if (finished || disposed || coach) return;
+    const fp = engine.faceProgress(state);
+    const toks = hintTokens(fp && fp.next);
+    if (!toks.length) return;
+    doMacro(toks);
   }
   function doMove(mv) {
     try {
