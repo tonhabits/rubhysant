@@ -24,6 +24,12 @@ function betterGain(a, b) {
 // dekeract (16M) are skipped and keep the plain "no single turn helps" line.
 const TWO_PLY_BUDGET = 250000;
 
+// When even a pair has nothing to offer, one more ply is worth a bounded search:
+// the search is capped at PLAN_NODES board scans and skipped on a board whose
+// stickers make 2 500 scans cost more than a frame (3⁵, the 2¹⁰ dekeract).
+const PLAN_NODES = 2500;
+const PLAN_SCAN_BUDGET = 1000000;
+
 // Stickers still away from home, summed over every face.
 function awaySum(fc) {
   let n = 0;
@@ -630,8 +636,15 @@ export class PuzzleEngine {
       // One ply is the whole story most of the time. When every single turn
       // costs something, the board still has an answer one ply deeper - a
       // setup turn and the turn that pays - so the learner is not left to
-      // guess in the one position where the counts alone cannot help.
+      // guess where the counts alone cannot help.
       const pair = step ? null : this.bestTurnPair(state, fc);
+      // And when even the pair is empty the board is not out of moves, it is
+      // out of *cheap* moves: following the hint walks a learner into exactly
+      // that position on nearly every scrambled board (476 of 480 in a fixed
+      // walk on the 3×3, 473 of 480 on the 2⁴), so the silence is not an edge
+      // case - it is where the guide usually goes quiet. One more ply answers
+      // most of those, inside a node budget.
+      const plan = step || pair ? null : this.bestTurnPlan(state, fc);
       next = {
         index: nf, axis, side,
         label: this.faceLabel(axis, side),
@@ -639,6 +652,7 @@ export class PuzzleEngine {
         turn: step ? step.token : null,
         gain: step ? step.gain : null,
         pair,
+        plan,
         mono: !!fc.mono[nf],
         away: fc.away[nf],
       };
@@ -752,6 +766,48 @@ export class PuzzleEngine {
       }
     }
     return best;
+  }
+
+  // The last resort before silence: a plan of up to three face turns whose
+  // *net* effect over the board as it stands is progress. Same promise as
+  // `bestTurn` and `bestTurnPair` - the net gain is measured on the board and
+  // no face count ever goes backwards - but the search may look three plies
+  // deep, and the intermediate moves are free to cost nothing while the plan as
+  // a whole pays. Node-budgeted, so a board too big to search returns null in
+  // one breath and the page keeps the plain line.
+  bestTurnPlan(state, base, depth = 3) {
+    if (this.family === 'mosaic') return null;
+    if (PLAN_NODES * state.length > PLAN_SCAN_BUDGET) return null;
+    const base_ = base ?? this._faceCounts(state);
+    const away0 = awaySum(base_);
+    let budget = PLAN_NODES;
+    const find = (st, left) => {
+      for (let a = 0; a < this.dim; a++) {
+        for (const side of [0, 1]) {
+          const own = this.faceMove(a, side);
+          for (const mv of [own, this.inverseMove(own)]) {
+            if (budget-- <= 0) return null;
+            let nx;
+            try { nx = this.applyMove(st, mv); } catch { continue; }
+            const f = this._faceCounts(nx);
+            const gain = {
+              faces: f.done - base_.done,
+              settled: f.settled - base_.settled,
+              away: away0 - awaySum(f),
+            };
+            if (gain.faces < 0 || gain.settled < 0) continue;
+            const token = this.labelForMove(mv);
+            if (gain.faces > 0 || gain.settled > 0 || gain.away > 0) return { tokens: [token], gain };
+            if (left > 1) {
+              const sub = find(nx, left - 1);
+              if (sub) return { tokens: [token, ...sub.tokens], gain: sub.gain };
+            }
+          }
+        }
+      }
+      return null;
+    };
+    return find(state, depth);
   }
 
   // The move that works one face: its own label, plus the plane it turns on for

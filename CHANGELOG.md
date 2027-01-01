@@ -43,6 +43,22 @@ application archives plus the pinned WASM core and web bundle.
   pin the pair, its net gain, the big-board skip, and that the gate fails when
   the fallback is removed.
 
+- **A board out of cheap moves answers with three moves**: `bestTurnPair` fixed
+  the dead end only as a *position* — measured as a walk instead, following the
+  hint led a learner straight into it. On a fixed walk of 480 scrambled boards
+  the guide fell silent after 3.5 moves on the 3×3, 3.9 on the 2⁴ and 5.1 on the
+  3⁴, and the fallback line still told the player to undo their last move.
+  `PuzzleEngine.bestTurnPlan(state, base)` searches one ply further again: a
+  plan of up to three face turns whose net effect over the board as it stands is
+  progress, with no face count ever going backwards, node-budgeted at
+  `PLAN_NODES = 2500` scans so the 3⁵ and the 2¹⁰ dekeract skip it outright.
+  `faceProgress().next.plan` carries the tokens and the gain when both `turn`
+  and `pair` are empty, and the Play HUD chip, the telemetry strip (`L → F' → U`),
+  the Panduan ND page and the spoken board summary read it. Measured over the
+  same walk it lifts 51–62 % of the positions that used to go silent and carries
+  the follower to 5.7 (3×3), 5.6 (2⁴) and 7.3 (3⁴) moves — and it costs 0.01 ms at
+  the median, 0.1 ms at worst, because it is measured once per board state.
+
 ### Fixed
 
 - **The face hint no longer costs the biggest board a pause on every move**:

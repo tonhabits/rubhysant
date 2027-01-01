@@ -210,8 +210,8 @@ export function openNdimGuideModal(puzzle, progress) {
   // answers: the first face that is not finished, plus the single turn it has
   // checked on the board itself (`next.turn`) and what that turn adds. When no
   // single turn adds anything, the board answers one ply deeper with a checked
-  // pair, and the guide says so rather than naming a move that would take the
-  // board backwards.
+  // pair, then three plies deep with a checked plan, and the guide says so
+  // rather than naming a move that would take the board backwards.
   if (progress && progress.next) {
     const nx = progress.next;
     body.appendChild(h('p', { class: 'small', 'data-goal-next': 'nd', style: { margin: '0 0 12px', color: 'var(--cyan)' } },
@@ -219,7 +219,9 @@ export function openNdimGuideModal(puzzle, progress) {
         ? t('ndguide.next', { face: nx.label, turn: nx.turn, away: String(nx.away), gain: hintGainText(nx.gain) })
         : nx.pair
           ? t('ndguide.nextPair', { face: nx.label, first: nx.pair.first, second: nx.pair.second, away: String(nx.away), gain: hintGainText(nx.pair.gain) })
-          : t('ndguide.nextNone', { face: nx.label, away: String(nx.away) })));
+          : nx.plan
+            ? t('ndguide.nextPlan', { face: nx.label, first: nx.plan.tokens[0], second: nx.plan.tokens[1], third: nx.plan.tokens[2], away: String(nx.away), gain: hintGainText(nx.plan.gain) })
+            : t('ndguide.nextNone', { face: nx.label, away: String(nx.away) })));
   }
   for (const [title, rows] of ND_GUIDE_GROUPS) {
     body.appendChild(h('div', { class: 'shortcut-group' },
