@@ -8,6 +8,21 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The board names the cell to work on next**: two face counts tell a 4D
+  learner how far along they are but not where to go — "pick one cell, turn until
+  all its stickers match" left them scanning eight projected faces for the one
+  the board was asking for. `PuzzleEngine.faceProgress(state)` now returns
+  `next` (`{label, turn, mono, away}`: the first face that is not even one
+  colour, or, when every face is one colour, the first whose stickers are still
+  swapped) plus the turn that works it — `D(XZ)` on the 2⁴ tesseract, plain `D`
+  on a 3×3. The Panduan ND page prints it (`Langkah berikutnya: wajah D — 4
+  stikernya belum pulang ke tempatnya. Coba D(XZ).`), the Play HUD carries a
+  `Berikutnya D — putar D(XZ) · 4 stiker` chip, the telemetry strip gains
+  **Wajah berikutnya** / **Next face**, and the spoken board summary reads the
+  hint out for a blind player. Hint only — solved check, scoring and the paced
+  rule are untouched. `play-a11y` smoke requires the guide sentence, the strip
+  item and the HUD chip on `hyper-24`.
+
 - **Move console turns the board view on every hypercube**: main-product
   follow-up for the expansive rubik simulation. On 4D–10D boards the Play Lab's
   view buttons and `X` / `Y` / `Z` keys rolled the projection, but typing `z`

@@ -206,6 +206,12 @@ export function openNdimGuideModal(puzzle, progress) {
     body.appendChild(h('p', { class: 'small', 'data-goal-progress': 'nd', style: { margin: '0 0 12px' } },
       t('ndguide.progress', { done: String(progress.done), faces: String(progress.faces), settled: String(progress.settled ?? 0) })));
   }
+  // "One cell at a time" still leaves the learner asking which cell. The board
+  // answers: the first face that is not finished and the turn that works it.
+  if (progress && progress.next) {
+    body.appendChild(h('p', { class: 'small', 'data-goal-next': 'nd', style: { margin: '0 0 12px', color: 'var(--cyan)' } },
+      t('ndguide.next', { face: progress.next.label, turn: progress.next.turn, away: String(progress.next.away) })));
+  }
   for (const [title, rows] of ND_GUIDE_GROUPS) {
     body.appendChild(h('div', { class: 'shortcut-group' },
       h('h4', {}, t(title)),

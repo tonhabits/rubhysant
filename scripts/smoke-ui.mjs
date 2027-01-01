@@ -1031,6 +1031,8 @@ async function main() {
                 intro: guide ? (guide.querySelector('p')?.innerText || '').length : 0,
                 goal: guide ? (guide.querySelector('[data-goal="nd"]')?.innerText || '') : '',
                 progress: guide ? (guide.querySelector('[data-goal-progress="nd"]')?.innerText || '') : '',
+                next: guide ? (guide.querySelector('[data-goal-next="nd"]')?.innerText || '') : '',
+                hint: (document.querySelector('[data-hint="face"]')?.innerText || ''),
                 telAll: [...document.querySelectorAll('.telemetry .tel-item')]
                   .map((el) => [(el.querySelector('small')?.innerText || '').trim(), (el.querySelector('b')?.innerText || '').trim()]),
               };
@@ -1039,6 +1041,7 @@ async function main() {
               // The strip is uppercased by CSS, so match the label case-insensitively.
               out.tel = out.telAll.find(([k]) => k.toLowerCase() === 'wajah sewarna') || null;
               out.telSettled = out.telAll.find(([k]) => k.toLowerCase() === 'wajah selesai') || null;
+              out.telNext = out.telAll.find(([k]) => k.toLowerCase() === 'wajah berikutnya') || null;
               return out;
             })()`);
             if (!ndGuide || !ndGuide.found) a11yProblems.push('the 4D Play page has no ND guide button: ' + JSON.stringify(ndGuide));
@@ -1060,7 +1063,13 @@ async function main() {
             // One colour is not a solve, so the strip the guide points at has to
             // carry the really-finished count beside the monochrome one.
             else if (!ndGuide.telSettled || !/^\d+\/8$/.test(ndGuide.telSettled[1] || '')) a11yProblems.push('the telemetry strip does not say how many faces are really finished: ' + JSON.stringify(ndGuide.telAll));
-            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1] + ' · finished ' + ndGuide.telSettled[1] + ' (one colour ≠ solved)');
+            // "Finish one cell at a time" is only advice until the board says
+            // which cell: the guide, the strip and the HUD chip all have to name
+            // the first unfinished face and the turn that works it.
+            else if (!/(Langkah berikutnya|Next step)/.test(ndGuide.next) || !/[A-Z]/.test(ndGuide.next)) a11yProblems.push('the ND guide does not name the face to work on next: ' + JSON.stringify(ndGuide.next));
+            else if (!ndGuide.telNext || !/^[A-Z][+\-]?(\([A-Z]{2}\))?$/.test(ndGuide.telNext[1] || '')) a11yProblems.push('the telemetry strip does not name the next face to work on: ' + JSON.stringify(ndGuide.telNext));
+            else if (!/(Berikutnya|Next)/.test(ndGuide.hint || '')) a11yProblems.push('the Play HUD does not show the next-face hint chip: ' + JSON.stringify(ndGuide.hint));
+            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1] + ' · finished ' + ndGuide.telSettled[1] + ' (one colour ≠ solved) · next ' + ndGuide.telNext[1]);
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

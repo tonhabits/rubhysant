@@ -117,13 +117,16 @@ export async function renderPlay(view, param, query) {
   // The time a player arrives to beat. `renderBestTarget` fills it from
   // `stats.best`; it stays out of the way until the board has a record.
   const bestChip = h('span', { class: 'chip', 'data-pb': 'target', style: { display: 'none' } });
+  // A learner told to "finish one cell at a time" needs to know which cell: the
+  // chip names the first unfinished face and the turn that works it.
+  const hintChip = h('span', { class: 'chip', 'data-hint': 'face', style: { display: 'none' } });
   const timerEl = h('b', {}, '0.00s');
   const movesEl = h('b', {}, '0');
   const fpsEl = h('b', {}, '60');
   const solvedBox = h('div', { class: 'hud-box' }, h('b', {}, '—'), h('small', {}, 'status'));
   const statusBox = solvedBox;
   const hudTop = h('div', { class: 'play-hud-top' },
-    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, bestChip, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
+    h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, bestChip, hintChip, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
     h('div', { class: 'hud-cluster' },
       h('div', { class: 'hud-box', role: 'timer', 'aria-label': t('play.timer') }, timerEl, h('small', {}, t('play.timer'))),
       h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
@@ -352,6 +355,16 @@ export async function renderPlay(view, param, query) {
     if (fp) {
       items.push([fp.done + '/' + fp.faces, t('play.tel.faces')]);
       items.push([fp.settled + '/' + fp.faces, t('play.tel.settled')]);
+      if (fp.next) items.push([fp.next.turn, t('play.tel.nextFace')]);
+    }
+    // The same face, spelled out where the player looks while playing.
+    if (fp && fp.next && !engine.isSolved(state)) {
+      hintChip.textContent = t('play.hintFace', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) });
+      hintChip.title = hintChip.textContent;
+      hintChip.style.display = '';
+    } else {
+      hintChip.textContent = '';
+      hintChip.style.display = 'none';
     }
     items.push(
       [fmtNum(m.cycles), t('play.tel.cycles')],
@@ -401,6 +414,7 @@ export async function renderPlay(view, param, query) {
       name: L(puzzle, 'name'), moves: history.length, place: m.in_place, stickers: m.stickers,
       faces: fp ? fp.done + '/' + fp.faces : '—',
       settled: fp ? fp.settled + '/' + fp.faces : '—',
+      next: fp && fp.next && !solved ? t('play.say.next', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) }) : '',
       cycles: m.cycles, order: m.order, parity: m.parity > 0 ? t('play.say.even') : t('play.say.odd'),
       done: solved ? t('play.say.done') : '',
     });

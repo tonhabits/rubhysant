@@ -566,20 +566,50 @@ export class PuzzleEngine {
     const first = new Int32Array(faces).fill(-1);
     const mono = new Uint8Array(faces).fill(1);
     const home = new Uint8Array(faces).fill(1);
+    const away = new Int32Array(faces);
     for (let i = 0; i < state.length; i++) {
       const f = this.axis[i] * 2 + this.side[i];
       const id = state[i];
       const colour = this.axis[id] * 2 + this.side[id];
       if (first[f] < 0) first[f] = colour;
       else if (first[f] !== colour) mono[f] = 0;
-      if (id !== i) home[f] = 0;
+      if (id !== i) { home[f] = 0; away[f]++; }
     }
     let done = 0, settled = 0;
+    // Which face the board is asking for next. A learner who is told to finish
+    // one cell at a time still has to be told *which* cell: the first face that
+    // is not even one colour is the step that shows progress, and once every
+    // face is one colour the first face whose stickers are still swapped is the
+    // one left to settle.
+    let openFace = -1, monoFace = -1;
     for (let f = 0; f < faces; f++) {
       if (mono[f]) done++;
       if (home[f]) settled++;
+      else if (!mono[f]) { if (openFace < 0) openFace = f; }
+      else if (monoFace < 0) monoFace = f;
     }
-    return { faces, done, settled };
+    let next = null;
+    const nf = openFace >= 0 ? openFace : monoFace;
+    if (nf >= 0) {
+      const axis = Math.floor(nf / 2), side = nf % 2;
+      next = {
+        index: nf, axis, side,
+        label: this.faceLabel(axis, side),
+        turn: this.faceTurn(axis, side),
+        mono: !!mono[nf],
+        away: away[nf],
+      };
+    }
+    return { faces, done, settled, next };
+  }
+
+  // The move that works one face: its own label, plus the plane it turns on for
+  // a board whose console needs a plane (4D+ turns `R` on the default YZ plane).
+  faceTurn(axis, side) {
+    const label = this.faceLabel(axis, side);
+    if (this.dim < 4) return label;
+    const plane = this.defaultPlaneForFace(axis);
+    return label + '(' + axisLetter(plane[0]) + axisLetter(plane[1]) + ')';
   }
 
   stateHash(state) {
