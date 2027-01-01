@@ -8,6 +8,18 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Dimensional lens can be reset to neutral**: main-product increment for the
+  N-dimensional simulation. On 4D–10D puzzles the Play Lab's lens sliders and
+  right-drag could move every projection plane away from neutral with no way
+  back except reloading or zeroing each slider by hand. The lens header now
+  carries a **Reset lensa** / **Reset lens** button (`play.lensReset`), shown
+  only when the puzzle has lens planes, that sets every plane back to 0°,
+  freezes automatic lens drift (`_lensTouched = true`) and syncs the sliders,
+  degree outputs and `aria-valuetext`. `play-a11y` smoke opens `hyper-24`,
+  drives the first slider to 1.57 rad, presses reset, and requires every
+  slider/output/`aria-valuetext` to read 0 / 0°. New key `play.lensReset`
+  (1410 each). Priority: main product (expansive rubik simulation — WebGL2
+  N-dimensional projection).
 - **A clean run that misses the record says how far away it was**: the result
   card named a new personal best when one fell, but a clean, paced run that was
   slower than the record printed only its own time — the player had to remember

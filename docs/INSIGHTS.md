@@ -343,3 +343,17 @@ keputusan di bagian bawah.
   tampil, lalu menutupnya. Diverifikasi dengan `node --check`, `check-i18n`
   (1409 key), dan smoke `--room-flow` pada binary resmi v0.4.32 dengan web
   worktree.
+
+- **2027-01-01 — siklus #8 (produk utama — Reset lensa N-dimensi)**: arahan
+  owner 1 Jan menempatkan simulasi rubik ekspansif (engine N-dimensi, WebGL2,
+  WASM, desktop, CLI) sebagai prioritas utama. Di Play Lab, puzzle 4D–10D
+  punya lensa proyeksi yang bisa diubah lewat slider dan seret kanan, tetapi
+  tidak ada cara kembali ke proyeksi netral selain reload atau menyetel tiap
+  slider ke nol manual. Dipilih: tombol **Reset lensa** / **Reset lens**
+  (`play.lensReset`) di header Lensa Dimensi yang hanya tampil saat puzzle
+  punya bidang lensa, mengembalikan semua bidang ke 0°, membekukan drift lensa
+  otomatis, dan menyinkronkan slider/output/`aria-valuetext`; smoke `play-a11y`
+  menggerakkan slider pertama ke 1.57 rad lalu menekan reset dan mewajibkan
+  semua slider/output/`aria-valuetext` bernilai 0 / 0°. Diverifikasi dengan
+  `node --check`, `check-i18n` (1410 key), dan smoke `--room-flow` pada binary
+  resmi v0.4.32 dengan web worktree. Kategori: utama (simulasi rubik ekspansif).

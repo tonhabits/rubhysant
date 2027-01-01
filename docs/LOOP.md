@@ -4103,3 +4103,21 @@ and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1409 keys in `id` and `en`, 983
 literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32 binary
 with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11
 routes ok`; `room-flow` Arena room-watch chat log).
+
+### Dimensional lens reset button (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional WebGL2
+Play Lab).** On 4D–10D puzzles the Play Lab's lens sliders and right-drag could
+move every projection plane away from neutral with no way back except reloading
+or zeroing each slider by hand. The lens header now carries a **Reset lensa** /
+**Reset lens** button (`play.lensReset`), shown only when the puzzle has lens
+planes, that sets every plane back to 0°, freezes automatic lens drift
+(`_lensTouched = true`) and syncs the sliders, degree outputs and
+`aria-valuetext`. `play-a11y` smoke opens `hyper-24`, drives the first slider to
+1.57 rad, presses reset, and requires every slider/output/`aria-valuetext` to
+read 0 / 0°. New key (1410 in `id` and `en`). Verification: `node --check` on
+play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1410 keys in
+`id` and `en`, 984 literal `t()`); full `smoke-ui --room-flow` against the
+official v0.4.32 binary with this worktree's `web/` served via
+`RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... lens reset
+3/3`).

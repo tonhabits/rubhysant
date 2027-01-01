@@ -132,6 +132,7 @@ export async function renderPlay(view, param, query) {
   const historyEl = h('div', { class: 'history' });
   const skinRowEl = h('div', { class: 'skin-row', role: 'group', 'aria-label': t('play.paletteAria') });
   const autoBtn = h('button', { class: 'btn btn-sm btn-ghost', onClick: () => toggleAuto() }, t('play.auto'));
+  const lensResetBtn = h('button', { class: 'btn btn-sm btn-ghost hidden', title: t('play.lensReset'), 'aria-label': t('play.lensReset'), onClick: () => resetLens() }, t('play.lensReset'));
 
   const rightPanel = h('aside', { class: 'play-panel card' },
     h('h4', {}, t('play.moves')),
@@ -139,7 +140,7 @@ export async function renderPlay(view, param, query) {
     moveGroupsEl,
     moveGridEl,
     h('div', { class: 'divider' }),
-    h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h4', {}, t('play.lens')), autoBtn),
+    h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' } }, h('h4', {}, t('play.lens')), h('div', { class: 'row', style: { gap: '6px' } }, lensResetBtn, autoBtn)),
     lensListEl,
     h('div', { class: 'divider' }),
     h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h4', {}, t('play.telemetry')), h('button', { class: 'btn btn-sm btn-soft', title: t('play.readBoard'), 'aria-label': t('play.readBoard'), onClick: () => announce(boardSummary()) }, t('play.readBoard'))),
@@ -401,6 +402,7 @@ export async function renderPlay(view, param, query) {
     clear(lensListEl);
     lensInputs.clear();
     const planes = renderer.lensPlanes();
+    lensResetBtn.classList.toggle('hidden', !planes.length);
     if (!planes.length) {
       lensListEl.appendChild(h('div', { class: 'small muted' }, t('play.lensNone')));
       return;
@@ -434,6 +436,14 @@ export async function renderPlay(view, param, query) {
       out.textContent = deg;
       input.setAttribute('aria-valuetext', deg);
     }
+  }
+  function resetLens() {
+    if (!renderer) return;
+    renderer._lensTouched = true;
+    for (const [i, j] of renderer.lensPlanes()) renderer.lens[i + ',' + j] = 0;
+    renderer._emitLens();
+    syncLens(renderer.lens);
+    sound.click();
   }
   function rotateLens(delta) {
     if (engine.dim < 4) return;

@@ -815,6 +815,29 @@ async function main() {
             else if (lens.named !== lens.rows) a11yProblems.push('a 4D lens slider name lacks its axis plane: ' + JSON.stringify(lens.labels));
             else if (lens.valuetext !== lens.rows) a11yProblems.push('a 4D lens slider has no degree aria-valuetext: ' + JSON.stringify(lens.labels));
             else a11yNotes.push('lens sliders ' + lens.labelled + '/' + lens.rows + ' labelled');
+            const lensReset = await evaluate(cdp, `(() => {
+              const first = document.querySelector('.lens-row input[type="range"]');
+              if (!first) return null;
+              first.value = '1.57';
+              first.dispatchEvent(new Event('input', { bubbles: true }));
+              const before = first.value;
+              const btn = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || '') === 'Reset lensa');
+              if (!btn) return { before, button: false };
+              btn.click();
+              const inputs = [...document.querySelectorAll('.lens-row input[type="range"]')];
+              const outs = [...document.querySelectorAll('.lens-row output')];
+              return {
+                before,
+                button: true,
+                after: inputs.map((i) => i.value),
+                outs: outs.map((o) => o.textContent),
+                valuetext: inputs.map((i) => i.getAttribute('aria-valuetext')),
+              };
+            })()`);
+            if (!lensReset || !lensReset.button) a11yProblems.push('the 4D lens panel has no Reset lensa button: ' + JSON.stringify(lensReset));
+            else if (lensReset.before !== '1.57') a11yProblems.push('the lens slider did not take the test value: ' + JSON.stringify(lensReset));
+            else if (!lensReset.after.every((v) => v === '0') || !lensReset.outs.every((v) => v === '0°') || !lensReset.valuetext.every((v) => v === '0°')) a11yProblems.push('Reset lensa did not zero every lens plane: ' + JSON.stringify(lensReset));
+            else a11yNotes.push('lens reset ' + lensReset.after.length + '/' + lensReset.after.length);
           }
           // The spoken text follows the player's language: switch the app to English,
           // reload the Play page and read the board there.
