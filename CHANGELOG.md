@@ -42,6 +42,13 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Play Auto Rotate toggle reports its pressed state**: the button changed
+  only its `.btn-soft` / `.btn-ghost` class when pressed, so a screen reader
+  heard the same label before and after and could not tell whether auto rotation
+  was on. `syncAutoBtn()` now sets `aria-pressed` from `renderer.autoRotate` on
+  creation and on every toggle; `play-a11y` smoke checks the initial boolean,
+  presses the button to confirm the state flips, and restores it. Follow-up to
+  insight sources #2/#7 in `docs/INSIGHTS.md`.
 - **The replay step slider announces its step and position**: the replay theatre's
   progress range carried only an `aria-label` (`Posisi langkah replay`), so a
   screen reader heard a bare number without the total; `stepReplay()` and

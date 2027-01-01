@@ -615,6 +615,22 @@ async function main() {
           })()`);
           if (!modes.total) a11yProblems.push('no move filter buttons on the Play page');
           else if (modes.pressed !== modes.total || modes.active !== 1) a11yProblems.push('the Play move filter does not report aria-pressed: ' + JSON.stringify(modes));
+          // Auto Rotate changes only the button style; a screen reader needs the
+          // toggle state in aria-pressed, and pressing it must flip that state.
+          const autoState = await evaluate(cdp, `(() => {
+            const b = [...document.querySelectorAll('.play-panel button')].find((x) => /Putar Otomatis/.test(x.innerText || ''));
+            if (!b) return null;
+            const before = b.getAttribute('aria-pressed');
+            b.click();
+            const after = b.getAttribute('aria-pressed');
+            b.click();
+            return { before, after, restored: b.getAttribute('aria-pressed') };
+          })()`);
+          if (!autoState) a11yProblems.push('the Play panel has no Auto Rotate toggle');
+          else if (autoState.before !== 'true' && autoState.before !== 'false') a11yProblems.push('the Auto Rotate toggle does not report aria-pressed: ' + JSON.stringify(autoState));
+          else if (autoState.before === autoState.after || (autoState.after !== 'true' && autoState.after !== 'false')) a11yProblems.push('the Auto Rotate toggle did not flip aria-pressed: ' + JSON.stringify(autoState));
+          else if (autoState.restored !== autoState.before) a11yProblems.push('the Auto Rotate toggle did not restore its state: ' + JSON.stringify(autoState));
+          else a11yNotes.push('auto rotate ' + autoState.before + '→' + autoState.after);
           // The group strip picks which move grid is open, so it is a tablist over
           // one tabpanel; the palette swatches used to be nameless colour dots
           // whose chosen state lived only in the `.active` class.

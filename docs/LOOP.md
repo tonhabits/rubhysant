@@ -3943,3 +3943,17 @@ full `smoke-ui --room-flow` against the official v0.4.32 binary with this
 worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `play-a11y ... replay slider "Step 0 of 11"`, `commons-a11y ... chat/like
 buttons named`).
+
+### Play Auto Rotate reports pressed state (2026-12-31)
+
+Follow-up to insight sources #2/#7: the Play panel's Auto Rotate button changed
+only its `.btn-soft` / `.btn-ghost` class when pressed, so a screen reader
+heard the same label before and after and could not tell whether auto rotation
+was on. `syncAutoBtn()` now sets `aria-pressed` from `renderer.autoRotate` on
+creation and on every toggle; `play-a11y` smoke checks the initial boolean,
+presses the button to confirm the state flips, and restores it. Verification:
+`node --check` on play.js and smoke-ui.mjs; `node scripts/check-i18n.mjs`
+(1401 keys in `id` and `en`, 974 literal `t()`); full `smoke-ui --room-flow`
+against the official v0.4.32 binary with this worktree's `web/` served via
+`RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... auto rotate
+true→false ... lens sliders 3/3 labelled`).

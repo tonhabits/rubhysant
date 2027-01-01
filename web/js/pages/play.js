@@ -422,14 +422,17 @@ export async function renderPlay(view, param, query) {
     syncLens(renderer.lens);
     sound.click();
   }
-  function toggleAuto() {
-    renderer.autoRotate = !renderer.autoRotate;
-    app.prefs.autoRotate = renderer.autoRotate;
+  function syncAutoBtn() {
+    autoBtn.setAttribute('aria-pressed', String(!!renderer.autoRotate));
     autoBtn.classList.toggle('btn-soft', renderer.autoRotate);
     autoBtn.classList.toggle('btn-ghost', !renderer.autoRotate);
   }
-  autoBtn.classList.toggle('btn-soft', renderer.autoRotate);
-  autoBtn.classList.toggle('btn-ghost', !renderer.autoRotate);
+  function toggleAuto() {
+    renderer.autoRotate = !renderer.autoRotate;
+    app.prefs.autoRotate = renderer.autoRotate;
+    syncAutoBtn();
+  }
+  syncAutoBtn();
 
   // ── Move palette ──────────────────────────────────────────────────────
   const groupKey = (g) => {
