@@ -341,11 +341,18 @@ export async function renderPlay(view, param, query) {
     const items = [
       [fmtNum(m.stickers), t('play.tel.stickers')],
       [fmtNum(m.in_place), t('play.tel.inPlace')],
+    ];
+    // Stickers in place only jumps on the last move; a face that already shows
+    // one colour is a step a learner can see and aim at, so it sits next to the
+    // sticker count on every board that has faces.
+    const fp = engine.faceProgress(state);
+    if (fp) items.push([fp.done + '/' + fp.faces, t('play.tel.faces')]);
+    items.push(
       [fmtNum(m.cycles), t('play.tel.cycles')],
       [fmtNum(m.order), t('play.tel.order')],
       [m.parity > 0 ? t('play.say.even') : t('play.say.odd'), t('play.tel.parity')],
       [fmtNum(m.max_cycle), t('play.tel.maxCycle')],
-    ];
+    );
     for (const [v, k] of items) telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, v), h('small', {}, k)));
     telemetryEl.appendChild(h('div', { class: 'tel-item' }, fpsEl, h('small', {}, 'FPS')));
     telemetryEl.appendChild(h('div', { class: 'tel-item' }, h('b', {}, engine._wasm ? 'WASM' : 'JS'), h('small', {}, t('play.tel.engine'))));
@@ -382,9 +389,11 @@ export async function renderPlay(view, param, query) {
   function boardSummary() {
     const m = engine.metrics(state);
     const solved = engine.isSolved(state);
+    const fp = engine.faceProgress(state);
     // Spoken text follows the player's language, like the rest of the page.
     return t('play.say.summary', {
       name: L(puzzle, 'name'), moves: history.length, place: m.in_place, stickers: m.stickers,
+      faces: fp ? fp.done + '/' + fp.faces : '—',
       cycles: m.cycles, order: m.order, parity: m.parity > 0 ? t('play.say.even') : t('play.say.odd'),
       done: solved ? t('play.say.done') : '',
     });
@@ -1537,7 +1546,7 @@ export async function renderPlay(view, param, query) {
     // A 4D+ board asks for a lens plane, an A-face and a projected view before it
     // asks for a move, and the solver does not cover these worlds - so the page a
     // new player needs is here, beside the console, instead of nowhere.
-    const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(puzzle); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
+    const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(puzzle, engine.faceProgress(state)); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);

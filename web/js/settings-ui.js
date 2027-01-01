@@ -188,7 +188,7 @@ const ND_GUIDE_GROUPS = [
   ]],
 ];
 
-export function openNdimGuideModal(puzzle) {
+export function openNdimGuideModal(puzzle, progress) {
   const body = h('div', { class: 'shortcut-grid', 'data-guide': 'nd' },
     h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, t('ndguide.intro')));
   // The four groups say which key does what, but a learner also has to know what
@@ -199,6 +199,12 @@ export function openNdimGuideModal(puzzle) {
   if (stickers) {
     body.appendChild(h('p', { class: 'small', 'data-goal': 'nd', style: { margin: '0 0 12px', color: 'var(--cyan)' } },
       t('ndguide.goal', { stickers: String(stickers), dim: String(puzzle.dim) })));
+  }
+  // The guide says to finish one face at a time, so it also says how many faces
+  // are already one colour: the count the telemetry strip shows live.
+  if (progress && Number.isFinite(progress.faces) && Number.isFinite(progress.done)) {
+    body.appendChild(h('p', { class: 'small', 'data-goal-progress': 'nd', style: { margin: '0 0 12px' } },
+      t('ndguide.progress', { done: String(progress.done), faces: String(progress.faces) })));
   }
   for (const [title, rows] of ND_GUIDE_GROUPS) {
     body.appendChild(h('div', { class: 'shortcut-group' },

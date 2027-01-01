@@ -1030,9 +1030,14 @@ async function main() {
                 rows: guide ? guide.querySelectorAll('.shortcut-row').length : 0,
                 intro: guide ? (guide.querySelector('p')?.innerText || '').length : 0,
                 goal: guide ? (guide.querySelector('[data-goal="nd"]')?.innerText || '') : '',
+                progress: guide ? (guide.querySelector('[data-goal-progress="nd"]')?.innerText || '') : '',
+                telAll: [...document.querySelectorAll('.telemetry .tel-item')]
+                  .map((el) => [(el.querySelector('small')?.innerText || '').trim(), (el.querySelector('b')?.innerText || '').trim()]),
               };
               document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
               out.closed = !document.querySelector('[data-guide="nd"]');
+              // The strip is uppercased by CSS, so match the label case-insensitively.
+              out.tel = out.telAll.find(([k]) => k.toLowerCase() === 'wajah sewarna') || null;
               return out;
             })()`);
             if (!ndGuide || !ndGuide.found) a11yProblems.push('the 4D Play page has no ND guide button: ' + JSON.stringify(ndGuide));
@@ -1042,7 +1047,12 @@ async function main() {
             // the hyper-24 page has to name its 64 stickers.
             else if (!/64/.test(ndGuide.goal)) a11yProblems.push('the ND guide does not state the goal of the board it is on: ' + JSON.stringify(ndGuide));
             else if (!ndGuide.closed) a11yProblems.push('the ND guide did not close on Escape: ' + JSON.stringify(ndGuide));
-            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers');
+            // The guide tells a learner to finish one face at a time, so both the
+            // guide and the telemetry strip have to say how many faces of this
+            // board are already one colour (8 on the 2⁴ tesseract).
+            else if (!/8/.test(ndGuide.progress) || !/[0-9]+\D+8/.test(ndGuide.progress)) a11yProblems.push('the ND guide does not report face progress for this board: ' + JSON.stringify(ndGuide));
+            else if (!ndGuide.tel || !/^\d+\/8$/.test(ndGuide.tel[1] || '')) a11yProblems.push('the telemetry strip has no monochrome-face count on the 4D board: ' + JSON.stringify(ndGuide.tel));
+            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1]);
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

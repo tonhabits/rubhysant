@@ -8,6 +8,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **A face that is already one colour is now a visible step**: the guide told a
+  4D learner to finish one *cell* at a time, but the board only ever reported
+  stickers in their exact home position — a number that stays at 0 until the very
+  last move — so a learner turning a tesseract had no way to see whether a move
+  helped. `PuzzleEngine.faceProgress(state)` counts the faces whose stickers all
+  belong to the same face of the solved board (8 on the 2⁴ tesseract, 6 on a
+  3×3; plain mosaics have no faces and report nothing), the telemetry panel
+  shows it as **Wajah sewarna** / **Monochrome faces** (`3/8`), the spoken board
+  summary reads it out, and the Panduan ND page opens with the current count.
+  The solved check is unchanged — still sticker-exact. Bilingual `play.tel.faces`
+  and `ndguide.progress`; `play-a11y` smoke requires the count in both the
+  telemetry strip and the guide on `hyper-24`.
+
 - **The 4D guide names the goal**: the Panduan ND page listed the four controls
   but never said what the board is asking for, so a learner read which key moves
   which plane and still had nothing to aim at. The guide now opens with the goal

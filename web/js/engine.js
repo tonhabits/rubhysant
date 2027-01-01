@@ -552,6 +552,27 @@ export class PuzzleEngine {
     };
   }
 
+  // How close the board is, face by face. `isSolved` is sticker-exact, which
+  // tells a learner nothing until the very last move; a face whose stickers all
+  // belong to the same home face is already "one colour" and is the step the
+  // board is asking for. Plain mosaics have no faces, so they report null.
+  faceProgress(state) {
+    if (this.family === 'mosaic') return null;
+    const faces = this.dim * 2;
+    const first = new Int32Array(faces).fill(-1);
+    const mono = new Uint8Array(faces).fill(1);
+    for (let i = 0; i < state.length; i++) {
+      const f = this.axis[i] * 2 + this.side[i];
+      const id = state[i];
+      const colour = this.axis[id] * 2 + this.side[id];
+      if (first[f] < 0) first[f] = colour;
+      else if (first[f] !== colour) mono[f] = 0;
+    }
+    let done = 0;
+    for (let f = 0; f < faces; f++) if (mono[f]) done++;
+    return { faces, done };
+  }
+
   stateHash(state) {
     if (this._wasm) {
       const w = this._wasm;
