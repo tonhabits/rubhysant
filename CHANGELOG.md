@@ -8,6 +8,17 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **`[` / `]` rotate the active lens plane while its slider is focused**:
+  main-product keyboard follow-up for the expansive rubik simulation. The
+  bracket shortcuts rotated the active lens plane only when focus was outside
+  the inputs; a keyboard player working a lens slider had to blur it first.
+  A focused 4D+ lens slider now handles `[` / `]` itself, rotating that plane
+  by ±0.2 rad and force-syncing its value, output and `aria-valuetext` even
+  while focused; outside inputs the keys behave as before. `docs/PLAYING.md`
+  notes the keys work while a slider is focused, and `play-a11y` smoke sets two
+  planes, focuses the second slider, presses `[`, and requires the second at
+  about 0.5 rad (`29°`) while the first keeps `0.4`. Priority: main product
+  (expansive rubik simulation — N-dimensional lens controls).
 - **`Home` resets the focused lens plane**: main-product keyboard follow-up
   for the expansive rubik simulation. The per-plane `↺` button zeroed one lens
   plane, but a keyboard player working a slider still had to leave it and

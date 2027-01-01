@@ -452,6 +452,11 @@ export async function renderPlay(view, param, query) {
         'aria-label': t('play.lens') + ' ' + axes,
         onFocus: () => { activeLensKey = key; syncLensActive(); },
         onKeyDown: (e) => {
+          if (e.key === '[' || e.key === ']') {
+            e.preventDefault();
+            rotateLens(e.key === '[' ? -0.2 : 0.2);
+            return;
+          }
           if (e.key !== 'Home') return;
           e.preventDefault();
           if (e.shiftKey) resetLens(); else resetLensPlane(key);
@@ -535,7 +540,7 @@ export async function renderPlay(view, param, query) {
     renderer._lensTouched = true;
     renderer.lens[key] = (renderer.lens[key] || 0) + delta;
     renderer._emitLens();
-    syncLens(renderer.lens);
+    syncLens(renderer.lens, true);
     sound.click();
   }
   function syncAutoBtn() {

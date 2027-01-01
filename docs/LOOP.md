@@ -4580,3 +4580,21 @@ full `smoke-ui --room-flow` against the official v0.4.35 binary serving this
 worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
 `EXIT=0`; `play-a11y ... lens reset 3/3 + spoken` · `per-plane reset Reset
 lensa XW → 0, other kept + Home on slider + spoken`).
+
+### Bracket keys rotate the focused lens slider plane (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional lens
+controls).** The bracket shortcuts rotated the active lens plane only when
+focus was outside the inputs; a keyboard player working a lens slider had to
+blur it first. A focused 4D+ lens slider now handles `[` / `]` itself,
+rotating that plane by ±0.2 rad and force-syncing its value, output and
+`aria-valuetext` even while focused; outside inputs the keys behave as before.
+`docs/PLAYING.md` notes the keys work while a slider is focused, and
+`play-a11y` smoke sets two planes, focuses the second slider, presses `[`, and
+requires the second at about 0.5 rad (`29°`) while the first keeps `0.4`.
+Verification: `node --check` on play.js and smoke-ui.mjs; `node
+scripts/check-i18n.mjs` (1427 keys in `id` and `en`, 996 literal `t()`); full
+`smoke-ui --room-flow` against the official v0.4.35 binary serving this
+worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`; `play-a11y ... per-plane reset Reset lensa XW → 0, other kept +
+Home/[ on slider + spoken`).

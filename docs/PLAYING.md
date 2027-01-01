@@ -60,7 +60,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | `M E S` | Middle slices (odd cubes ≥ 5×5) |
 | `X` / `Y` / `Z` | Rotate the view around the X / Y / Z axis (every dimension; `Z` rolls the 4D+ projection) |
 | Arrow keys | Orbit camera |
-| `[` / `]` | Rotate the active lens plane (focus or move a lens slider to pick it; defaults to the first plane) |
+| `[` / `]` | Rotate the active lens plane (focus or move a lens slider to pick it; works while a lens slider is focused; defaults to the first plane) |
 | `+` / `-` | Zoom in / out |
 | `Home` | Reset camera to the starting view (or reset the focused lens slider's plane on 4D+) |
 | `Shift+Home` | Reset the dimensional lens (4D+); works while a lens slider is focused too |

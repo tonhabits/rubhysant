@@ -961,9 +961,14 @@ async function main() {
                   const keySaid = document.querySelector('.play-stage [role="status"]')?.textContent || '';
                   const keyVals = [first.value, second.value];
                   const keyOut = rows[1].querySelector('output')?.textContent || '';
+                  second.value = '0.7'; second.dispatchEvent(new Event('input', { bubbles: true }));
+                  second.focus();
+                  second.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true, cancelable: true }));
+                  const bracketVals = [first.value, second.value];
+                  const bracketOut = rows[1].querySelector('output')?.textContent || '';
                   second.value = '0'; second.dispatchEvent(new Event('input', { bubbles: true }));
                   second.blur();
-                  return { rows: rows.length, label, label2, vals, out, vt, keyVals, keyOut, said, keySaid };
+                  return { rows: rows.length, label, label2, vals, out, vt, keyVals, keyOut, said, keySaid, bracketVals, bracketOut };
                 })()`);
                 if (!planeReset || planeReset.rows < 2) a11yProblems.push('the 4D lens panel has fewer than two lens planes for a per-plane reset: ' + JSON.stringify(planeReset));
                 else if (!/^Reset lensa /.test(planeReset.label)) a11yProblems.push('the lens row reset button has no plane name: ' + JSON.stringify(planeReset));
@@ -971,7 +976,8 @@ async function main() {
                 else if (planeReset.keyVals[0] !== '0.4' || planeReset.keyVals[1] !== '0' || planeReset.keyOut !== '0°') a11yProblems.push('Home on a focused lens slider did not reset only that plane: ' + JSON.stringify(planeReset));
                 else if (!planeReset.said.includes('Lensa ' + planeReset.label.replace(/^Reset lensa /, '') + ' direset')) a11yProblems.push('the per-plane reset button did not announce the plane reset: ' + JSON.stringify(planeReset));
                 else if (!planeReset.keySaid.includes('Lensa ' + planeReset.label2.replace(/^Reset lensa /, '') + ' direset')) a11yProblems.push('Home on a lens slider did not announce the plane reset: ' + JSON.stringify(planeReset));
-                else a11yNotes.push('per-plane reset ' + planeReset.label + ' → 0, other kept + Home on slider + spoken');
+                else if (planeReset.bracketVals[0] !== '0.4' || Math.abs(parseFloat(planeReset.bracketVals[1]) - 0.5) > 0.02 || !/^2[89]°$/.test(planeReset.bracketOut)) a11yProblems.push('[ on a focused lens slider did not rotate only that plane: ' + JSON.stringify(planeReset));
+                else a11yNotes.push('per-plane reset ' + planeReset.label + ' → 0, other kept + Home/[ on slider + spoken');
               }
             }
             // The view buttons used to be 3D only, so a 4D board could be yawed and

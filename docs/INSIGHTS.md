@@ -524,3 +524,17 @@ keputusan di bagian bawah.
   difokuskan. Diverifikasi dengan `node --check`, `check-i18n` (1427 key), dan
   smoke `--room-flow` pada binary resmi v0.4.35 dengan web worktree. Kategori:
   utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #19 (produk utama — `[` / `]` saat slider lensa
+  difokuskan)**: arahan owner 1 Jan menempatkan simulasi rubik ekspansif
+  sebagai prioritas utama. Pintasan `[` / `]` hanya memutar bidang lensa aktif
+  saat fokus di luar input; pemain keyboard yang sedang bekerja di slider lensa
+  harus mem-blur slider dulu. Dipilih: slider lensa 4D+ yang difokuskan
+  menangani `[` / `]` sendiri, memutar bidang itu ±0,2 rad dan memaksa sinkron
+  nilai, output, serta `aria-valuetext` meski sedang difokuskan; di luar input
+  perilakunya tetap. `docs/PLAYING.md` menyebut tombol bekerja saat slider
+  difokuskan; smoke `play-a11y` mengisi dua bidang, memfokuskan slider kedua,
+  menekan `[`, dan mewajibkan bidang kedua sekitar 0,5 rad (`29°`) sementara
+  bidang pertama tetap `0.4`. Diverifikasi dengan `node --check`, `check-i18n`
+  (1427 key), dan smoke `--room-flow` pada binary resmi v0.4.35 dengan web
+  worktree. Kategori: utama (simulasi rubik ekspansif).
