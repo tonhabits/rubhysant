@@ -5701,3 +5701,52 @@ app icon and true desktop packaging).**
 
 Next: 3×3 wide/slice parity (`Rw`, `M/E/S`) plus the Rust parser fix for typed
 `B(XY)`/`B(XY)2` tokens (Rust core + WASM rebuild), then C5 practice stats.
+### v0.4.39+2 cycle note (2027-01-01)
+
+The worktree arrived dirty: the previous thread left the 4D+ **Belajar** guide
+uncommitted (the panel, the three bilingual keys, the smoke checks and its
+changelog entry). It re-verified clean (i18n 1485 keys, `cargo test` 23 core +
+82 server) and was committed as `e1f6636` instead of being overwritten.
+
+Critique of that shipped guide with evidence: it was honest but it cost one
+click per step. On a hypercube that is thirty presses to see where the board is
+going — and a walk counted on the JS engine showed most of those climbs end at
+five to twelve steps, so the learner paid a dozen clicks to reach a position the
+page could have reached for them. `renderCoach()` rendered exactly one control,
+`Terapkan langkah berikutnya`.
+
+This cycle gives the guide a walk that runs itself. `coachHintAuto()` asks the
+board for its checked hint again on every pass (`hintTokens(faceProgress)`),
+plays it through the same `doMacro` path as the console, counts the step, and
+announces `play.ndCoachSay` — so nothing is pre-computed, no solver is
+involved and no `assisted` mark is written. It stops when the board is solved,
+when the board has no checked move left (`play.ndCoachQuiet`, the counts are
+frozen there and the panel says so), when the learner takes the board back
+(`doToken` without `fromCoach`, `undo`, `rewindTo`, `resetLocal` all clear
+`coach.auto`), or at `ND_WALK_STEPS` (80). The button turns into its own stop
+control through `aria-pressed`, and it is never disabled while the walk runs,
+because it is the way out. New bilingual keys `play.ndCoachAuto`,
+`play.ndCoachAutoStop`, `play.ndCoachQuiet`; `docs/PLAYING.md` and the CHANGELOG
+say what the walk promises and what it does not.
+
+**Verification.** `node scripts/check-i18n.mjs` **1488 keys in `id` and `en`,
+1038 literal `t()`**; `node --check` on `web/js/pages/play.js` and
+`scripts/smoke-ui.mjs`; `node scripts/test-hint.mjs` ok; `node
+scripts/test-notation.mjs` ok; `cargo test -p rubhysant-core` **23 passed**;
+`cargo test -p rubhysant-server` **82 passed**; and the 0.4.37 release binary
+serving this worktree's `web/` on a fresh data dir and port → `node
+scripts/smoke-ui.mjs` **11 routes ok**, and `--routes play --room-flow` green
+including `ND guide step 1 move · Langkah 1 dari panduan · 0/8 wajah sewarna,
+0/8 selesai · walk-itself 2 steps, 5 moves`. The gate was proved rather than
+assumed: serving a copy of `web/` with the walk button's `data-coach` renamed
+fails the same run with `the ND guide has no walk-itself button`. A JS probe of
+the walk over six scrambled boards per family (3×3, 2⁴, 3⁴, 2⁵) reached the
+quiet position, never the 80-step cap, in 4.5–7.0 steps on average.
+
+Next: the walk almost always ends on a *quiet* board (0/6 solved on the 3×3,
+1/6 on the 2⁴, 1/6 on the 3⁴, 0/6 on the 2⁵ in that probe), so the honest
+follow-up is to give the learner a move out of the plateau instead of a line
+that says there is none — either a wider search budget there or the named
+face's own turn offered as a plain, un-counted practice turn. Per-move
+submission remains the real answer to client-side solving. The owner inbox is
+at 0 open items.

@@ -1517,11 +1517,45 @@ const lowerBefore = await evaluate(cdp, `(() => {
                           const said = await waitForSolo(`/Panduan langkah 1/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 2000);
                           if (!said) a11yProblems.push('the ND guide step was not announced: ' + JSON.stringify(after.said));
                           else {
-                            await evaluate(cdp, `document.querySelector('.coach-box button[aria-label="Keluar dari mode belajar"]')?.click()`);
-                            await sleep(120);
-                            const closed = await evaluate(cdp, `document.querySelector('.coach-box')?.classList.contains('hidden')`);
-                            if (!closed) a11yProblems.push('the ND guide panel did not close');
-                            else a11yNotes.push('ND guide step ' + played + ' move · ' + after.progress);
+                            // Walking a 4D board by hand is one click per step, so
+                            // the guide walks itself: one press has to take the
+                            // step count past the single step played above, and
+                            // the button has to be the walk's own stop control.
+                            const walk = await evaluate(cdp, `(() => {
+                              const b = document.querySelector('.coach-box [data-coach="auto"]');
+                              if (!b) return { skipped: true };
+                              const label = b.getAttribute('aria-label') || '';
+                              b.click();
+                              return { label, pressed: b.getAttribute('aria-pressed') };
+                            })()`);
+                            if (walk && walk.skipped) a11yProblems.push('the ND guide has no walk-itself button');
+                            else if (!/(Ikuti sampai selesai|Walk it to the end)/.test(walk.label || '')) a11yProblems.push('the ND walk button is not labelled: ' + JSON.stringify(walk));
+                            else {
+                              const walked = await waitForSolo(`(() => {
+                                const t = document.querySelector('.coach-box [data-coach="progress"]')?.innerText || '';
+                                const m = /Langkah (\\d+) dari panduan/.exec(t);
+                                return (m && Number(m[1]) > 1) || /Selesai!|Done!/.test(document.querySelector('.coach-box')?.innerText || '');
+                              })()`, 25000);
+                              if (!walked) {
+                                const stuck = await evaluate(cdp, `({ progress: document.querySelector('.coach-box [data-coach="progress"]')?.innerText || '', moves: document.querySelectorAll('.history > span').length })`);
+                                a11yProblems.push('the ND walk button applied no further step: ' + JSON.stringify(stuck));
+                              } else {
+                                // Stop it before reading the result, so the walk
+                                // cannot keep moving the board under the checks.
+                                await evaluate(cdp, `document.querySelector('.coach-box [data-coach="auto"]')?.click()`);
+                                await sleep(300);
+                                const done = await evaluate(cdp, `({ progress: document.querySelector('.coach-box [data-coach="progress"]')?.innerText || '', moves: document.querySelectorAll('.history > span').length, said: document.querySelector('.play-stage [role="status"]')?.textContent || '' })`);
+                                const steps = Number((/Langkah (\d+) dari panduan/.exec(done.progress) || [])[1] || 0);
+                                if (steps < 2) a11yProblems.push('the ND walk did not count its steps: ' + JSON.stringify(done.progress));
+                                else {
+                                  await evaluate(cdp, `document.querySelector('.coach-box button[aria-label="Keluar dari mode belajar"]')?.click()`);
+                                  await sleep(120);
+                                  const closed = await evaluate(cdp, `document.querySelector('.coach-box')?.classList.contains('hidden')`);
+                                  if (!closed) a11yProblems.push('the ND guide panel did not close');
+                                  else a11yNotes.push('ND guide step ' + played + ' move · ' + after.progress + ' · walk-itself ' + steps + ' steps, ' + done.moves + ' moves');
+                                }
+                              }
+                            }
                           }
                         }
                       }

@@ -205,6 +205,8 @@ Press **Belajar** / **Learn** in the Play Lab to follow the solution one step at
 
 On a 4D+ board no solver exists, so **Belajar** / **Learn** walks the board's own checked hint instead: one turn, a pair or a three-move plan, re-read after every step. The panel shows how many steps the guide has applied and the counts the board is on (`Langkah 1 dari panduan · 3/8 wajah sewarna, 1/8 selesai`), and **Terapkan langkah berikutnya** plays the hinted tokens exactly as the HUD hint button does. This guide is not a solver run — it marks nothing, so scoring and the paced rule apply as usual — and it stays open while you play your own moves, an undo or a rewind, because it simply reads the new position again.
 
+Walking a hypercube by hand is one click per step, so the panel also carries **Ikuti sampai selesai** / **Walk it to the end**: one press plays the checked hint again and again, announcing each step's counts, until the board is solved, the board has no checked move left (the guide then says so and waits for a turn of your own), or you take the board back — a manual move, an undo, a rewind or a reset stops the walk at once, and the same button stops it too. The walk runs through the same move path as the console, so it is still not a solver run: nothing is marked and the paced rule applies as usual.
+
 ## Tips for higher dimensions
 
 1. **Start with 2⁴ (Tesseract 2⁴).** Every axis has length 2, so each face is a single 2×2 block; it is the friendliest 4D puzzle.

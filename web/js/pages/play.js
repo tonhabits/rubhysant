@@ -1331,8 +1331,13 @@ export async function renderPlay(view, param, query) {
     if (finished || disposed) return false;
     if (blockIfRoomWaiting()) return false;
     // A solver walk is closed when the player takes the board back; the hint
-    // guide only re-reads the board, so it stays open.
-    if (coach && !opts.fromCoach && coach.kind !== 'hint') stopCoach(false);
+    // guide only re-reads the board, so it stays open. A guide that was walking
+    // itself, though, must stop the moment the player touches the board - they
+    // took the puzzle back.
+    if (coach && !opts.fromCoach) {
+      if (coach.kind !== 'hint') stopCoach(false);
+      else if (coach.auto) coach.auto = false;
+    }
     let moves;
     try { moves = engine.parseToken(token); } catch (e) {
       toast(t('toast.error'), e.message || String(e), 'error');
@@ -1420,11 +1425,11 @@ export async function renderPlay(view, param, query) {
       doToken(token, { label, fromAngle: opts.fromAngle || 0 });
     } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
   }
-  async function doMacro(tokens) {
+  async function doMacro(tokens, opts = {}) {
     if (blockIfRoomWaiting()) return;
     for (const tok of tokens) {
       if (finished || disposed) break;
-      doToken(tok, { ms: animMs(false) });
+      doToken(tok, { ms: animMs(false), fromCoach: !!opts.fromCoach });
       await sleep(Math.max(70, animMs(false)));
     }
   }
@@ -1490,6 +1495,7 @@ export async function renderPlay(view, param, query) {
     if (finished || mode === 'replay' || !history.length) return;
     if (blockIfRoomWaiting()) return;
     if (coach && coach.kind !== 'hint') stopCoach(false);
+    else if (coach && coach.auto) coach.auto = false;
     redoStack.push(history.pop());
     state = rebuildState();
     renderer.setState(state);
@@ -1504,6 +1510,7 @@ export async function renderPlay(view, param, query) {
     if (finished || mode === 'replay' || index < 0 || index >= history.length - 1) return;
     if (blockIfRoomWaiting()) return;
     if (coach && coach.kind !== 'hint') stopCoach(false);
+    else if (coach && coach.auto) coach.auto = false;
     while (history.length > index + 1) redoStack.push(history.pop());
     state = rebuildState();
     renderer.setState(state);
@@ -1670,13 +1677,16 @@ export async function renderPlay(view, param, query) {
     renderCoach();
     announce(hintLine(fp.next));
   }
+  // One guided step: the board is asked again, and the hinted tokens land.
+  // Returns the counts the board is on after the step, or null when there was
+  // nothing to play.
   async function coachHintStep() {
     const fp = engine.faceProgress(state);
     const toks = hintTokens(fp && fp.next);
     if (!toks.length) return;
     coachBusy = true;
     renderCoach();
-    await doMacro(toks);
+    await doMacro(toks, { fromCoach: true });
     coachBusy = false;
     if (!coach || finished || disposed) return;
     coach.applied += 1;
@@ -1688,6 +1698,54 @@ export async function renderPlay(view, param, query) {
         faces: String(after.done), total: String(after.faces),
         settled: String(after.settled),
       }));
+    }
+  }
+  // A 4D+ learner had to press `Terapkan langkah berikutnya` thirty times to see
+  // where the board was going. The same walk now runs itself: every pass asks
+  // the board for its checked hint again and plays it, so the guide is still the
+  // board's own answer at every step - no solver, nothing marked. It stops when
+  // the board is solved, when the board has no checked move left (the counts are
+  // frozen there, which the panel says), when the learner takes the board back,
+  // or at ND_WALK_STEPS so a walk can never run away. The same button stops it:
+  // the loop reads `coach.auto` on every pass.
+  const ND_WALK_STEPS = 80;
+  async function coachHintAuto() {
+    if (!coach || coach.kind !== 'hint') return;
+    if (coach.auto) { coach.auto = false; return; }
+    if (coachBusy || finished || disposed) return;
+    coach.auto = true;
+    coachBusy = true;
+    renderCoach();
+    let why = 'limit';
+    for (let i = 0; i < ND_WALK_STEPS; i++) {
+      if (!coach || coach.kind !== 'hint' || !coach.auto) { why = 'manual'; break; }
+      if (finished || disposed) { why = 'done'; break; }
+      const fp = engine.faceProgress(state);
+      const toks = hintTokens(fp && fp.next);
+      if (!toks.length) { why = 'quiet'; break; }
+      await doMacro(toks, { fromCoach: true });
+      if (!coach || coach.kind !== 'hint') { why = 'manual'; break; }
+      coach.applied += 1;
+      renderCoach();
+      const after = engine.faceProgress(state);
+      // A solved board speaks its own line, so the step does not talk over it.
+      if (after && !finished && !disposed) {
+        announce(t('play.ndCoachSay', {
+          n: String(coach.applied),
+          faces: String(after.done), total: String(after.faces),
+          settled: String(after.settled),
+        }));
+      }
+      if (finished || disposed) { why = 'done'; break; }
+      await sleep(120);
+    }
+    if (coach && coach.kind === 'hint') {
+      coach.auto = false;
+      coachBusy = false;
+      renderCoach();
+      if (why === 'quiet' && !finished && !disposed) announce(t('play.ndCoachQuiet'));
+    } else {
+      coachBusy = false;
     }
   }
   async function coachStep() {
@@ -1726,6 +1784,14 @@ export async function renderPlay(view, param, query) {
         const applyBtn = h('button', { class: 'btn btn-sm btn-primary', 'aria-label': t('play.coachApply'), onClick: () => coachStep() }, t('play.coachApply'));
         applyBtn.disabled = coachBusy;
         coachBox.appendChild(applyBtn);
+        // Walking the guide by hand is thirty clicks on a 4D board; the same
+        // walk runs itself, and the button turns into its own stop control.
+        const autoLabel = coach.auto ? t('play.ndCoachAutoStop') : t('play.ndCoachAuto');
+        coachBox.appendChild(h('button', {
+          class: 'btn btn-sm btn-ghost', 'data-coach': 'auto',
+          'aria-label': autoLabel, 'aria-pressed': coach.auto ? 'true' : 'false',
+          onClick: () => coachHintAuto(),
+        }, autoLabel));
       } else {
         coachBox.appendChild(h('div', { class: 'small muted' }, hintLine(nx)));
       }

@@ -105,6 +105,23 @@ application archives plus the pinned WASM core and web bundle.
   the 4D board and requires the applied step, the step count and the spoken
   line. Priority: main product (expansive rubik simulation — 4D learnability).
 
+- **Belajar walks a 4D+ board by itself**: the guided walk was honest but it
+  cost one click per step — on a hypercube that is thirty presses to see where
+  the board is going. The panel now has **Ikuti sampai selesai** / **Walk it to
+  the end**, which plays the board's checked hint again and again (the board is
+  asked afresh every pass, so nothing is pre-computed and no solver is
+  involved), announcing each step's counts and stopping when the board is
+  solved, when the board has no checked move left (the panel then says
+  `Panduan berhenti: papan belum punya langkah yang menambah hitungan…`), when
+  the learner takes the board back — a manual move, undo, rewind or reset —
+  or at 80 steps. The same button turns into its own stop control
+  (`aria-pressed`). Nothing is marked: scoring, the paced rule and the record
+  rule are untouched. New bilingual keys `play.ndCoachAuto`,
+  `play.ndCoachAutoStop`, `play.ndCoachQuiet`; `play-a11y` smoke presses the
+  walk button on the 4D board and requires it to take the step count past a
+  single step. Priority: main product (expansive rubik simulation — 4D
+  learnability).
+
 - **The hint button now says what the plan came to**: the `Putar N` / `Play N`
   button plays the turn, the pair or the three-move plan the board checked, and
   then reads the board again to report the promise against the result —
