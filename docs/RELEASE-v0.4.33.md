@@ -61,6 +61,25 @@ no schema or API breaking change, so existing data directories load unchanged.
   3/3 · lens `]` rotates active 0.7 · camera reset + lens kept · Home +
   Shift+Home reset camera/lens · 4D console hint + bare R→R(YZ), `commons-a11y`
   chat log polite, `manager-a11y` copy labels 3/3, and every language step).
-- CI and the release workflow on `v0.4.33` (pending proof commit); CI runs
-  `cargo test -p rubhysant-core`, `cargo test -p rubhysant-server`, the CLI
-  build, JS syntax, `check-i18n` and the headless UI smoke.
+- CI run `53088883404` on `de46f7e` succeeded (ubuntu, windows, macOS: core and
+  server tests, CLI build, JS syntax, `check-i18n`, headless UI smoke); release
+  workflow run `53088888586` succeeded and attached the Linux and Windows
+  archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `ddbf7c46727a289279c1282ddeac3a4637e83e05ae252e3e4a35bd0a41da8ac5`, windows
+  `3a6b42d1ca0a14c419aba4b2188f47f881c854718b7b31ae5b8fa329771fe1b4`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: 37 web files, `rubhysant 0.4.33`, noargs + desktop
+  window on `:99` alive >= 8 s, Windows archive files ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8997 --room-flow` (script
+  from tag `de46f7e`) against the downloaded official v0.4.33 binary on a fresh
+  data dir reported `smoke-ui: 11 routes ok` (room-flow including Arena
+  room-watch chat log, room-duo, solo-witness, `play-a11y ... lens reset 3/3 ·
+  lens ] rotates active 0.7 · camera reset + lens kept · Home + Shift+Home
+  reset camera/lens · 4D console hint + bare R→R(YZ)`, `commons-a11y ... chat
+  log polite`, `manager-a11y ... copy labels 3/3`, `profile-lang ... version
+  "Version RUBHYSANT v0.4.33"`).
+- Post-tag main commit `19d58ea` (record gap reported from the server instead
+  of the page stopwatch) landed after the tag and is queued for the next
+  release; the v0.4.33 artifacts are built from `de46f7e`.

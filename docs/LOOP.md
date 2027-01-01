@@ -4270,3 +4270,23 @@ board place Peringkat #3 dari 6`.
 did to the racer's records; per-move submission remains the one fairness item
 the loop keeps deferring with a documented reason. The owner inbox is still at
 0 open items.
+
+
+### v0.4.33 published and verified (2027-01-01)
+
+**Priority: main product release (expansive rubik simulation + record chase +
+accessibility).** Tag `v0.4.33` at `de46f7e` built successfully: CI run
+`53088883404` and release workflow run `53088888586` both succeeded. Downloaded
+Linux and Windows archives matched `SHA256SUMS-packages` and their per-archive
+`.sha256` (linux `ddbf7c46727a289279c1282ddeac3a4637e83e05ae252e3e4a35bd0a41da8ac5`,
+windows `3a6b42d1ca0a14c419aba4b2188f47f881c854718b7b31ae5b8fa329771fe1b4`).
+`bash scripts/smoke-desktop.sh` reported `smoke-desktop: OK` (37 web files,
+`rubhysant 0.4.33`, noargs + desktop window on `:99` alive >= 8 s, Windows
+archive files ok), and `smoke-ui --room-flow` from tag `de46f7e` against the
+downloaded official v0.4.33 binary on a fresh data dir passed (`smoke-ui: 11
+routes ok`; `play-a11y` lens reset 3/3 · lens `]` rotates active 0.7 · camera
+reset + lens kept · Home + Shift+Home reset camera/lens · 4D console hint +
+bare R→R(YZ); `commons-a11y` chat log polite; `manager-a11y` copy labels 3/3;
+`profile-lang` version v0.4.33). `web/releases.json` now carries v0.4.33 and
+the release notes hold the proof. Post-tag commit `19d58ea` (record gap from
+the server) is queued for the next release.
