@@ -163,6 +163,49 @@ const SHORTCUT_GROUPS = [
   ]],
 ];
 
+// The 4D+ guide. Players who open a tesseract for the first time have no way in:
+// the solver does not cover these worlds, and the shortcuts list names keys
+// without saying what a lens plane, an A-face or a projected board actually is.
+// One page, next to the console, explains the four things a hypercube asks for.
+const ND_GUIDE_GROUPS = [
+  ['ndguide.g.faces', [
+    ['R / L / U / D / F / B', 'ndguide.face.1'],
+    ['A / K', 'ndguide.face.2'],
+    ['R(YZ)', 'ndguide.face.3'],
+  ]],
+  ['ndguide.g.lens', [
+    ['ndguide.keys.lens', 'ndguide.lens.1'],
+    ['ndguide.keys.lensReset', 'ndguide.lens.2'],
+  ]],
+  ['ndguide.g.view', [
+    ['ndguide.keys.arrows', 'ndguide.view.1'],
+    ['X / Y / Z', 'ndguide.view.2'],
+    ['Home', 'ndguide.view.3'],
+  ]],
+  ['ndguide.g.console', [
+    ["(R U R' U')*6", 'ndguide.console.1'],
+    ["(R U)'", 'ndguide.console.2'],
+  ]],
+];
+
+export function openNdimGuideModal() {
+  const body = h('div', { class: 'shortcut-grid', 'data-guide': 'nd' },
+    h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, t('ndguide.intro')));
+  for (const [title, rows] of ND_GUIDE_GROUPS) {
+    body.appendChild(h('div', { class: 'shortcut-group' },
+      h('h4', {}, t(title)),
+      ...rows.map(([keys, desc]) => {
+        const labels = t(keys);
+        return h('div', { class: 'shortcut-row' },
+          h('span', { class: 'keys' }, ...labels.split(' / ').map((k) => h('kbd', {}, k))),
+          h('span', { class: 'desc' }, t(desc)),
+        );
+      }),
+    ));
+  }
+  return openModal({ title: t('ndguide.title'), body, wide: true });
+}
+
 export function openShortcutsModal() {
   const body = h('div', { class: 'shortcut-grid' });
   for (const [title, rows] of SHORTCUT_GROUPS) {

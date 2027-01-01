@@ -146,6 +146,38 @@ keputusan di bagian bawah.
 - **Temuan**: Tactile Cuber menekankan tampilan waktu yang "easy to find with a screen reader" (CSTimer: elemen pertama halaman; CubeDesk: heading HTML); Cubeulator memberi nama/peran/pengumuman untuk tiap layar dan langkah, bisa dioperasikan penuh dengan keyboard, dan mengumumkan perubahan tahap; Blind Cube dibangun dengan dukungan VoiceOver penuh; klick menyertakan teks screen-reader dan opsi reduced-motion. Semua menempatkan timer/hasil sebagai informasi teks yang bisa dijangkau, bukan sekadar visual.
 - **Kebutuhan nyata**: pemain screen-reader butuh timer dengan peran/nama yang jelas dan ringkasan hasil akhir (waktu, langkah, hadiah) yang diumumkan sebagai teks, bukan hanya modal visual setelah selesai.
 
+## Sumber & temuan (riset 2027-01-01, siklus #16)
+
+### 11. Pemain 4D berhenti di pintu: tidak paham kontrol, bukan tidak paham puzzle
+- **Sumber**: Magic Cube 4D (Superliminal Software) — ulasan Google Play
+  https://play.google.com/store/apps/details?id=com.superliminal.magiccube4d
+  (diakses 2027-01-01): "this game seems pretty interesting....but i have no
+  idea how to play it ;-; i cant wrap my mind around the 4D space at all!
+  devs, maybe include a tutorial, or something to help new players understand
+  the 4D thing going on?"; "the app interface is a little clunky especially the
+  4D rotation"; "PLEASE include a descramble button in case we just want to
+  start all over again"; thread Tesseract Puzzle, SpeedSolving
+  https://www.speedsolving.com/threads/tesseract-puzzle.35534/page-2
+  ("i was like WTF how does this work").
+- **Temuan**: keluhan berulang pada aplikasi 4D bukan soal algoritma, melainkan
+  tidak ada pintu masuk untuk memahami kontrolnya; pengembang MC4D menjawab
+  bahwa versi desktop "supports macros and everything else you would need".
+- **Kebutuhan nyata**: halaman yang menjelaskan bidang, lensa, putaran pandangan
+  dan konsol untuk pemain baru 4D+ — bukan solver, cukup penjelasan.
+
+### 12. Aplikasi twisty 2026 menjual pelatihan algoritma dan pengulangan, bukan satu solve
+- **Sumber**: xcross.gg — https://xcross.gg/ (diakses 2027-01-01): 1.750 kasus,
+  latihan Recall/Recognition/**Time Attack**, "Run a whole set against the
+  clock"; acubemy — Google Play, pembaruan 21 Des 2026,
+  https://play.google.com/store/apps/details?id=com.acubemy.acubemy:
+  "ALGORITHM TRAINER ... spaced repetition"; CubersDen Algorithm Trainer —
+  https://cubersden.com/training (diakses 2027-01-01).
+- **Temuan**: pemain melatih **satu algoritma berulang kali**, dan aplikasi
+  menyediakan jalan pintas untuk mengulanginya.
+- **Kebutuhan nyata**: satu perintah untuk menjalankan algoritma yang sama
+  berkali-kali di papan — di 4D+ satu token juga membawa bidang, jadi mengulang
+  `R U R' U'` enam kali berarti 24 token tangan.
+
 ## Implikasi & roadmap untuk RUBHYSANT
 
 | Kebutuhan nyata | Kondisi RUBHYSANT (2026-12-30) | Peluang |
@@ -552,3 +584,18 @@ keputusan di bagian bawah.
   dirender. Diverifikasi dengan `node --check`, `check-i18n` (1429 key), dan
   smoke `--room-flow` pada binary resmi v0.4.36 dengan web worktree. Kategori:
   utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #21 (produk utama — Panduan Dimensi N untuk 4D+)**:
+  arahan owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas
+  utama. Sumber #11 menunjukkan pemain 4D berhenti karena tidak ada penjelasan
+  kontrol, dan solver RUBHYSANT memang tidak mencakup dunia 4D+ — jadi halaman
+  **Panduan ND** kini ada di Play Lab untuk `puzzle.dim >= 4`: satu modal
+  (`data-guide="nd"`, dibuka dari tombol `Panduan ND` / `ND guide` dengan nama
+  aksesibel `Panduan dimensi N`) yang menjelaskan wajah & bidang (`A`/`K`,
+  `R(YZ)`), lensa & proyeksi (Shift + seret, **Reset lensa**), putaran pandangan
+  (panah, `X`/`Y`/`Z`, `Home`) dan konsol berulang (sumber #12), semuanya
+  dwibahasa. Smoke `play-a11y` mewajibkan tombol itu ada di halaman `hyper-24`,
+  membuka 4 grup / 10 baris dan menutup dengan Escape. Diverifikasi dengan
+  `node --check`, `check-i18n` (1440 key), `cargo test` (23 core, 81 server) dan
+  smoke `--routes play --room-flow`, plus catatan siklus di `docs/LOOP.md`.
+  Kategori: utama (simulasi rubik ekspansif).

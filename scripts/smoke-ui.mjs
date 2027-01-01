@@ -1014,6 +1014,30 @@ async function main() {
             else if (Math.abs(parseFloat(ndView.afterBtn || '0') - 0.35) > 0.02) a11yProblems.push('the 4D Z view button did not roll the board: ' + JSON.stringify(ndView));
             else if (Math.abs(parseFloat(ndView.afterKey || '0') - 0.7) > 0.02) a11yProblems.push('the Z shortcut did not roll the 4D board: ' + JSON.stringify(ndView));
             else a11yNotes.push('4D view roll ' + ndView.afterBtn + '→' + ndView.afterKey);
+            // A first-time 4D player has no solver and no tutorial, so the Play page
+            // carries one page of its own: the faces, the lens, the view and the
+            // console repeat. It has to be reachable by its accessible name and say
+            // all four things.
+            const ndGuide = await evaluate(cdp, `(() => {
+              const btn = [...document.querySelectorAll('.play-actions button')].find((b) => (b.getAttribute('aria-label') || '') === 'Panduan dimensi N');
+              if (!btn) return { found: false, labels: [...document.querySelectorAll('.play-actions button')].map((b) => b.getAttribute('aria-label') || '') };
+              btn.click();
+              const guide = document.querySelector('[data-guide="nd"]');
+              const out = {
+                found: true,
+                title: document.querySelector('.modal h3')?.innerText || '',
+                groups: guide ? guide.querySelectorAll('.shortcut-group').length : 0,
+                rows: guide ? guide.querySelectorAll('.shortcut-row').length : 0,
+                intro: guide ? (guide.querySelector('p')?.innerText || '').length : 0,
+              };
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+              out.closed = !document.querySelector('[data-guide="nd"]');
+              return out;
+            })()`);
+            if (!ndGuide || !ndGuide.found) a11yProblems.push('the 4D Play page has no ND guide button: ' + JSON.stringify(ndGuide));
+            else if (ndGuide.groups !== 4 || ndGuide.rows !== 10 || !ndGuide.intro) a11yProblems.push('the ND guide does not explain the four 4D controls: ' + JSON.stringify(ndGuide));
+            else if (!ndGuide.closed) a11yProblems.push('the ND guide did not close on Escape: ' + JSON.stringify(ndGuide));
+            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows');
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

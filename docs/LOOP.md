@@ -4649,3 +4649,62 @@ scripts/check-i18n.mjs` (1429 keys in `id` and `en`, 998 literal `t()`); full
 `smoke-ui --room-flow` against the official v0.4.36 binary serving this
 worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
 `EXIT=0`; `play-a11y ... history copy button + 11 chips`).
+
+
+### v0.4.34+1 cycle note (2027-01-01)
+
+Critique of the previous cycle with evidence: the race-payout work was sound —
+`room_finish` and the room branch of `session_complete` now call one `pay_race`
+helper — but the cycle ended with a **second, unrelated change sitting
+uncommitted in the worktree**: the console repeat syntax
+(`web/js/notation.js`, `scripts/test-notation.mjs`, the `play.js` call, the
+placeholders, the `play-a11y` assertion and a LOOP-LOG row). Nothing on `main`
+had it, so the log claimed a feature no user could reach, and the next thread
+inherited a dirty tree. This cycle re-ran its proof (`node
+scripts/test-notation.mjs` 23/23, `node --check`, `check-i18n` 1421 keys) and
+committed it as b33aa74 before starting anything of its own.
+
+The insight log's last recorded cycle was #4 while the loop had run some thirty
+cycles since, so this cycle refreshed `docs/INSIGHTS.md` with two dated sources
+and chose the improvement from them. Source #11 is the 4D-app review record:
+Magic Cube 4D players say "i have no idea how to play it ;-; i cant wrap my mind
+around the 4D space at all! devs, maybe include a tutorial, or something to help
+new players understand the 4D thing going on?", and the MC4D author answers
+that the desktop build "supports macros and everything else you would need".
+Checking RUBHYSANT against that: the solver is gated on `puzzle.solver`, which
+the catalog leaves false for every `hypercube`/`torus` 4D+ world
+(`play.noSolver` says so), and the shortcuts overlay lists `A / K`, `[ / ]`,
+`Home` and `Shift + Home` without ever saying what a lens plane or a projected
+board is. A first-time 4D player therefore had a canvas, a move console and no
+way in.
+
+**What shipped.** Every 4D+ Play Lab page now carries a **Panduan ND** / **ND
+guide** action (`aria-label` `Panduan dimensi N`) that opens
+`openNdimGuideModal()` (`web/js/settings-ui.js`, beside the shortcuts modal so
+the modal conventions stay in one file). One page, four groups: **Wajah &
+bidang** (`R/L/U/D/F/B` use the axis' default plane on 4D+, `A`/`K` are the
+fourth axis' faces, `R(YZ)` is the full plane name the console errors print),
+**Lensa & proyeksi** (sliders or Shift + drag cut the board at another angle;
+**Reset lensa** returns every plane to 0°), **Putar pandangan** (arrows pan,
+`X`/`Y`/`Z` turn the view and `Z` rolls the projection, `Home` resets the
+camera and `Shift + Home` the lenses) and **Konsol gerakan** (the repeat and
+reverse syntax source #12 asked for: players drill one algorithm over and over).
+Bilingual `ndguide.*` keys, `play.ndGuide` / `play.ndGuideAria`, PLAYING.md's
+Actions row, a CHANGELOG entry and INSIGHTS cycle #16.
+
+**Verification.** `node --check` on `settings-ui.js`, `play.js`, `i18n.js`,
+`smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1440 keys in `id` and `en`, 992
+literal `t()`; `node scripts/test-notation.mjs` 23/23; `cargo test -p
+rubhysant-core` **23 passed**; `cargo test -p rubhysant-server` **81 passed**;
+`cargo build --release -p rubhysant-cli --no-default-features` 0.4.34; and
+`node scripts/smoke-ui.mjs --routes play --room-flow` green end to end —
+`play`, `room-flow`, `room-duo`, `solo-witness`, and `play-a11y` with the new
+step `ND guide 4 groups / 10 rows` next to the existing `4D view roll
+0.350→0.700` and `console (R U)*2 → 4 moves`.
+
+Next: the 4D guide is prose now, so the honest follow-up is a landed solve for
+learners — a first hypercube ladder trial with a par, or the coach mode that
+currently exists only where the solver does. Also still open from the previous
+note: the event/expedition consolation count is bounded only by the daily
+budget, and a proven race finish writes no `Run`. The owner inbox is at 0 open
+items.

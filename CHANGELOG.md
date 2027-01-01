@@ -8,6 +8,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **A guide for 4D+ boards**: a first-time hypercube player had no way in — the
+  solver does not cover these worlds and the shortcuts list named keys without
+  saying what a lens plane or an `A` face is. Every 4D+ Play Lab page now carries
+  a **Panduan ND** / **ND guide** button that opens one page explaining the four
+  things a hypercube asks for: faces and planes (`A` / `K`, `R(YZ)`), the lens
+  and the projection (Shift + drag, **Reset lensa**), turning the view (arrows,
+  `X` / `Y` / `Z`, `Home`) and the console repeat syntax. Bilingual, reachable by
+  its accessible name `Panduan dimensi N`, and `play-a11y` smoke opens it on
+  `hyper-24` and requires four groups of ten rows.
+
 - **The move console repeats an algorithm**: a big or hyper board is solved by
   running the same short algorithm over and over, but the console took exactly
   one move per token — `R U R' U'` six times meant typing 24 tokens, and on a

@@ -13,7 +13,7 @@ import { NdimRenderer } from '../renderer.js';
 import { axisLetter } from '../engine.js';
 import { expandConsoleTokens } from '../notation.js';
 import { settings, onSettings } from '../settings.js';
-import { openSettingsModal, openShortcutsModal } from '../settings-ui.js';
+import { openSettingsModal, openShortcutsModal, openNdimGuideModal } from '../settings-ui.js';
 import { openFeedbackModal } from './feedback.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1534,11 +1534,16 @@ export async function renderPlay(view, param, query) {
     const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, icon('share') + '<span>' + t('play.share') + '</span>');
     const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.settingsAria'), 'aria-label': t('play.settingsAria'), onClick: () => openSettingsModal('physics') }, icon('settings'));
     const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.shortcutsTitle'), 'aria-label': t('play.shortcutsAria'), onClick: () => openShortcutsModal() }, icon('keyboard'));
+    // A 4D+ board asks for a lens plane, an A-face and a projected view before it
+    // asks for a move, and the solver does not cover these worlds - so the page a
+    // new player needs is here, beside the console, instead of nowhere.
+    const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);
     if (puzzle.solver) { actionsBox.appendChild(solverBtn); actionsBox.appendChild(coachBtn); }
     actionsBox.appendChild(shareBtn);
+    if (puzzle.dim >= 4) actionsBox.appendChild(ndGuideBtn);
     actionsBox.appendChild(setBtn);
     actionsBox.appendChild(keyBtn);
   }

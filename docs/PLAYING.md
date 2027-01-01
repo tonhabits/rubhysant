@@ -19,7 +19,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | **Stage** | WebGL2 canvas. Drag a 3D face to turn it; drag empty space to orbit; scroll to zoom. On 4D+ puzzles, right-drag or Shift + drag rotates lens planes. |
 | **HUD** | Mode chip, puzzle chip, par (for trials), timer, move count, FPS, solved status, WASM/JS engine badge. |
 | **Move console** | Type moves and press Enter: `R U R' U'`, `R(YZ) U(XW)'`, `B(0,0)+`. Multiple tokens separated by spaces run in order. A group in brackets takes a repeat count — `(R U R' U')*6`, `(R U)6`, `(R(YZ) U(XZ))*120` — and `(R U)'` plays the group backwards, so a long algorithm is one command instead of a hundred tokens (at most 512 moves per command). |
-| **Actions** | Scramble (free mode), Undo, Redo, Reset, Solver (when available), Share, Settings, Shortcuts, Report feedback. |
+| **Actions** | Scramble (free mode), Undo, Redo, Reset, Solver (when available), Share, **Panduan ND** / **ND guide** (4D+ only: faces and planes, lens and projection, turning the view, console repeats), Settings, Shortcuts, Report feedback. |
 | **Left panel** | Puzzle picker (all 34 worlds), mode info (trial brief, event challenge, expedition, room members/chat/ready/start/rematch, replay details), and the current scramble sequence with a **Salin scramble** / **Copy scramble** button. |
 | **Right panel** | Move palette (grouped by face, with simple/complex/all filter, the **Putar Pandangan** / **Turn View** camera buttons and macros), lens sliders (with **Reset lensa** on 4D+ and **Reset kamera** for the orbit camera; both resets are spoken through the polite live region), group telemetry, history (with **Salin riwayat** / **Copy history** for the played tokens), skins. |
 
