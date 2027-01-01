@@ -4022,3 +4022,23 @@ full `smoke-ui --room-flow` against the official v0.4.32 binary with this
 merged worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `play-a11y ... replay slider "Langkah 0 dari 11" · replay button
 Putar→Jeda`).
+
+### A slower clean run names the record gap (2026-12-31)
+
+Follow-up to insight sources #2/#7: the result card named a new personal best
+when one fell, but a clean, paced run slower than the record printed only its
+own time, leaving the player to remember the old best or reopen the Profile.
+`personal_best` already carried `time_ms` on the completion; the Play result
+card now prints `Rekor tetap {time} — terpaut {gap}.` / `Record stays {time} —
+{gap} away.` and the polite live region speaks `Rekor tetap {time}, terpaut
+{gap}.`; assisted, unpaced, unwitnessed, custom-board and stale runs never
+claim the line (`res.recorded` gates it). New keys `play.recordMissed`,
+`play.say.recordMissed` (1407 in `id` and `en`). `play-a11y` smoke presses
+**Main Lagi** and plays a second, slower clean solve, requiring the card and
+the live region to name the missed record and gap. Verification: `node --check`
+on play.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1407 keys
+in `id` and `en`, 980 literal `t()`); full `smoke-ui --room-flow` against the
+official v0.4.32 binary with this worktree's `web/` served via
+`RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes ok`; `play-a11y ... missed
+record gap card + spoken`).
+

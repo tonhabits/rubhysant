@@ -639,6 +639,63 @@ async function main() {
           else if (autoState.before === autoState.after || (autoState.after !== 'true' && autoState.after !== 'false')) a11yProblems.push('the Auto Rotate toggle did not flip aria-pressed: ' + JSON.stringify(autoState));
           else if (autoState.restored !== autoState.before) a11yProblems.push('the Auto Rotate toggle did not restore its state: ' + JSON.stringify(autoState));
           else a11yNotes.push('auto rotate ' + autoState.before + '→' + autoState.after);
+          // A second, slower clean solve must say how far it stayed from the
+          // record instead of only repeating the old best or staying silent.
+          const firstDone = watch.complete?.body ? JSON.parse(watch.complete.body) : null;
+          const firstSessionId = watch.session?.body ? JSON.parse(watch.session.body)?.session?.id : null;
+          if (!firstDone?.personal_best?.time_ms || !firstSessionId) a11yProblems.push('no first-run record to measure a slower run against');
+          else {
+            watch.complete = null;
+            watch.moves = [];
+            const again = await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('#modal-root button')].find((x) => /Main Lagi/.test(x.innerText || '')); if (!b) return false; b.click(); return true; })()`);
+            if (!again) a11yProblems.push('the result card has no Play Again button for a second run');
+            else {
+              let secondOpened = null;
+              const sessionEnd = Date.now() + 7000;
+              while (Date.now() < sessionEnd) {
+                try {
+                  const raw = watch.session?.body ? JSON.parse(watch.session.body) : null;
+                  if (raw?.session?.id && raw.session.id !== firstSessionId) { secondOpened = raw; break; }
+                } catch { /* not the new body yet */ }
+                await sleep(100);
+              }
+              if (!secondOpened) a11yProblems.push('the Play Again button did not open a second session');
+              else {
+                const invert2 = (tok) => (/^[A-Za-z0-9]+'$/.test(tok) ? tok.slice(0, -1)
+                  : /\+$/.test(tok) ? tok.slice(0, -1) + '-'
+                    : /-$/.test(tok) ? tok.slice(0, -1) + '+'
+                      : tok + "'");
+                const scramble2 = (secondOpened.session.scramble || []).map((mv) => (typeof mv === 'string' ? mv : mv.token)).filter(Boolean);
+                const tokens2 = scramble2.slice().reverse().map(invert2);
+                await sleep(150);
+                for (const tok of tokens2) {
+                  await evaluate(cdp, `(() => {
+                    const inp = document.querySelector('.move-console input');
+                    if (!inp) return false;
+                    inp.value = ${JSON.stringify(tok)};
+                    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                    return true;
+                  })()`);
+                  await sleep(320);
+                }
+                const end2 = Date.now() + 8000;
+                while (!watch.complete && Date.now() < end2) await sleep(150);
+                if (!watch.complete) a11yProblems.push('the second run never posted its completion');
+                else {
+                  const c2 = JSON.parse(watch.complete.body || '{}');
+                  if (!c2.recorded || !c2.personal_best || c2.personal_best.improved !== false) a11yProblems.push('a slower clean run did not report the record it missed: ' + JSON.stringify(c2.personal_best));
+                  else if (!(c2.personal_best.time_ms > 0)) a11yProblems.push('the missed record carried no best time: ' + JSON.stringify(c2.personal_best));
+                  else {
+                    const missedCard = await waitForSolo(`/Rekor tetap/.test(document.querySelector('#modal-root .modal')?.innerText || '')`, 4000);
+                    const missedSaid = await waitForSolo(`/Rekor tetap/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 4000);
+                    if (!missedCard) a11yProblems.push('the result card did not name the record the slower run missed: ' + JSON.stringify((await evaluate(cdp, `document.querySelector('#modal-root .modal')?.innerText || ''`)).slice(0, 200)));
+                    if (!missedSaid) a11yProblems.push('the live region did not speak the missed record: ' + JSON.stringify((await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`)).slice(0, 200)));
+                    if (missedCard && missedSaid) a11yNotes.push('missed record gap card + spoken');
+                  }
+                }
+              }
+            }
+          }
           // The group strip picks which move grid is open, so it is a tablist over
           // one tabpanel; the palette swatches used to be nameless colour dots
           // whose chosen state lived only in the `.active` class.

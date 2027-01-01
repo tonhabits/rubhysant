@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **A clean run that misses the record says how far away it was**: the result
+  card named a new personal best when one fell, but a clean, paced run that was
+  slower than the record printed only its own time — the player had to remember
+  the old best or reopen the Profile to know the gap. `POST /api/sessions/{id}/complete`
+  already returned `personal_best { improved: false, time_ms, previous_ms }`;
+  the Play result card now prints `Rekor tetap {time} — terpaut {gap}.` /
+  `Record stays {time} — {gap} away.` and the polite live region speaks
+  `Rekor tetap {time}, terpaut {gap}.` with the rest of the result. Assisted,
+  unpaced, unwitnessed, custom-board and stale runs never claim the line
+  (`res.recorded` gates it). New keys `play.recordMissed`,
+  `play.say.recordMissed` (1407 each). `play-a11y` smoke now presses **Main
+  Lagi** and plays a second, slower clean solve, requiring the card and the
+  live region to name the missed record and gap. Follow-up to insight sources
+  #2/#7 in `docs/INSIGHTS.md`.
 - **The board names the record it is asking you to beat**: the Profile's
   **Kalahkan** / **Beat it** button opened the board but the board itself never
   said what time was being chased — a player arrived from a record row with no

@@ -1215,10 +1215,12 @@ export async function renderPlay(view, param, query) {
       showResult(res, timeMs);
       const rw = res.rewards || {};
       const pb = res.personal_best || null;
+      const pbMissed = pb && !pb.improved && res.recorded && pb.time_ms && timeMs > pb.time_ms;
       // A beaten record is the one line a player carries away from a solve, so
       // it is spoken with the rest of the result, not left in the modal.
       announce(t('play.say.result', { time: fmtTime(timeMs), moves: history.length, xp: rw.xp || 0, credits: rw.credits || 0 })
-        + (pb && pb.improved ? t('play.say.newBest', { time: fmtTime(pb.time_ms ?? timeMs) }) : ''));
+        + (pb && pb.improved ? t('play.say.newBest', { time: fmtTime(pb.time_ms ?? timeMs) })
+          : pbMissed ? t('play.say.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(timeMs - pb.time_ms) }) : ''));
     } catch (e) {
       toast(t('toast.error'), e.message || t('play.runRejected'), 'error');
       sound.error();
@@ -1258,6 +1260,10 @@ export async function renderPlay(view, param, query) {
     if (pb && pb.improved) {
       parts.push('<p style="color:var(--green);margin:0 0 10px">'
         + esc(pb.previous_ms ? t('play.newBestPrev', { time: fmtTime(pb.previous_ms) }) : t('play.newBestFirst'))
+        + '</p>');
+    } else if (pb && !pb.improved && res.recorded && pb.time_ms && timeMs > pb.time_ms) {
+      parts.push('<p style="margin:0 0 10px">'
+        + esc(t('play.recordMissed', { time: fmtTime(pb.time_ms), gap: fmtTime(timeMs - pb.time_ms) }))
         + '</p>');
     }
     parts.push('<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:0 0 12px">' +
