@@ -4822,3 +4822,48 @@ terpaut 2.70s."` · scramble sequence `11 tokens + copy` · `4D view roll
 0.350→0.700`; `profile-lang` version v0.4.37). `web/releases.json` now carries
 v0.4.37 and the release notes hold the proof. The persistent server is updated
 to v0.4.37 with all users intact.
+### v0.4.36+2 cycle note (2027-01-01)
+
+Critique of the previous cycle with evidence: the Panduan ND page now told a
+learner *what* the board wants ("fix one cell, then move to the next"), but
+nothing on the page could tell them whether a move helped. The only progress
+number the board showed was `Di tempat` — stickers in their exact home position
+— and a live read of the telemetry strip on `hyper-24` after four moves
+returned `[["STIKER","64"],["DI TEMPAT","0"],["SIKLUS","4"]]`: zero, exactly as
+before the first move, and it stays near zero until the last turn of the
+solve. So the guide's own advice was unfalsifiable for the player following it.
+
+**What shipped.** `PuzzleEngine.faceProgress(state)` (`web/js/engine.js`) counts
+the faces whose stickers all belong to the same face of the solved board — the
+step the guide describes, and the one a learner can actually aim at: 8 faces on
+the 2⁴ tesseract, 6 on a 3×3, `null` on a plain mosaic, which has no faces. A
+single `R(YZ)` on the tesseract now reads 4/8 instead of a bare 0. The telemetry
+panel shows it as **Wajah sewarna** / **Monochrome faces** (`3/8`) right after
+the sticker counts, the spoken board summary (`play.say.summary`) reads it out
+next to "stickers in place", and the Panduan ND page opens with the current
+count (`ndguide.progress`, `[data-goal-progress="nd"]`), because the guide is
+where the learner is told to finish one face at a time. The solved check is
+untouched — still sticker-exact, so nothing about scoring, records or the paced
+rule moved.
+
+**Verification.** `node --input-type=module --check` on `engine.js`,
+`play.js`, `settings-ui.js`, `i18n.js`; `node --check scripts/smoke-ui.mjs`;
+`node scripts/check-i18n.mjs` 1453 keys in `id` and `en`, 1005 literal `t()`
+all resolve; `cargo test -p rubhysant-core` **23 passed**; `cargo test -p
+rubhysant-server` **82 passed**; `cargo build --release -p rubhysant-cli
+--no-default-features` 0.4.36; a node probe over the JS engine (solved 8/8,
+one `R(YZ)` 4/8, four moves 2/8, cube-3 6/6 then 2/6, mosaic `null`, torus 6/6);
+and `node scripts/smoke-ui.mjs --url http://127.0.0.1:9191 --room-flow` against
+the fresh release binary → **11 routes ok**, `play-a11y` green with `ND guide 4
+groups / 10 rows · goal states 64 stickers · faces 0/8` beside the existing
+`4D view roll 0.350→0.700` and `console (R U)*2 → 4 moves`. The smoke step
+failed first on a real detail — the strip is uppercased by CSS, so the label
+check has to be case-insensitive — and passes now.
+
+Shipped as 537e663.
+
+Next: a face being monochrome is progress, not a solve, so the honest follow-up
+is to say so in the guide (a face can be one colour with its stickers still
+permuted) or to count *cells* whose stickers each sit on their own face; the
+event/expedition consolation count is still bounded only by the daily budget;
+and the owner inbox is at 0 open items.
