@@ -8,6 +8,17 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The Play Lab move console recalls earlier commands**: main-product
+  follow-up for the expansive rubik simulation. A player who typed a long
+  plane sequence like `R(YZ) U(XZ)'` had to retype it to tweak one token, and
+  the console forgot every command once Enter cleared the input. `↑` now
+  walks back through the commands typed in this session (skipping an immediate
+  repeat) and `↓` walks forward, restoring whatever partial draft was in the
+  box when recall started. The shortcuts overlay and `docs/PLAYING.md` list
+  the keys, and `play-a11y` smoke requires `↑` to recall the 4D `R` command,
+  stay put at the oldest entry, return to the draft on `↓`, and keep a new
+  draft while recalling. Priority: main product (expansive rubik simulation —
+  Play Lab controls).
 - **The active lens plane is marked in the slider list**: main-product
   follow-up for the expansive rubik simulation. After the lens panel learned
   to remember the plane whose slider was focused or moved, `[` / `]` rotated

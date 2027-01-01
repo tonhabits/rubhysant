@@ -44,7 +44,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | Right drag or Shift + drag (4D+) | Rotate lens planes |
 | Mouse wheel | Zoom |
 | Move palette buttons | Apply a move |
-| Move console + Enter | Apply typed moves |
+| Move console + Enter | Apply typed moves; `↑` / `↓` recall earlier commands and return to the draft |
 | Lens sliders | Set any lens plane angle directly |
 
 ### Keyboard shortcuts
@@ -69,6 +69,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | `N` | Scramble / new session (free mode) |
 | `0` | Reset session |
 | `Enter` | Focus the move console (then Enter applies typed moves) |
+| `↑` / `↓` in the console | Recall earlier typed commands / restore the draft |
 | `?` or `H` | Shortcuts overlay |
 
 | `Esc` | Close modal / overlay |

@@ -433,3 +433,19 @@ keputusan di bagian bawah.
   smoke `--room-flow` pada binary resmi v0.4.33 dengan salinan web tag v0.4.33
   plus perubahan penanda ini. Kategori:
   utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #14 (produk utama — Riwayat perintah konsol gerakan)**:
+  arahan owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas
+  utama. Konsol gerakan Play Lab menerima rangkaian token seperti
+  `R(YZ) U(XZ)'`, tetapi setelah Enter mengosongkan input pemain harus mengetik
+  ulang seluruh perintah untuk mengubah satu token. Dipilih: `↑` memanggil
+  ulang perintah yang sudah diketik di sesi ini (tanpa menduplikasi perintah
+  berurutan yang sama), `↓` maju kembali dan memulihkan draf parsial yang ada
+  saat recall dimulai; overlay pintasan menampilkan baris `↑ / ↓`
+  (`shortcuts.nav.10`, `shortcuts.keys.consoleHistory`) dan
+  `docs/PLAYING.md` mendokumentasikannya; smoke `play-a11y` mewajibkan `↑`
+  memanggil perintah 4D `R`, tetap di entri tertua, `↓` kembali ke draf, dan
+  draf baru bertahan saat recall. Diverifikasi dengan `node --check`,
+  `check-i18n` (1421 key), dan smoke `--room-flow` pada binary resmi v0.4.33
+  dengan salinan web tag v0.4.33 plus perubahan ini. Kategori: utama (simulasi
+  rubik ekspansif).

@@ -915,7 +915,25 @@ async function main() {
               await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); inp.value = 'R'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
               const ndMove = await waitForSolo(`/R\\(YZ\\)/.test(document.querySelector('.history')?.innerText || '')`, 3000);
               if (!ndMove) a11yProblems.push('typing R in the 4D console did not apply the default R(YZ) move: ' + JSON.stringify(await evaluate(cdp, `({ hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText), inputs: document.querySelectorAll('.move-console input').length })`)));
-              else a11yNotes.push('4D console hint + bare R→R(YZ)');
+              else {
+                a11yNotes.push('4D console hint + bare R→R(YZ)');
+                const recalled = await evaluate(cdp, `(() => {
+                  const inp = document.querySelector('.move-console input');
+                  if (!inp) return null;
+                  const key = (k) => inp.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+                  inp.value = '';
+                  key('ArrowUp'); const up1 = inp.value;
+                  key('ArrowUp'); const up2 = inp.value;
+                  key('ArrowDown'); const down = inp.value;
+                  inp.value = 'U';
+                  key('ArrowUp'); const draftUp = inp.value;
+                  key('ArrowDown'); const draftDown = inp.value;
+                  inp.value = '';
+                  return { up1, up2, down, draftUp, draftDown };
+                })()`);
+                if (!recalled || recalled.up1 !== 'R' || recalled.up2 !== 'R' || recalled.down !== '' || recalled.draftUp !== 'R' || recalled.draftDown !== 'U') a11yProblems.push('console history recall failed: ' + JSON.stringify(recalled));
+                else a11yNotes.push('console ↑ recalls command + keeps draft');
+              }
             }
           }
           // The spoken text follows the player's language: switch the app to English,

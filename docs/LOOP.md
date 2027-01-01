@@ -4309,3 +4309,22 @@ this cycle's marker change applied passed (`smoke-ui: 11 routes ok`; `play-a11y
 ... lens ] rotates active 0.7 + marker`). Main worktree `web/` also carries
 post-tag freepi client changes that expect server fields from `d374f3d`, so the
 tag `web/` copy isolates this cycle's client change against the v0.4.33 binary.
+
+### Move console recalls earlier commands (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — Play Lab controls).**
+The move console accepted long plane sequences like `R(YZ) U(XZ)'` but forgot
+them as soon as Enter cleared the input, so tweaking one token meant retyping
+the whole line. `↑` now recalls commands typed in this session (skipping an
+immediate repeat), `↓` walks forward and restores the partial draft that was
+in the box when recall started, and the shortcuts overlay plus
+`docs/PLAYING.md` document the keys (`shortcuts.nav.10`,
+`shortcuts.keys.consoleHistory`). `play-a11y` smoke requires `↑` to recall the
+4D `R` command, stay at the oldest entry, return to the draft on `↓`, and keep
+a new draft while recalling. Verification: `node --check` on play.js,
+settings-ui.js, i18n.js and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1421
+keys in `id` and `en`, 990 literal `t()`); full `smoke-ui --room-flow` (tag
+`de46f7e` script plus the new recall assertion) against the official v0.4.33
+binary serving the tag's `web/` with this cycle's change applied passed
+(`smoke-ui: 11 routes ok`; `play-a11y ... console ↑ recalls command + keeps
+draft`).

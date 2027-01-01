@@ -523,7 +523,7 @@ const DICT = {
     'shortcuts.nav.1': 'Orbit kamera (atau putar wajah bila mengenai stiker 3D)', 'shortcuts.nav.2': 'Putar lensa dimensi (4D+)',
     'shortcuts.nav.3': 'Zoom kamera', 'shortcuts.nav.4': 'Putar pandangan kubus 3D (Shift = balik)',
     'shortcuts.nav.5': 'Geser kamera halus', 'shortcuts.nav.6': 'Putar lensa dimensi aktif',
-    'shortcuts.nav.7': 'Zoom kamera lebih dekat / lebih jauh', 'shortcuts.nav.8': 'Reset kamera ke tampilan awal', 'shortcuts.nav.9': 'Reset lensa dimensi (4D+)',
+    'shortcuts.nav.7': 'Zoom kamera lebih dekat / lebih jauh', 'shortcuts.nav.8': 'Reset kamera ke tampilan awal', 'shortcuts.nav.9': 'Reset lensa dimensi (4D+)', 'shortcuts.nav.10': 'Di konsol: panggil ulang perintah sebelumnya / kembali ke draf',
     'shortcuts.quick.1': 'Batalkan langkah terakhir', 'shortcuts.quick.2': 'Ulangi langkah',
     'shortcuts.quick.3': 'Putar otomatis on/off', 'shortcuts.quick.4': 'Kocok ulang (mode bebas)',
     'shortcuts.quick.5': 'Reset sesi', 'shortcuts.quick.6': 'Fokus ke konsol gerakan',
@@ -531,7 +531,7 @@ const DICT = {
     'shortcuts.keys.shiftLetter': 'Shift + huruf', 'shortcuts.keys.altLetter': 'Alt + huruf',
     'shortcuts.keys.wLetter': 'W lalu huruf', 'shortcuts.keys.drag': 'Seret',
     'shortcuts.keys.shiftDrag': 'Shift + seret / klik kanan', 'shortcuts.keys.wheel': 'Roda mouse',
-    'shortcuts.keys.arrows': 'Panah', 'shortcuts.keys.shiftHome': 'Shift + Home', 'shortcuts.keys.space': 'Spasi', 'shortcuts.keys.help': '? atau H',
+    'shortcuts.keys.arrows': 'Panah', 'shortcuts.keys.shiftHome': 'Shift + Home', 'shortcuts.keys.consoleHistory': '↑ / ↓', 'shortcuts.keys.space': 'Spasi', 'shortcuts.keys.help': '? atau H',
     // Server API errors, rendered by errorText() from the response `error_key`
     // so an error toast follows the language toggle.
     'err.auth.bad_login': 'Username atau kata sandi salah.', 'err.auth.password_min': 'Kata sandi minimal 4 karakter.',
@@ -1115,7 +1115,7 @@ const DICT = {
     'shortcuts.nav.1': 'Orbit the camera (or turn a face when hitting a 3D sticker)', 'shortcuts.nav.2': 'Rotate the dimensional lens (4D+)',
     'shortcuts.nav.3': 'Zoom the camera', 'shortcuts.nav.4': 'Turn the 3D cube view (Shift = reverse)',
     'shortcuts.nav.5': 'Pan the camera softly', 'shortcuts.nav.6': 'Rotate the active dimensional lens',
-    'shortcuts.nav.7': 'Zoom the camera closer / farther', 'shortcuts.nav.8': 'Reset the camera to the starting view', 'shortcuts.nav.9': 'Reset the dimensional lens (4D+)',
+    'shortcuts.nav.7': 'Zoom the camera closer / farther', 'shortcuts.nav.8': 'Reset the camera to the starting view', 'shortcuts.nav.9': 'Reset the dimensional lens (4D+)', 'shortcuts.nav.10': 'In the console: recall the previous command / restore the draft',
     'shortcuts.quick.1': 'Undo the last move', 'shortcuts.quick.2': 'Redo a move',
     'shortcuts.quick.3': 'Auto-rotate on/off', 'shortcuts.quick.4': 'Rescramble (free mode)',
     'shortcuts.quick.5': 'Reset the session', 'shortcuts.quick.6': 'Focus the move console',
@@ -1123,7 +1123,7 @@ const DICT = {
     'shortcuts.keys.shiftLetter': 'Shift + letter', 'shortcuts.keys.altLetter': 'Alt + letter',
     'shortcuts.keys.wLetter': 'W then letter', 'shortcuts.keys.drag': 'Drag',
     'shortcuts.keys.shiftDrag': 'Shift + drag / right click', 'shortcuts.keys.wheel': 'Mouse wheel',
-    'shortcuts.keys.arrows': 'Arrows', 'shortcuts.keys.shiftHome': 'Shift + Home', 'shortcuts.keys.space': 'Space', 'shortcuts.keys.help': '? or H',
+    'shortcuts.keys.arrows': 'Arrows', 'shortcuts.keys.shiftHome': 'Shift + Home', 'shortcuts.keys.consoleHistory': '↑ / ↓', 'shortcuts.keys.space': 'Space', 'shortcuts.keys.help': '? or H',
     // Server API errors, rendered by errorText() from the response `error_key`.
     'err.auth.bad_login': 'Wrong username or password.', 'err.auth.password_min': 'A password needs at least 4 characters.',
     'err.auth.session_invalid': 'Your session is not valid. Please sign in again.', 'err.auth.username_charset': 'A username is 3–20 characters: letters, digits or underscore.',

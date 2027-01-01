@@ -114,6 +114,9 @@ export async function renderPlay(view, param, query) {
 
   const consoleInput = h('input', { type: 'text', placeholder: puzzle.dim >= 4 ? t('play.consoleND') : t('play.console'), 'aria-label': t('play.consoleAria'), autocomplete: 'off', spellcheck: 'false' });
   const consoleBox = h('div', { class: 'move-console' }, h('span', {}, '›'), consoleInput);
+  const consoleHistory = [];
+  let consoleCursor = 0;
+  let consoleDraft = '';
   const actionsBox = h('div', { class: 'play-actions' });
   const hudBottom = h('div', { class: 'play-hud-bottom' }, consoleBox, actionsBox);
   const burst = h('div', { class: 'solved-burst hidden' },
@@ -1471,11 +1474,29 @@ export async function renderPlay(view, param, query) {
     return m[1] + '(' + axisLetter(b) + axisLetter(c) + ')' + m[2];
   }
   consoleInput.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp') {
+      if (!consoleHistory.length) return;
+      e.preventDefault();
+      if (consoleCursor === consoleHistory.length) consoleDraft = consoleInput.value;
+      if (consoleCursor > 0) consoleCursor -= 1;
+      consoleInput.value = consoleHistory[consoleCursor];
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      if (!consoleHistory.length) return;
+      e.preventDefault();
+      if (consoleCursor < consoleHistory.length) consoleCursor += 1;
+      consoleInput.value = consoleCursor === consoleHistory.length ? consoleDraft : consoleHistory[consoleCursor];
+      return;
+    }
     if (e.key !== 'Enter') return;
     e.preventDefault();
     const raw = consoleInput.value.trim();
     if (!raw) return;
     consoleInput.value = '';
+    if (consoleHistory[consoleHistory.length - 1] !== raw) consoleHistory.push(raw);
+    consoleCursor = consoleHistory.length;
+    consoleDraft = '';
     const tokens = raw.split(/\s+/);
     for (const tok of tokens) {
       if (/^[xyz]('|2)?$/.test(tok) && engine.family === 'hypercube' && puzzle.dim === 3) {
