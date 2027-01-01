@@ -188,7 +188,7 @@ const ND_GUIDE_GROUPS = [
   ]],
 ];
 
-export function openNdimGuideModal(puzzle, progress) {
+export function openNdimGuideModal(puzzle, progress, opts = {}) {
   const body = h('div', { class: 'shortcut-grid', 'data-guide': 'nd' },
     h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, t('ndguide.intro')));
   // The four groups say which key does what, but a learner also has to know what
@@ -235,7 +235,20 @@ export function openNdimGuideModal(puzzle, progress) {
       }),
     ));
   }
-  return openModal({ title: t('ndguide.title'), body, wide: true });
+  // The page names the face to work on next but could not do anything with it:
+  // a learner had to close the guide and find the Belajar button on their own.
+  // When the page can start its guided walk, the guide offers it right here.
+  let handle = null;
+  if (opts.onStart) {
+    body.appendChild(h('button', {
+      class: 'btn btn-sm btn-primary',
+      'data-guide-start': 'nd',
+      'aria-label': t('ndguide.start'),
+      onClick: () => { handle?.close(); opts.onStart(); },
+    }, t('ndguide.start')));
+  }
+  handle = openModal({ title: t('ndguide.title'), body, wide: true });
+  return handle;
 }
 
 export function openShortcutsModal() {

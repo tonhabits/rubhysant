@@ -8,6 +8,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The N-dimensional guide starts the walk it describes**: `Panduan ND`
+  named the face to work on next (`Langkah berikutnya: wajah L — 7 stikernya
+  belum pulang ke tempatnya. Coba R(YZ)'`) and then left the learner to close
+  the dialog and find **Belajar** on their own. The dialog now carries a
+  **Mulai panduan langkah demi langkah** / **Start the step-by-step guide**
+  button (`data-guide-start="nd"`, `ndguide.start`) that closes the guide and
+  opens the board's guided walk on the same checked step, so a lost 4D player
+  goes from "what do I press" to a played move in one dialog. The walk is the
+  hint guide, not a solver run: scoring, the pace rule and the record rule are
+  untouched. `play-a11y` smoke opens the guide, presses the button and
+  requires the walk panel, the step it will play, and the dialog closed.
+  Priority: main product (expansive rubik simulation — 4D learnability).
+
 - **Interactive "How to play" guide and 44 px touch targets**: a new 4-step
   tour (`tour.*` bilingual keys) opens automatically once on the first Play Lab
   visit, highlights the real board, camera/keyboard, console/hints and
@@ -47,6 +60,22 @@ application archives plus the pinned WASM core and web bundle.
   checklist and `docs/INSIGHTS-Q3.md` records the WCA / csTimer / Grubiks /
   J Perm domain research; `play-a11y` smoke now proves hover layer + arrow,
   drag-to-turn snap, move queue, inspection penalty and TPS.
+- **Belajar walks a 4D+ board too**: the Learn panel could only follow the
+  server solver, and no solver covers the 4D–10D worlds, so a hypercube player
+  pressed **Belajar** and nothing happened. The button is now on every board
+  that has faces to read, and where the solver cannot go the guide follows the
+  hint the board already checked — one turn, a pair or a three-move plan —
+  re-reading the board after every step. The panel counts the steps it applied
+  and prints the counts the board is on (`Langkah 1 dari panduan · 0/8 wajah
+  sewarna, 0/8 selesai`), the step announces itself through the live region
+  (`Panduan langkah 1: …`), and the guide is not a solver run: the moves land
+  through the same path as the console, so scoring, the pace rule and the
+  record rule are untouched. The hint chip and the guide now share one
+  `hintLine()` / `hintGain()` pair so the two surfaces can never describe the
+  same board differently. New bilingual keys `play.ndCoachIntro`,
+  `play.ndCoachProgress`, `play.ndCoachSay`; `play-a11y` smoke opens Belajar on
+  the 4D board and requires the applied step, the step count and the spoken
+  line. Priority: main product (expansive rubik simulation — 4D learnability).
 
 - **The hint button now says what the plan came to**: the `Putar N` / `Play N`
   button plays the turn, the pair or the three-move plan the board checked, and

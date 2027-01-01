@@ -5406,6 +5406,64 @@ Next: close the remaining `docs/QUALITY.md` items — true desktop app
 (no-console double-click), app icons, touch-target audit, interactive
 first-run onboarding, and 3×3 wide/slice parity (needs Rust core + WASM
 rebuild).
+### v0.4.39+2 cycle note (2027-01-01)
+
+**Critique of the previous cycle with evidence.** The last cycle made the hint
+button report what the plan came to, and the note it closed with said the
+`Belajar` coach was still solver-only, so a 4D+ learner had no guided walk at
+all. Evidence from the code: `startCoach()` returned immediately unless
+`puzzle.solver`, and the coach button was appended inside the same
+`if (puzzle.solver)` branch, so on every 4D–10D board the button was not on the
+page at all — a hypercube player who opened the Panduan ND guide precisely
+because they were lost could read the hint chip and still had nothing that
+walked them one checked step at a time.
+
+**What shipped.** The Learn panel now works on boards the solver cannot reach.
+`startHintCoach()` opens the same `coach-box` for any board with faces to read
+(`!puzzle.solver`), and `coachHintStep()` plays the hinted tokens through
+`doMacro` — the identical path as the HUD hint button and the console — then
+asks `engine.faceProgress` again. The panel carries `data-coach="progress"` and
+`data-coach="next"`: `Langkah 1 dari panduan · 3/8 wajah sewarna, 1/8 selesai`
+plus the hinted step itself, so the guide is never a button with no answer; a
+solved board prints `play.coachDone` instead, and a position with no checked
+move prints the hint line in words rather than a dead control. Each applied
+step is announced (`play.ndCoachSay`). The guide is **not** a solver run: it
+marks nothing, so scoring, the pace rule and the record rule stay as they were
+(the 3D solver walk keeps its `assisted` mark). The chip and the guide now share
+one `hintLine()` / `hintGain()` pair, so the two surfaces can never describe the
+same board differently, and `refreshAll()` re-renders a hint guide so a manual
+move, an undo or a rewind keeps it standing instead of closing it — only a
+solver walk is closed by a manual move. Three new bilingual keys
+(`play.ndCoachIntro`, `play.ndCoachProgress`, `play.ndCoachSay`), and
+`docs/PLAYING.md` says what the guide promises and what it does not.
+
+**Verification.** `node scripts/check-i18n.mjs` **1479 keys in `id` and `en`,
+1029 literal `t()`**; `node --check` on `web/js/pages/play.js`,
+`web/js/i18n.js` and `scripts/smoke-ui.mjs`; `cargo test -p rubhysant-core`
+**23 passed**; `cargo test -p rubhysant-server` **82 passed**; and the 0.4.37
+release binary serving this worktree's `web/` (`RUBHYSANT_WEB_DIR`) on a fresh
+data dir and port 9731 → `node scripts/smoke-ui.mjs --url http://127.0.0.1:9731
+--routes play --room-flow` → `smoke-ui: 1 routes ok` with `play`, `room-flow`,
+`room-duo`, `solo-witness` and `play-a11y` green including `ND guide step 1
+move · Langkah 1 dari panduan · 0/8 wajah sewarna, 0/8 selesai`. The gate was
+proved rather than assumed: serving a copy of `web/` with the hint branch
+replaced by a bare `return` fails the same run with `the 4D Belajar button did
+not open its panel`.
+
+Two smoke flakes found on the way were real and are fixed in the same commit:
+the hint-button check read the history chip count while a three-move plan was
+still landing (it counted one of three and then held the spoken line to that
+number) and now reads the count after the announcement, and the telemetry check
+for the next face only accepted a single token, so a board whose hint answered
+with a pair (`D(XZ) → A(XY)'`) failed a gate the pair cycle had just made legal.
+Both probe servers were killed by pid; no Rust changed, so no rebuild was needed
+and the persistent universe server on `127.0.0.1:8787` stayed up.
+
+Next: the 4D guide still needs a person to press it — a guided walk that
+surfaces the next checked step as soon as a learner opens Panduan ND is the
+smallest follow-up; per-move submission remains the real answer to client-side
+solving; and the event / expedition consolation count is still bounded only by
+the daily budget. The owner inbox is at 0 open items.
 
 ### Onboarding interaktif + target sentuh 44 px + B-face 4D stream (2027-01-02)
 
@@ -5457,3 +5515,53 @@ macOS .app), app icons (window icon + .ico/.png used in app/README/release
 assets), C4 guided first-run puzzle → scramble → solve, 3×3 wide/slice parity
 (Rust core + WASM rebuild), and release v0.4.40 rolling up 439205e + this
 cycle.
+
+### v0.4.39+3 cycle note (2027-01-02)
+
+**Critique of the previous cycle with evidence.** The cycle that shipped the
+4D `Belajar` walk left its whole change *uncommitted in the worktree* — the
+same failure mode the loop has called out twice before (`v0.4.0` and
+`v0.3.0+6`): `git status` at the start of this cycle showed `CHANGELOG.md`,
+`docs/LOOP-LOG.md`, `docs/LOOP.md`, `docs/PLAYING.md`, `scripts/smoke-ui.mjs`,
+`web/js/i18n.js` and `web/js/pages/play.js` staged but no commit, so nothing on
+`main` carried the hint guide the note described. Second, the feature itself
+stopped one dialog short of a learner: on a 4D+ board `Panduan ND` printed
+`Langkah berikutnya: wajah L — 7 stikernya belum pulang ke tempatnya. Coba
+R(YZ)'` and then offered nothing to do about it. The learner had to close the
+dialog (or press Escape), find the **Belajar** button in the actions row and
+press it — and the guide they had just been told to follow did not survive the
+trip: toggling the coach from a *second* dialog was the only way to see the
+first step.
+
+**What shipped.** The leftover 4D coach work is verified and committed with
+this cycle, and `openNdimGuideModal(puzzle, progress, opts)` now takes an
+`onStart` callback: when the Play page can start its guided walk it renders a
+**Mulai panduan langkah demi langkah** / **Start the step-by-step guide**
+button (`data-guide-start="nd"`, new bilingual key `ndguide.start`) inside the
+guide that closes the dialog and opens the same `coach-box` the **Belajar**
+button opens, already on the step the guide named
+(`Berikutnya L — putar R(YZ)' · 7 stiker`). The walk is the hint guide, not a
+solver run, so scoring, the pace rule and the record rule are untouched.
+`docs/PLAYING.md` names the button.
+
+**Verification.** `node --check` on `web/js/pages/play.js`,
+`web/js/settings-ui.js`, `web/js/i18n.js` and `scripts/smoke-ui.mjs`;
+`node scripts/check-i18n.mjs` **1505 keys in `id` and `en`, 1055 literal `t()`**;
+`node scripts/test-hint.mjs` ok; `cargo test -p rubhysant-core` **23 passed**;
+`cargo test -p rubhysant-server` **82 passed**; and the 0.4.37 release binary
+serving this worktree's `web/` on a fresh data dir and port 9917 →
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:9917 --routes play
+--room-flow` → `smoke-ui: 1 routes ok` with `play`, `room-flow`, `room-duo`,
+`solo-witness` and `play-a11y` green including `ND guide starts the walk ·
+Berikutnya L — putar R(YZ)' · 7 stiker`. The gate was proved rather than
+assumed: serving a copy of `web/` with the `onStart` branch disabled fails the
+same run with `the ND guide offers no way to start the guided walk it
+describes`. Both probe servers were killed by pid and their temp data dirs
+removed; no Rust changed, so no rebuild was needed and the persistent universe
+server on `127.0.0.1:8787` stayed up.
+
+Next: the true desktop app item (E3 — double-click without a console window,
+Linux `.desktop` entry) and app icons (E5) are the two open quality items with
+real consumer value; per-move submission still returns nothing to the *board*
+and the event / expedition consolation count is bounded only by the daily
+budget. The owner inbox is at 0 open items.

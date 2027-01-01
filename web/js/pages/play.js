@@ -555,16 +555,9 @@ export async function renderPlay(view, param, query) {
     }
     // The same face, spelled out where the player looks while playing.
     if (fp && fp.next && !engine.isSolved(state)) {
-      hintChip.textContent = fp.next.turn
-        ? t('play.hintFace', { face: fp.next.label, turn: fp.next.turn, away: String(fp.next.away) })
-        : fp.next.pair
-          ? t('play.hintFacePair', { face: fp.next.label, first: fp.next.pair.first, second: fp.next.pair.second, gain: hintGainText(fp.next.pair.gain) })
-          : fp.next.plan
-            ? t('play.hintFacePlan', { face: fp.next.label, first: fp.next.plan.tokens[0], second: fp.next.plan.tokens[1], third: fp.next.plan.tokens[2], gain: hintGainText(fp.next.plan.gain) })
-            : t('play.hintFaceNone', { face: fp.next.label, away: String(fp.next.away) });
-      hintChip.title = fp.next.turn || fp.next.pair || fp.next.plan
-        ? hintGainText((fp.next.turn ? fp.next.gain : fp.next.pair ? fp.next.pair.gain : fp.next.plan.gain))
-        : hintChip.textContent;
+      hintChip.textContent = hintLine(fp.next);
+      const promised = hintGain(fp.next);
+      hintChip.title = promised ? hintGainText(promised) : hintChip.textContent;
       hintChip.style.display = '';
       const toks = hintTokens(fp.next);
       if (toks.length) {
@@ -619,6 +612,9 @@ export async function renderPlay(view, param, query) {
     updateStatus();
     movesEl.textContent = String(history.length);
     updateTps();
+    // The hint guide reads the board again on every change, so a move played by
+    // hand, an undo or a rewind keeps it standing with a fresh step.
+    if (coach && coach.kind === 'hint') renderCoach();
   }
   // Screen readers cannot see the WebGL board, so every move is spoken as a
   // concise status update and `Baca papan` reads the current telemetry aloud.
@@ -1268,7 +1264,9 @@ export async function renderPlay(view, param, query) {
   function doToken(token, opts = {}) {
     if (finished || disposed) return false;
     if (blockIfRoomWaiting()) return false;
-    if (coach && !opts.fromCoach) stopCoach(false);
+    // A solver walk is closed when the player takes the board back; the hint
+    // guide only re-reads the board, so it stays open.
+    if (coach && !opts.fromCoach && coach.kind !== 'hint') stopCoach(false);
     let moves;
     try { moves = engine.parseToken(token); } catch (e) {
       toast(t('toast.error'), e.message || String(e), 'error');
@@ -1301,12 +1299,26 @@ export async function renderPlay(view, param, query) {
     if (nx.plan && nx.plan.tokens) return nx.plan.tokens;
     return [];
   }
+  // The gain the board verified for this hint: the turn's own gain, the pair's
+  // or the plan's. Null when the board answered with a face and no move at all.
+  function hintGain(nx) {
+    if (!nx) return null;
+    return nx.turn ? nx.gain : nx.pair ? nx.pair.gain : nx.plan ? nx.plan.gain : null;
+  }
+  // The hint in words, shared by the HUD chip and the guided walk so the two
+  // surfaces can never describe the same board differently.
+  function hintLine(nx) {
+    if (!nx) return '';
+    if (nx.turn) return t('play.hintFace', { face: nx.label, turn: nx.turn, away: String(nx.away) });
+    if (nx.pair) return t('play.hintFacePair', { face: nx.label, first: nx.pair.first, second: nx.pair.second, gain: hintGainText(nx.pair.gain) });
+    if (nx.plan) return t('play.hintFacePlan', { face: nx.label, first: nx.plan.tokens[0], second: nx.plan.tokens[1], third: nx.plan.tokens[2], gain: hintGainText(nx.plan.gain) });
+    return t('play.hintFaceNone', { face: nx.label, away: String(nx.away) });
+  }
   // What the hint promised: the net gain the board verified when it named the
   // turn, the pair or the plan. Null when the board answered with a face and no
   // move, so the caller has nothing to hold the board to.
   function hintPromise(nx) {
-    if (!nx) return null;
-    const g = nx.turn ? nx.gain : nx.pair ? nx.pair.gain : nx.plan ? nx.plan.gain : null;
+    const g = hintGain(nx);
     if (!g) return null;
     return { faces: g.faces || 0, settled: g.settled || 0 };
   }
@@ -1410,7 +1422,7 @@ export async function renderPlay(view, param, query) {
   function undo() {
     if (finished || mode === 'replay' || !history.length) return;
     if (blockIfRoomWaiting()) return;
-    if (coach) stopCoach(false);
+    if (coach && coach.kind !== 'hint') stopCoach(false);
     redoStack.push(history.pop());
     state = rebuildState();
     renderer.setState(state);
@@ -1424,7 +1436,7 @@ export async function renderPlay(view, param, query) {
   function rewindTo(index) {
     if (finished || mode === 'replay' || index < 0 || index >= history.length - 1) return;
     if (blockIfRoomWaiting()) return;
-    if (coach) stopCoach(false);
+    if (coach && coach.kind !== 'hint') stopCoach(false);
     while (history.length > index + 1) redoStack.push(history.pop());
     state = rebuildState();
     renderer.setState(state);
@@ -1438,7 +1450,7 @@ export async function renderPlay(view, param, query) {
   function redo() {
     if (finished || mode === 'replay' || !redoStack.length) return;
     if (blockIfRoomWaiting()) return;
-    if (coach) stopCoach(false);
+    if (coach && coach.kind !== 'hint') stopCoach(false);
     const item = redoStack.pop();
     let moves;
     try { moves = engine.parseToken(item.token); } catch { return; }
@@ -1555,9 +1567,13 @@ export async function renderPlay(view, param, query) {
     if (say) announce(t('play.coachStopped'));
   }
   async function startCoach() {
-    if (finished || mode === 'replay' || !session || !puzzle.solver || coachBusy) return;
+    if (finished || mode === 'replay' || coachBusy) return;
     if (blockIfRoomWaiting()) return;
     if (coach) { renderCoach(); return; }
+    // A 4D+ board has no server solver, so the only walk the page can honestly
+    // offer there is the board's own checked hint, re-read after every step.
+    if (!puzzle.solver) { startHintCoach(); return; }
+    if (!session) return;
     coachBusy = true;
     toast(t('play.solving'), '', 'info', 2200);
     try {
@@ -1576,8 +1592,40 @@ export async function renderPlay(view, param, query) {
       renderCoach();
     }
   }
-  function coachStep() {
+  // The guide a 4D+ learner gets: no server solver covers these worlds, so the
+  // walk follows the same hint the HUD chip shows — one checked turn, a pair or
+  // a three-move plan — and asks the board again after every step.
+  function startHintCoach() {
+    const fp = engine.faceProgress(state);
+    if (!fp) return;
+    if (engine.isSolved(state)) { toast(t('play.coachTitle'), t('play.alreadySolved'), 'info'); return; }
+    coach = { kind: 'hint', applied: 0, items: null, index: 0 };
+    renderCoach();
+    announce(hintLine(fp.next));
+  }
+  async function coachHintStep() {
+    const fp = engine.faceProgress(state);
+    const toks = hintTokens(fp && fp.next);
+    if (!toks.length) return;
+    coachBusy = true;
+    renderCoach();
+    await doMacro(toks);
+    coachBusy = false;
+    if (!coach || finished || disposed) return;
+    coach.applied += 1;
+    renderCoach();
+    const after = engine.faceProgress(state);
+    if (after) {
+      announce(t('play.ndCoachSay', {
+        n: String(coach.applied),
+        faces: String(after.done), total: String(after.faces),
+        settled: String(after.settled),
+      }));
+    }
+  }
+  async function coachStep() {
     if (!coach || coachBusy || finished) return;
+    if (coach.kind === 'hint') { await coachHintStep(); return; }
     const item = coach.items[coach.index];
     if (!item) return;
     coachBusy = true;
@@ -1594,9 +1642,31 @@ export async function renderPlay(view, param, query) {
     clear(coachBox);
     if (!coach) { coachBox.classList.add('hidden'); return; }
     coachBox.classList.remove('hidden');
+    coachBox.appendChild(h('h4', {}, t('play.coachTitle')));
+    if (coach.kind === 'hint') {
+      const fp = engine.faceProgress(state);
+      const nx = fp && fp.next;
+      const toks = hintTokens(nx);
+      coachBox.appendChild(h('p', { class: 'small muted', style: { margin: '4px 0' } }, t('play.ndCoachIntro')));
+      coachBox.appendChild(h('div', { class: 'small', 'data-coach': 'progress' }, t('play.ndCoachProgress', {
+        n: String(coach.applied),
+        faces: String(fp ? fp.done : 0), total: String(fp ? fp.faces : 0), settled: String(fp ? fp.settled : 0),
+      })));
+      if (engine.isSolved(state)) {
+        coachBox.appendChild(h('div', { class: 'small', role: 'status' }, t('play.coachDone')));
+      } else if (toks.length) {
+        coachBox.appendChild(h('div', { class: 'coach-move', 'data-coach': 'next' }, hintLine(nx)));
+        const applyBtn = h('button', { class: 'btn btn-sm btn-primary', 'aria-label': t('play.coachApply'), onClick: () => coachStep() }, t('play.coachApply'));
+        applyBtn.disabled = coachBusy;
+        coachBox.appendChild(applyBtn);
+      } else {
+        coachBox.appendChild(h('div', { class: 'small muted' }, hintLine(nx)));
+      }
+      coachBox.appendChild(h('button', { class: 'btn btn-sm btn-ghost', 'aria-label': t('play.coachExit'), onClick: () => stopCoach() }, t('play.coachExit')));
+      return;
+    }
     const n = coach.items.length;
     const i = coach.index;
-    coachBox.appendChild(h('h4', {}, t('play.coachTitle')));
     coachBox.appendChild(h('p', { class: 'small muted', style: { margin: '4px 0' } }, t('play.coachIntro')));
     if (i >= n) {
       coachBox.appendChild(h('div', { class: 'small', role: 'status' }, t('play.coachDone')));
@@ -1622,7 +1692,7 @@ export async function renderPlay(view, param, query) {
   function onSolved() {
     if (finished) return;
     finished = true;
-    if (coach) { coach.index = coach.items.length; renderCoach(); }
+    if (coach) { if (coach.items) coach.index = coach.items.length; renderCoach(); }
     stopTimer();
     stopInspectionTimer();
     const timeMs = elapsed() + inspectionPenaltyMs;
@@ -1871,13 +1941,16 @@ export async function renderPlay(view, param, query) {
     // A 4D+ board asks for a lens plane, an A-face and a projected view before it
     // asks for a move, and the solver does not cover these worlds - so the page a
     // new player needs is here, beside the console, instead of nowhere.
-    const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(puzzle, engine.faceProgress(state)); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
+    const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(puzzle, engine.faceProgress(state), { onStart: () => startCoach() }); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
     tourBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-play-tour-open': '1', title: t('tour.openAria'), 'aria-label': t('tour.openAria'), onClick: () => startTour(0) }, icon('book') + '<span>' + t('tour.open') + '</span>');
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(inspectBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);
-    if (puzzle.solver) { actionsBox.appendChild(solverBtn); actionsBox.appendChild(coachBtn); }
+    if (puzzle.solver) actionsBox.appendChild(solverBtn);
+    // Belajar stays on every board with faces to read: a 4D+ board has no
+    // server solver, so its guide walks the checked hint instead.
+    if (puzzle.solver || engine.family !== 'mosaic') actionsBox.appendChild(coachBtn);
     actionsBox.appendChild(shareBtn);
     if (puzzle.dim >= 4) actionsBox.appendChild(ndGuideBtn);
     actionsBox.appendChild(tourBtn);

@@ -1199,9 +1199,44 @@ async function main() {
             // which cell: the guide, the strip and the HUD chip all have to name
             // the first unfinished face and the turn that works it.
             else if (!/(Langkah berikutnya|Next step)/.test(ndGuide.next) || !/[A-Z]/.test(ndGuide.next)) a11yProblems.push('the ND guide does not name the face to work on next: ' + JSON.stringify(ndGuide.next));
+            // The strip names one checked turn, or a pair / three-move plan when
+            // no single turn adds anything, so a move token (or a chain of them
+            // joined by an arrow) is what a reader is looking for there.
             else if (!ndGuide.telNext || !String(ndGuide.telNext[1] || '').split(/\s*(?:→|->)\s*/).every((p) => /^[A-Z][+\-]?(\([A-Z]{2}\))?['2]?$/.test(p))) a11yProblems.push('the telemetry strip does not name the next face to work on: ' + JSON.stringify(ndGuide.telNext));
             else if (!/(Berikutnya|Next)/.test(ndGuide.hint || '')) a11yProblems.push('the Play HUD does not show the next-face hint chip: ' + JSON.stringify(ndGuide.hint));
             else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1] + ' · finished ' + ndGuide.telSettled[1] + ' (one colour ≠ solved) · next ' + ndGuide.telNext[1]);
+            // The guide names the face to work on next but had nothing to do about
+            // it: a learner closed the dialog and had to find Belajar on their own.
+            // The dialog now starts the guided walk it just described.
+            if (!a11yProblems.length) {
+              const ndWalk = await evaluate(cdp, `(() => {
+                const btn = [...document.querySelectorAll('.play-actions button')].find((b) => (b.getAttribute('aria-label') || '') === 'Panduan dimensi N');
+                if (!btn) return { found: false };
+                btn.click();
+                const start = document.querySelector('[data-guide="nd"] [data-guide-start="nd"]');
+                if (!start) return { found: true, start: false, keys: [...document.querySelectorAll('[data-guide="nd"] button')].map((b) => b.getAttribute('aria-label') || b.innerText) };
+                start.click();
+                return { found: true, start: true };
+              })()`);
+              if (!ndWalk || !ndWalk.found) a11yProblems.push('the 4D Play page has no ND guide button for the guided walk: ' + JSON.stringify(ndWalk));
+              else if (!ndWalk.start) a11yProblems.push('the ND guide offers no way to start the guided walk it describes: ' + JSON.stringify(ndWalk));
+              else {
+                const walkOpen = await waitForSolo(`!document.querySelector('.coach-box')?.classList.contains('hidden')`, 5000);
+                if (!walkOpen) a11yProblems.push('the ND guide start button did not open the guided walk');
+                else {
+                  const walk = await evaluate(cdp, `({ modal: !!document.querySelector('[data-guide="nd"]'), next: document.querySelector('.coach-box [data-coach="next"]')?.innerText || '' })`);
+                  if (walk.modal) a11yProblems.push('the ND guide stayed open on top of the guided walk');
+                  else if (!/Berikutnya|Next/.test(walk.next)) a11yProblems.push('the ND guide walk does not name the step it will play: ' + JSON.stringify(walk));
+                  else {
+                    await evaluate(cdp, `document.querySelector('.coach-box button[aria-label="Keluar dari mode belajar"]')?.click()`);
+                    await sleep(120);
+                    const walkClosed = await evaluate(cdp, `document.querySelector('.coach-box')?.classList.contains('hidden')`);
+                    if (!walkClosed) a11yProblems.push('the ND guide walk did not close');
+                    else a11yNotes.push('ND guide starts the walk · ' + walk.next);
+                  }
+                }
+              }
+            }
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {
@@ -1395,6 +1430,59 @@ const lowerBefore = await evaluate(cdp, `(() => {
                   })()`);
                   if (redone !== 2) a11yProblems.push('Ctrl+Y after a history rewind did not restore the next move: ' + JSON.stringify({ redone }));
                   else a11yNotes.push('history chip rewind → 1 move + spoken + Ctrl+Y');
+                }
+              }
+              // A 4D+ board has no server solver, so Belajar there cannot walk a
+              // solution: it walks the board's own checked hint instead, one
+              // step per click, and says how many steps it has taken and the
+              // face counts the board is on.
+              if (!a11yProblems.length) {
+                const ndCoach = await evaluate(cdp, `(() => {
+                  const btn = document.querySelector('button[aria-label="Belajar"]');
+                  if (!btn) return { skipped: 'no Belajar button' };
+                  btn.click();
+                  return { clicked: true };
+                })()`);
+                if (ndCoach && ndCoach.skipped) a11yProblems.push('the 4D Play page has no Belajar button: ' + JSON.stringify(ndCoach));
+                else {
+                  const opened = await waitForSolo(`!document.querySelector('.coach-box')?.classList.contains('hidden')`, 5000);
+                  if (!opened) a11yProblems.push('the 4D Belajar button did not open its panel');
+                  else {
+                    const before = await evaluate(cdp, `({ moves: document.querySelectorAll('.history > span').length, next: document.querySelector('.coach-box [data-coach="next"]')?.innerText || '' })`);
+                    const applied = await evaluate(cdp, `(() => {
+                      const b = [...document.querySelectorAll('.coach-box button')].find((x) => /Terapkan|Apply/.test(x.getAttribute('aria-label') || ''));
+                      if (!b) return false;
+                      b.click();
+                      return true;
+                    })()`);
+                    if (!applied) a11yProblems.push('the ND guide has no apply-step button');
+                    else {
+                      const grew = await waitForSolo(`document.querySelectorAll('.history > span').length > ${before.moves}`, 5000);
+                      if (!grew) a11yProblems.push('the ND guide applied no move: ' + JSON.stringify(before));
+                      else {
+                        // A plan can be three moves long, so the step is only
+                        // counted once the whole plan has landed.
+                        await waitForSolo(`/Langkah 1 dari panduan/.test(document.querySelector('.coach-box [data-coach="progress"]')?.innerText || '')`, 3000);
+                        const after = await evaluate(cdp, `({ moves: document.querySelectorAll('.history > span').length, progress: document.querySelector('.coach-box [data-coach="progress"]')?.innerText || '', said: document.querySelector('.play-stage [role="status"]')?.textContent || '' })`);
+                        const played = after.moves - before.moves;
+                        if (played > 3) a11yProblems.push('the ND guide played more than a three-move plan: ' + JSON.stringify({ played }));
+                        else if (!/(Berikutnya|Next)/.test(before.next)) a11yProblems.push('the ND guide panel does not name the hinted step: ' + JSON.stringify(before));
+                        else if (!/Langkah 1 dari panduan/.test(after.progress)) a11yProblems.push('the ND guide does not count the steps it applied: ' + JSON.stringify(after.progress));
+                        else if (!/\d+\/\d+ wajah sewarna/.test(after.progress)) a11yProblems.push('the ND guide does not report the face counts: ' + JSON.stringify(after.progress));
+                        else {
+                          const said = await waitForSolo(`/Panduan langkah 1/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 2000);
+                          if (!said) a11yProblems.push('the ND guide step was not announced: ' + JSON.stringify(after.said));
+                          else {
+                            await evaluate(cdp, `document.querySelector('.coach-box button[aria-label="Keluar dari mode belajar"]')?.click()`);
+                            await sleep(120);
+                            const closed = await evaluate(cdp, `document.querySelector('.coach-box')?.classList.contains('hidden')`);
+                            if (!closed) a11yProblems.push('the ND guide panel did not close');
+                            else a11yNotes.push('ND guide step ' + played + ' move · ' + after.progress);
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
               }
