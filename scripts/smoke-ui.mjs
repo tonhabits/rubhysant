@@ -1051,8 +1051,12 @@ async function main() {
             // guide and the telemetry strip have to say how many faces of this
             // board are already one colour (8 on the 2⁴ tesseract).
             else if (!/8/.test(ndGuide.progress) || !/[0-9]+\D+8/.test(ndGuide.progress)) a11yProblems.push('the ND guide does not report face progress for this board: ' + JSON.stringify(ndGuide));
+            // One colour is progress, not a solve: a face can be monochrome with
+            // its stickers still swapped, so the guide has to say how many faces
+            // are really finished too.
+            else if (!/(benar-benar selesai|really finished)/i.test(ndGuide.progress)) a11yProblems.push('the ND guide does not say how many faces are really finished, only how many are one colour: ' + JSON.stringify(ndGuide));
             else if (!ndGuide.tel || !/^\d+\/8$/.test(ndGuide.tel[1] || '')) a11yProblems.push('the telemetry strip has no monochrome-face count on the 4D board: ' + JSON.stringify(ndGuide.tel));
-            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1]);
+            else a11yNotes.push('ND guide ' + ndGuide.groups + ' groups / ' + ndGuide.rows + ' rows · goal states 64 stickers · faces ' + ndGuide.tel[1] + ' (one colour ≠ solved)');
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

@@ -556,21 +556,30 @@ export class PuzzleEngine {
   // tells a learner nothing until the very last move; a face whose stickers all
   // belong to the same home face is already "one colour" and is the step the
   // board is asking for. Plain mosaics have no faces, so they report null.
+  //
+  // One colour is progress, not a solve: a face can show a single colour while
+  // its stickers are still swapped inside it, so `settled` counts the faces
+  // where every sticker is also back in its own home position.
   faceProgress(state) {
     if (this.family === 'mosaic') return null;
     const faces = this.dim * 2;
     const first = new Int32Array(faces).fill(-1);
     const mono = new Uint8Array(faces).fill(1);
+    const home = new Uint8Array(faces).fill(1);
     for (let i = 0; i < state.length; i++) {
       const f = this.axis[i] * 2 + this.side[i];
       const id = state[i];
       const colour = this.axis[id] * 2 + this.side[id];
       if (first[f] < 0) first[f] = colour;
       else if (first[f] !== colour) mono[f] = 0;
+      if (id !== i) home[f] = 0;
     }
-    let done = 0;
-    for (let f = 0; f < faces; f++) if (mono[f]) done++;
-    return { faces, done };
+    let done = 0, settled = 0;
+    for (let f = 0; f < faces; f++) {
+      if (mono[f]) done++;
+      if (home[f]) settled++;
+    }
+    return { faces, done, settled };
   }
 
   stateHash(state) {

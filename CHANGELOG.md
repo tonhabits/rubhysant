@@ -8,6 +8,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **One colour is progress, not a solve**: the face count told a 4D learner their
+  board was at 4/8 after a single `R(YZ)`, which invites the reading that four
+  cells are finished — a monochrome face can still have its stickers swapped
+  inside it. `PuzzleEngine.faceProgress(state)` now also returns `settled`, the
+  faces where every sticker is back in its own home position (after one `R(YZ)`
+  on the 2⁴ tesseract: `4/8` one colour, `1/8` finished), and the Panduan ND
+  page states both numbers and says in words that one colour is not a solve.
+  `play-a11y` smoke requires the guide to name the really-finished count, not
+  only the monochrome one.
+
 - **A face that is already one colour is now a visible step**: the guide told a
   4D learner to finish one *cell* at a time, but the board only ever reported
   stickers in their exact home position — a number that stays at 0 until the very

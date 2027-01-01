@@ -204,7 +204,7 @@ export function openNdimGuideModal(puzzle, progress) {
   // are already one colour: the count the telemetry strip shows live.
   if (progress && Number.isFinite(progress.faces) && Number.isFinite(progress.done)) {
     body.appendChild(h('p', { class: 'small', 'data-goal-progress': 'nd', style: { margin: '0 0 12px' } },
-      t('ndguide.progress', { done: String(progress.done), faces: String(progress.faces) })));
+      t('ndguide.progress', { done: String(progress.done), faces: String(progress.faces), settled: String(progress.settled ?? 0) })));
   }
   for (const [title, rows] of ND_GUIDE_GROUPS) {
     body.appendChild(h('div', { class: 'shortcut-group' },
