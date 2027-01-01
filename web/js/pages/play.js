@@ -389,7 +389,16 @@ export async function renderPlay(view, param, query) {
   function updateHistory() {
     clear(historyEl);
     const tail = history.slice(-40);
-    tail.forEach((it, i) => historyEl.appendChild(h('span', { class: i === tail.length - 1 ? 'last' : '' }, it.label || it.token)));
+    const start = history.length - tail.length;
+    tail.forEach((it, i) => historyEl.appendChild(h('span', {
+      class: i === tail.length - 1 ? 'last' : '',
+      role: 'button',
+      tabindex: '0',
+      title: t('play.rewindAria', { n: start + i + 1 }),
+      'aria-label': t('play.rewindAria', { n: start + i + 1 }),
+      onClick: () => rewindTo(start + i),
+      onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rewindTo(start + i); } },
+    }, it.label || it.token)));
     if (!tail.length) historyEl.appendChild(h('span', { class: 'muted' }, '—'));
     historyCopyBtn.disabled = !history.length;
     historyEl.scrollTop = historyEl.scrollHeight;
@@ -1149,6 +1158,20 @@ export async function renderPlay(view, param, query) {
     sound.click();
     refreshAll();
     announce(t('play.say.undo') + boardSummary());
+    if (mode === 'room') scheduleRoomProgress();
+    scheduleStream();
+  }
+
+  function rewindTo(index) {
+    if (finished || mode === 'replay' || index < 0 || index >= history.length - 1) return;
+    if (blockIfRoomWaiting()) return;
+    if (coach) stopCoach(false);
+    while (history.length > index + 1) redoStack.push(history.pop());
+    state = rebuildState();
+    renderer.setState(state);
+    sound.click();
+    refreshAll();
+    announce(t('play.say.rewind', { n: history.length }) + boardSummary());
     if (mode === 'room') scheduleRoomProgress();
     scheduleStream();
   }

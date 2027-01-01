@@ -5202,3 +5202,25 @@ both moves" button next to the chip is the smallest follow-up. Per-move
 submission remains the real answer to client-side solving, and the event /
 expedition consolation count is still bounded only by the daily budget. The
 owner inbox is at 0 open items.
+
+### History chips rewind to that move (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — Play Lab history
+controls).** The Play Lab history listed the played moves as chips, but the
+only way back was Undo one move at a time, so a mistake five moves into an
+algorithm meant pressing Ctrl+Z five times. Each chip is now a button (click,
+tap, or Enter/Space) that rewinds the board to that move, pushes every later
+move onto the redo stack so Ctrl+Y / Ctrl+Shift+Z replays them, keeps the room
+progress and move-stream log in sync, and announces `Kembali ke gerakan N.` /
+`Rewound to move N.` through the polite live region. New bilingual keys
+`play.rewindAria`, `play.say.rewind`; `docs/PLAYING.md` documents the chip,
+and `play-a11y` smoke clicks the first chip in the 4D console run and requires
+one chip left, the spoken rewind, and Ctrl+Y restoring the next move.
+CHANGELOG `[Unreleased]` Added, INSIGHTS cycle #24, LOOP and LOOP-LOG updated.
+Verification: `node --check` on play.js, i18n.js and smoke-ui.mjs;
+`node scripts/check-i18n.mjs` (1469 keys in `id` and `en`, 1021 literal
+`t()`); full `smoke-ui --room-flow` against the official v0.4.38 binary serving
+this worktree's web on a fresh data dir passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`; `play-a11y ... console z/Z turns 4D view 0.700→1.400 · hinted turn
+D(XZ) improves {"done":0,"settled":0,"home":0} · history chip rewind → 1 move
++ spoken + Ctrl+Y`).

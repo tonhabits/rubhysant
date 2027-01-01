@@ -1195,6 +1195,28 @@ const lowerBefore = await evaluate(cdp, `(() => {
                 if (hintStep && !hintStep.skipped && !hintApplied) a11yProblems.push('the hinted turn did not improve the board: ' + JSON.stringify(hintStep));
                 else if (hintStep && hintStep.turn) a11yNotes.push('hinted turn ' + hintStep.turn + ' improves ' + JSON.stringify(hintStep.before));
               }
+              const rewind = await evaluate(cdp, `(() => {
+                const chips = [...document.querySelectorAll('.history span')];
+                if (chips.length < 2) return { before: chips.length };
+                const first = chips[0];
+                const before = chips.length;
+                const label = first.getAttribute('aria-label') || '';
+                first.click();
+                return { before, after: document.querySelectorAll('.history span').length, label };
+              })()`);
+              if (!rewind || rewind.before < 2 || rewind.after !== 1 || !/Kembali ke gerakan 1/.test(rewind.label || '')) a11yProblems.push('clicking the first history chip did not rewind to move 1: ' + JSON.stringify(rewind));
+              else {
+                const rewindSaid = await waitForSolo(`/Kembali ke gerakan 1/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
+                if (!rewindSaid) a11yProblems.push('rewinding via a history chip was not announced: ' + JSON.stringify(await evaluate(cdp, `document.querySelector('.play-stage [role="status"]')?.textContent || ''`)));
+                else {
+                  const redone = await evaluate(cdp, `(() => {
+                    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, bubbles: true }));
+                    return document.querySelectorAll('.history span').length;
+                  })()`);
+                  if (redone !== 2) a11yProblems.push('Ctrl+Y after a history rewind did not restore the next move: ' + JSON.stringify({ redone }));
+                  else a11yNotes.push('history chip rewind → 1 move + spoken + Ctrl+Y');
+                }
+              }
               }
             }
           }

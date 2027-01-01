@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **History chips rewind the board to that move**: main-product follow-up for
+  the expansive rubik simulation. The Play Lab history listed the played moves
+  as chips, but the only way back was Undo one move at a time, so a mistake
+  five moves into an algorithm meant pressing Ctrl+Z five times. Each chip is
+  now a button (click, tap, or Enter/Space) that rewinds the board to that
+  move, pushes every later move onto the redo stack so Ctrl+Y / Ctrl+Shift+Z
+  replays them, keeps the room progress and move-stream log in sync, and
+  announces `Kembali ke gerakan N.` / `Rewound to move N.` through the polite
+  live region. New bilingual keys `play.rewindAria`, `play.say.rewind`;
+  `docs/PLAYING.md` documents the chip, and `play-a11y` smoke clicks the first
+  chip in the 4D console run and requires one chip left, the spoken rewind, and
+  Ctrl+Y restoring the next move. Priority: main product (expansive rubik
+  simulation — Play Lab history controls).
+
 - **A stuck board answers with two moves instead of silence**: the next-step
   hint looks one ply deep, so a board where every single face turn costs
   something named the cell to work on and then said `belum ada satu putaran yang

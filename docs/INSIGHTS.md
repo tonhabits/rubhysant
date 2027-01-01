@@ -629,3 +629,20 @@ keputusan di bagian bawah.
   Diverifikasi dengan `node --check`, `check-i18n` (1454 key), dan smoke
   `--room-flow` pada binary resmi v0.4.37 dengan web worktree. Kategori:
   utama (simulasi rubik ekspansif).
+
+- **2027-01-01 — siklus #24 (produk utama — chip riwayat mundur ke gerakan)**:
+  arahan owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas
+  utama. Panel riwayat menampilkan gerakan sebagai chip, tetapi satu-satunya
+  jalan kembali adalah Undo satu per satu, sehingga kesalahan lima gerakan di
+  tengah algoritma berarti menekan Ctrl+Z lima kali. Dipilih: setiap chip
+  menjadi tombol (klik, ketuk, atau Enter/Spasi) yang memundurkan papan ke
+  gerakan itu, mendorong semua gerakan setelahnya ke tumpukan redo sehingga
+  Ctrl+Y / Ctrl+Shift+Z memutarnya kembali, menyinkronkan progres room dan log
+  move-stream, dan mengumumkan `Kembali ke gerakan N.` / `Rewound to move N.`
+  lewat live region. Kunci dwibahasa baru `play.rewindAria`,
+  `play.say.rewind`; `docs/PLAYING.md` mendokumentasikannya; smoke `play-a11y`
+  mengklik chip pertama pada run konsol 4D dan mewajibkan satu chip tersisa,
+  pengumuman mundur, serta Ctrl+Y memulihkan gerakan berikutnya. Diverifikasi
+  dengan `node --check`, `check-i18n` (1469 key), dan smoke `--room-flow` pada
+  binary resmi v0.4.38 dengan web worktree. Kategori: utama (simulasi rubik
+  ekspansif).
