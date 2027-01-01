@@ -909,6 +909,32 @@ async function main() {
                 else a11yNotes.push('Home + Shift+Home reset camera/lens');
               }
             }
+            // The view buttons used to be 3D only, so a 4D board could be yawed and
+            // pitched (arrow keys) but never rolled: the projection had no way to turn
+            // around the view axis. The group is open on every hypercube now, and the
+            // renderer publishes the pose, so the roll it applies can be read.
+            const ndView = await evaluate(cdp, `(() => {
+              const tabs = [...document.querySelectorAll('.move-group-btn')];
+              const view = tabs.find((b) => /^(Putar Pandangan|Turn View)$/.test((b.innerText || '').trim()));
+              if (!view) return { found: false, groups: tabs.map((b) => (b.innerText || '').trim()) };
+              const canvas = document.querySelector('.play-stage canvas');
+              const before = canvas ? (canvas.dataset.roll || '') : '';
+              view.click();
+              const btns = [...document.querySelectorAll('#play-move-grid .move-btn')];
+              const labels = btns.map((b) => (b.innerText || '').trim());
+              const z = btns.find((b) => (b.innerText || '').trim() === 'Z');
+              if (z) z.click();
+              const afterBtn = canvas ? (canvas.dataset.roll || '') : '';
+              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }));
+              const afterKey = canvas ? (canvas.dataset.roll || '') : '';
+              return { found: true, labels, before, afterBtn, afterKey };
+            })()`);
+            if (!ndView || !ndView.found) a11yProblems.push('the 4D move palette has no view group: ' + JSON.stringify(ndView));
+            else if (ndView.labels.length !== 6) a11yProblems.push('the 4D view group does not offer six view turns: ' + JSON.stringify(ndView.labels));
+            else if (Math.abs(parseFloat(ndView.before || '0')) > 0.001) a11yProblems.push('the 4D board did not start unrolled: ' + JSON.stringify(ndView));
+            else if (Math.abs(parseFloat(ndView.afterBtn || '0') - 0.35) > 0.02) a11yProblems.push('the 4D Z view button did not roll the board: ' + JSON.stringify(ndView));
+            else if (Math.abs(parseFloat(ndView.afterKey || '0') - 0.7) > 0.02) a11yProblems.push('the Z shortcut did not roll the 4D board: ' + JSON.stringify(ndView));
+            else a11yNotes.push('4D view roll ' + ndView.afterBtn + '→' + ndView.afterKey);
             const ndHint = await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); return inp ? inp.placeholder : ''; })()`);
             if (!/R\(YZ\)/.test(ndHint)) a11yProblems.push('the 4D move console placeholder does not show a plane token: ' + JSON.stringify(ndHint));
             else {

@@ -4347,3 +4347,35 @@ client now requires the new server fields first present in this binary. Next:
 wait for CI and the release workflow on tag `v0.4.34`, verify downloaded
 assets, run archive smoke, add the proof commit and update the persistent
 server.
+### 4D–10D boards can be rolled (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — N-dimensional controls).**
+The Play Lab opened `hyper-24` with **Putar Pandangan** (the `X` / `Y` / `Z`
+view turns) hidden and the three keys gated to `puzzle.dim === 3`, so a 4D–10D
+player could only use the arrow keys: those change yaw and pitch, never roll,
+and the projection therefore had no way to turn around the view axis even
+though `NdimRenderer.rotateView(2, ±1)` already did exactly that. The worktree
+carried the uncommitted gate fix from a concurrent thread; reviewing it found
+the half that was missing — nothing proved the roll actually happened, and the
+shortcut text still called the board a 3D cube.
+
+This cycle ships the gate fix together with its proof: the whole view group and
+the `X` / `Y` / `Z` keys are open on every hypercube, `shortcuts.nav.4` reads
+`Putar pandangan papan` / `Turn the board view`, and `NdimRenderer` publishes
+the pose it applies (`data-pitch` / `data-yaw` / `data-roll` on the canvas, one
+attribute write per control move rather than per frame, written by `rotateView`
+and `resetCamera`). `play-a11y` smoke now opens `hyper-24`, requires the view
+tab to offer six view turns, presses **Z** and requires `data-roll` to move to
+`0.35`, then dispatches the `Z` key and requires `0.70`.
+
+Verification: `node --check` on `web/js/renderer.js`, `web/js/pages/play.js`,
+`web/js/i18n.js`, `scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` (1421
+keys in `id` and `en` after rebase, 990 literal `t()`); `node scripts/smoke-ui.mjs
+--routes play --room-flow` against the v0.4.33 binary serving this worktree's
+`web/` passed with `play-a11y ... 4D view roll 0.350→0.700`, and the whole
+room/solo/a11y flow stayed green.
+
+Next: the earlier open item still stands — `POST /api/rooms/{id}/finish` reports
+only the room view, so an API race finish says nothing about the racer's own
+record or podium place — and the Move palette `Macro 3×3` group stays 3D-only
+on purpose (it is a 3×3 algorithm list).

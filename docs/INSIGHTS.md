@@ -449,3 +449,17 @@ keputusan di bagian bawah.
   `check-i18n` (1421 key), dan smoke `--room-flow` pada binary resmi v0.4.33
   dengan salinan web tag v0.4.33 plus perubahan ini. Kategori: utama (simulasi
   rubik ekspansif).
+- **2027-01-01 — siklus #15 (produk utama — gulir papan 4D–10D)**: arahan owner
+  1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas utama. Grup
+  tombol **Putar Pandangan** dan pintasan `X` / `Y` / `Z` di Play Lab dibatasi
+  `puzzle.dim === 3`, sehingga di hypercube pemain hanya punya tombol panah
+  (yang memutar yaw/pitch tetapi tidak pernah menggulir proyeksi), padahal
+  `renderer.rotateView(2, ±1)` sudah bisa. Dipilih: grup tampilan dan ketiga
+  tombol pintas dibuka untuk semua hypercube, `shortcuts.nav.4` menjadi
+  `Putar pandangan papan` / `Turn the board view`, `docs/PLAYING.md` menyebut
+  `Z` menggulir proyeksi 4D+, dan `NdimRenderer` mempublikasikan pose kamera
+  (`data-pitch` / `data-yaw` / `data-roll` di canvas) sehingga smoke `play-a11y`
+  mewajibkan grup tampilan `hyper-24` berisi enam tombol, tombol **Z**
+  menggulir papan ke 0.35 dan tombol pintas `Z` ke 0.70. Diverifikasi dengan
+  `node --check`, `check-i18n`, dan smoke `--room-flow` pada binary v0.4.33
+  dengan `web/` worktree. Kategori: utama (simulasi rubik ekspansif).

@@ -4,6 +4,25 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **A 4D–10D board can be rolled like a 3D one**: the Play Lab's **Putar
+  Pandangan** / **Turn View** button group and the `X` / `Y` / `Z` view keys
+  were gated to `puzzle.dim === 3`, so on a hypercube the only view control a
+  player had was the arrow keys — which yaw and pitch the camera but never
+  roll it, even though the renderer's `rotateView(2, ±1)` already turned the
+  projection around the view axis. The whole view group and the three keys are
+  now open on every hypercube, `shortcuts.nav.4` reads `Putar pandangan papan`
+  / `Turn the board view` instead of calling the board a 3D cube, and
+  `docs/PLAYING.md` says `Z` rolls the 4D+ projection. `NdimRenderer` publishes
+  the pose it applies (`data-pitch` / `data-yaw` / `data-roll` on the canvas,
+  one attribute write per control move, not per frame) and `play-a11y` smoke
+  now requires the `hyper-24` view group to offer six view turns, the **Z**
+  button to roll the board to `0.35` and the `Z` key to take it to `0.70`.
+  Priority: main product (expansive rubik simulation — N-dimensional controls).
+
 ## [0.4.34] - 2027-01-01
 
 ### Added

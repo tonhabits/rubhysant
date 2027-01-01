@@ -332,6 +332,7 @@ export class NdimRenderer {
     const pose = this._defaultCameraPose();
     this.yaw = pose.yaw; this.pitch = pose.pitch; this.camDist = pose.camDist;
     this.roll = 0; this.velYaw = 0; this.velPitch = 0;
+    this._publishView();
   }
   lensPlanes() {
     const D = this.engine?.dim ?? 3;
@@ -599,6 +600,18 @@ export class NdimRenderer {
     if (axis === 0) this.pitch = clamp(this.pitch + dir * 0.35, -1.45, 1.45);
     else if (axis === 1) this.yaw += dir * 0.35;
     else this.roll += dir * 0.35;
+    this._publishView();
+  }
+
+  // The board's pose is state a player (and a test) can be told about: the camera
+  // roll is what the view buttons and X/Y/Z change, and on 4D+ it is the only way
+  // to see the projection turn around the view axis. Publishing it on the canvas
+  // costs one attribute write per control move, not per frame.
+  _publishView() {
+    if (!this.canvas || !this.canvas.dataset) return;
+    this.canvas.dataset.pitch = this.pitch.toFixed(3);
+    this.canvas.dataset.yaw = this.yaw.toFixed(3);
+    this.canvas.dataset.roll = this.roll.toFixed(3);
   }
 
   zoom(factor) {
