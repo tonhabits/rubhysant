@@ -4089,3 +4089,17 @@ full `smoke-ui --room-flow` against the official v0.4.32 binary with this
 worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11 routes
 ok`; `commons-a11y ... chat log polite`).
 
+### Arena room-watch chat log announces new messages (2026-12-31)
+
+Follow-up to insight sources #2/#7: the Arena *Tonton Langsung* / *Watch Live*
+room-watch modal still rendered its chat as a plain `<div>`, so a screen reader
+user watching a live race from the Arena heard no new chat lines while the
+Commons and Play room chat logs already announced them. The modal's `.room-chat`
+now carries `role="log"`, `aria-live="polite"`, `aria-relevant="additions"` and
+the existing `room.chat` label. `room-flow` smoke now opens the watch modal on
+the racing room, requires the labelled log to show the chat message, and closes
+it. No new key (1409 in `id` and `en`). Verification: `node --check` on arena.js
+and smoke-ui.mjs; `node scripts/check-i18n.mjs` (1409 keys in `id` and `en`, 983
+literal `t()`); full `smoke-ui --room-flow` against the official v0.4.32 binary
+with this worktree's `web/` served via `RUBHYSANT_WEB_DIR` passed (`smoke-ui: 11
+routes ok`; `room-flow` Arena room-watch chat log).

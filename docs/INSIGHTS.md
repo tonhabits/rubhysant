@@ -331,3 +331,15 @@ keputusan di bagian bawah.
 - **2026-12-31 — tindak lanjut siklus #2/#7 (Tombol Salin Manajer)**: sumber #2/#7 menekankan tombol ikon butuh nama yang menjelaskan tindakannya. Di kartu *Lokasi & Data* Manajer, tiga tombol salin ikon-only berbagi `title` yang sama (`Salin`/`Copy`), sehingga pembaca layar mendengar tiga tombol identik dan tidak tahu apakah menyalin home manager, folder versi, atau direktori data pengguna. Dipilih: tiap tombol membawa `aria-label` `Salin {label}` / `Copy {label}` (`mgr.loc.copyAria`) di samping title; smoke `manager-a11y` mewajibkan setiap tombol ikon-only Manajer punya nama aksesibel yang berbeda. Diverifikasi dengan `node --check`, `check-i18n` (1409 key), dan smoke `--room-flow` pada binary resmi v0.4.32 dengan web worktree.
 
 - **2026-12-31 — tindak lanjut siklus #2/#7 (Log Chat Langsung)**: sumber #2/#7 menekankan perubahan dinamis perlu diumumkan lewat live region, bukan hanya terlihat di layar. Di Commons, daftar live comms adalah `<div>` polos; di room Play, daftar obrolan room juga `<div>` polos, sehingga pembaca layar tidak mendengar pesan baru dan tidak tahu itu log percakapan. Dipilih: kedua kontainer diberi label `role="log"` + `aria-live="polite"` + `aria-relevant="additions"` (`commons.chat` dan `room.chat`); smoke `commons-a11y` mewajibkan wiring log Commons dan `room-flow` mewajibkan log chat room Play. Diverifikasi dengan `node --check`, `check-i18n` (1409 key), dan smoke `--room-flow` pada binary resmi v0.4.32 dengan web worktree.
+
+- **2026-12-31 — tindak lanjut siklus #2/#7 (Log Chat Tonton Langsung Arena)**:
+  sumber #2/#7 menekankan perubahan dinamis perlu live region dan nama yang
+  konsisten di seluruh permukaan. Modal *Tonton Langsung* Arena masih memakai
+  `<div>` polos untuk daftar obrolan, padahal log Commons dan room Play sudah
+  `role="log"` + `aria-live="polite"` + `aria-relevant="additions"`. Dipilih:
+  kontainer `.room-chat` modal itu memakai atribut yang sama dengan label
+  `room.chat` yang sudah ada (tanpa kunci baru); smoke `room-flow` membuka
+  modal untuk room yang sedang balapan, mewajibkan log berlabel dengan pesan
+  tampil, lalu menutupnya. Diverifikasi dengan `node --check`, `check-i18n`
+  (1409 key), dan smoke `--room-flow` pada binary resmi v0.4.32 dengan web
+  worktree.

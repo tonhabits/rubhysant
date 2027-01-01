@@ -299,7 +299,7 @@ export async function renderArena(view, param, query) {
   function openRoomWatch(room) {
     let cur = room;
     const membersEl = h('div', { class: 'room-live' });
-    const chatEl = h('div', { class: 'room-chat' });
+    const chatEl = h('div', { class: 'room-chat', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': t('room.chat') });
     const chatInput = h('input', { type: 'text', placeholder: t('arena.room.chatPh'), 'aria-label': t('arena.room.chatAria'), maxlength: '300', autocomplete: 'off' });
     const seen = new Set();
     const msgs = [];

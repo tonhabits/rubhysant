@@ -71,6 +71,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **The Arena room-watch chat log announces new messages**: the *Tonton
+  Langsung* / *Watch Live* room-watch modal still rendered its chat as a plain
+  `<div>` while the Commons and Play room chat logs already announced new
+  lines, so a screen reader user following a live race from the Arena heard
+  nothing when racers or spectators spoke. The modal's `.room-chat` now carries
+  `role="log"`, `aria-live="polite"`, `aria-relevant="additions"` and the
+  existing `room.chat` label. `room-flow` smoke now opens the watch modal for
+  the racing room, requires the labelled log to show a rendered chat message,
+  and closes the modal. Follow-up to insight sources #2/#7 in
+  `docs/INSIGHTS.md`.
 - **Live chat logs announce new messages**: the Commons live-comms list and the
   Play room chat list were plain `<div>`s, so a screen reader user heard no
   announcement when a message arrived and could not tell the list was a chat

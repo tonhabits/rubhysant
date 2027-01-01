@@ -380,6 +380,53 @@ async function main() {
           } catch (err) {
             roomProblems.push('finish/rematch API failed: ' + (err?.message || String(err)).slice(0, 200));
           }
+        if (room) {
+          try {
+            const liveRoom = await fetchRoom();
+            if (!liveRoom) throw new Error('room missing before watch check');
+            if (liveRoom.status === 'waiting') await apiPost('/rooms/' + liveRoom.id + '/start', {});
+            const startedRoom = await fetchRoom();
+            if (!startedRoom || startedRoom.status !== 'racing') throw new Error('room is ' + (startedRoom?.status || 'missing') + ' before watch check');
+            await apiPost('/rooms/' + liveRoom.id + '/chat', { body: 'halo dari penonton' });
+            const loadedWatch = waitLoad();
+            await cdp.send('Page.navigate', { url: base + '/?smoke=arena-watch#/arena?tab=rooms' });
+            await loadedWatch;
+            const watchReady = await waitFor(`(() => {
+              const card = [...document.querySelectorAll('#view .room-card')].find((c) => c.textContent.includes(${JSON.stringify(roomName)}));
+              return !!card && [...card.querySelectorAll('button')].some((b) => /Tonton Langsung|Watch Live/.test(b.textContent));
+            })()`);
+            if (!watchReady) roomProblems.push('the racing room card has no Watch Live button');
+            else {
+              await evaluate(cdp, `(() => {
+                const card = [...document.querySelectorAll('#view .room-card')].find((c) => c.textContent.includes(${JSON.stringify(roomName)}));
+                const btn = [...card.querySelectorAll('button')].find((b) => /Tonton Langsung|Watch Live/.test(b.textContent));
+                if (btn) btn.click();
+              })()`);
+              const opened = await waitFor(`document.querySelector('#modal-root .room-chat') !== null`);
+              const watchLog = opened ? await evaluate(cdp, `(() => {
+                const el = document.querySelector('#modal-root .room-chat');
+                if (!el) return null;
+                return {
+                  role: el.getAttribute('role'),
+                  live: el.getAttribute('aria-live'),
+                  relevant: el.getAttribute('aria-relevant'),
+                  label: el.getAttribute('aria-label') || '',
+                  messages: el.querySelectorAll('.room-chat-msg').length,
+                };
+              })()`) : null;
+              if (!watchLog || watchLog.role !== 'log' || watchLog.live !== 'polite' || watchLog.relevant !== 'additions' || !watchLog.label.trim() || watchLog.messages < 1) {
+                roomProblems.push('the Arena room watch chat log lacks role=log/aria-live/label/messages: ' + JSON.stringify(watchLog));
+              }
+              if (opened) {
+                await evaluate(cdp, `document.querySelector('#modal-root .modal-close')?.click()`);
+                const closed = await waitFor(`document.querySelector('#modal-root .room-chat') === null`, 3000);
+                if (!closed) roomProblems.push('the Arena room watch modal did not close');
+              }
+            }
+          } catch (err) {
+            roomProblems.push('Arena room watch chat check failed: ' + (err?.message || String(err)).slice(0, 200));
+          }
+        }
         }
       }
     }
