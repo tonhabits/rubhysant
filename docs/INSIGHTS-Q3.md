@@ -1,0 +1,72 @@
+# RUBHYSANT — Riset Kualitas Bermain Rubik (Sprint Q3, 1 Jan 2027)
+
+Riset ini menjawab arahan owner 1 Jan 2027 15:38 UTC: bermain rubik harus
+terasa seperti rubik sungguhan. Sumber dibaca dan ditonton untuk menangkap apa
+yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
+
+## 1. WCA Regulations — inspeksi 15 detik dan penalti
+- **Sumber**: WCA Regulations (April 2026), Art. A3/A4 —
+  https://regulations.worldcubeassociation.org/wca-regulations.pdf (diakses 1 Jan 2027).
+- **Temuan**: setiap attempt punya inspeksi maksimal 15 detik; melewati 15 detik
+  memberi penalti +2 detik, melewati 17 detik DNF; judge memanggil "8 seconds"
+  dan "12 seconds"; timer mulai saat pemain mulai solve.
+- **Kebutuhan nyata**: timer inspeksi 15 detik yang terlihat, suara/teks
+  pengingat, dan waktu solve yang jujur memasukkan penalti. Tanpa itu latihan
+  tidak terasa seperti pertandingan.
+
+## 2. csTimer — timer, TPS, scramble, keyboard
+- **Sumber**: csTimer — https://cstimer.net/ (diakses 1 Jan 2027); pembanding
+  fitur PowerCubers vs csTimer —
+  https://powercubers.com/compare/cstimer (diakses 1 Jan 2027).
+- **Temuan**: csTimer mendukung WCA inspection, timing 1 ms, hold Space sampai
+  hijau lalu lepas, statistik rata-rata, input keyboard untuk gerakan, scramble
+  WCA, dan tampilan waktu/move count. Pemain serius mengukur TPS (turn per
+  second) dan melihat move count di samping timer.
+- **Kebutuhan nyata**: timer harus mulai dari gerakan pertama, berhenti saat
+  papan terpecahkan, dan HUD menampilkan move count + TPS. Inspeksi harus
+  terpisah dari waktu solve.
+
+## 3. Grubiks — kubus 3D yang langsung terasa bisa disentuh
+- **Sumber**: Grubiks 3×3 — https://www.grubiks.com/puzzles/rubiks-cube-3x3x3/
+  dan solver — https://www.grubiks.com/solvers/rubiks-cube-3x3x3/ (diakses 1 Jan 2027).
+- **Temuan**: pemain memutar kubus dengan drag/swipe, mengetuk tile untuk
+  memilih warna, dan melihat langkah solver satu per satu; instruksi menekankan
+  "drag or swipe the cube to rotate it" dan "tap the tiles".
+- **Kebutuhan nyata**: pointer harus menjadi kontrol utama: hover menyorot
+  lapisan yang akan berputar, drag memutar lapisan mengikuti jari/pointer, dan
+  gerakan mendarat di 90° tanpa patah.
+
+## 4. CubeSkills / J Perm — cara orang benar-benar memutar kubus
+- **Sumber**: J Perm, "Rubik's Cube: Finger Tricks Tutorial (Beginner to
+  Advanced)" — https://youtube.com/watch?v=wLuVF9Dk3AQ (diakses 1 Jan 2027);
+  J Perm beginner method — https://youtube.com/embed/7Ron6MN45LY (diakses 1 Jan 2027).
+- **Temuan**: pemain memegang kubus dengan satu tangan dan memutar lapisan
+  dengan jari; gerakan penting adalah rotasi lapisan 90° yang bersih, bukan
+  seluruh kubus berputar. Algoritma diajarkan sebagai urutan gerakan pendek yang
+  dapat diulang (`R U R' U'`), dan pemain butuh notasi yang konsisten untuk
+  mencatat/mengulang.
+- **Kebutuhan nyata**: animasi harus memutar **lapisan yang benar** (bukan
+  seluruh kubus), mendukung antrean gerakan cepat, notasi/console, undo/redo,
+  dan rotasi kamera terpisah dari rotasi lapisan.
+
+## 5. Twisty Timer / cube-timer — pengalaman latihan yang fokus
+- **Sumber**: cube-timer (open source) — https://github.com/puseca25/cube-timer
+  (diakses 1 Jan 2027); TwistyCube About — https://twistycube.com/about/
+  (diakses 1 Jan 2027).
+- **Temuan**: aplikasi yang terasa serius menampilkan scramble jelas, inspeksi
+  15 detik, timer besar, statistik, dan mode belajar; pengguna mengharapkan
+  keyboard penuh (Space untuk mulai, Esc batal) dan kontrol yang tidak membuat
+  mereka keluar dari alur bermain.
+- **Kebutuhan nyata**: onboarding singkat + petunjuk visual di kanvas, kontrol
+  keyboard lengkap, dan pengaturan aksesibilitas (colorblind, reduced motion,
+  target sentuh besar) yang benar-benar mengubah pengalaman.
+
+## Keputusan sprint Q3 (bukti ada di docs/QUALITY.md)
+1. Hover/pick sticker menyorot lapisan + panah arah; drag memutar lapisan
+   mengikuti pointer dan snap 90° dengan easing 150 ms (renderer.js, play.js).
+2. Animasi diperbaiki menjadi rotasi lapisan saja dengan warna yang benar;
+   antrean gerakan menjaga gerakan cepat tidak saling menimpa.
+3. Timer inspeksi 15 detik + penalti +2 detik, TPS di HUD, dan bevel/shading
+   stiker untuk kesan kubus fisik.
+4. Bukti visual: screenshot, GIF/APNG, dan klip pendek di `docs/assets/`
+   ditampilkan langsung di README.

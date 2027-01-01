@@ -16,10 +16,10 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 
 | Area | What it does |
 | --- | --- |
-| **Stage** | WebGL2 canvas. Drag a 3D face to turn it; drag empty space to orbit; scroll to zoom. On 4D+ puzzles, right-drag or Shift + drag rotates lens planes. |
-| **HUD** | Mode chip, puzzle chip, par (for trials), timer, move count, FPS, solved status, WASM/JS engine badge. |
+| **Stage** | WebGL2 canvas. Hover a 3D sticker to light its whole layer and show the turn arrow; drag the sticker and the layer follows the pointer, then snaps 90° with 150 ms easing (moves queue when you turn quickly). Drag empty space to orbit with inertia; scroll to zoom. On 4D+ puzzles, right-drag or Shift + drag rotates lens planes. |
+| **HUD** | Mode chip, puzzle chip, par (for trials), timer (15 s inspection countdown + +2 s penalty when overrun, then solve time), move count, live TPS, FPS, solved status, WASM/JS engine badge. |
 | **Move console** | Type moves and press Enter: `R U R' U'`, `R(YZ) U(XW)'`, `B(0,0)+`. Multiple tokens separated by spaces run in order. A group in brackets takes a repeat count — `(R U R' U')*6`, `(R U)6`, `(R(YZ) U(XZ))*120` — and `(R U)'` plays the group backwards, so a long algorithm is one command instead of a hundred tokens (at most 512 moves per command); face and plane letters are case-insensitive (`r` = `R`, `r(yz)'` = `R(YZ)'`), while the wide suffix `w` stays lowercase. On hypercube boards, `x` / `y` / `z` (optionally with `'` or `2`, any case) turn the view from the console too. |
-| **Actions** | Scramble (free mode), Undo, Redo, Reset, Solver (when available), Share, **Panduan ND** / **ND guide** (4D+ only: the board's goal — how many stickers go back in order, how many faces are already one colour, how many are really finished — one colour is not a solve — and how to start from one cell — plus faces and planes, lens and projection, turning the view, console repeats), Settings, Shortcuts, Report feedback. |
+| **Actions** | Scramble (free mode), **15s inspection**, Undo, Redo, Reset, Solver (when available), Share, **Panduan ND** / **ND guide** (4D+ only: the board's goal — how many stickers go back in order, how many faces are already one colour, how many are really finished — one colour is not a solve — and how to start from one cell — plus faces and planes, lens and projection, turning the view, console repeats), Settings, Shortcuts, Report feedback. |
 | **Left panel** | Puzzle picker (all 34 worlds), mode info (trial brief, event challenge, expedition, room members/chat/ready/start/rematch, replay details), and the current scramble sequence with a **Salin scramble** / **Copy scramble** button. |
 | **Right panel** | Move palette (grouped by face, with simple/complex/all filter, the **Putar Pandangan** / **Turn View** camera buttons and macros), lens sliders (with **Reset lensa** on 4D+ and **Reset kamera** for the orbit camera; both resets are spoken through the polite live region), group telemetry, history (with **Salin riwayat** / **Copy history** for the played tokens; clicking or activating a chip rewinds the board to that move, and the later moves stay on the redo stack for Ctrl+Y), skins. |
 
@@ -39,11 +39,13 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 
 | Input | Action |
 | --- | --- |
-| Left drag on a 3D face | Turn that face (drag-to-turn; release to commit) |
+| Hover a 3D sticker | Highlight the whole layer that would turn and show the direction arrow + face badge |
+| Left drag on a 3D sticker | Rotate that layer live with the pointer; release snaps to the nearest 90° with 150 ms easing |
 | Left drag on empty stage | Orbit camera (yaw / pitch) |
 | Right drag or Shift + drag (4D+) | Rotate lens planes |
 | Mouse wheel | Zoom |
-| Move palette buttons | Apply a move |
+| 15s inspection button | Start a 15-second WCA-style countdown; overrun gives a +2 s penalty on the solve timer and is announced |
+| Move palette buttons | Apply a move (fast presses queue their animations) |
 | Move console + Enter | Apply typed moves; `↑` / `↓` recall earlier commands and return to the draft; `( … )*N` repeats a group and `( … )'` reverses it |
 | Lens sliders | Set any lens plane angle directly |
 | Lens row ↺ button | Zero that lens plane only, leaving the other planes as they are; the reset is announced through the live region |

@@ -854,6 +854,90 @@ async function main() {
           else if (swatches.named !== swatches.total || swatches.pressed !== swatches.total) a11yProblems.push('a palette swatch has no accessible name or pressed state: ' + JSON.stringify(swatches));
           else if (swatches.on !== 1) a11yProblems.push('the palette row does not mark exactly one swatch active: ' + JSON.stringify(swatches));
           else a11yNotes.push('palette swatches ' + swatches.named + '/' + swatches.total + ' named');
+          // Q3 play-quality sprint: 15 s inspection + penalty + TPS, then a fresh
+          // board for hover highlight/arrow, pointer drag-to-turn and move queue.
+          const loadedInteract = waitLoad();
+          await cdp.send('Page.navigate', { url: base + '/?smoke=interact#/play/cube-3' });
+          await loadedInteract;
+          const interactReady = await waitForSolo(`document.querySelectorAll('.move-btn').length > 0 && !!document.querySelector('.play-stage canvas')`, 10000);
+          if (!interactReady) a11yProblems.push('the 3D Play board did not render for the interaction check');
+          else {
+            await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('.play-panel button')].find((x) => /Putar Otomatis/.test(x.innerText || '')); if (b && b.getAttribute('aria-pressed') === 'true') b.click(); })()`);
+            await sleep(150);
+            const inspectStart = await evaluate(cdp, `(() => { const b = document.querySelector('[data-inspection-start]'); if (!b) return null; b.click(); const stage = document.querySelector('.play-stage'); return { disabled: b.disabled, state: stage.dataset.inspection, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '' }; })()`);
+            if (!inspectStart) a11yProblems.push('no 15-second inspection control on the Play board');
+            else if (inspectStart.state !== 'running' || !inspectStart.disabled) a11yProblems.push('inspection did not start or lock the button: ' + JSON.stringify(inspectStart));
+            else {
+              await sleep(300);
+              const inspectTick = await evaluate(cdp, `document.querySelector('.play-stage [role="timer"] b')?.textContent || ''`);
+              if (!/^1[45]\.\d\ds$/.test(inspectTick) || inspectTick === inspectStart.timer) a11yProblems.push('inspection countdown did not tick from 15 s: ' + JSON.stringify({ start: inspectStart.timer, tick: inspectTick }));
+              await sleep(15100);
+              const inspectOver = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', said: document.querySelector('.play-stage [role="status"]')?.textContent || '' })`);
+              if (inspectOver.state !== 'over') a11yProblems.push('inspection did not end after 15 s: ' + JSON.stringify(inspectOver));
+              if (!/\+2|penalti/.test(inspectOver.said)) a11yProblems.push('inspection overrun did not announce the +2 s penalty: ' + JSON.stringify(inspectOver.said));
+              await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); inp.value = 'R'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
+              await sleep(220);
+              const afterMove = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', tps: document.querySelector('[data-tps] b')?.textContent || '', hist: document.querySelectorAll('.history span').length })`);
+              const tsec = parseFloat(afterMove.timer);
+              if (afterMove.state !== 'solve' || !(tsec >= 2.0)) a11yProblems.push('solve timer did not include the +2 s inspection penalty: ' + JSON.stringify(afterMove));
+              else if (!(parseFloat(afterMove.tps) > 0)) a11yProblems.push('TPS did not update after the first move: ' + JSON.stringify(afterMove));
+              else a11yNotes.push('inspection 15s + penalty ' + afterMove.timer + ' · TPS ' + afterMove.tps);
+            }
+            const loadedDrag = waitLoad();
+            await cdp.send('Page.navigate', { url: base + '/?smoke=drag#/play/cube-3' });
+            await loadedDrag;
+            const dragReady = await waitForSolo(`document.querySelectorAll('.move-btn').length > 0 && !!document.querySelector('.play-stage canvas')`, 10000);
+            if (!dragReady) a11yProblems.push('the 3D Play board did not render for drag-to-turn');
+            else {
+              await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('.play-panel button')].find((x) => /Putar Otomatis/.test(x.innerText || '')); if (b && b.getAttribute('aria-pressed') === 'true') b.click(); })()`);
+              await sleep(200);
+              const rect = await evaluate(cdp, `(() => { const r = document.querySelector('.play-stage canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+              let hit = null;
+              const cx = rect.x + rect.w * 0.5, cy = rect.y + rect.h * 0.5;
+              const offsets = [[0,0],[0.08,0],[-0.08,0],[0,0.08],[0,-0.08],[0.14,0.1],[-0.14,0.1],[0.14,-0.1],[-0.14,-0.1],[0.2,0],[-0.2,0],[0,0.18],[0,-0.18],[0.1,0.16],[-0.1,0.16]];
+              for (const [ox, oy] of offsets) {
+                const x = Math.round(cx + ox * rect.w), y = Math.round(cy + oy * rect.h);
+                await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+                await sleep(30);
+                const hov = await evaluate(cdp, `(() => { const c = document.querySelector('.play-stage canvas'); const h = document.querySelector('[data-turn-hint]'); return { layer: c.dataset.hoverLayer || '', sticker: c.dataset.hoverSticker || '', active: h?.dataset.active || '', face: h?.dataset.face || '', deg: parseFloat(h?.dataset.angleDeg || 'NaN') }; })()`);
+                if (hov.layer && hov.active === '1' && hov.face) { hit = { x, y, ...hov }; break; }
+              }
+              if (!hit) a11yProblems.push('hovering a visible 3D sticker did not highlight its layer or draw the turn arrow');
+              else {
+                a11yNotes.push('hover layer ' + hit.layer + ' (' + hit.face + ') + arrow');
+                const rad = (hit.deg || 0) * Math.PI / 180;
+                const dist = 110;
+                const ex = hit.x + Math.cos(rad) * dist, ey = hit.y + Math.sin(rad) * dist;
+                await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: hit.x, y: hit.y, button: 'left', buttons: 1, clickCount: 1 });
+                let draggingSeen = false;
+                for (let s = 1; s <= 6; s++) {
+                  const x = Math.round(hit.x + (ex - hit.x) * s / 6), y = Math.round(hit.y + (ey - hit.y) * s / 6);
+                  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 });
+                  await sleep(35);
+                  const dr = await evaluate(cdp, `(() => { const h = document.querySelector('[data-turn-hint]'); return { drag: h?.dataset.dragging || '', ang: parseFloat(h?.dataset.angle || '0') }; })()`);
+                  if (dr.drag === '1' && Math.abs(dr.ang) > 0.1) draggingSeen = true;
+                }
+                await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(ex), y: Math.round(ey), button: 'left', buttons: 0, clickCount: 1 });
+                await sleep(260);
+                const afterDrag = await evaluate(cdp, `({ chips: document.querySelectorAll('.history span').length, tps: document.querySelector('[data-tps] b')?.textContent || '' })`);
+                if (!draggingSeen) a11yProblems.push('dragging a sticker did not rotate the layer with the pointer');
+                else if (afterDrag.chips !== 1) a11yProblems.push('releasing the drag did not snap one 90° turn into history: ' + JSON.stringify(afterDrag));
+                else a11yNotes.push('drag turn follows pointer → 1 move + TPS ' + afterDrag.tps);
+                await evaluate(cdp, `(() => { for (const k of ['f', 'u']) window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); })()`);
+                await sleep(40);
+                const qBusy = await evaluate(cdp, `Number(document.querySelector('.play-stage canvas')?.dataset.queue || '0')`);
+                let qDone = { queue: -1, chips: 0 };
+                for (let w = 0; w < 45; w++) {
+                  await sleep(100);
+                  qDone = await evaluate(cdp, `({ queue: Number(document.querySelector('.play-stage canvas')?.dataset.queue || '0'), chips: document.querySelectorAll('.history span').length })`);
+                  if (qDone.queue === 0) break;
+                }
+                if (!(qBusy >= 1)) a11yProblems.push('a rapid second move was not queued behind the first: queue=' + qBusy);
+                else if (qDone.queue !== 0 || qDone.chips !== 3) a11yProblems.push('the move queue did not drain into three history moves: ' + JSON.stringify(qDone));
+                else a11yNotes.push('move queue drained → 3 moves');
+              }
+            }
+          }
           // 4D puzzles expose rotation-lens sliders. Their range inputs used to have
           // only a sibling <label> with the axis letters and no for/id, so a screen
           // reader announced an unnamed slider with no degree value.

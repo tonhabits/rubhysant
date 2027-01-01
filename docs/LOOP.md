@@ -5368,3 +5368,41 @@ rows · goal states 64 stickers` · missed record `"Rekor tetap 3.00s — terpau
 `profile-lang` version v0.4.39). `web/releases.json` now carries v0.4.39 and
 the release notes hold the proof. The persistent server is updated to v0.4.39
 with all users intact.
+
+### Q3 play-quality sprint — hover/drag, layer-only animation, inspection, visual README (2027-01-01)
+
+**Priority: main product (expansive rubik simulation — core play feel).**
+Owner feedback 1 Jan 15:38 UTC: playing did not feel like a real cube, no
+interactive highlight, moves not perfect, accessibility still thin. Domain
+research in `docs/INSIGHTS-Q3.md` (WCA A3/A4 inspection 15 s +2 s penalty,
+csTimer TPS/timer, Grubiks drag/swipe, J Perm finger tricks) drove the
+`docs/QUALITY.md` checklist.
+
+**What shipped.**
+- `web/js/renderer.js`: hover pick highlights the entire layer + turn arrow
+  callback (`onHover`), drag-to-turn computes the projected tangent and rotates
+  the layer live with the pointer (`dragTurnState`), release snaps to 90° and
+  animates the remaining angle from `fromAngle`; animations rotate only the
+  layer mask (`_maskForMove`, `animState[prev]` colour fix), queue behind each
+  other (`queue` + `data-queue`), and the sticker shader gains bevel/lip/sheen.
+- `web/js/pages/play.js` + `web/css/app.css`: `turn-hint` overlay with ring,
+  arrow and face badge; `onHover`/`onFaceTurn(mv,{fromAngle})` wiring; 15 s
+  inspection countdown + +2 s penalty + spoken overrun; live TPS HUD box;
+  bilingual keys (`check-i18n` 1482 keys id/en, 1032 literal `t()`).
+- Visual docs (PENCAPAIAN ISTIMEWA): `docs/assets/play-webgl2-hover.png`,
+  `play-tesseract.png`, `play-turn.gif` (719 KB) and `play-turn.webm` embedded
+  in `README.md`; `docs/QUALITY.md`, `docs/INSIGHTS-Q3.md`, `docs/PLAYING.md`.
+
+**Verification.** `node --check` renderer.js/play.js/i18n.js/smoke-ui.mjs;
+`node scripts/check-i18n.mjs` 1482 keys id/en / 1032 literal t();
+`node scripts/test-notation.mjs` and `test-hint.mjs`; full
+`smoke-ui --url http://127.0.0.1:8998 --room-flow` against the official
+v0.4.39 binary serving this worktree web passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`, ~172.6 s) with `inspection 15s + penalty 2.48s` · `TPS 0.40` ·
+`hover layer 2:2 (F) + arrow` · `drag turn follows pointer → 1 move + TPS
+2.53` · `move queue drained → 3 moves`.
+
+Next: close the remaining `docs/QUALITY.md` items — true desktop app
+(no-console double-click), app icons, touch-target audit, interactive
+first-run onboarding, and 3×3 wide/slice parity (needs Rust core + WASM
+rebuild).

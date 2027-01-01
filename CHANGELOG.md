@@ -8,6 +8,34 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Hover highlight, pointer-following drag-to-turn and layer-only animations**:
+  the WebGL2 Play Lab now lights the whole layer under the pointer with a
+  direction arrow and face badge; dragging a sticker rotates that layer live
+  with the pointer and releases into the nearest 90° turn with 150 ms cubic
+  easing, and rapid moves queue instead of cancelling each other. Slice
+  animations now rotate only the moved layer with the old colours carried to
+  the end (quads, billboards and mosaic blocks), and the sticker shader adds a
+  bevel, lip highlight and sheen. Priority: main product (expansive rubik
+  simulation — realistic cube feel).
+
+- **15-second inspection timer, +2 s penalty and live TPS**: the Play Lab HUD
+  gains a `15s inspection` button that counts down WCA-style, announces the
+  start/overrun through the polite live region, adds a +2 s penalty when the
+  first move lands after 15 s, starts the solve timer on the first move, and
+  shows live turns-per-second beside the move count. New bilingual keys
+  `play.tps`, `play.inspect`, `play.inspectAria`, `play.say.inspectionStart`,
+  `play.say.inspectionOver`, `play.say.inspectionPenalty`. Priority: main
+  product (expansive rubik simulation — timing and practice).
+
+- **Visual documentation and play-quality bar (PENCAPAIAN ISTIMEWA)**:
+  `docs/assets/` carries fresh WebGL2 Play Lab screenshots (3D hover
+  highlight + 4D tesseract), an animated GIF (`play-turn.gif`, 719 KB, under
+  the 5 MB cap) and a short WebM clip (`play-turn.webm`), all embedded
+  directly in `README.md`. `docs/QUALITY.md` is the new core-experience
+  checklist and `docs/INSIGHTS-Q3.md` records the WCA / csTimer / Grubiks /
+  J Perm domain research; `play-a11y` smoke now proves hover layer + arrow,
+  drag-to-turn snap, move queue, inspection penalty and TPS.
+
 - **The hint button now says what the plan came to**: the `Putar N` / `Play N`
   button plays the turn, the pair or the three-move plan the board checked, and
   then reads the board again to report the promise against the result —

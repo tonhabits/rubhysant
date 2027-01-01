@@ -370,6 +370,15 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .play-stage { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(circle at 50% 42%, rgba(94, 242, 255, 0.08), rgba(5, 7, 16, 0.72) 68%); box-shadow: var(--shadow); min-height: 0; }
 .play-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .play-stage canvas:active { cursor: grabbing; }
+.turn-hint { position: absolute; z-index: 2; width: 0; height: 0; pointer-events: none; transition: opacity 0.12s ease; }
+.turn-hint[data-active="0"] { display: none; }
+.turn-hint-ring { position: absolute; left: -27px; top: -27px; width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(94, 242, 255, 0.6); box-shadow: 0 0 18px rgba(94, 242, 255, 0.35), inset 0 0 14px rgba(94, 242, 255, 0.18); background: radial-gradient(circle, rgba(94, 242, 255, 0.14), transparent 70%); }
+.turn-hint-arrow { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; display: grid; place-items: center; font-size: 20px; line-height: 1; color: #eafcff; text-shadow: 0 0 10px rgba(94, 242, 255, 0.95); transition: transform 0.05s linear; }
+.turn-hint-face { position: absolute; left: 22px; top: -30px; padding: 2px 7px; border-radius: 8px; background: rgba(5, 7, 16, 0.84); border: 1px solid rgba(94, 242, 255, 0.5); color: #eafcff; font: 600 11px var(--font-mono); letter-spacing: 0.08em; }
+.turn-hint.dragging .turn-hint-ring { border-color: rgba(255, 200, 87, 0.85); box-shadow: 0 0 22px rgba(255, 200, 87, 0.45), inset 0 0 14px rgba(255, 200, 87, 0.22); }
+.turn-hint.dragging .turn-hint-arrow { color: #ffc857; text-shadow: 0 0 12px rgba(255, 200, 87, 0.95); }
+.turn-hint.dragging .turn-hint-face { border-color: rgba(255, 200, 87, 0.7); color: #ffc857; }
+@media (prefers-reduced-motion: reduce) { .turn-hint, .turn-hint-arrow { transition: none; } }
 .play-hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 3; }
 .play-hud-top > * { pointer-events: auto; }
 .hud-cluster { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

@@ -1,0 +1,94 @@
+# RUBHYSANT — Checklist Kualitas Pengalaman Inti
+
+Checklist ini adalah kontrak kualitas produk utama RUBHYSANT (simulasi rubik
+ekspansif: engine N-dimensi, WebGL2, WASM, desktop, CLI). Setiap siklus loop
+wajib menutup **≥1 item material** dengan bukti (tes otomatis, screenshot, GIF,
+atau rekaman di `docs/assets/`), bukan kosmetik. Standar pembanding berasal dari
+riset domain di `docs/INSIGHTS-Q3.md`.
+
+## A. Interaksi inti (terasa seperti rubik sungguhan)
+- [x] **A1. Hover/pick sticker menyorot lapisan + panah arah** — `renderer.js`
+  (`_hoverAt`, `_turnInfo`, `_publishHover`) menyorot seluruh sticker pada
+  lapisan yang akan berputar dan menggambar panah di `turn-hint` (`play.js`,
+  CSS `.turn-hint`). Bukti: smoke `hover layer + arrow`.
+- [x] **A2. Drag-to-turn mengikuti pointer** — menyeret sticker 3D memutar
+  lapisan secara langsung sesuai proyeksi pointer (`dragTurnState`), bukan
+  menunggu klik tombol. Bukti: smoke `drag turn follows pointer + snaps 90°`.
+- [x] **A3. Snap 90° + easing 150 ms tanpa stutter** — lepas drag membulatkan
+  sudut ke kelipatan 90° lalu menganimasikan sisa sudut dengan easing cubic
+  150 ms (`animateMove` `fromAngle`), dan antrean `queue` menjaga gerakan
+  beruntun. Bukti: smoke `drag turn` + `animation queue`.
+- [x] **A4. Animasi hanya memutar lapisan yang benar** — `_maskForMove` dan
+  render quads/billboards/surface memutar hanya sticker lapisan, dengan warna
+  lama terbawa sampai akhir (`animState[prev]`). Bukti: smoke `layer-only
+  animation` + unit deterministik.
+- [x] **A5. Bevel + stiker rounded + shading** — shader stiker memberi bevel
+  gelap, lip terang, sheen, dan bayangan arah cahaya; pelat inti gelap di
+  belakang stiker 3D. Bukti: screenshot `docs/assets/play-webgl2.png` dan GIF.
+- [x] **A6. Kamera orbit dengan inertia** — drag latar memutar kamera dengan
+  inersia dan `Home` mengembalikan pose; drag stiker tidak mengganggu orbit.
+- [x] **A7. Notasi + keyboard penuh** — U/D/L/R/F/B (+Shift = prime), M/E/S
+  pada kubus yang didukung, W+face untuk wide, x/y/z rotasi kamera, panah
+  orbit, `[`/`]` lensa 4D+, Ctrl+Z/Ctrl+Y, console dengan grup berulang.
+- [x] **A8. Scramble, timer inspeksi 15 dtk, timer solve, move count, TPS,
+  undo/redo** — tombol `Inspeksi 15 dtk` menjalankan hitung mundur 15 detik
+  dengan penalti +2 detik bila terlewat; timer solve mulai pada gerakan
+  pertama; HUD menampilkan langkah dan TPS; undo/redo dan rewind chip riwayat.
+  Bukti: smoke `inspection countdown + penalty + TPS`.
+
+## B. Aksesibilitas
+- [x] **B1. Colorblind palette** — pengaturan `colorblind` memakai palet
+  Okabe–Ito (`COLORBLIND_PALETTE`) untuk semua sticker.
+- [x] **B2. Reduced motion** — `prefers-reduced-motion` dan toggle pengaturan
+  mematikan auto-rotate serta animasi (durasi 0).
+- [ ] **B3. Target sentuh besar** — tombol gerakan dan kontrol HUD perlu
+  audit ukuran minimum 44×44 px di layar sentuh (sebagian sudah `btn-sm`).
+- [x] **B4. Label ARIA + live region** — kanvas berlabel, tombol gerakan
+  bernama, status papan diumumkan lewat `role="status"`, hasil/penalti
+  inspeksi diumumkan.
+- [ ] **B5. Onboarding interaktif "cara bermain"** — petunjuk drag/hover dan
+  tur singkat untuk pemain baru (sebagian lewat modal Panduan ND/pintasan).
+
+## C. Pengalaman belajar dan bermain
+- [x] **C1. Hint terverifikasi** — langkah/pasangan/rencana 3 langkah yang
+  menambah wajah sewarna, tombol `Putar N`, dan laporan hasil rencana.
+- [x] **C2. Rewind riwayat** — chip riwayat mengembalikan papan ke langkah
+  tersebut, Ctrl+Y memutar ulang.
+- [x] **C3. Rekor pribadi + selisih** — target rekor di HUD, hasil rekor baru
+  atau "terpaut X" yang diucapkan dan tampil di kartu hasil.
+- [ ] **C4. Onboarding terpandu untuk pemain pertama** — langkah pertama
+  (pilih puzzle → scramble → drag stiker → selesaikan) dengan progres.
+- [ ] **C5. Statistik latihan lintas sesi** — riwayat waktu/TPS per puzzle di
+  Profil (sebagian sudah ada daftar run).
+
+## D. Produk utama N-dimensi
+- [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk
+  hypercube 2D–10D, mosaik, torus, Klein; inverse dan tes hint deterministik.
+- [x] **D2. Lensa 4D–10D** — slider lensa, keyboard `Home`/`[`/`]`/panah,
+  reset per bidang, dan pengumuman spoken.
+- [x] **D3. Console N-dimensi** — token bidang `R(YZ)`, grup berulang, huruf
+  kecil dinormalisasi, recall riwayat, dan view token `x/y/z`.
+- [x] **D4. Panduan ND + goal** — modal Panduan ND 4 grup/10 baris dan goal
+  state 64 sticker diuji smoke.
+
+## E. Rilis, desktop, dan visual
+- [x] **E1. Rilis resmi Linux + Windows + checksum + smoke arsip** — setiap
+  rilis wajib lolos `smoke-desktop.sh`, smoke arsip, dan bukti checksum.
+- [x] **E2. Dokumentasi visual README** — screenshot, GIF/APNG/SVG animasi, dan
+  klip WebM/MP4 pendek di `docs/assets/`, ditampilkan langsung di README
+  (GIF ≤5 MB, tanpa dependensi eksternal rapuh).
+- [ ] **E3. App desktop sejati** — dobel-klik tanpa jendela konsol (Windows GUI
+  subsystem, Linux `.desktop`), aset ter-embed, error jelas di log/dialog.
+- [x] **E4. Version manager/launcher** — halaman Manager dan CLI `manager`
+  memilih/switch/reinstall versi dengan data pengguna aman (`docs/MANAGER.md`).
+- [ ] **E5. Ikon aplikasi menarik** — ikon jendela + `.ico`/`.png` dipakai di
+  app, README, dan aset rilis.
+
+## Bukti siklus Q3 (1 Jan 2027)
+- `node scripts/test-notation.mjs`, `node scripts/test-hint.mjs` — determinisme
+  notasi dan hint.
+- `node scripts/smoke-ui.mjs --room-flow` — 11 route + `play-a11y` termasuk
+  hover/drag/queue/inspeksi/TPS.
+- Screenshot, GIF, dan klip WebM di `docs/assets/` dirujuk di `README.md`.
+- Item yang belum dicentang menjadi antrean siklus berikutnya; setiap siklus
+  menutup minimal satu secara material.

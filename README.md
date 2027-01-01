@@ -16,8 +16,8 @@ Everything is **100% Rust**: one engine crate powers the server, the CLI, the de
 
 - **Real N-dimensional engine** — sticker-permutation model shared by 2D mosaics (plane / torus / Klein bottle), 3D cubes & cuboids, 4D–10D hypercubes and D-dimensional tori. Canonical notation (`XY@Z=2-`), friendly notation (`R`, `R'`, `R2`, `2R`, `Rw`, `M/E/S`, `R(YZ)`, `X+(YZ)`), deterministic scramblers, group telemetry (cycles, order, parity) and built-in solvers (3×3 mosaic BFS; 2×2/3×3 cubes via a two-phase solver with embedded pruning tables).
 - **WASM-accelerated browser core** — the exact Rust engine compiled to `wasm32-unknown-unknown` (`web/assets/rubhysant_core.wasm`, raw C ABI, no wasm-bindgen runtime). State hashing is roughly 13–30× faster and group telemetry 2.5–5× faster than the JS mirror, with automatic JS fallback. Rebuild with `bash scripts/build-wasm.sh`.
-- **Custom WebGL2 N-D renderer** — iterative perspective projection from D dimensions to 3D, lens rotation planes, orbit camera, animated multi-move slices/blocks with easing and inertia, drag-to-turn 3D faces, solid quads for 3D–6D and billboard + skeleton mode for 7D–10D, plus procedural surface immersions for torus and Klein-bottle mosaics.
-- **Comfort & feel** — persistent physics, visual, control and audio settings; colorblind palette; reduced motion; adaptive DPR; full keyboard shortcuts; macros (Seksi, Sune, T-Perm, Superflip); simple/complex/all move filters; shortcuts overlay (`?`).
+- **Custom WebGL2 N-D renderer** — iterative perspective projection from D dimensions to 3D, lens rotation planes, orbit camera with inertia, hover/pick highlight that lights the whole layer with a direction arrow, pointer-following drag-to-turn with 90° snap and 150 ms easing, layer-only slice animations with a move queue, bevel/rounded sticker shading, solid quads for 3D–6D and billboard + skeleton mode for 7D–10D, plus procedural surface immersions for torus and Klein-bottle mosaics.
+- **Comfort & feel** — 15-second inspection timer with +2 s penalty and spoken overrun, live TPS in the HUD, persistent physics/visual/control/audio settings, colorblind palette, reduced motion, adaptive DPR, full keyboard shortcuts, macros (Seksi, Sune, T-Perm, Superflip), simple/complex/all move filters, shortcuts overlay (`?`), and a quality checklist in [docs/QUALITY.md](docs/QUALITY.md).
 - **Self-hosted universe server** — Axum HTTP + WebSocket, Argon2id passwords, guest accounts, persistent `universe.json` (atomic writes, debounced background saves, no database), seeded Archivists, 34-puzzle catalog, 5-act / 34-trial Dimensional Ladder, daily challenge, seasonal events, XP/levels/titles, 18 achievements, Prism Credits, Bazaar marketplace, Commons feed + live chat, crews, community expeditions, Studio blueprints, live race rooms with chat/rematch and replay theatre. ETag/304 caching, cached catalog/solver results and a cached WASM-friendly engine.
 - **Real multiplayer rooms** — Quick Match, join or create by code (or Enter), copy the room code from the room card, live watch and Play Lab panel, live room chat, ready/start with ready checkmarks, real-time progress broadcasts, rematch rounds and results; real explorers and Archivists share the same room model.
 - **Community feedback → owner inbox** — in-app **Masukan** board for feature requests, bug reports and ideas with votes, statuses (`new → triaged → planned → in_progress → fixed/closed/declined`), priorities, owner notes, notifications, optional webhook delivery (Discord/Slack/ntfy/generic) with per-item delivery log, manual retry and attempt history, bulk triage with a shared owner note, archiving without losing history, and one-click GitHub issue links. The first registered explorer becomes the universe owner (or set `RUBHYSANT_OWNER`), creating a perpetual consumer ↔ developer loop.
@@ -25,6 +25,24 @@ Everything is **100% Rust**: one engine crate powers the server, the CLI, the de
 - **Desktop shell** — `tao` + `wry` native window hosting the same universe, with the server started in-process.
 - **Single-binary CLI** — `serve`, `desktop`, `catalog`, `scramble`, `solve`, `bench`, `export-fixtures`. Build with `--no-default-features` for a headless server/CLI on Linux without webkit2gtk.
 - **Verified fairness** — every run is replayed and verified server-side; solver-assisted runs are flagged and excluded from main leaderboards.
+
+---
+
+## Visual documentation
+
+![Play Lab — WebGL2 3D cube with the hovered layer highlighted and the turn arrow](docs/assets/play-webgl2-hover.png)
+
+*Hovering a sticker lights its whole layer and draws the turn arrow; dragging follows the pointer and snaps to 90° with 150 ms easing.*
+
+![Drag-to-turn, snap and keyboard turns animation](docs/assets/play-turn.gif)
+
+[▶ Watch the short WebM clip (hover, drag-to-turn, snap, keyboard turns)](docs/assets/play-turn.webm)
+
+<video controls loop muted playsinline src="docs/assets/play-turn.webm" width="720"></video>
+
+| 4D tesseract client | Quality bar and domain research |
+| --- | --- |
+| ![Play Lab — 4D tesseract](docs/assets/play-tesseract.png) | [docs/QUALITY.md](docs/QUALITY.md) — core experience checklist with evidence · [docs/INSIGHTS-Q3.md](docs/INSIGHTS-Q3.md) — WCA, csTimer, Grubiks, J Perm research |
 
 ---
 
@@ -287,6 +305,8 @@ chmod +x rubhysant-linux-x86_64
 - [CHANGELOG.md](CHANGELOG.md) — release history.
 - [docs/LOOP-LOG.md](docs/LOOP-LOG.md) — shipped loop cycles with commits and verification.
 - [docs/INSIGHTS.md](docs/INSIGHTS.md) — dated developer/consumer research (sources, findings, real needs) that drives the loop's next improvements.
+- [docs/INSIGHTS-Q3.md](docs/INSIGHTS-Q3.md) — Q3 play-quality research: WCA inspection, csTimer timing/TPS, Grubiks drag/swipe, J Perm finger-trick flow.
+- [docs/QUALITY.md](docs/QUALITY.md) — the core play-experience checklist; every cycle closes at least one item with evidence.
 - [docs/RELEASE-v0.1.0.md](docs/RELEASE-v0.1.0.md) — first release notes, assets, checksums and verification.
 - [docs/RELEASE-v0.2.0.md](docs/RELEASE-v0.2.0.md) — Manager & launcher release notes.
 - [docs/RELEASE-v0.2.1.md](docs/RELEASE-v0.2.1.md) — room trust fixes release notes.

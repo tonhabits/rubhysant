@@ -51,11 +51,15 @@ void main() {
     float d = length(q) - r;
     float alpha = 1.0 - smoothstep(-0.025, 0.025, d);
     if (alpha < 0.02) discard;
-    float edge = smoothstep(-0.22, 0.0, d);
-    vec3 col = vColor * (0.5 + 0.5 * vShade);
-    col = mix(col, col * 1.3 + 0.06, edge * 0.4);
+    float edge = smoothstep(-0.20, 0.0, d);
+    float bevel = smoothstep(-0.14, -0.02, d);
+    vec3 col = vColor * (0.42 + 0.58 * vShade);
+    col *= 1.0 - 0.30 * bevel;
+    float lip = smoothstep(-0.20, -0.10, d) * (1.0 - smoothstep(-0.08, 0.0, d));
+    col += vec3(0.16) * lip * max(0.0, 1.0 - abs(vUv.x - 0.5) - abs(vUv.y - 0.5));
+    col = mix(col, col * 1.22 + 0.04, edge * 0.35);
     float sheen = smoothstep(0.85, 0.0, length(vUv - vec2(0.3, 0.24)));
-    col += vec3(0.09) * sheen * vShade;
+    col += vec3(0.10) * sheen * vShade;
     outColor = vec4(col, alpha * uAlpha);
   } else if (vMode < 1.5) {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
@@ -117,6 +121,10 @@ export class NdimRenderer {
     this.homeColors = null;
     this.geo = null;
     this.anim = null;
+    this.queue = [];
+    this.dragTurnState = null;
+    this.hover = null;
+    this._hoverInfo = null;
     this.lens = {};
     this.yaw = 0.62; this.pitch = 0.3; this.roll = 0; this.camDist = 5.6;
     this.velYaw = 0; this.velPitch = 0;
@@ -206,28 +214,38 @@ export class NdimRenderer {
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture?.(e.pointerId);
       this.velYaw = 0; this.velPitch = 0;
-      const drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, shift: e.shiftKey, id: e.pointerId, t: performance.now(), mode: 'orbit', hit: null };
+      const drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, shift: e.shiftKey, id: e.pointerId, t: performance.now(), mode: 'orbit', hit: null, info: null, angle: 0 };
       if (this.dragTurn && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.altKey && this.engine?.family === 'hypercube' && this.engine.dim === 3) {
         const hit = this._pickSticker(e);
-        if (hit) { drag.mode = 'face'; drag.hit = hit; }
+        const info = hit ? this._turnInfo(hit) : null;
+        if (info) {
+          drag.mode = 'face'; drag.hit = hit; drag.info = info;
+          this.anim = null; this.queue.length = 0;
+          this.dragTurnState = null;
+          this._setHover(hit, info, false, 0);
+        }
       }
       this.drag = drag;
     });
     c.addEventListener('pointermove', (e) => {
       const drag = this.drag;
-      if (!drag || drag.id !== e.pointerId) return;
+      if (!drag || drag.id !== e.pointerId) {
+        if (!drag) this._hoverAt(e);
+        return;
+      }
       if (drag.mode === 'done') return;
       if (drag.mode === 'face') {
         const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-        if (Math.hypot(dx, dy) < 9) return;
-        const mv = this._faceTurn(drag.hit, dx, dy);
-        if (mv) {
-          drag.mode = 'done';
-          this.opts.onFaceTurn?.(mv);
-          return;
+        if (Math.hypot(dx, dy) < 3) { drag.angle = 0; this.dragTurnState = null; return; }
+        const info = drag.info;
+        const ang = this._dragAngle(info, dx, dy);
+        drag.angle = ang;
+        if (Math.abs(ang) > 0.015) {
+          this.dragTurnState = { move: info.move, angle: ang, mask: info.mask, axis: info.axis, fixedVal: info.fixedVal };
+          this._publishHover(info, true, ang);
+        } else {
+          this.dragTurnState = null;
         }
-        drag.mode = 'orbit';
-        drag.x = e.clientX; drag.y = e.clientY; drag.t = performance.now();
         return;
       }
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -255,11 +273,26 @@ export class NdimRenderer {
     });
     const end = (e) => {
       if (!this.drag || this.drag.id !== e.pointerId) return;
-      if (this.drag.mode !== 'orbit' || this.inertia <= 0.01) { this.velYaw = 0; this.velPitch = 0; }
+      const drag = this.drag;
       this.drag = null;
+      if (drag.mode === 'face') {
+        this.dragTurnState = null;
+        const info = drag.info;
+        const quarter = Math.round((drag.angle || 0) / (Math.PI / 2));
+        if (info && quarter !== 0) {
+          const mv = { kind: 'slice', plane: info.plane.slice(), dir: quarter > 0 ? 1 : -1, fixed: [[info.axis, info.fixedVal]] };
+          this._publishHover(info, false, 0);
+          this.opts.onFaceTurn?.(mv, { fromAngle: drag.angle });
+        } else {
+          this._hoverAt(e);
+        }
+        return;
+      }
+      if (drag.mode !== 'orbit' || this.inertia <= 0.01) { this.velYaw = 0; this.velPitch = 0; }
     };
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
+    c.addEventListener('pointerleave', () => { if (!this.drag) this._clearHover(); });
     c.addEventListener('wheel', (e) => {
       if (!this.wheelZoom) return;
       e.preventDefault();
@@ -352,6 +385,11 @@ export class NdimRenderer {
     this.skinColors = skinColors && skinColors.length ? skinColors : null;
     this.state = engine.solvedState();
     this.anim = null;
+    this.queue.length = 0;
+    this.dragTurnState = null;
+    this.hover = null;
+    if (this.canvas?.dataset) this.canvas.dataset.queue = '0';
+    this._hoverInfo = null;
     this.lens = {};
     const D = engine.dim;
     this._lensTouched = false;
@@ -522,15 +560,51 @@ export class NdimRenderer {
   setState(state) {
     this.state = state;
     this.anim = null;
+    this.queue.length = 0;
+    this.dragTurnState = null;
+    this._syncQueue();
+    this._clearHover();
   }
 
-  animateMove(moveOrMoves, prevState, newState, duration = null) {
+  _syncQueue() {
+    if (this.canvas?.dataset) this.canvas.dataset.queue = String((this.anim ? 1 : 0) + this.queue.length);
+  }
+
+  _maskForMove(mv, e) {
+    const mask = new Uint8Array(e.stickerCount);
+    if (mv.kind === 'slice') {
+      const fixed = mv.fixed ?? [];
+      for (let i = 0; i < e.stickerCount; i++) {
+        let ok = true;
+        for (const [a, v] of fixed) if (e.coords[i][a] !== v) { ok = false; break; }
+        if (ok) mask[i] = 1;
+      }
+      return mask;
+    }
+    if (mv.kind === 'block' && e.family === 'mosaic') {
+      const N = e.mosaicSize;
+      const norm = (xx, yy) => {
+        if (e.topology === 'plane') return [xx, yy];
+        if (e.topology === 'torus') return [((xx % N) + N) % N, ((yy % N) + N) % N];
+        while (yy < 0) { yy += N; xx = N - 1 - xx; }
+        while (yy >= N) { yy -= N; xx = N - 1 - xx; }
+        return [((xx % N) + N) % N, yy];
+      };
+      const cells = new Set([norm(mv.x, mv.y), norm(mv.x + 1, mv.y), norm(mv.x + 1, mv.y + 1), norm(mv.x, mv.y + 1)].map(([x, y]) => `${x},${y}`));
+      for (let i = 0; i < e.stickerCount; i++) if (cells.has(`${e.coords[i][0]},${e.coords[i][1]}`)) mask[i] = 1;
+      return mask;
+    }
+    return null;
+  }
+
+  animateMove(moveOrMoves, prevState, newState, duration = null, opts = {}) {
     const e = this.engine;
     if (!e) return;
     const moves = Array.isArray(moveOrMoves) ? moveOrMoves : [moveOrMoves];
     const dur = duration ?? (this.reducedMotion ? 0 : this.animMs);
     if (!moves.length || dur <= 0) {
       this.anim = null;
+      this.queue.length = 0;
       this.state = newState;
       return;
     }
@@ -547,8 +621,17 @@ export class NdimRenderer {
       for (let i = 0; i < perm.length; i++) inv[perm[i]] = i;
       return inv;
     });
-    this.anim = { moves, states, invs, start: performance.now(), duration: dur };
+    const masks = moves.map((mv) => this._maskForMove(mv, e));
+    const item = { moves, states, invs, masks, start: performance.now(), duration: dur, startAngle: opts.fromAngle || 0 };
     this.state = newState;
+    if (this.anim) {
+      this.queue.push(item);
+      if (this.queue.length > 12) this.queue.shift();
+      this._syncQueue();
+      return;
+    }
+    this.anim = item;
+    this._syncQueue();
   }
 
   _ease(t) {
@@ -651,7 +734,7 @@ export class NdimRenderer {
     return best;
   }
 
-  _faceTurn(hit, dx, dy) {
+  _turnInfo(hit) {
     const eng = this.engine;
     if (!eng || !hit) return null;
     const a = hit.a, sd = hit.sd;
@@ -659,6 +742,7 @@ export class NdimRenderer {
     const b = others[0], c = others[1];
     if (eng.dims[b] !== eng.dims[c]) return null;
     const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
     const mvp = this._lastMvp;
     const out = this._pickTmp2 || (this._pickTmp2 = new Float64Array(3));
     const center = this._stickerCenter(eng, hit.i);
@@ -672,24 +756,78 @@ export class NdimRenderer {
     };
     const c0 = projectToPx(center);
     if (!c0) return null;
-    const u = (2 * hit.p[b] + 1 - eng.dims[b]) / eng.dims[b];
-    const v = (2 * hit.p[c] + 1 - eng.dims[c]) / eng.dims[c];
-    const eps = 0.18;
-    const pB = center.slice(); pB[b] += eps;
-    const pC = center.slice(); pC[c] += eps;
-    const cB = projectToPx(pB), cC = projectToPx(pC);
-    if (!cB || !cC) return null;
-    const eBx = cB[0] - c0[0], eBy = cB[1] - c0[1];
-    const eCx = cC[0] - c0[0], eCy = cC[1] - c0[1];
-    const tx = -v * eBx + u * eCx;
-    const ty = -v * eBy + u * eCy;
-    const dot = dx * tx + (-dy) * ty;
-    if (Math.abs(dot) < 1e-6) return null;
-    const dir = dot > 0 ? 1 : -1;
+    const probe = center.slice();
+    if (Math.hypot(probe[b], probe[c]) < 0.18) probe[b] += 0.3;
+    const q0 = projectToPx(probe);
+    if (!q0) return null;
+    const delta = 0.06;
+    const cs = Math.cos(delta), sn = Math.sin(delta);
+    const xb = probe[b], xc = probe[c];
+    const pRot = probe.slice();
+    pRot[b] = xb * cs - xc * sn;
+    pRot[c] = xb * sn + xc * cs;
+    const q1 = projectToPx(pRot);
+    if (!q1) return null;
+    const tdx = q1[0] - q0[0], tdy = q1[1] - q0[1];
+    if (Math.hypot(tdx, tdy) < 1e-5) return null;
     const fixedVal = sd === 1 ? eng.dims[a] - 1 : 0;
-    const mv = { kind: 'slice', plane: [b, c], dir, fixed: [[a, fixedVal]] };
-    try { eng.permutation(mv); } catch { return null; }
-    return mv;
+    const move = { kind: 'slice', plane: [b, c], dir: 1, fixed: [[a, fixedVal]] };
+    try { eng.permutation(move); } catch { return null; }
+    const mask = new Uint8Array(eng.stickerCount);
+    for (let i = 0; i < eng.stickerCount; i++) if (eng.coords[i][a] === fixedVal) mask[i] = 1;
+    const screen = { x: c0[0] + rect.width / 2, y: rect.height / 2 - c0[1], angleDeg: Math.atan2(-tdy, tdx) * 180 / Math.PI };
+    return { hit, axis: a, fixedVal, plane: [b, c], move, mask, tangent: { dx: tdx, dy: tdy, delta }, screen };
+  }
+
+  _dragAngle(info, dx, dy) {
+    const tg = info.tangent;
+    const mag2 = tg.dx * tg.dx + tg.dy * tg.dy;
+    if (mag2 < 1e-8) return 0;
+    const dot = dx * tg.dx + (-dy) * tg.dy;
+    return clamp((dot / mag2) * tg.delta, -Math.PI * 1.5, Math.PI * 1.5);
+  }
+
+  _hoverAt(e) {
+    if (!this.dragTurn || this.engine?.family !== 'hypercube' || this.engine.dim !== 3) return;
+    const hit = this._pickSticker(e);
+    if (!hit) { this._clearHover(); return; }
+    if (this.hover && this.hover.i === hit.i && this.hover.a === hit.a && this.hover.sd === hit.sd) return;
+    const info = this._turnInfo(hit);
+    if (!info) { this._clearHover(); return; }
+    this._setHover(hit, info, false, 0);
+  }
+
+  _setHover(hit, info, dragging, angle) {
+    this.hover = hit;
+    this._hoverInfo = info;
+    this._publishHover(info, dragging, angle);
+  }
+
+  _clearHover() {
+    if (!this.hover && !this._hoverInfo) return;
+    this.hover = null;
+    this._hoverInfo = null;
+    if (this.canvas) {
+      this.canvas.style.cursor = '';
+      if (this.canvas.dataset) { delete this.canvas.dataset.hoverLayer; delete this.canvas.dataset.hoverSticker; }
+    }
+    this.opts.onHover?.(null);
+  }
+
+  _publishHover(info, dragging, angle) {
+    if (!info) { this.opts.onHover?.(null); return; }
+    const layer = `${info.axis}:${info.fixedVal}`;
+    if (this.canvas.dataset) {
+      this.canvas.dataset.hoverLayer = layer;
+      this.canvas.dataset.hoverSticker = String(info.hit.i);
+    }
+    this.canvas.style.cursor = dragging ? 'grabbing' : 'pointer';
+    this.opts.onHover?.({
+      sticker: info.hit.i, axis: info.axis, side: info.hit.sd, fixedVal: info.fixedVal,
+      face: this.engine.faceLabel(info.axis, info.hit.sd), layer,
+      x: info.screen.x, y: info.screen.y, angleDeg: info.screen.angleDeg,
+      dragging: !!dragging, angle: angle || 0,
+    });
   }
 
   _loop(now) {
@@ -783,20 +921,34 @@ export class NdimRenderer {
     const light = this._light;
     const state = this.state;
     const colors = this.homeColors;
-    const anim = this.anim;
-    let animMove = null, animState = state, animInv = null, ease = 0;
+    let anim = this.anim;
+    let animMove = null, animState = state, animInv = null, animMask = null, ease = 0, startAngle = 0;
     if (anim) {
-      const t = clamp((now - anim.start) / anim.duration, 0, 1);
+      let t = clamp((now - anim.start) / anim.duration, 0, 1);
       if (t >= 1) {
-        this.anim = null;
-      } else {
+        const next = this.queue.shift();
+        if (next) {
+          next.start = now;
+          this.anim = next;
+          anim = next;
+          t = 0;
+          this._syncQueue();
+        } else {
+          this.anim = null;
+          anim = null;
+          this._syncQueue();
+        }
+      }
+      if (anim) {
         const m = anim.moves.length;
         const k = Math.min(m - 1, Math.floor(t * m));
         const local = t * m - k;
         animMove = anim.moves[k];
         animState = anim.states[k];
         animInv = anim.invs[k];
+        animMask = anim.masks[k];
         ease = this._ease(local);
+        startAngle = k === 0 ? (anim.startAngle || 0) : 0;
       }
     }
     const mode = this.geo.mode;
@@ -806,42 +958,61 @@ export class NdimRenderer {
       const { qps, quadCount, verts, edges, edgeCount } = this.geo;
       const buf = this.triBuf;
       let o = 0;
+      const dragTurn = this.dragTurnState;
       const isAnim = !!animMove && animMove.kind === 'slice';
-      const pb = isAnim ? animMove.plane[0] : 0;
-      const pc = isAnim ? animMove.plane[1] : 0;
-      const theta = isAnim ? (ease * animMove.dir * Math.PI) / 2 : 0;
+      const isDrag = !isAnim && !!dragTurn;
+      const turnMove = isAnim ? animMove : isDrag ? dragTurn.move : null;
+      const turnMask = isAnim ? animMask : isDrag ? dragTurn.mask : null;
+      const pb = turnMove ? turnMove.plane[0] : 0;
+      const pc = turnMove ? turnMove.plane[1] : 0;
+      let theta = 0;
+      if (isAnim) {
+        const target = (animMove.dir * Math.PI) / 2;
+        theta = startAngle + (target - startAngle) * ease;
+      } else if (isDrag) {
+        theta = dragTurn.angle;
+      }
       const ct = Math.cos(theta), st = Math.sin(theta);
       const vtx = this._vtx;
-      const projectVtx = (src, off) => {
+      const projectVtx = (src, off, rotate) => {
         for (let j = 0; j < D; j++) vtx[j] = src[off + j];
-        if (isAnim) {
+        if (rotate) {
           const xb = vtx[pb], xc = vtx[pc];
           vtx[pb] = xb * ct - xc * st;
           vtx[pc] = xb * st + xc * ct;
         }
         this._project(vtx, planes, angles, q0);
       };
+      const hoverAxis = this.hover ? this.hover.a : -1;
+      const hoverVal = this.hover ? (this.hover.sd === 1 ? e.dims[this.hover.a] - 1 : 0) : -1;
       const stickers = e.stickerCount;
       for (let i = 0; i < stickers; i++) {
         const prev = isAnim ? animInv[i] : i;
-        const home = animState[i];
-        const r = colors[home * 3], g = colors[home * 3 + 1], b = colors[home * 3 + 2];
+        const home = isAnim ? animState[prev] : state[prev];
+        let r = colors[home * 3], g = colors[home * 3 + 1], b = colors[home * 3 + 2];
+        let shadeMul = 1;
+        const hot = turnMask ? !!turnMask[prev] : (hoverAxis >= 0 && e.coords[prev][hoverAxis] === hoverVal);
+        if (hot) {
+          r = Math.min(1, r * 1.22 + 0.06); g = Math.min(1, g * 1.22 + 0.06); b = Math.min(1, b * 1.22 + 0.06);
+          shadeMul = 1.16;
+        }
+        const rotateThis = !!(turnMask && turnMask[prev]);
         const baseSticker = prev * qps;
         for (let local = 0; local < qps; local++) {
           const base = (baseSticker + local) * 4 * D;
-          projectVtx(verts, base);
+          projectVtx(verts, base, rotateThis);
           const x0 = q0[0], y0 = q0[1], z0 = q0[2];
-          projectVtx(verts, base + D);
+          projectVtx(verts, base + D, rotateThis);
           const x1 = q0[0], y1 = q0[1], z1 = q0[2];
-          projectVtx(verts, base + 2 * D);
+          projectVtx(verts, base + 2 * D, rotateThis);
           const x2 = q0[0], y2 = q0[1], z2 = q0[2];
-          projectVtx(verts, base + 3 * D);
+          projectVtx(verts, base + 3 * D, rotateThis);
           const x3 = q0[0], y3 = q0[1], z3 = q0[2];
           const ax = x1 - x0, ay = y1 - y0, az = z1 - z0;
           const bx = x3 - x0, by = y3 - y0, bz = z3 - z0;
           let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
           const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-          const shade = 0.42 + 0.58 * Math.abs(nx * light[0] + ny * light[1] + nz * light[2]);
+          const shade = (0.42 + 0.58 * Math.abs(nx * light[0] + ny * light[1] + nz * light[2])) * shadeMul;
           buf[o++] = x0; buf[o++] = y0; buf[o++] = z0; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 0; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
           buf[o++] = x1; buf[o++] = y1; buf[o++] = z1; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
           buf[o++] = x2; buf[o++] = y2; buf[o++] = z2; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 1; buf[o++] = shade; buf[o++] = 0;
@@ -904,18 +1075,18 @@ export class NdimRenderer {
       const isAnim = !!animMove && animMove.kind === 'slice';
       const mb = isAnim ? animMove.plane[0] : 0;
       const mc = isAnim ? animMove.plane[1] : 0;
-      const theta = isAnim ? (ease * animMove.dir * Math.PI) / 2 : 0;
+      const theta = isAnim ? (startAngle + ((animMove.dir * Math.PI) / 2 - startAngle) * ease) : 0;
       const ct = Math.cos(theta), st = Math.sin(theta);
       for (let i = 0; i < e.stickerCount; i++) {
         const prev = isAnim ? animInv[i] : i;
         for (let j = 0; j < D; j++) vtx[j] = centers[prev * D + j];
-        if (isAnim) {
+        if (isAnim && animMask && animMask[prev]) {
           const xb = vtx[mb], xc = vtx[mc];
           vtx[mb] = xb * ct - xc * st;
           vtx[mc] = xb * st + xc * ct;
         }
         this._project(vtx, planes, angles, q0);
-        const home = animState[i];
+        const home = isAnim ? animState[prev] : state[prev];
         pb[po++] = q0[0]; pb[po++] = q0[1]; pb[po++] = q0[2];
         pb[po++] = colors[home * 3]; pb[po++] = colors[home * 3 + 1]; pb[po++] = colors[home * 3 + 2];
         pb[po++] = 0; pb[po++] = 0; pb[po++] = 1; pb[po++] = 1;
@@ -933,9 +1104,10 @@ export class NdimRenderer {
         const prev = isAnim ? animInv[i] : i;
         const [px, py] = e.coords[prev];
         const cs = [[px, py], [px + 1, py], [px + 1, py + 1], [px, py + 1]];
+        const rotateThis = isAnim && animMask && animMask[prev];
         for (let k = 0; k < 4; k++) {
           let [gx, gy] = cs[k];
-          if (isAnim) {
+          if (rotateThis) {
             const dx = gx - bx, dy = gy - by;
             gx = bx + dx * ct - dy * st;
             gy = by + dx * st + dy * ct;
@@ -949,7 +1121,7 @@ export class NdimRenderer {
         let nx = ay * bz2 - az * by2, ny = az * bx2 - ax * bz2, nz = ax * by2 - ay * bx2;
         const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
         const shade = 0.5 + 0.5 * Math.abs(nx * light[0] + ny * light[1] + nz * light[2]);
-        const home = animState[i];
+        const home = isAnim ? animState[prev] : state[prev];
         const r = colors[home * 3], g = colors[home * 3 + 1], b = colors[home * 3 + 2];
         buf[o++] = x0; buf[o++] = y0; buf[o++] = z0; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 0; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;
         buf[o++] = x1; buf[o++] = y1; buf[o++] = z1; buf[o++] = r; buf[o++] = g; buf[o++] = b; buf[o++] = 1; buf[o++] = 0; buf[o++] = shade; buf[o++] = 0;

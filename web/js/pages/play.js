@@ -127,14 +127,16 @@ export async function renderPlay(view, param, query) {
   const hintGoBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-hint-go': '1', style: { display: 'none' }, onClick: () => playHint() });
   const timerEl = h('b', {}, '0.00s');
   const movesEl = h('b', {}, '0');
+  const tpsEl = h('b', {}, '0.00');
   const fpsEl = h('b', {}, '60');
   const solvedBox = h('div', { class: 'hud-box' }, h('b', {}, '—'), h('small', {}, 'status'));
   const statusBox = solvedBox;
   const hudTop = h('div', { class: 'play-hud-top' },
     h('div', { class: 'hud-cluster' }, modeChip, puzzleChip, bestChip, hintChip, hintGoBtn, trial ? h('span', { class: 'chip amber' }, '★ ' + trial.par_moves + ' / ' + fmtTime(trial.par_time_ms)) : null),
     h('div', { class: 'hud-cluster' },
-      h('div', { class: 'hud-box', role: 'timer', 'aria-label': t('play.timer') }, timerEl, h('small', {}, t('play.timer'))),
+      h('div', { class: 'hud-box', role: 'timer', 'aria-label': t('play.timer'), 'data-timer': 'solve' }, timerEl, h('small', {}, t('play.timer'))),
       h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
+      h('div', { class: 'hud-box', 'data-tps': '1', 'aria-label': t('play.tps') }, tpsEl, h('small', {}, t('play.tps'))),
       statusBox,
     ),
   );
@@ -149,7 +151,11 @@ export async function renderPlay(view, param, query) {
   const burst = h('div', { class: 'solved-burst hidden' },
     h('div', { class: 'sb-card' }, h('h3', {}, t('play.solved')), h('p', {}, '')));
   const srStatus = h('div', { class: 'sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
-  const stage = h('section', { class: 'play-stage' }, canvas, hudTop, hudBottom, burst, srStatus);
+  const turnHint = h('div', { class: 'turn-hint', 'data-turn-hint': '1', 'aria-hidden': 'true', style: { display: 'none' } },
+    h('span', { class: 'turn-hint-ring' }),
+    h('span', { class: 'turn-hint-arrow' }, '➜'),
+    h('span', { class: 'turn-hint-face' }, ''));
+  const stage = h('section', { class: 'play-stage' }, canvas, turnHint, hudTop, hudBottom, burst, srStatus);
 
   // The group strip picks which move grid is open, so it is a tablist over one
   // panel: the buttons used to show the open group only through `.active`.
@@ -205,12 +211,38 @@ export async function renderPlay(view, param, query) {
   const lensInputs = new Map();
   let activeLensKey = null;
   let renderer;
+  function renderTurnHint(info) {
+    if (!info || disposed) {
+      turnHint.style.display = 'none';
+      turnHint.dataset.active = '0';
+      canvas.dataset.turnFace = 'none';
+      return;
+    }
+    turnHint.style.display = '';
+    turnHint.dataset.active = '1';
+    turnHint.dataset.face = info.face || '';
+    turnHint.dataset.layer = info.layer || '';
+    turnHint.dataset.dragging = info.dragging ? '1' : '0';
+    turnHint.dataset.angle = String(info.angle || 0);
+    turnHint.dataset.angleDeg = String(info.angleDeg || 0);
+    canvas.dataset.turnFace = info.face || 'none';
+    turnHint.style.left = info.x.toFixed(1) + 'px';
+    turnHint.style.top = info.y.toFixed(1) + 'px';
+    const arrow = turnHint.querySelector('.turn-hint-arrow');
+    const label = turnHint.querySelector('.turn-hint-face');
+    const deg = info.angleDeg + (info.dragging && info.angle < 0 ? 180 : 0);
+    arrow.style.transform = 'rotate(' + deg.toFixed(1) + 'deg)';
+    label.textContent = info.face || '';
+    turnHint.classList.toggle('dragging', !!info.dragging);
+    turnHint.classList.toggle('neg', !!(info.dragging && info.angle < 0));
+  }
   try {
     renderer = new NdimRenderer(canvas, {
       autoRotate: app.prefs.autoRotate !== false && !settings.visuals.reducedMotion,
       onLens: (lens) => syncLens(lens),
       onFrame: (f) => { fpsEl.textContent = String(f.fps); },
-      onFaceTurn: (mv) => doMove(mv),
+      onHover: (info) => renderTurnHint(info),
+      onFaceTurn: (mv, opts) => doMove(mv, opts),
     });
   } catch (e) {
     stage.appendChild(h('div', { class: 'empty', style: { position: 'absolute', inset: '20px', zIndex: '5' } },
@@ -233,6 +265,12 @@ export async function renderPlay(view, param, query) {
   let redoStack = [];
   let startedAt = null;
   let timerId = null;
+  let finalMs = 0;
+  let inspectionActive = false;
+  let inspectionEndsAt = 0;
+  let inspectionPenaltyMs = 0;
+  let inspectionTimer = null;
+  let inspectBtn = null;
   let finished = false;
   let assisted = false;
   let sessionDone = false;
@@ -330,10 +368,59 @@ export async function renderPlay(view, param, query) {
     return s;
   }
   function elapsed() { return startedAt ? Math.max(0, Math.round(performance.now() - startedAt)) : 0; }
+  function effectiveElapsed() { return finalMs || (elapsed() + inspectionPenaltyMs); }
+  function updateTps() {
+    const ms = effectiveElapsed();
+    const tps = ms > 0 ? history.length / (ms / 1000) : 0;
+    tpsEl.textContent = tps.toFixed(2);
+  }
+  function stopInspectionTimer() {
+    inspectionActive = false;
+    if (inspectionTimer) { clearInterval(inspectionTimer); inspectionTimer = null; }
+  }
+  function resetInspection() {
+    stopInspectionTimer();
+    inspectionPenaltyMs = 0;
+    if (inspectBtn) inspectBtn.disabled = false;
+    stage.dataset.inspection = 'idle';
+  }
+  function startInspection() {
+    if (finished || disposed || mode === 'replay' || startedAt || inspectionActive) return;
+    inspectionActive = true;
+    inspectionEndsAt = performance.now() + 15000;
+    inspectionPenaltyMs = 0;
+    finalMs = 0;
+    if (inspectBtn) inspectBtn.disabled = true;
+    stage.dataset.inspection = 'running';
+    timerEl.textContent = fmtTime(15000);
+    announce(t('play.say.inspectionStart'));
+    inspectionTimer = setInterval(() => {
+      if (disposed) return;
+      const left = inspectionEndsAt - performance.now();
+      if (left > 0) {
+        timerEl.textContent = fmtTime(left);
+      } else {
+        inspectionActive = false;
+        if (inspectionTimer) { clearInterval(inspectionTimer); inspectionTimer = null; }
+        inspectionPenaltyMs = 2000;
+        timerEl.textContent = fmtTime(0);
+        stage.dataset.inspection = 'over';
+        announce(t('play.say.inspectionOver'));
+      }
+    }, 50);
+  }
   function startTimer() {
     if (startedAt) return;
+    if (inspectionActive) {
+      stopInspectionTimer();
+      if (performance.now() > inspectionEndsAt) {
+        inspectionPenaltyMs = 2000;
+        announce(t('play.say.inspectionPenalty'));
+      }
+    }
+    if (inspectionPenaltyMs > 0 || inspectionActive || stage.dataset.inspection !== 'idle') stage.dataset.inspection = 'solve';
     startedAt = performance.now();
-    timerId = setInterval(() => { if (!disposed) timerEl.textContent = fmtTime(elapsed()); }, 80);
+    timerId = setInterval(() => { if (!disposed) { timerEl.textContent = fmtTime(effectiveElapsed()); updateTps(); } }, 80);
   }
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
   function animMs(multi = false) {
@@ -436,6 +523,7 @@ export async function renderPlay(view, param, query) {
     updateHistory();
     updateStatus();
     movesEl.textContent = String(history.length);
+    updateTps();
   }
   // Screen readers cannot see the WebGL board, so every move is spoken as a
   // concise status update and `Baca papan` reads the current telemetry aloud.
@@ -1086,7 +1174,7 @@ export async function renderPlay(view, param, query) {
     let cur = state;
     for (const mv of moves) cur = engine.applyMove(cur, mv);
     const ms = opts.ms ?? animMs(moves.length > 1);
-    renderer.animateMove(moves, prev, cur, ms);
+    renderer.animateMove(moves, prev, cur, ms, { fromAngle: opts.fromAngle || 0 });
     state = cur;
     history.push({ token, label: opts.label || token });
     redoStack = [];
@@ -1141,11 +1229,11 @@ export async function renderPlay(view, param, query) {
       settled: String(after.settled),
     }));
   }
-  function doMove(mv) {
+  function doMove(mv, opts = {}) {
     try {
       const token = engine.canonicalToken(mv);
       const label = engine.labelForMove(mv);
-      doToken(token, { label });
+      doToken(token, { label, fromAngle: opts.fromAngle || 0 });
     } catch (e) { toast(t('toast.error'), e?.message || String(e), 'error'); }
   }
   async function doMacro(tokens) {
@@ -1271,7 +1359,9 @@ export async function renderPlay(view, param, query) {
     state = applyScramble(engine.solvedState());
     renderer.setState(state);
     startedAt = null;
+    finalMs = 0;
     stopTimer();
+    resetInspection();
     timerEl.textContent = fmtTime(0);
     finished = false;
     assisted = false;
@@ -1429,8 +1519,11 @@ export async function renderPlay(view, param, query) {
     finished = true;
     if (coach) { coach.index = coach.items.length; renderCoach(); }
     stopTimer();
-    const timeMs = elapsed();
+    stopInspectionTimer();
+    const timeMs = elapsed() + inspectionPenaltyMs;
+    finalMs = timeMs;
     timerEl.textContent = fmtTime(timeMs);
+    updateTps();
     sound.solved();
     announce(t('play.say.solved', { time: fmtTime(timeMs), moves: history.length }));
     if (mode === 'replay') return;
@@ -1666,6 +1759,7 @@ export async function renderPlay(view, param, query) {
     const resetBtn = h('button', { class: 'btn btn-sm', onClick: reset }, icon('reset') + '<span>' + t('play.reset') + '</span>');
     solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, icon('solve') + '<span>' + t('play.solve') + '</span>');
     const coachBtn = h('button', { class: 'btn btn-sm btn-soft', 'aria-label': t('play.coach'), onClick: () => { sound.click(); startCoach(); } }, icon('book') + '<span>' + t('play.coach') + '</span>');
+    inspectBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-inspection-start': '1', title: t('play.inspectAria'), 'aria-label': t('play.inspectAria'), onClick: startInspection }, t('play.inspect'));
     const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, icon('share') + '<span>' + t('play.share') + '</span>');
     const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.settingsAria'), 'aria-label': t('play.settingsAria'), onClick: () => openSettingsModal('physics') }, icon('settings'));
     const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.shortcutsTitle'), 'aria-label': t('play.shortcutsAria'), onClick: () => openShortcutsModal() }, icon('keyboard'));
@@ -1674,6 +1768,7 @@ export async function renderPlay(view, param, query) {
     // new player needs is here, beside the console, instead of nowhere.
     const ndGuideBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.ndGuideAria'), 'aria-label': t('play.ndGuideAria'), onClick: () => { sound.click(); openNdimGuideModal(puzzle, engine.faceProgress(state)); } }, icon('book') + '<span>' + t('play.ndGuide') + '</span>');
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
+    actionsBox.appendChild(inspectBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);
     if (puzzle.solver) { actionsBox.appendChild(solverBtn); actionsBox.appendChild(coachBtn); }
@@ -1834,6 +1929,7 @@ export async function renderPlay(view, param, query) {
   // ── Initial state ─────────────────────────────────────────────────────
   state = applyScramble(engine.solvedState());
   renderer.setState(state);
+  stage.dataset.inspection = 'idle';
   buildLens();
   refreshAll();
   loadSchedule();
