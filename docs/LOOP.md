@@ -6354,3 +6354,30 @@ release binary reports `rubhysant 0.4.43`, the archive's own
 Next: the walk still cannot get a stuck board unstuck by itself, and per-move
 submission remains the real answer to client-side solving. The owner inbox is at
 0 open items again this cycle.
+
+### v0.4.43 archive proof independen + server persisten (2027-01-02)
+
+**Priority: main product release proof (expansive rubik simulation — official
+v0.4.43 archives).**
+
+**What shipped.** Independent re-verification of tag `v0.4.43` on port `:8998`:
+downloaded Linux/Windows assets matched `SHA256SUMS-packages` and per-archive
+`.sha256` (linux `710a998f5c70…`, windows `2eb45ebf8fb3…`);
+`smoke-desktop.sh` reported `smoke-desktop: OK` (46 web files + desktop entry
++ app icons, `rubhysant 0.4.43`, noargs + desktop windows on `:99` alive ≥ 8 s,
+windows archive files ok); tag-archive `smoke-ui --url
+http://127.0.0.1:8998 --room-flow` against the extracted official Linux binary
+on a fresh data dir passed `smoke-ui: 11 routes ok`, `EXIT=0` (~169 s) with
+`scramble sequence 11 friendly labels + copy`, `history copy friendly labels +
+11 chips`, `inspection calls 8s + 12s`, `result card 4.44 TPS + share
+summary`, `4D hover layer 1:1 (U(XW)) + arrow`, `walk stopped on a quiet board
+after 5 steps`, `deep search plan 4 moves: L(YZ)' B(XY)' L(YZ) B(XY)` and
+`profile-lang` `"Version RUBHYSANT v0.4.43"`. Persistent server on `:8787`
+already runs official v0.4.43 (pid `3344997`, 16 users intact, endpoints 200;
+v0.4.42 backup `target/release/rubhysant.bak-0.4.42`); prepared
+`target/release/web-v0.4.43` from archive web + proof `releases.json` for the
+next restart. Docs: `docs/RELEASE-v0.4.43.md`, `docs/LOOP.md`,
+`docs/LOOP-LOG.md`.
+
+**Disk.** Temp archive smoke server on `:8998`, `/tmp/rcycle87`, archives and
+cycle 87 worktree removed after proof.

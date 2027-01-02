@@ -79,3 +79,8 @@ turn) into the official Linux and Windows archives.
 - Gate note: the release commit `2e751aa` is the v0.4.43 cut the previous cycle
   wrote but did not commit, so `origin/main` still said `0.4.42` and no v0.4.43
   tag existed; it is committed and tagged in this cycle.
+- Persistent server: the server on `:8787` already runs official v0.4.43
+  (pid `3344997`, `/api/version` 0.4.43, `/api/manager`/`/api/rules`/
+  `/api/health` 200, 16 users intact; v0.4.42 binary backed up as
+  `target/release/rubhysant.bak-0.4.42`); `target/release/web-v0.4.43` is
+  prepared from the archive web + proof `releases.json` for the next restart.
