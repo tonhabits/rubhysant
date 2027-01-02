@@ -646,3 +646,52 @@ keputusan di bagian bawah.
   dengan `node --check`, `check-i18n` (1469 key), dan smoke `--room-flow` pada
   binary resmi v0.4.38 dengan web worktree. Kategori: utama (simulasi rubik
   ekspansif).
+
+- **2027-01-02 — siklus #25 (insight — makro/algoritma tersimpan)**:
+  arahan owner 1 Jan menempatkan simulasi rubik ekspansif sebagai prioritas
+  utama. Sumber bertanggal:
+  **Hypercubing — Software** (https://hypercubing.xyz/software/, diakses
+  2027-01-02) merekomendasikan Hyperspeedcube untuk memulai, lalu menulis
+  eksplisit: *"If you want macro support (recorded sequences of moves) or other
+  4D puzzles, Magic Cube 4D is a good option"* — makro adalah pembeda utama
+  antara dua simulator 4D terdepan; **MC4D Macros**
+  (https://superliminal.com/cube/macros.html) menjelaskan alasannya: puzzle
+  rubik 4D diselesaikan dengan *"repeated use of a few short sequences of
+  moves (called algorithms)"* dan makro mengambil alih kebosanan mengetik ulang
+  urutan itu; **Hyperspeedcube** (https://ajfarkas.dev/projects/hyperspeedcube/)
+  menonjolkan kontrol keyboard/papan penuh tetapi tidak punya makro. Tren
+  platform cubing 2026 (SpeedcubeQuest changelog 2026-11-07
+  https://speedcube.quest/change-log — "personal alg sheet", penyimpanan status
+  belajar per kasus; inphner https://github.com/imInph/inphner — "your own
+  custom cases", "personal alg sheet") menunjukkan hal yang sama: pemain
+  menyimpan algoritma mereka sendiri.
+- **Temuan**: RUBHYSANT hanya punya grup **Macro 3×3** hard-coded (Sexy, Sune,
+  T-perm, Superflip) yang khusus 3D — di papan 4D–10D, tempat setiap
+  penyelesaian adalah rangkaian algoritma karangan pemain sendiri, tidak ada
+  cara menyimpan satu pun; pemain harus mengetik ulang urutannya dari ingatan
+  setiap kali.
+- **Kebutuhan nyata**: pemain 4D+ butuh perpustakaan algoritma pribadi —
+  menyimpan urutan yang baru saja dimainkan, memutarnya lagi dengan satu ketuk,
+  dan menghapusnya.
+- **Dipilih (siklus ini)**: kartu **Algoritma Saya / My Algorithms** di panel
+  kanan Play Lab — nama + **Simpan algoritma** (mengambil urutan yang baru saja
+  dijalankan konsol, atau seluruh riwayat bila konsol belum dipakai), daftar
+  chip yang memutar ulang urutan lewat jalur gerakan yang sama (`doMacro`,
+  gerakan biasa — di-stream dan di-pace seperti gerakan lain, tidak ada yang
+  ditandai), tombol hapus, semuanya disimpan per papan di perangkat pemain
+  (`localStorage`, kunci `rubhysant_algs_v1`). Smoke `play-a11y` mengetik
+  algoritma dua langkah di konsol 4D, menyimpannya dengan nama, memutarnya
+  ulang dari daftar (+2 gerakan) dan menghapusnya. Kategori: utama (simulasi
+  rubik ekspansif).
+
+- **2027-01-02 — siklus #25b (konsistensi waktu kartu hasil ↔ ringkasan
+  bersama)**: saat memverifikasi siklus di atas, smoke `play-a11y` gagal pada
+  pemeriksaan `Share on the result card`: kartu hasil menampilkan `5.03 TPS`
+  sedangkan teks yang disalin berbunyi `2.09s · 11 langkah · 5.25 TPS`.
+  Penyebabnya nyata di kode: kartu hasil memakai waktu yang **disimpan server**
+  (`res.run.time_ms`, komentar di `submitRun` bahkan menyebut "One clock on the
+  card"), sedangkan `share()` memakai stopwatch halaman sendiri (`finalMs`),
+  sehingga angka yang dibagikan bisa berbeda beberapa puluh milidetik dari yang
+  dilihat pemain. Dipilih: satu angka (`resultMs`) dipakai kartu, pengumuman
+  hasil, dan ringkasan **Bagikan**; smoke kini juga mewajibkan waktu di teks
+  yang disalin sama dengan chip waktu kartu. Kategori: utama.

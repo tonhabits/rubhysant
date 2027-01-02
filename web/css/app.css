@@ -434,6 +434,14 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .history span.last { border-color: rgba(94, 242, 255, 0.4); color: var(--cyan); }
 .history span[role="button"] { cursor: pointer; }
 .history span[role="button"]:hover { border-color: rgba(94, 242, 255, 0.4); color: var(--cyan); }
+.alg-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.alg-name { flex: 1; min-width: 0; font-size: 12px; padding: 7px 9px; border-radius: 8px; background: rgba(140, 160, 255, 0.06); border: 1px solid var(--line); color: var(--text); }
+.alg-list { display: flex; flex-direction: column; gap: 4px; }
+.alg-item { display: flex; gap: 4px; align-items: stretch; }
+.alg-apply { flex: 1; min-width: 0; text-align: left; font-family: var(--font-mono); font-size: 11px; padding: 7px 9px; border-radius: 8px; background: rgba(140, 160, 255, 0.07); border: 1px solid var(--line); color: var(--text-2); cursor: pointer; transition: 0.15s; }
+.alg-apply:hover { border-color: rgba(94, 242, 255, 0.4); color: var(--cyan); }
+.alg-drop { flex: none; width: 30px; border-radius: 8px; background: transparent; border: 1px solid var(--line); color: var(--muted); cursor: pointer; font-size: 11px; }
+.alg-drop:hover { border-color: rgba(255, 110, 130, 0.5); color: #ff6e82; }
 .rules-list { margin: 0; padding-left: 16px; display: grid; gap: 5px; }
 .rules-list li { font-size: 12px; line-height: 1.5; color: var(--text-2); }
 .rules-list li::marker { color: var(--green); }
@@ -861,6 +869,8 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="tab
   .play-actions .btn, .play-hud-bottom .btn, .move-btn, .move-group-btn, .move-mode-row .chip-btn, .play-panel .btn-sm { min-height: 44px; min-width: 44px; }
   .history span[role="button"] { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; }
   .skin-dot { width: 44px; height: 44px; }
+  .alg-apply, .alg-drop, .alg-name { min-height: 44px; }
+  .alg-drop { width: 44px; }
   .lens-row button, .lens-row .lens-reset { min-width: 44px; min-height: 44px; }
 }
 

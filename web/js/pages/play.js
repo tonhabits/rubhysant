@@ -259,6 +259,83 @@ export async function renderPlay(view, param, query) {
     },
   }, t('play.historyCopy'));
   historyCopyBtn.disabled = true;
+  // ── my algorithms ─────────────────────────────────────────────────────
+  // A 4D+ solve is the same handful of sequences played over and over, and the
+  // leader in this space (Magic Cube 4D) is the one with macros while the
+  // modern one (Hyperspeedcube) has none - a learner here had to retype the
+  // algorithm they just invented, from memory, every time. The library keeps
+  // the player's own sequences per board, on this device, and plays one back
+  // through the same `doMacro` path as the palette: an ordinary move, streamed
+  // and paced like any other, nothing marked.
+  const ALG_KEY = 'rubhysant_algs_v1';
+  const ALG_MAX = 12;
+  let lastConsoleTokens = [];
+  function readAlgs() {
+    try {
+      const all = JSON.parse(localStorage.getItem(ALG_KEY) || '{}');
+      const mine = all && typeof all === 'object' ? all[puzzleId] : null;
+      return Array.isArray(mine) ? mine.filter((a) => a && Array.isArray(a.tokens) && a.tokens.length) : [];
+    } catch { return []; }
+  }
+  function writeAlgs(list) {
+    try {
+      const all = JSON.parse(localStorage.getItem(ALG_KEY) || '{}');
+      const next = all && typeof all === 'object' ? all : {};
+      next[puzzleId] = list;
+      localStorage.setItem(ALG_KEY, JSON.stringify(next));
+    } catch { /* ignore */ }
+  }
+  const algListEl = h('div', { class: 'alg-list', 'data-algs': '1' });
+  const algNameInput = h('input', { type: 'text', class: 'alg-name', placeholder: t('play.algName'), 'aria-label': t('play.algName'), autocomplete: 'off', spellcheck: 'false', maxlength: '28' });
+  const algSaveBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-alg-save': '1', title: t('play.algSave'), 'aria-label': t('play.algSave'), onClick: () => saveAlg() }, t('play.algSave'));
+  const algRow = h('div', { class: 'alg-row' }, algNameInput, algSaveBtn);
+  const algLabelOf = (a) => a.name || (a.tokens.length + '×');
+  function renderAlgs() {
+    clear(algListEl);
+    const list = readAlgs();
+    if (!list.length) { algListEl.appendChild(h('span', { class: 'muted small', 'data-alg-none': '1' }, t('play.algNone'))); return; }
+    list.forEach((a, i) => {
+      algListEl.appendChild(h('div', { class: 'alg-item' },
+        h('button', { class: 'alg-apply', 'data-alg': String(i), title: a.tokens.join(' '), 'aria-label': t('play.algPlaySay', { name: algLabelOf(a), n: a.tokens.length }), onClick: () => applyAlg(a) }, algLabelOf(a)),
+        h('button', { class: 'alg-drop', 'data-alg-drop': String(i), title: t('play.algDrop'), 'aria-label': t('play.algDrop') + ' ' + algLabelOf(a), onClick: () => dropAlg(i) }, '✕'),
+      ));
+    });
+  }
+  function saveAlg() {
+    // The sequence the player typed into the console is the algorithm they mean;
+    // with no console entry to take, the moves on the board are what there is.
+    const source = (lastConsoleTokens.length ? lastConsoleTokens : history.map((x) => x.token)).slice();
+    if (!source.length) {
+      toast(t('play.algEmpty'), t('play.algEmptySay'), 'warn');
+      sound.error();
+      return;
+    }
+    const name = (algNameInput.value || '').trim().slice(0, 28) || (source.length + '×');
+    const list = readAlgs().filter((a) => a.name !== name);
+    list.unshift({ name, tokens: source });
+    writeAlgs(list.slice(0, ALG_MAX));
+    algNameInput.value = '';
+    lastConsoleTokens = [];
+    renderAlgs();
+    toast(t('play.algSaved', { name }), t('play.algSavedSay', { n: source.length }), 'success');
+    announce(t('play.algSavedSay', { n: source.length }));
+    sound.click();
+  }
+  function dropAlg(i) {
+    const list = readAlgs();
+    const gone = list[i];
+    if (!gone) return;
+    list.splice(i, 1);
+    writeAlgs(list);
+    renderAlgs();
+    announce(t('play.algDropSay', { name: algLabelOf(gone) }));
+    sound.click();
+  }
+  function applyAlg(a) {
+    if (mode === 'replay' || finished || disposed || !a.tokens.length) return;
+    lastConsoleTokens = [];
+    doMacro(a.tokens);
+  }
   const lensResetBtn = h('button', { class: 'btn btn-sm btn-ghost hidden', title: t('play.lensReset'), 'aria-label': t('play.lensReset'), onClick: () => resetLens() }, t('play.lensReset'));
   const cameraResetBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.cameraReset'), 'aria-label': t('play.cameraReset'), onClick: () => resetCamera() }, t('play.cameraReset'));
 
@@ -278,6 +355,10 @@ export async function renderPlay(view, param, query) {
     h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', alignItems: 'center' } }, h('h4', {}, t('play.history')), historyCopyBtn),
     historyEl,
     h('div', { class: 'divider' }),
+    h('h4', {}, t('play.algs')),
+    algRow,
+    algListEl,
+    h('div', { class: 'divider' }),
     h('h4', {}, t('play.skin')),
     skinRowEl,
   );
@@ -288,6 +369,7 @@ export async function renderPlay(view, param, query) {
   view.appendChild(tourCard);
 
   renderScramble();
+  renderAlgs();
 
   // ── Renderer ──────────────────────────────────────────────────────────
   const lensInputs = new Map();
@@ -348,6 +430,11 @@ export async function renderPlay(view, param, query) {
   let startedAt = null;
   let timerId = null;
   let finalMs = 0;
+  // The time the run was actually stored with. The page's own stopwatch and the
+  // server's clamp differ by a few dozen milliseconds, and the result card already
+  // shows the server's number - so everything the player carries away from the
+  // solve (the card, the spoken result, the shared summary) has to be that one.
+  let resultMs = 0;
   let inspectionActive = false;
   let inspectionEndsAt = 0;
   let inspectionPenaltyMs = 0;
@@ -1604,6 +1691,7 @@ export async function renderPlay(view, param, query) {
     renderer.setState(state);
     startedAt = null;
     finalMs = 0;
+    resultMs = 0;
     stopTimer();
     resetInspection();
     timerEl.textContent = fmtTime(0);
@@ -1971,10 +2059,11 @@ export async function renderPlay(view, param, query) {
   async function share() {
     const url = location.origin + '/#/play/' + puzzle.id;
     let text = 'RUBHYSANT — ' + L(puzzle, 'name') + ' (' + puzzle.dim + 'D · ' + puzzle.size_label + ') ' + url;
-    if (finished && finalMs > 0 && mode !== 'replay') {
+    const shareMs = resultMs || finalMs;
+    if (finished && shareMs > 0 && mode !== 'replay') {
       text = t('play.shareResult', {
         name: L(puzzle, 'name'), dim: String(puzzle.dim), size: puzzle.size_label,
-        time: fmtTime(finalMs), moves: String(history.length), tps: tpsFor(finalMs), url,
+        time: fmtTime(shareMs), moves: String(history.length), tps: tpsFor(shareMs), url,
       }) + (assisted ? t('play.shareAssisted') : '');
     }
     const ok = await copyText(text);
@@ -2034,6 +2123,7 @@ export async function renderPlay(view, param, query) {
       // stopwatch can print a number the run was never written with - and the
       // record line next to it was already the server's.
       const shownMs = res.run && Number.isFinite(res.run.time_ms) ? res.run.time_ms : timeMs;
+      resultMs = shownMs;
       showResult(res, shownMs);
       const rw = res.rewards || {};
       const pb = res.personal_best || null;
@@ -2298,6 +2388,7 @@ export async function renderPlay(view, param, query) {
       sound.error();
       return;
     }
+    const histBefore = history.length;
     for (const tok of tokens) {
       if (/^[xyzXYZ]('|2)?$/.test(tok) && engine.family === 'hypercube') {
         const axis = { x: 0, y: 1, z: 2 }[tok[0].toLowerCase()];
@@ -2308,6 +2399,9 @@ export async function renderPlay(view, param, query) {
       }
       if (!doToken(expandFaceToken(normalizeConsoleToken(tok)))) break;
     }
+    // What the console entry actually turned into, so "Simpan algoritma" keeps
+    // the sequence just played rather than the whole solve it was part of.
+    lastConsoleTokens = history.length > histBefore ? history.slice(histBefore).map((x) => x.token) : [];
   });
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────

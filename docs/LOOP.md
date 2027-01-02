@@ -6411,3 +6411,62 @@ v0.4.43.
 
 **Disk.** Temp smoke server on `:8998`, `/tmp/rcycle88` and cycle 88 worktree
 removed after proof; persistent server v0.4.43 pid `3344997` alive.
+### v0.4.43+1 cycle note (2027-01-02)
+
+**Critique of the previous cycles with evidence.** The v0.4.43 proof cycle
+finished the release and left two honest gaps in its own notes: "per-move
+submission remains the real answer to client-side solving" (unchanged, and
+unreachable by design — a bot willing to wait out a human pace cannot be
+refused by a clock) and the 4D+ guide that still stops on a quiet board. The
+cycle before had shipped five notation/timing increments, so the *learnability*
+side of the main product had not moved for several cycles. Reading the
+comparison the hypercube community itself publishes, **Hypercubing — Software**
+(https://hypercubing.xyz/software/, accessed 2027-01-02) recommends
+Hyperspeedcube to start and then says explicitly: *"If you want macro support
+(recorded sequences of moves) or other 4D puzzles, Magic Cube 4D is a good
+option"*, and **MC4D Macros** (https://superliminal.com/cube/macros.html)
+explains why: a rubik-type puzzle is solved by *"repeated use of a few short
+sequences of moves (called algorithms)"*, and a macro takes the tedium of
+retyping them out. RUBHYSANT had the opposite shape: a hard-coded **Macro 3×3**
+group (Sexy, Sune, T-perm, Superflip), gated to `puzzle.dim === 3`, and nothing
+at all for the boards where every solve is the player's own invented algorithm
+sequence.
+
+**What shipped.** The right panel gains **Algoritma Saya / My Algorithms**
+(`docs/INSIGHTS.md` cycle #25): a name field plus **Simpan algoritma**, which
+stores the sequence the console just played — `lastConsoleTokens` is the
+history slice that console entry produced, so a save keeps the algorithm and
+not the solve around it — or, with no console entry, the moves currently on the
+board. Each saved chip replays its tokens through `doMacro`, the same path the
+palette and the guided walk use, so an applied algorithm is an ordinary move:
+streamed, paced, nothing marked. `✕` deletes one. Up to 12 sequences per board,
+kept on the device (`localStorage`, `rubhysant_algs_v1`), and 11 new bilingual
+keys.
+
+**A second, smaller fix found while verifying it.** The first smoke run of the
+new check came back with a pre-existing failure the release had not seen:
+`Share on the result card did not copy the result summary` — the card read
+`5.03 TPS` while the copied text said `2.09s · 11 langkah · 5.25 TPS`. The code
+says why: `submitRun` deliberately shows `res.run.time_ms` ("One clock on the
+card") but `share()` still formatted `finalMs`, the page's own stopwatch, so
+the number a player carried away contradicted the number on screen. `resultMs`
+now holds the stored time for the card, the spoken result and the share text,
+reset with `finalMs`; the smoke also asserts the copied time equals the card's
+time chip instead of only its TPS.
+
+**Verification.** `node --check` on `web/js/pages/play.js` and
+`scripts/smoke-ui.mjs`, `node scripts/check-i18n.mjs` 1558 keys in `id` and `en`
+/ 1104 literal `t()` keys, `cargo test -p rubhysant-core` 24 passed,
+`cargo test -p rubhysant-server` 82 passed, and the 0.4.43 release binary
+serving this worktree's `web/` on 127.0.0.1:9987 (fresh data dir) →
+`node scripts/smoke-ui.mjs --routes play --room-flow` green: **play-a11y**
+reported `4D algorithm saved, replayed (+2 moves) and deleted` and
+`result card 3.66 TPS + share summary`, alongside the room-flow, room-duo,
+solo-witness and every language step. The same command had failed on the share
+check before the `resultMs` fix.
+
+Next: run the insight gap one step further — the algorithm library is per
+device and per board today, so an algorithm a player invents on the 2⁴ is gone
+on the next machine; a shareable/copyable sequence (or saving an algorithm as a
+Studio expedition) is the natural follow-up. Per-move submission stays
+documented, not pretended. The owner inbox is at 0 open items again this cycle.

@@ -211,6 +211,20 @@ When the board runs out of cheap moves the panel offers **Cari langkah lebih dal
 
 When the deeper search comes back empty too — measured on the boards where a walk goes quiet and four plies answer nothing, 14 of 24 on the 2⁴, 9 of 24 on the 3×3, 6 of 24 on the 3⁴ and 9 of 24 on the 2⁵ — the panel stops asking the board and offers the named face's own turn instead: **Putar wajah L sendiri (latihan)** / **Turn face L yourself (practice)** (`Latihan: L · panduan bertanya lagi ke papan setelah putaran ini`). It is a plain practice turn the learner plays by hand and the guide does not count it, so it makes no promise — and it has a price: on a board that is quiet *and* empty at four plies no face turn at all avoids making the board worse (measured on 38 stuck boards across the 2⁴, 3³, 3⁴ and 2⁵), so the turn the panel names always costs at least one misplaced sticker and the one-colour face count can stay put or drop. What it does do is reopen the guide — on every one of those 38 boards the board had a turn, a pair or a plan again right after it. The guided walk does not take this turn for you: it stops on the quiet board, says the counts are frozen, and leaves the choice to you.
 
+## Saved algorithms (My Algorithms)
+
+A higher-dimensional solve is the same handful of sequences played over and over,
+so the right panel keeps **Algoritma Saya** / **My Algorithms** next to the
+history: type a name, press **Simpan algoritma** / **Save algorithm**, and the
+sequence just played in the console (or, with no console entry, the moves on
+the board) is stored under that name. Tap the name to play it back, and `✕` to
+delete it. The library holds up to 12 sequences per board, on this device (no
+account needed, nothing uploaded).
+
+A replayed algorithm is an ordinary move: it goes through the same move path as
+the palette, so it is streamed and paced like any other turn and marks nothing
+— only the server's solver can make a run assisted.
+
 ## Practice stats in Profile
 
 The Explorer Profile groups your last 50 attempts by puzzle in **Statistik Latihan / Practice Stats**: number of sessions, best time, average of the last five, live TPS (moves per second of solve time), a faster/slower trend against the previous five, and a sparkline of the last 12 attempts with an accessible label. Every completed run counts (practice laps included), while the History card still shows the eight most recent attempts with their record/practice verdict.

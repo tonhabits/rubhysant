@@ -6,6 +6,32 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Added
+
+- **Your own algorithms, saved and replayable (main product)**: a 4D+ solve is
+  the same short sequences played again and again — the Hypercubing software
+  guide names macro support as the reason to pick Magic Cube 4D over
+  Hyperspeedcube — yet RUBHYSANT's only macros were four hard-coded 3×3
+  presets, so a hypercube solver retyped their own algorithm from memory every
+  time. The right panel now carries **Algoritma Saya** / **My Algorithms**: a
+  name field and **Simpan algoritma** / **Save algorithm** keep the sequence
+  the console just played (or the moves on the board when the console was not
+  used), each saved chip replays it through the same move path as the palette,
+  and `✕` deletes it. Up to 12 sequences per board, stored on the device
+  (`localStorage`, key `rubhysant_algs_v1`). A replayed algorithm is an
+  ordinary move — streamed, paced, nothing marked. Priority: main product
+  (expansive rubik simulation — 4D learnability).
+
+### Fixed
+
+- **The shared result summary now prints the time on the card**: the result
+  card shows the time the server stored (`res.run.time_ms`) but **Bagikan** /
+  **Share** built its text from the page's own stopwatch, so a player could
+  share `2.09s · 11 langkah · 5.25 TPS` while the card in front of them read
+  `2.19s · 5.03 TPS`. One number (`resultMs`) now feeds the card, the spoken
+  result and the shared summary; the `play-a11y` smoke asserts the copied time
+  and TPS match the card's chips.
+
 ### Changed
 
 - **Cancel inspection with Esc (QUALITY C8, main product)**: pressing Escape

@@ -648,20 +648,22 @@ async function main() {
             if (!modal) return { found: false };
             const tpsEl = modal.querySelector('[data-result="tps"]');
             const tps = tpsEl ? (tpsEl.textContent || '').trim() : '';
+            const timeEl = modal.querySelector('.chip.cyan');
+            const time = timeEl ? (timeEl.textContent || '').trim() : '';
             const btn = [...modal.querySelectorAll('button')].find((b) => /^(Bagikan|Share)$/.test((b.innerText || '').trim()));
-            if (!btn) return { found: false, tps };
+            if (!btn) return { found: false, tps, time };
             let copied = null;
             try {
               Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { copied = text; } } });
-            } catch (e) { return { found: true, tps, error: String(e) }; }
+            } catch (e) { return { found: true, tps, time, error: String(e) }; }
             btn.click();
             for (let i = 0; i < 30 && copied === null; i++) await new Promise((r) => setTimeout(r, 20));
-            return { found: true, tps, copied };
+            return { found: true, tps, time, copied };
           })()`);
           if (!resultShare || !resultShare.found) a11yProblems.push('the result card has no Share button: ' + JSON.stringify(resultShare));
           else if (!/^\d+\.\d\d TPS$/.test(resultShare.tps || '')) a11yProblems.push('the result card has no TPS chip: ' + JSON.stringify(resultShare));
           else if (resultShare.error || !resultShare.copied) a11yProblems.push('Share on the result card copied nothing: ' + JSON.stringify(resultShare));
-          else if (!resultShare.copied.includes('RUBHYSANT — ') || !resultShare.copied.includes(resultShare.tps) || !/\d+\.\d\ds/.test(resultShare.copied) || !/(langkah|moves)/.test(resultShare.copied) || !resultShare.copied.includes('/#/play/') || resultShare.copied.includes('@')) a11yProblems.push('Share on the result card did not copy the result summary: ' + JSON.stringify(resultShare));
+          else if (!resultShare.copied.includes('RUBHYSANT — ') || !resultShare.copied.includes(resultShare.tps) || !resultShare.time || !resultShare.copied.includes(resultShare.time) || !/\d+\.\d\ds/.test(resultShare.copied) || !/(langkah|moves)/.test(resultShare.copied) || !resultShare.copied.includes('/#/play/') || resultShare.copied.includes('@')) a11yProblems.push('Share on the result card did not copy the result summary: ' + JSON.stringify(resultShare));
           else a11yNotes.push('result card ' + resultShare.tps + ' + share summary');
           const firstScrambleViews = watch.session?.body ? (JSON.parse(watch.session.body)?.session?.scramble || []) : [];
           const firstScramble = firstScrambleViews.map((mv) => (typeof mv === 'string' ? mv : (mv.label || mv.token))).filter(Boolean);
@@ -1491,6 +1493,48 @@ const lowerBefore = await evaluate(cdp, `(() => {
                   const lowerPlane = await waitForSolo(`(document.querySelector('.history')?.innerText || '').split('R(YZ)').length > ${planeBefore}`, 3000);
                   if (!lowerPlane) a11yProblems.push('typing lowercase r(yz) in the 4D console did not apply R(YZ): ' + JSON.stringify(await evaluate(cdp, `({ hist: document.querySelector('.history')?.innerText || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText) })`)));
                   else a11yNotes.push('lowercase console r / r(yz)→R(YZ)');
+                }
+                // A 4D+ solve is the same short sequence played over and over, so the
+                // algorithm the player just typed has to be saveable and playable
+                // again with one tap. The library lives in the browser, per board,
+                // and plays back through the same move path - ordinary moves, nothing
+                // marked - so the check types a two-move algorithm, saves it under a
+                // name, replays it from the list and deletes it again.
+                const algBefore = await evaluate(cdp, `(() => {
+                  const inp = document.querySelector('.move-console input');
+                  const nameInput = document.querySelector('.alg-name');
+                  if (!inp || !nameInput || !document.querySelector('[data-alg-save]')) return { missing: true };
+                  const count = () => document.querySelectorAll('.history > span').length;
+                  const before = count();
+                  inp.value = "R U'";
+                  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                  return { before };
+                })()`);
+                if (!algBefore || algBefore.missing) a11yProblems.push('the 4D panel has no saved-algorithm library: ' + JSON.stringify(algBefore));
+                else {
+                  const algTyped = await waitForSolo(`document.querySelectorAll('.history > span').length >= ${algBefore.before + 2}`, 3000);
+                  const algSaved = await evaluate(cdp, `(() => {
+                    const nameInput = document.querySelector('.alg-name');
+                    nameInput.value = 'Sisi L';
+                    document.querySelector('[data-alg-save]').click();
+                    const items = [...document.querySelectorAll('[data-alg]')].map((b) => ({ name: b.innerText.trim(), title: b.getAttribute('title') || '' }));
+                    const before = document.querySelectorAll('.history > span').length;
+                    const apply = document.querySelector('[data-alg]');
+                    if (apply) apply.click();
+                    return { items, before, stored: localStorage.getItem('rubhysant_algs_v1') || '' };
+                  })()`);
+                  const algReplayed = await waitForSolo(`document.querySelectorAll('.history > span').length >= ${(algSaved?.before || 0) + 2}`, 3000);
+                  if (!algTyped || !algSaved || !algSaved.items.some((i) => i.name === 'Sisi L') || !/R\(YZ\)/.test(algSaved.items[0]?.title || '') || !algSaved.stored.includes('Sisi L') || !algReplayed) a11yProblems.push('saving and replaying a 4D algorithm did not work: ' + JSON.stringify({ algTyped, algSaved, algReplayed }));
+                  else {
+                    const algDropped = await evaluate(cdp, `(() => {
+                      const drop = document.querySelector('[data-alg-drop]');
+                      if (!drop) return null;
+                      drop.click();
+                      return { left: document.querySelectorAll('[data-alg]').length, stored: localStorage.getItem('rubhysant_algs_v1') || '' };
+                    })()`);
+                    if (!algDropped || algDropped.left !== 0 || algDropped.stored.includes('Sisi L')) a11yProblems.push('deleting a saved algorithm did not clear it: ' + JSON.stringify(algDropped));
+                    else a11yNotes.push('4D algorithm saved, replayed (+2 moves) and deleted');
+                  }
                 }
                 // The B face on 4D is written B(XY), which the Rust parser would
                 // read as a block coordinate; the board still shows the friendly

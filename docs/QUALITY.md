@@ -50,6 +50,20 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   gerakan memakai label yang sama; mosaik tetap kanonik. Bukti: smoke
   `history copy friendly labels + N chips` dan `4D history copy … plane label`
   (clipboard sama dengan chip, tanpa `@`).
+- [x] **A11. Algoritma sendiri bisa disimpan dan diputar ulang** — panel kanan
+  Play Lab punya kartu **Algoritma Saya / My Algorithms**: urutan yang baru saja
+  dijalankan konsol (atau seluruh riwayat bila konsol belum dipakai) disimpan
+  dengan nama, diputar ulang lewat jalur gerakan yang sama (`doMacro` — gerakan
+  biasa, di-stream dan di-pace, tidak ada yang ditandai), dan bisa dihapus;
+  disimpan per papan di perangkat pemain (`localStorage`
+  `rubhysant_algs_v1`, maksimal 12). Bukti: smoke `4D algorithm saved,
+  replayed (+2 moves) and deleted`.
+- [x] **A12. Satu jam untuk kartu hasil dan ringkasan bersama** — kartu hasil
+  memakai waktu yang disimpan server (`res.run.time_ms`), dan teks **Bagikan**
+  kini memakai angka yang sama (`resultMs`), bukan stopwatch halaman sendiri;
+  sebelumnya kartu menampilkan `5.03 TPS` sementara teks yang disalin berbunyi
+  `2.09s … 5.25 TPS`. Bukti: smoke `result card N.NN TPS + share summary`
+  mewajibkan waktu dan TPS di teks salinan sama dengan chip kartu.
 
 ## B. Aksesibilitas
 - [x] **B1. Colorblind palette** — pengaturan `colorblind` memakai palet
