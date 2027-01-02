@@ -234,9 +234,11 @@ sequence you send a friend says which puzzle it belongs to. The comment is never
 a move: paste that text into the console of the same board, press Enter, and the
 same moves play again. Paste it into a *different* board and the console refuses
 it and names the board it belongs to (`Algoritma ini untuk papan Tesseract 3⁴`)
-instead of half-playing a 4D line on a 3×3. Pasting into the console is also the
-way in for a sequence someone sent you; the `#` note is optional when you type a
-line by hand.
+instead of half-playing a 4D line on a 3×3. **Simpan algoritma** / **Save
+algorithm** refuses the same foreign tag, so a pasted line cannot be saved onto
+the wrong board either. Pasting into the console is also the way in for a
+sequence someone sent you; the `#` note is optional when you type a line by
+hand.
 
 Under the library sits **Notasi papan ini** / **This board's notation**, and it
 reads the board it was opened on rather than a generic key: the face letters

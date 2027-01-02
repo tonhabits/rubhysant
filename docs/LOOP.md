@@ -6940,3 +6940,37 @@ import path, and a line refused for the wrong board is left in the field for
 the player to edit rather than offering the board it names as a link.
 Per-move submission stays documented, not pretended. The owner inbox is at 0
 open items again this cycle.
+
+### Tag papan juga menolak simpan (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — sharing algorithms across N-dimensional boards).**
+
+**What shipped.** Freepi's C16 (`20ca45d`) added the board tag on copy and
+refused a foreign tag on Enter, but **Simpan algoritma** still read the live
+console line through `consoleTokensNow()` without checking the tag — so a
+wrong-board line pasted and saved without Enter would have stored its moves on
+the current board. `web/js/pages/play.js` now has one shared
+`boardTagError(raw)` used by both the Enter path and `saveAlg()`:
+`consoleTokensNow()` returns no tokens for a foreign tag, and save refuses
+with the existing bilingual toast (`play.algWrongBoard` /
+`play.algWrongBoardSay`), creates no chip and leaves the line in the field.
+No new key (1585 keys id/en, 1122 literal `t()`). Smoke types `R(YZ) U(XZ)'  #
+hyper-24` into the 2×2 console, presses save, and requires no chip, the
+Tesseract 2⁴ toast and the line still present (`algorithm save rejects wrong
+board tag`). QUALITY C16 documented, PLAYING, INSIGHTS-Q3 section 11,
+CHANGELOG `[Unreleased]`, LOOP/LOOP-LOG updated.
+
+**Verification.** `node --check web/js/pages/play.js web/js/i18n.js
+scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1585 keys id/en, 1122
+literal `t()`; `node scripts/test-notation.mjs` ok; `git diff --check` clean;
+full `smoke-ui --url http://127.0.0.1:8998 --room-flow` against official
+v0.4.44 binary serving this worktree web on a fresh data dir passed first try:
+`smoke-ui: 11 routes ok`, `EXIT=0` (~129 s), with `4D algorithm copied (R(YZ)
+U(XZ)'  # hyper-24) and pasted back (+2 moves)`, `a sequence tagged for
+another board was refused (no move)`, `algorithm save rejects wrong board
+tag`, `result card 6.12 TPS + share summary`, `inspection calls 8s + 12s` and
+`profile-lang` v0.4.44.
+
+**Disk.** Temp smoke server on `:8998`, `/tmp/rcycle94` and cycle 94 worktree
+removed after proof; persistent server v0.4.44 pid `676536` (systemd unit
+`rubhysant-server`) untouched.

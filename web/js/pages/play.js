@@ -336,9 +336,16 @@ export async function renderPlay(view, param, query) {
   // until Enter had played it. The live field is parsed with the same
   // normalisation the Enter path uses; an empty or half-typed field leaves the
   // played tokens as the answer.
+  function boardTagError(raw) {
+    const tag = consoleBoardTag(raw);
+    if (!tag || tag === puzzleId) return null;
+    const from = puzzleById(tag);
+    return { board: from ? L(from, 'name') : tag };
+  }
   function consoleTokensNow() {
     const raw = consoleInput.value.trim();
     if (!raw) return lastConsoleTokens;
+    if (boardTagError(raw)) return [];
     try {
       const out = [];
       for (const tok of expandConsoleTokens(raw)) {
@@ -351,6 +358,13 @@ export async function renderPlay(view, param, query) {
   function saveAlg() {
     // The console line in front of the player comes first; with no console entry
     // to take, the moves on the board are what there is.
+    const rawLine = consoleInput.value.trim();
+    const wrongTag = rawLine ? boardTagError(rawLine) : null;
+    if (wrongTag) {
+      toast(t('play.algWrongBoard', wrongTag), t('play.algWrongBoardSay', wrongTag), 'warn');
+      sound.error();
+      return;
+    }
     const source = consoleTokensNow().slice();
     if (!source.length) {
       toast(t('play.algEmpty'), t('play.algEmptySay'), 'warn');
@@ -2516,11 +2530,9 @@ export async function renderPlay(view, param, query) {
     // A line copied out of another board's library names that board in a `#`
     // comment. Playing it here would push a plane token into a 3x3 and leave the
     // board half turned, so the console says which board it belongs to instead.
-    const pastedTag = consoleBoardTag(raw);
-    if (pastedTag && pastedTag !== puzzleId) {
-      const from = puzzleById(pastedTag);
-      const fromName = from ? L(from, 'name') : pastedTag;
-      toast(t('play.algWrongBoard', { board: fromName }), t('play.algWrongBoardSay', { board: fromName }), 'warn');
+    const wrongTag = boardTagError(raw);
+    if (wrongTag) {
+      toast(t('play.algWrongBoard', wrongTag), t('play.algWrongBoardSay', wrongTag), 'warn');
       sound.error();
       return;
     }

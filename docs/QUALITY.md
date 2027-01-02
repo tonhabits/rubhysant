@@ -192,6 +192,17 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   Bukti: `play-a11y` mengetik baris, menyimpannya tanpa memutar, dan meminta
   chip berjudul tepat `R(YZ)' U(XZ)2` lalu memutar ulang (+2 langkah); smoke
   yang sama gagal pada `play.js` pra-perbaikan.
+- [x] **C16. Algoritma tersalin membawa tag papan** — `⧉` **Salin algoritma** /
+  **Copy algorithm** menulis tag papan sebagai komentar konsol
+  (`R(YZ) U(XZ)'  # hyper-24`); konsol memisahkan komentar sebelum parse
+  (`splitConsoleComment` / `consoleBoardTag` di `web/js/notation.js`), tag
+  papan yang sama dihapus dan diputar, sedangkan tag papan lain ditolak dengan
+  nama papannya (`play.algWrongBoard` / `play.algWrongBoardSay`) tanpa gerakan
+  — baik saat Enter maupun saat **Simpan algoritma** (`boardTagError()` bersama;
+  `consoleTokensNow()` mengembalikan kosong untuk tag asing). Bukti: smoke
+  `4D algorithm copied (R(YZ) U(XZ)'  # hyper-24) and pasted back (+2 moves)`,
+  `a sequence tagged for another board was refused (no move)` dan `algorithm
+  save rejects wrong board tag`.
 
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk

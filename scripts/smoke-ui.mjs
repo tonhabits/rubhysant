@@ -2070,6 +2070,21 @@ const lowerBefore = await evaluate(cdp, `(() => {
               }
             }
           }
+          // A wrong-board tag must also stop **Simpan algoritma** before C15's
+          // live-console save turns it into moves on this board.
+          const wrongSave = await evaluate(cdp, `(() => {
+            const inp = document.querySelector('.move-console input');
+            const name = document.querySelector('.alg-name');
+            const save = document.querySelector('[data-alg-save]');
+            if (!inp || !name || !save) return null;
+            const before = document.querySelectorAll('[data-alg]').length;
+            inp.value = "R(YZ) U(XZ)'  # hyper-24";
+            name.value = 'Papan salah';
+            save.click();
+            return { before, after: document.querySelectorAll('[data-alg]').length, stored: localStorage.getItem('rubhysant_algs_v1') || '', toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText).join(' | '), input: inp.value };
+          })()`);
+          if (!wrongSave || wrongSave.after !== wrongSave.before || wrongSave.stored.includes('Papan salah') || !/Tesseract 2/.test(wrongSave.toast) || !/hyper-24/.test(wrongSave.input)) a11yProblems.push('saving a console line tagged for another board was not refused: ' + JSON.stringify(wrongSave));
+          else a11yNotes.push('algorithm save rejects wrong board tag');
           // A long 4D solve passes the 40-chip history window; the panel keeps
           // its compact tail by default but must expose every move on demand.
           const historyAll = await evaluate(cdp, `(() => {

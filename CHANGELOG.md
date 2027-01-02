@@ -8,6 +8,20 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **A wrong-board algorithm cannot be saved either (QUALITY C16 completion, main product)**:
+  C16's board tag was refused on Enter, but **Simpan algoritma** / **Save
+  algorithm** reads the live console line (C15) through `consoleTokensNow()`
+  and did not check the tag, so a line pasted from another board and saved
+  without Enter stored its moves on the wrong board. A shared `boardTagError()`
+  now guards both Enter and save, refusing with the same bilingual toast
+  (`play.algWrongBoard` / `play.algWrongBoardSay`), no chip and the console
+  line untouched; `consoleTokensNow()` returns no tokens for a foreign tag.
+  Smoke types `R(YZ) U(XZ)'  # hyper-24` into the 2×2 console, presses save and
+  requires no chip, the Tesseract 2⁴ toast and the line still in the field.
+  `docs/PLAYING.md`, `docs/INSIGHTS-Q3.md` section 11 and `docs/QUALITY.md`
+  C16 updated. Priority: main product (expansive rubik simulation — sharing
+  algorithms across N-dimensional boards).
+
 - **A copied algorithm names the board it was written for (QUALITY C16, main
   product)**: `⧉` (**Salin algoritma** / **Copy algorithm**) wrote a bare
   sequence — `R(YZ) U(XZ)'` — with nothing in the text saying which puzzle it

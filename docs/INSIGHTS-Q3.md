@@ -170,3 +170,19 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
   tautan) dan menandai run yang dibantu solver; kartu hasil perlu chip TPS
   agar angka yang dibagikan terlihat di layar. Sebelum solve, tombol tetap
   menyalin tautan papan.
+
+## 11. Algoritma membawa papan asalnya
+- **Sumber**: Hypercubing — Software, https://hypercubing.xyz/software/ (diakses
+  2 Jan 2027); macro dan urutan yang dipakai komunitas hypercube ditulis untuk
+  papan/dimensi tertentu.
+- **Temuan**: salinan algoritma tanpa nama papan (`R(YZ) U(XZ)'`) tidak bisa
+  dibedakan milik 3×3 atau 2⁴; menempelkannya di papan yang salah gagal atau
+  memutar gerakan lain.
+- **Kebutuhan nyata**: teks salinan membawa tag papan sebagai komentar konsol
+  (`R(YZ) U(XZ)'  # hyper-24`), konsol memverifikasi tag sebelum memutar dan
+  menolak papan salah dengan pesan yang menyebut papannya; urutan polos tetap
+  diterima.
+- **Tindak lanjut (siklus 94)**: tag papan ditambahkan pada salinan algoritma
+  dan divalidasi di konsol (Enter) serta jalur **Simpan algoritma**
+  (`boardTagError()` bersama; `consoleTokensNow()` mengosongkan hasil untuk tag
+  asing); smoke membuktikan round-trip 4D, penolakan Enter dan penolakan simpan.
