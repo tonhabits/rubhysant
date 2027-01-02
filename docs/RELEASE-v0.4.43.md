@@ -57,5 +57,25 @@ turn) into the official Linux and Windows archives.
   `cargo test -p rubhysant-server` 82 passed.
 - Release cut `cargo build --release -p rubhysant-cli` reports `rubhysant
   0.4.43` on the fresh binary.
-- Official artifact, checksum, archive and tag smoke proof is queued for the
-  next turn, matching the pattern of the v0.4.41 and v0.4.42 roll-ups.
+- CI run `53263663764` (ubuntu, windows, macOS) and release workflow run
+  `53263675281` on tag `v0.4.43` (`2e751aa`) succeeded; the release workflow
+  packaged and attached the Linux and Windows archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `710a998f5c7042f105c7564950ef8c61621668ce6d4905734d8235c83dc93cf8`, windows
+  `2eb45ebf8fb366b69cc6f31ff4cbd27022a5a66bc78e3073e68550596d3240d1`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: `archive files ok: 46 web files + desktop entry + app
+  icons`, `rubhysant 0.4.43`, `windows archive files ok`, noargs + desktop
+  window on `:99` alive ≥ 8 s with internal servers ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8995 --room-flow` against the
+  downloaded official v0.4.43 Linux binary on a fresh data dir reported
+  `smoke-ui: 11 routes ok` (`EXIT=0`): `scramble sequence 11 friendly labels +
+  copy`, `history copy friendly labels + 11 chips`, `result card 4.81 TPS +
+  share summary`, `inspection calls 8s + 12s`, `4D hover layer 1:1 (U(XW)) +
+  arrow`, `deep search found none · practice turn Putar wajah L sendiri
+  (latihan)`, `walk-itself 3 steps, 7 moves`, `practice 2 boards · cube-2 4.19
+  TPS · 3 bars`, and `profile-lang` version `"Version RUBHYSANT v0.4.43"`.
+- Gate note: the release commit `2e751aa` is the v0.4.43 cut the previous cycle
+  wrote but did not commit, so `origin/main` still said `0.4.42` and no v0.4.43
+  tag existed; it is committed and tagged in this cycle.

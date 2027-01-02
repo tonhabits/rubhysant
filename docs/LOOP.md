@@ -6310,3 +6310,47 @@ Next: the official v0.4.43 artifact proof (tag, archives, `SHA256SUMS-packages`,
 v0.4.41 and v0.4.42 used; then the walk still cannot get a stuck board unstuck
 by itself, and per-move submission remains the real answer to client-side
 solving. The owner inbox is at 0 open items again this cycle.
+
+### v0.4.43 proof cycle note (2027-01-02)
+
+**Critique of the previous cycle with evidence.** The last note said "v0.4.43
+was cut" and "pushed as 0d1481b". Checking the tree instead of the note:
+`git show origin/main:Cargo.toml | grep version` printed **`0.4.42`**,
+`git ls-remote origin | grep v0.4.43` returned **nothing**, and the entire cut —
+version bump, five `Cargo.lock` entries, the `web/index.html` footer, the README
+release line, `[0.4.43]` in `CHANGELOG.md` and the new
+`docs/RELEASE-v0.4.43.md` — was sitting **uncommitted** in the worktree on the
+branch `runsave`. So the newest thing a player could download was still v0.4.42
+with none of A9/A10/C6/C7 or the 4D guide practice turn, and the note's
+verification numbers described a binary nobody outside the box could get. That
+is the same failure the v0.4.0 and v0.4.40+3 notes already recorded: a release
+described in prose while the commit stayed behind.
+
+**What shipped.** The cut was committed as-is (`2e751aa`, `chore(release):
+v0.4.43 …`), pushed to `main`, tagged `v0.4.43` and pushed as a tag, which
+started CI `53263663764` and release workflow `53263675281` — both green. The
+official Linux and Windows archives were then downloaded and proved: the
+per-archive `.sha256` files and `SHA256SUMS-packages` both verify
+(`sha256sum -c` all OK: linux `710a998f…`, windows `2eb45ebf…`),
+`bash scripts/smoke-desktop.sh` reported `smoke-desktop: OK` (`archive files ok:
+46 web files + desktop entry + app icons`, `rubhysant 0.4.43`, `windows archive
+files ok`, noargs + desktop windows alive ≥ 8 s), and
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:8995 --room-flow` against the
+**downloaded official v0.4.43 Linux binary** on a fresh data dir reported
+`smoke-ui: 11 routes ok` (`EXIT=0`) reaching the new branches: `scramble sequence
+11 friendly labels + copy`, `history copy friendly labels + 11 chips`, `result
+card 4.81 TPS + share summary`, `inspection calls 8s + 12s`, `deep search found
+none · practice turn Putar wajah L sendiri (latihan)`, `practice 2 boards ·
+cube-2 4.19 TPS · 3 bars`, `profile-lang` version `"Version RUBHYSANT v0.4.43"`.
+`web/releases.json` now lists v0.4.43 (44 versions) with both archive hashes and
+`docs/RELEASE-v0.4.43.md` carries the proof instead of a promise.
+
+**Verification.** `cargo test -p rubhysant-core` 24 passed, `cargo test -p
+rubhysant-server` 82 passed, `node scripts/check-i18n.mjs` 1547 keys in `id` and
+`en` / 1093 literal `t()` keys, `node scripts/test-notation.mjs` ok, the 0.4.43
+release binary reports `rubhysant 0.4.43`, the archive's own
+`web/index.html` footer reads `RUBHYSANT v0.4.43`, and `git diff --check` clean.
+
+Next: the walk still cannot get a stuck board unstuck by itself, and per-move
+submission remains the real answer to client-side solving. The owner inbox is at
+0 open items again this cycle.
