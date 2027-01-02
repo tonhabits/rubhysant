@@ -19,7 +19,7 @@ export async function renderProfile(view) {
   const user = me.user;
   // The attempt log is optional: a Profile that cannot read it still renders.
   let runLog = { runs: [], total: 0, counted: 0 };
-  try { runLog = await api.get('/me/runs?limit=8'); } catch { /* keep the empty log */ }
+  try { runLog = await api.get('/me/runs?limit=50'); } catch { /* keep the empty log */ }
   const season = me.season || {};
   const owned = me.owned_items || [];
   const achDefs = me.achievement_defs || [];
@@ -172,7 +172,7 @@ export async function renderProfile(view) {
   // that the run disappeared, because `stats.best` keeps records only. The log
   // shows the last attempts with the server's own verdict on each one.
   const MODE_KEY = { free: 'profile.history.mode.free', daily: 'profile.history.mode.daily', trial: 'profile.history.mode.trial', event: 'profile.history.mode.event', expedition: 'profile.history.mode.expedition', room: 'profile.history.mode.room' };
-  const historyRows = (runLog.runs || []).map((r) => {
+  const historyRows = (runLog.runs || []).slice(0, 8).map((r) => {
     const p = puzzleById(r.puzzle_id);
     const chips = [];
     if (r.assisted) chips.push(h('span', { class: 'chip magenta' }, t('play.assisted')));
@@ -195,6 +195,74 @@ export async function renderProfile(view) {
       (runLog.total ? h('span', { class: 'chip' }, t('profile.history.total', { n: fmtNum(runLog.total), counted: fmtNum(runLog.counted || 0) })) : null),
     ),
     historyRows.length ? h('div', {}, ...historyRows) : h('div', { class: 'small muted' }, t('profile.history.empty')),
+  );
+
+  // ── Practice stats across sessions ────────────────────────────────────
+  // The history card shows single attempts; the practice card groups the last
+  // 50 attempts by puzzle so a player can see whether they are actually getting
+  // faster: best time, rolling average of the last five, live TPS (moves per
+  // second of solve time), trend against the previous five, and a sparkline of
+  // the recent attempts. Every run counts here — practice laps included — so
+  // the numbers describe training, not only records.
+  const practiceMap = new Map();
+  for (const r of runLog.runs || []) {
+    if (!practiceMap.has(r.puzzle_id)) practiceMap.set(r.puzzle_id, []);
+    practiceMap.get(r.puzzle_id).push(r);
+  }
+  const practiceStats = [...practiceMap.entries()].map(([pid, runs]) => {
+    const times = runs.map((r) => Number(r.time_ms) || 0).filter((ms) => ms > 0);
+    const moves = runs.reduce((sum, r) => sum + (Number(r.moves) || 0), 0);
+    const totalMs = times.reduce((sum, ms) => sum + ms, 0);
+    const bestMs = times.length ? Math.min(...times) : 0;
+    const last5 = times.slice(0, 5);
+    const avg5 = last5.length ? last5.reduce((sum, ms) => sum + ms, 0) / last5.length : 0;
+    const prev = times.slice(5, 10);
+    const prevAvg = prev.length ? prev.reduce((sum, ms) => sum + ms, 0) / prev.length : 0;
+    const trend = prev.length ? avg5 - prevAvg : null;
+    const tps = totalMs > 0 ? moves / (totalMs / 1000) : 0;
+    const lastAt = Math.max(...runs.map((r) => Number(r.created_at) || 0));
+    return { pid, runs, count: runs.length, bestMs, avg5, trend, tps, recent: times.slice(0, 12).reverse(), lastAt };
+  }).sort((a, b) => b.lastAt - a.lastAt || recordOrder(a.pid) - recordOrder(b.pid));
+
+  const sparkSvg = (s) => {
+    const W = 84, H = 22, n = s.recent.length, gap = 2;
+    const lo = Math.min(...s.recent), hi = Math.max(...s.recent);
+    const span = Math.max(1, hi - lo);
+    const bw = Math.max(2, (W - gap * Math.max(0, n - 1)) / n);
+    const bars = s.recent.map((ms, i) => {
+      const hgt = n === 1 ? 12 : 4 + Math.round(((ms - lo) / span) * (H - 6));
+      const x = i * (bw + gap);
+      const op = (0.4 + 0.6 * ((i + 1) / n)).toFixed(2);
+      return `<rect x="${x.toFixed(1)}" y="${(H - hgt).toFixed(1)}" width="${bw.toFixed(1)}" height="${hgt}" rx="1.5" fill="currentColor" opacity="${op}"/>`;
+    }).join('');
+    const label = t('profile.practice.sparkAria', { n: String(n), best: fmtTime(s.bestMs), last: fmtTime(s.recent[n - 1]) });
+    return `<svg class="practice-spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" style="color:var(--cyan);flex:0 0 auto">${bars}</svg>`;
+  };
+
+  const practiceRows = practiceStats.map((s) => {
+    const p = puzzleById(s.pid);
+    const boardName = p ? L(p, 'name') : s.pid;
+    const trendChip = s.trend !== null && Math.abs(s.trend) >= 10
+      ? h('span', { class: 'chip ' + (s.trend < 0 ? 'green' : 'amber') },
+          t(s.trend < 0 ? 'profile.practice.faster' : 'profile.practice.slower', { delta: fmtTime(Math.abs(s.trend)) }))
+      : null;
+    return h('div', { class: 'kv', 'data-practice-row': s.pid, style: { alignItems: 'center', gap: '8px' } },
+      h('span', {}, `${p ? `${p.dim}D · ${boardName}` : s.pid} · ${t('profile.practice.sessions', { n: fmtNum(s.count) })}`),
+      h('span', { class: 'row wrap', style: { gap: '6px', alignItems: 'center' } },
+        h('span', { class: 'chip' }, t('profile.practice.best', { time: fmtTime(s.bestMs) })),
+        h('span', { class: 'chip cyan' }, t('profile.practice.avg5', { time: fmtTime(s.avg5) })),
+        h('span', { class: 'chip violet', 'data-practice-tps': s.tps.toFixed(2) }, t('profile.practice.tps', { tps: s.tps.toFixed(2) })),
+        trendChip,
+        sparkSvg(s),
+      ),
+    );
+  });
+  const practiceCard = h('div', { class: 'card pad', 'data-practice-stats': '1' },
+    h('div', { class: 'section-head', style: { margin: '0 0 10px' } },
+      h('div', {}, h('div', { class: 'eyebrow' }, 'PRACTICE'), h('h3', {}, t('profile.practice'))),
+      (practiceStats.length ? h('span', { class: 'chip cyan' }, t('profile.practice.count', { n: fmtNum(practiceStats.length) })) : null),
+    ),
+    practiceRows.length ? h('div', {}, ...practiceRows) : h('div', { class: 'small muted' }, t('profile.practice.empty')),
   );
 
   // ── Settings ──────────────────────────────────────────────────────────
@@ -220,7 +288,7 @@ export async function renderProfile(view) {
   view.appendChild(statGrid);
   view.appendChild(h('div', { class: 'profile-grid' },
     h('div', { class: 'col' }, seasonCard, achCard),
-    h('div', { class: 'col' }, invCard, historyCard, bestCard, settingsCard),
+    h('div', { class: 'col' }, invCard, practiceCard, historyCard, bestCard, settingsCard),
   ));
 
   // ── Actions ───────────────────────────────────────────────────────────

@@ -2289,6 +2289,28 @@ const lowerBefore = await evaluate(cdp, `(() => {
         profileNotes.push('replay buttons ' + replayBtns);
         profileNotes.push('pressed ' + JSON.stringify(pressed));
         profileNotes.push('version ' + JSON.stringify(verRow.replace(/\s+/g, ' ').slice(0, 40)));
+        const practice = await evaluate(cdp, `(() => {
+          const card = document.querySelector('#view [data-practice-stats]');
+          if (!card) return null;
+          const rows = [...card.querySelectorAll('[data-practice-row]')].map((r) => ({
+            id: r.getAttribute('data-practice-row') || '',
+            text: (r.innerText || '').trim(),
+            tps: r.querySelector('[data-practice-tps]')?.getAttribute('data-practice-tps') || '',
+            bars: r.querySelectorAll('svg.practice-spark rect').length,
+            aria: r.querySelector('svg.practice-spark')?.getAttribute('aria-label') || '',
+          }));
+          return { title: (card.querySelector('h3')?.innerText || '').trim(), rows };
+        })()`);
+        if (!practice) profileProblems.push('the Profile has no practice stats card');
+        else if (!/Practice Stats/i.test(practice.title)) profileProblems.push('the practice stats card title is not translated: ' + JSON.stringify(practice.title));
+        else if (!practice.rows.length) profileProblems.push('the practice stats card lists no puzzles after recorded runs');
+        else {
+          const row = practice.rows.find((r) => r.id === 'cube-2') || practice.rows[0];
+          const tpsVal = parseFloat(row.tps);
+          if (!/sessions/i.test(row.text) || !/Best/i.test(row.text) || !/Avg 5/i.test(row.text) || !/TPS \d+\.\d{2}/.test(row.text)) profileProblems.push('a practice stats row is missing time/TPS wording: ' + JSON.stringify(row));
+          else if (!(tpsVal > 0) || row.bars < 1 || !/Chart of the last/i.test(row.aria)) profileProblems.push('the practice stats row has no live TPS, sparkline bars or chart label: ' + JSON.stringify(row));
+          else profileNotes.push('practice ' + practice.rows.length + ' boards · ' + row.id + ' ' + row.tps + ' TPS · ' + row.bars + ' bars');
+        }
         profileNotes.push('title ' + JSON.stringify(docTitle));
         // The rank title next to the player's own title is server-written: it used
         // to stay Indonesian in English mode even once every label was translated.

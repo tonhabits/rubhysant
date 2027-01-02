@@ -5857,3 +5857,33 @@ parser.
 
 Next: C5 practice stats across sessions, then remaining QUALITY polish and
 release v0.4.41 rolling up 3×3 notation + Rust B(XY) parser.
+
+### Statistik latihan lintas sesi di Profil (C5) (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — training feedback across
+sessions).**
+
+**What shipped.**
+- Explorer Profile reads the last 50 attempts (`/me/runs?limit=50`) and groups
+  them by puzzle in a new **Statistik Latihan / Practice Stats** card: session
+  count, best time, rolling average of the last five, live TPS (moves per
+  second of solve time), faster/slower trend against the previous five
+  attempts, and a sparkline of the last 12 attempts with an accessible
+  `role="img"` label. Practice laps count too, so the card describes training
+  rather than only records.
+- The History card keeps its eight most recent attempts with the record /
+  practice verdict; new bilingual `profile.practice.*` keys; `profile-lang`
+  smoke requires the card, translated title, sessions/Best/Avg 5/TPS wording,
+  live TPS, sparkline bars and the chart label. `docs/QUALITY.md` closes C5,
+  `docs/PLAYING.md`, `docs/INSIGHTS-Q3.md` and CHANGELOG updated.
+
+**Verification.** `node --check` profile.js / i18n.js / smoke-ui.mjs;
+`node scripts/check-i18n.mjs` 1541 keys id/en, 1089 literal `t()`; full
+`smoke-ui --url http://127.0.0.1:8998 --room-flow` against the official
+v0.4.40 binary serving the worktree web passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`, ~247 s) with `profile-lang ... practice 2 boards · cube-2 3.21 TPS ·
+3 bars`.
+
+Next: release v0.4.41 rolling up freepi's 4D guide walk/deep search, 3×3
+wide/slice notation, the Rust `B(XY)` parser fix and C5 practice stats, then
+remaining polish and the next main-product cycle.

@@ -209,6 +209,10 @@ Walking a hypercube by hand is one click per step, so the panel also carries **I
 
 When the board runs out of cheap moves the panel offers **Cari langkah lebih dalam** / **Search deeper**: one ply further (a budgeted four-move search the learner asks for by name, because it can take up to half a second) and a plan that still pays — the panel names every move of it (`Berikutnya L — 4 langkah: A → B → C → D · 1 wajah sewarna, 0 selesai`) and `Terapkan langkah berikutnya` plays exactly those moves. On a board too large to search the button answers at once that the deeper search found nothing, and the guide goes back to waiting for a turn of your own. It is still not a solver run: nothing is marked.
 
+## Practice stats in Profile
+
+The Explorer Profile groups your last 50 attempts by puzzle in **Statistik Latihan / Practice Stats**: number of sessions, best time, average of the last five, live TPS (moves per second of solve time), a faster/slower trend against the previous five, and a sparkline of the last 12 attempts with an accessible label. Every completed run counts (practice laps included), while the History card still shows the eight most recent attempts with their record/practice verdict.
+
 ## Tips for higher dimensions
 
 1. **Start with 2⁴ (Tesseract 2⁴).** Every axis has length 2, so each face is a single 2×2 block; it is the friendliest 4D puzzle.

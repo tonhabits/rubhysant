@@ -71,8 +71,13 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   progres `n/4`, aksi cepat **Coba 2×2**, tombol sembunyikan yang tersimpan,
   dan pembaruan `aria-live`. Bukti: smoke `first-run guide 4 steps + progress
   + hide/persist` (0/4 → 4/4, localStorage, hide).
-- [ ] **C5. Statistik latihan lintas sesi** — riwayat waktu/TPS per puzzle di
-  Profil (sebagian sudah ada daftar run).
+- [x] **C5. Statistik latihan lintas sesi** — kartu **Statistik Latihan** di
+  Profil membaca 50 percobaan terakhir (`/me/runs?limit=50`) dan mengelompokkan
+  per puzzle: jumlah sesi, waktu terbaik, rata-rata 5 terakhir, TPS total
+  (langkah / detik waktu solve), tren vs 5 sebelumnya, serta sparkline 12
+  percobaan terakhir dengan label aksesibel; riwayat tetap 8 percobaan
+  terakhir. Bukti: smoke `profile-lang` `practice N boards · cube-2 X TPS · N
+  bars`.
 
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk

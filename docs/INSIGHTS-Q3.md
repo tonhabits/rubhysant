@@ -83,3 +83,15 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
 - **Kebutuhan nyata**: dukung `Rw` dan `M/E/S` pada 3×3 dengan center tetap,
   tampilkan di palet dan pintasan keyboard, dan samakan parser Rust + JS agar
   riwayat yang diketik ulang atau dialirkan ke server diterima.
+
+## 7. Statistik latihan lintas sesi — angka yang membuat latihan terasa maju
+- **Sumber**: csTimer — https://cstimer.net/ dan cube-timer —
+  https://github.com/puseca25/cube-timer (diakses 1 Jan 2027); temuan yang
+  sama dengan bagian 2 dan 5.
+- **Temuan**: pemain tidak hanya butuh satu rekor; mereka melihat rata-rata
+  bergulir (ao5), TPS, dan grafik waktu terakhir untuk tahu apakah latihan
+  sedang membaik. Daftar percobaan mentah tanpa agregasi tidak menjawab
+  pertanyaan itu.
+- **Kebutuhan nyata**: Profil mengelompokkan percobaan per puzzle dengan
+  terbaik, rata-rata 5 terakhir, TPS, tren vs 5 sebelumnya, dan sparkline 12
+  percobaan terakhir; latihan (bukan hanya rekor) ikut dihitung.

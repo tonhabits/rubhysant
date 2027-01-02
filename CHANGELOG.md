@@ -8,6 +8,21 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Practice stats across sessions (QUALITY C5, main product)**: the Explorer
+  Profile now carries a **Statistik Latihan / Practice Stats** card that reads
+  the last 50 attempts (`/me/runs?limit=50`) and groups them by puzzle:
+  sessions count, best time, rolling average of the last five, total TPS
+  (moves per second of solve time), a faster/slower trend against the previous
+  five attempts, and a sparkline of the last 12 attempts with an accessible
+  `role="img"` label. Every completed run counts — practice laps included — so
+  the card describes training rather than only records; the History card still
+  shows the eight most recent attempts with their record/practice verdict.
+  New bilingual `profile.practice.*` keys; `profile-lang` smoke requires the
+  card, translated title, a row with sessions/Best/Avg 5/TPS wording, live TPS,
+  sparkline bars and the chart label. `docs/PLAYING.md` and `docs/QUALITY.md`
+  C5 updated. Priority: main product (expansive rubik simulation — training
+  feedback across sessions).
+
 - **Belajar walks a 4D+ board by itself**: the guided walk was honest but it
   cost one click per step — on a hypercube that is thirty presses to see where
   the board is going. The panel now has **Ikuti sampai selesai** / **Walk it to
