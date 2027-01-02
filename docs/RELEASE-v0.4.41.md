@@ -69,7 +69,20 @@ into the official Linux and Windows archives.
 - CI run `53230744583` on `2bd7fd9` and CI run `53233157493` on `db27301`
   both succeeded on ubuntu, windows and macOS (core/server tests, WASM build,
   JS syntax, i18n, headless UI smoke, engine fixture cross-check, CLI smoke).
-- Official release artifacts: tag `v0.4.41` triggers CI and the release
-  workflow; the published Linux/Windows archives, per-archive `.sha256`,
-  `SHA256SUMS-packages`, `smoke-desktop.sh` on the downloaded archives and the
-  archive `smoke-ui --room-flow` proof are recorded in the release-proof cycle.
+- CI run `53235161221` (ubuntu, windows, macOS) and release workflow run
+  `53235161897` on tag `v0.4.41` (`6ce5c47`) succeeded.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `1d076c925c35db26f7cb92958605e0d99e24e33733457611250f5280ec970b9a`, windows
+  `03a3dab4e1291c4023e83142041962478a19f92de44f7efa00c682e44d956949`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: `archive files ok: 46 web files + desktop entry + app
+  icons`, `rubhysant 0.4.41`, `windows archive files ok`, noargs + desktop
+  window on `:99` alive ≥ 8 s with internal servers ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8998 --room-flow` (script
+  from tag `v0.4.41`) against the downloaded official v0.4.41 Linux binary on
+  a fresh data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`, ~232 s):
+  `3×3 wide/slice palette Rw/Rw' + M/M'`, `profile-lang ... practice 2 boards
+  · cube-2 3.21 TPS · 3 bars`, `deep search plan 4 moves: L(YZ) B(XY) K(XY)'
+  D(XZ)`, `first-run guide 4 steps + progress + hide/persist`, and
+  `profile-lang` version `"Version RUBHYSANT v0.4.41"`.

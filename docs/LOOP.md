@@ -5917,3 +5917,28 @@ Next: wait for the v0.4.41 release workflow, download and verify checksums, run
 `smoke-desktop.sh` and archive `smoke-ui --room-flow` from the tag, record proof
 in RELEASE-v0.4.41 and `web/releases.json`, and update the persistent server to
 v0.4.41; then pick the next main-product improvement.
+
+### v0.4.41 terbit dan terverifikasi (2027-01-02)
+
+**Priority: main product release (expansive rubik simulation — official archive
+with 4D+ Belajar auto-walk/deep search, 3×3 wide/slice notation, Rust B(XY)
+parser fix and C5 practice stats).**
+
+**What shipped.**
+- CI run `53235161221` and release workflow run `53235161897` on tag `v0.4.41`
+  (`6ce5c47`) succeeded, including Windows GUI-subsystem and desktop archives.
+- Downloaded Linux/Windows archives matched `SHA256SUMS-packages` and
+  per-archive `.sha256` (linux `1d076c92…`, windows `03a3dab4…`).
+- `smoke-desktop.sh` on the downloaded archives: `smoke-desktop: OK` — 46 web
+  files + desktop entry + app icons, `rubhysant 0.4.41`, noargs + desktop
+  window on `:99` alive ≥ 8 s, Windows archive files ok.
+- Tag-`v0.4.41` `smoke-ui --room-flow` against the downloaded official Linux
+  binary on a fresh data dir: `smoke-ui: 11 routes ok`, `EXIT=0` (~232 s),
+  including `3×3 wide/slice palette Rw/Rw' + M/M'`, `practice 2 boards ·
+  cube-2 3.21 TPS · 3 bars`, `deep search plan 4 moves`, first-run guide and
+  `profile-lang` version `v0.4.41`.
+- `docs/RELEASE-v0.4.41.md` records the published hashes and archive proof;
+  `web/releases.json` gains v0.4.41; proof commit pushed to `main`.
+
+Next: pick the next main-product improvement (e.g. 4D+/big-cube solver or WASM
+core rebuild), then continue the QUALITY polish loop.
