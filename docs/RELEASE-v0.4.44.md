@@ -69,5 +69,28 @@ time fix) into the official Linux and Windows archives.
   current-release line, `CHANGELOG.md` [Unreleased] → `[0.4.44] -
   2027-01-02`, and this release note rolling up `c3c1024`, `798fdb9`,
   `d94ed65`, `4c3a575` and `386081a`.
-- CI run, release workflow, downloaded-archive checksums, `smoke-desktop.sh`
-  and archive `smoke-ui` proof are recorded here by the following proof cycle.
+- CI run `53297277666` (ubuntu, windows, macOS) and release workflow run
+  `53297282190` on tag `v0.4.44` (`fb530d3`) succeeded; the release workflow
+  packaged and attached the Linux and Windows archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `6c126f5372aac6880d04117c90bf262175b8597a1da253cc7ebb2c6f601bf1af`, windows
+  `d08117af2b52a07d916c1d1244b6cf42483ac434be326ad4ad27436af26dc503`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: `archive files ok: 46 web files + desktop entry + app
+  icons`, `rubhysant 0.4.44`, `windows archive files ok`, noargs + desktop
+  window on `:99` alive ≥ 8 s with internal servers ok.
+- Tag-archive `smoke-ui --url http://127.0.0.1:8998 --room-flow` using the tag
+  `v0.4.44` `scripts/smoke-ui.mjs` against the extracted official v0.4.44 Linux
+  binary on a fresh data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`, ~186
+  s): `history all 43 moves + last 40 toggle`, `result card 4.21 TPS + share
+  summary`, `Cancel inspection button + touch`, `I starts + Esc cancels
+  inspection`, `inspection calls 8s + 12s`, `inspection 15s + penalty 2.38s`,
+  `4D algorithm copied (R(YZ) U(XZ)') and pasted back (+2 moves)`, `4D
+  algorithm saved, replayed (+2 moves), copied and deleted`, and `profile-lang`
+  version `"Version RUBHYSANT v0.4.44"`.
+- `web/releases.json` now carries the v0.4.44 entry with both archive SHA-256
+  hashes; `docs/LOOP.md` and `docs/LOOP-LOG.md` record the proof. Post-tag main
+  commits `9797f95` (C11/C12) and `3ee9529` (C13) are not part of v0.4.44; the
+  archive smoke used the tag's own `scripts/smoke-ui.mjs` so post-tag checks do
+  not run against the release artifact.

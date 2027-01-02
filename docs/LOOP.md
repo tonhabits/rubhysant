@@ -6727,3 +6727,39 @@ the console has no way to keep the *edited* version as a saved algorithm unless
 they press Enter first (the copy path already exists), and the mosaic boards now
 have a notation line with no pressable sample. Per-move submission stays
 documented, not pretended. The owner inbox is at 0 open items again.
+
+### v0.4.44 terbit dan terverifikasi (2027-01-02)
+
+**Priority: main product release proof (expansive rubik simulation — official archives carry A11/A13/C8/C9/C10 and the result-time fix).**
+
+**What shipped.** Tag `v0.4.44` at `fb530d3` was verified end to end: CI run
+`53297277666` (ubuntu, windows, macOS) and release workflow `53297282190`
+succeeded; downloaded Linux and Windows archives matched `SHA256SUMS-packages`
+and their per-archive `.sha256` (linux
+`6c126f5372aac6880d04117c90bf262175b8597a1da253cc7ebb2c6f601bf1af`, windows
+`d08117af2b52a07d916c1d1244b6cf42483ac434be326ad4ad27436af26dc503`);
+`smoke-desktop.sh` reported OK (46 web files + desktop entry + app icons,
+`rubhysant 0.4.44`, windows archive files ok, noargs + desktop window on `:99`
+alive ≥ 8 s); tag-archive `smoke-ui --room-flow` using the tag's own
+`scripts/smoke-ui.mjs` against the extracted official Linux binary on a fresh
+data dir passed `smoke-ui: 11 routes ok`, `EXIT=0` (~186 s) with `history all
+43 moves + last 40 toggle`, `result card 4.21 TPS + share summary`, `Cancel
+inspection button + touch`, `I starts + Esc cancels inspection`, `inspection
+calls 8s + 12s`, `inspection 15s + penalty 2.38s`, `4D algorithm copied
+(R(YZ) U(XZ)') and pasted back (+2 moves)`, `4D algorithm saved, replayed (+2
+moves), copied and deleted`, and `profile-lang` v0.4.44. `web/releases.json`
+adds the v0.4.44 entry with both hashes; `docs/RELEASE-v0.4.44.md`,
+`docs/LOOP.md` and `docs/LOOP-LOG.md` updated. Post-tag main commits `9797f95`
+(C11/C12) and `3ee9529` (C13) are not in v0.4.44; the proof ran the tag smoke
+script so newer checks never ran against the older archive.
+
+**Verification.** `sha256sum -c SHA256SUMS-packages` both OK; per-archive
+`.sha256` both OK; `bash scripts/smoke-desktop.sh <linux.tar.gz> <windows.zip>`
+`smoke-desktop: OK`; archive `smoke-ui --url http://127.0.0.1:8998 --room-flow`
+`smoke-ui: 11 routes ok`, `EXIT=0`; `python3 -c json.load(web/releases.json)`
+valid with v0.4.44 at top; `git diff --check` clean.
+
+**Disk.** Downloaded archives, extracted binary and `/tmp/rcycle92` removed
+after proof; cycle 92 worktree removed; `/data` 5.9 GiB free at proof time; no
+local cargo builds. Persistent server on `:8787` still v0.4.43 pid `3344997`
+(16 users intact); safe update to official v0.4.44 is the next cycle.
