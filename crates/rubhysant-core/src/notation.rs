@@ -660,7 +660,14 @@ mod tests {
         for tok in ["Rw", "Rw'", "Rw2", "Lw", "M", "M'", "M2", "E", "E'", "E2", "S", "S'", "S2"] {
             let moves = parse_token(&p, tok).unwrap_or_else(|e| panic!("{}: {}", tok, e));
             assert!(!moves.is_empty(), "{}", tok);
-            assert!(moves.len() <= 2, "{}", tok);
+            let want = if tok.contains('w') && tok.ends_with('2') {
+                4
+            } else if tok.contains('w') || tok.ends_with('2') {
+                2
+            } else {
+                1
+            };
+            assert_eq!(moves.len(), want, "{}", tok);
         }
         assert!(parse_token(&p, "2R").is_err());
         let m = parse_token(&p, "M").unwrap();
