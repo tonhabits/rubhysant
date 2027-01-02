@@ -144,6 +144,22 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   berubah menjadi **Ringkas 40 terakhir** / **Show last 40**; tombol tersembunyi
   saat ≤40 gerakan dan setelah Reset. Bukti: smoke `history all 43 moves + last
   40 toggle`.
+- [x] **C11. Kunci notasi papan ini** — kartu `<details>` **Notasi papan ini**
+  di bawah perpustakaan algoritma membaca papan yang sedang dibuka: huruf
+  wajahnya (`L R D U B F K A` di tesseract, `L R D U B F` di 3×3), daftar bidang
+  yang ada pada dimensi itu (`XY XZ XW YZ YW ZW` di 4D) dengan contoh bidang
+  bawaan (`R(YZ)`), lalu pengubah (`R'`, `R2`, `2R`, `Rw`, `M E S`) dan sintaks
+  grup konsol (`(R U)*6`, `(R U)'`, `x y z`); papan mosaik memakai notasi ubin
+  `B(0,0)+`. Bukti: smoke `4D notation key: Notasi papan ini · Wajah: L R D U
+  B F K A · Bidang: XY XZ XW YZ YW ZW — contoh R(YZ)`.
+
+- [x] **C12. Galat konsol dalam bahasa pemain** — `notation.js` melempar kode
+  (`NOTATION_ERRORS` + `NotationError` dengan angkanya), bukan kalimat Indonesia
+  tetap, sehingga pemain English yang salah ketik `(R U` membaca alasannya dalam
+  bahasanya sendiri; batas 512 gerakan diperiksa sebelum token dibuat, jadi
+  `(R U)*100000` menjawab "terlalu panjang" alih-alih `Maximum call stack size
+  exceeded`. Bukti: `scripts/test-notation.mjs` (kode + kunci id/en) dan smoke
+  `console error localized (id)`.
 
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk

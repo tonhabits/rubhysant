@@ -10,6 +10,29 @@
 
 export const MAX_CONSOLE_MOVES = 512;
 
+// A parse failure is a message the player reads, and the page is bilingual: the
+// parser therefore throws a *key* (plus its numbers) that the UI prints through
+// `t()`, never a fixed Indonesian sentence. Until this the whole console spoke
+// Indonesian to an English player - the one place in the Play Lab that did.
+export const NOTATION_ERRORS = [
+  'notation.errIncomplete',
+  'notation.errUnclosed',
+  'notation.errStrayClose',
+  'notation.errEmptyGroup',
+  'notation.errCountNumber',
+  'notation.errCountMin',
+  'notation.errTooLong',
+];
+
+export class NotationError extends Error {
+  constructor(code, vars) {
+    super(code);
+    this.name = 'NotationError';
+    this.code = code;
+    this.vars = vars;
+  }
+}
+
 /** The inverse of a single console token: `R` ↔ `R'`, `R2` stays `R2`. */
 export function invertToken(tok) {
   if (tok.endsWith("'")) return tok.slice(0, -1);
@@ -39,7 +62,7 @@ export function expandConsoleTokens(src) {
       w += ch;
       i += 1;
     }
-    if (!w) throw new Error('perintah tidak lengkap');
+    if (!w) throw new NotationError('notation.errIncomplete');
     return w;
   };
   const readGroup = () => {
@@ -47,7 +70,7 @@ export function expandConsoleTokens(src) {
     const body = [];
     for (;;) {
       skipWs();
-      if (i >= src.length) throw new Error('kurung tidak ditutup');
+      if (i >= src.length) throw new NotationError('notation.errUnclosed');
       if (src[i] === ')') { i += 1; break; }
       if (src[i] === '(') { body.push(...readGroup()); continue; }
       body.push(readWord());
@@ -60,7 +83,7 @@ export function expandConsoleTokens(src) {
       if (ch === '*' || ch === '×' || ch === 'x' || ch === 'X' || ch === '^') {
         i += 1;
         const n = readNumber();
-        if (n === null) throw new Error('ulangi grup perlu angka, mis. (R U)*6');
+        if (n === null) throw new NotationError('notation.errCountNumber');
         count = n;
         continue;
       }
@@ -68,22 +91,26 @@ export function expandConsoleTokens(src) {
       if (n !== null) { count = n; continue; }
       break;
     }
-    if (!body.length) throw new Error('grup kosong');
-    if (count < 1) throw new Error('jumlah ulangan harus minimal 1');
+    if (!body.length) throw new NotationError('notation.errEmptyGroup');
+    if (count < 1) throw new NotationError('notation.errCountMin');
     const seq = inverse ? body.slice().reverse().map(invertToken) : body;
+    // A mistyped count like `(R U)*100000` must answer with the friendly "too
+    // long" line, not blow the stack while building the list: the size is
+    // checked before a single token is materialised.
+    if (count * seq.length > MAX_CONSOLE_MOVES) throw new NotationError('notation.errTooLong', { n: MAX_CONSOLE_MOVES });
     const out = [];
-    for (let k = 0; k < count; k += 1) out.push(...seq);
+    for (let k = 0; k < count; k += 1) for (const tok of seq) out.push(tok);
     return out;
   };
   const out = [];
   for (;;) {
     skipWs();
     if (i >= src.length) break;
-    if (src[i] === ')') throw new Error('kurung tutup tanpa pembuka');
+    if (src[i] === ')') throw new NotationError('notation.errStrayClose');
     if (src[i] === '(') { out.push(...readGroup()); continue; }
     out.push(readWord());
-    if (out.length > MAX_CONSOLE_MOVES) throw new Error('perintah terlalu panjang (maks ' + MAX_CONSOLE_MOVES + ' gerakan)');
+    if (out.length > MAX_CONSOLE_MOVES) throw new NotationError('notation.errTooLong', { n: MAX_CONSOLE_MOVES });
   }
-  if (out.length > MAX_CONSOLE_MOVES) throw new Error('perintah terlalu panjang (maks ' + MAX_CONSOLE_MOVES + ' gerakan)');
+  if (out.length > MAX_CONSOLE_MOVES) throw new NotationError('notation.errTooLong', { n: MAX_CONSOLE_MOVES });
   return out;
 }

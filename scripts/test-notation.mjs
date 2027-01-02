@@ -1,6 +1,7 @@
 // Unit checks for the move console's repeat groups (web/js/notation.js).
 // Run with: node scripts/test-notation.mjs
-import { expandConsoleTokens, invertToken, MAX_CONSOLE_MOVES } from '../web/js/notation.js';
+import fs from 'node:fs';
+import { expandConsoleTokens, invertToken, MAX_CONSOLE_MOVES, NOTATION_ERRORS, NotationError } from '../web/js/notation.js';
 import { PuzzleEngine } from '../web/js/engine.js';
 
 let failed = 0;
@@ -13,6 +14,22 @@ function eq(got, want, label) {
 }
 function throws(fn, label) {
   try { fn(); } catch { console.log('ok   ' + label); return; }
+  failed += 1;
+  console.error('FAIL ' + label + ' (no error thrown)');
+}
+// A console error is a sentence the player reads, and the page is bilingual, so
+// the parser throws a key instead of a fixed Indonesian line. Check the code and
+// that both dictionaries carry it - a missing key would print `notation.err...`.
+function throwsCode(fn, want, label) {
+  try { fn(); } catch (err) {
+    if (!(err instanceof NotationError) || err.code !== want) {
+      failed += 1;
+      console.error('FAIL ' + label + ' (got ' + (err && err.code || err.message) + ', want ' + want + ')');
+      return;
+    }
+    console.log('ok   ' + label + ' → ' + err.code);
+    return;
+  }
   failed += 1;
   console.error('FAIL ' + label + ' (no error thrown)');
 }
@@ -41,6 +58,30 @@ throws(() => expandConsoleTokens('()*2'), 'empty group throws');
 throws(() => expandConsoleTokens('(R U)*0'), 'zero repeat throws');
 throws(() => expandConsoleTokens('(R U)*'), 'missing count throws');
 throws(() => expandConsoleTokens('(R U)*100000'), 'over-long expansion throws');
+
+throwsCode(() => expandConsoleTokens('(R U*2'), 'notation.errUnclosed', 'unclosed group reports its key');
+throwsCode(() => expandConsoleTokens('R U)'), 'notation.errStrayClose', 'stray closing bracket reports its key');
+throwsCode(() => expandConsoleTokens('()*2'), 'notation.errEmptyGroup', 'empty group reports its key');
+throwsCode(() => expandConsoleTokens('(R U)*0'), 'notation.errCountMin', 'zero repeat reports its key');
+throwsCode(() => expandConsoleTokens('(R U)*'), 'notation.errCountNumber', 'missing count reports its key');
+throwsCode(() => expandConsoleTokens('(R U)*100000'), 'notation.errTooLong', 'over-long expansion reports its key');
+try { expandConsoleTokens('(R U)*100000'); } catch (err) {
+  eq(err.vars, { n: MAX_CONSOLE_MOVES }, 'the too-long error carries the cap as a var');
+}
+
+// Every key the parser can throw has to exist in both dictionaries.
+const i18nSrc = fs.readFileSync(new URL('../web/js/i18n.js', import.meta.url), 'utf8');
+const enStart = i18nSrc.indexOf('  en: {');
+const dictBlocks = { id: i18nSrc.slice(i18nSrc.indexOf('  id: {'), enStart), en: i18nSrc.slice(enStart) };
+for (const code of NOTATION_ERRORS) {
+  for (const [lang, block] of Object.entries(dictBlocks)) {
+    if (!block.includes("'" + code + "':")) {
+      failed += 1;
+      console.error('FAIL the ' + lang + ' dictionary has no string for ' + code);
+    }
+  }
+}
+eq(NOTATION_ERRORS.length, 7, 'seven console error keys, all in id and en');
 
 const big = expandConsoleTokens('(R U)*' + (MAX_CONSOLE_MOVES / 2));
 eq(big.length, MAX_CONSOLE_MOVES, 'the cap itself is allowed');

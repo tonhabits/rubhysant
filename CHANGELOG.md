@@ -8,6 +8,21 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **This board's notation, spelled out where the algorithm is written
+  (QUALITY C11, main product)**: saving and copying an algorithm (A11/A13) only
+  helps a player who can also *write* a new one, and the console takes a
+  notation the Play Lab never showed next to it — `R(YZ) U(XW)'`, `(R U)*6`,
+  `2R(YZ)`, `M`. A new **Notasi papan ini** / **This board's notation**
+  `<details>` card sits under **Algoritma Saya** and reads the board it was
+  opened on: its face letters (`L R D U B F K A` on the tesseract, `L R D U B F`
+  on the 3×3), the planes that exist in this dimension (`XY XZ XW YZ YW ZW` on
+  4D) with the example its default face uses (`R(YZ)`), the modifiers (`R'`
+  reverse, `R2` half turn, `2R` inner slice, `Rw` wide, `M E S` middle slices on
+  an odd 3×3) and the console's group syntax (`(R U)*6`, `(R U)'`, `x y z`).
+  Mosaic boards list their own tile notation (`B(0,0)+`). Six new bilingual
+  keys; `docs/PLAYING.md`, `docs/QUALITY.md` C10; the `play-a11y` smoke asserts
+  the card names this board's faces and planes.
+
 - **Your own algorithms, saved and replayable (main product)**: a 4D+ solve is
   the same short sequences played again and again — the Hypercubing software
   guide names macro support as the reason to pick Magic Cube 4D over
@@ -24,6 +39,19 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Fixed
 
+- **A mistyped move command now answers in the player's language, and a huge
+  repeat no longer crashes the console (main product)**: `web/js/notation.js`
+  threw six hard-coded Indonesian sentences (`perintah tidak lengkap`, `kurung
+  tidak ditutup`, …), so an English player who mistyped `(R U` read Indonesian,
+  and `(R U)*100000` blew the stack while building the list (`Maximum call stack
+  size exceeded`) instead of naming the 512-move limit the docs promise. The
+  parser now throws a key (`NOTATION_ERRORS`, `NotationError` with its numbers),
+  the Play Lab prints it through `t()`, and the group size is checked before a
+  single token is materialised. Seven new bilingual keys; `scripts/test-notation.mjs`
+  asserts each code and that both dictionaries carry it; the `play-a11y` smoke
+  types `(R U` and requires the toast in the page's language with no stack
+  trace.
+
 - **The shared result summary now prints the time on the card**: the result
   card shows the time the server stored (`res.run.time_ms`) but **Bagikan** /
   **Share** built its text from the page's own stopwatch, so a player could
@@ -31,6 +59,14 @@ application archives plus the pinned WASM core and web bundle.
   `2.19s · 5.03 TPS`. One number (`resultMs`) now feeds the card, the spoken
   result and the shared summary; the `play-a11y` smoke asserts the copied time
   and TPS match the card's chips.
+
+- **A saved algorithm's tooltip no longer leaks engine tokens (main product)**:
+  the chip tooltip printed the stored token list (`a.tokens.join(' ')`), which
+  on a board played by hand rather than from the console could read
+  `YZ@X=4+` — the same internal token A9/A10 removed from the scramble,
+  history and copy buttons, and the opposite of what `⧉` copies. The tooltip
+  and the aria-label now read the friendly sequence (`algSeqOf`). The
+  `play-a11y` smoke rejects `@` in the tooltip of a saved 4D algorithm.
 
 ### Added
 

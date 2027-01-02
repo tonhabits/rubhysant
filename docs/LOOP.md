@@ -6626,3 +6626,60 @@ recorded by the following cycle.
 
 **Disk.** `/data` 7.3 GiB free at start; no local cargo builds; temp worktree
 and scratch cleaned after proof.
+
+### v0.4.43+3 cycle note (2027-01-02)
+
+**Critique of the previous cycles with evidence.** This worktree opened dirty
+with a parallel thread's **notation key** (QUALITY C10 at the time) uncommitted,
+and main had meanwhile shipped its own C10 (`386081a`, full history past 40
+moves). Re-reading that leftover before trusting it found two things worth
+fixing. First, its own docs collided: two C10 rows, and the merge stopped on
+`docs/QUALITY.md`, `web/js/i18n.js` and the key list. Second, the console the
+card explains was still speaking one language: `web/js/notation.js` threw six
+hard-coded Indonesian sentences (`perintah tidak lengkap`, `kurung tidak
+ditutup`, …) caught in `play.js` as `toast(t('toast.error'), err.message)`, so an
+English player who mistyped a group read Indonesian — the only place in the Play
+Lab that ignored the language switch. And the cap the docs promise was not real:
+`(R U)*100000` died with `Maximum call stack size exceeded` while `out.push(...seq)`
+built the list, instead of naming the 512-move limit.
+
+**What shipped.** The parallel **notation key** landed, renumbered **C11**:
+a `<details>` card **Notasi papan ini** / **This board's notation** under
+**Algoritma Saya** that reads the board it sits on — the face letters of this
+dimension (`L R D U B F K A` on the tesseract), the planes that exist in it
+(`XY XZ XW YZ YW ZW`, with the example the default face uses, `R(YZ)`), the
+modifiers (`R'`, `R2`, `2R`, `Rw`, `M E S`) and the console's group syntax
+(`(R U)*6`, `(R U)'`, `x y z`); mosaic boards list their tile notation. Its
+saved-algorithm tooltip now prints the friendly sequence instead of raw engine
+tokens, and the notation keys were merged with main's history keys rather than
+overwriting them. Then **C12**: `notation.js` throws a key
+(`NOTATION_ERRORS` + `NotationError` carrying its numbers), `play.js` prints it
+through `t()`, and the group size is checked before a single token is
+materialised, so `(R U)*100000` answers "terlalu panjang / too long (max 512
+moves)". Seven new bilingual keys.
+
+**Verification.** `node --check` on notation.js, play.js, i18n.js and
+smoke-ui.mjs; `node scripts/check-i18n.mjs` 1581 keys in `id` and `en` / 1118
+literal `t()` keys; `node scripts/test-notation.mjs` ok (new: every thrown code
+plus both dictionaries carry it); `cargo test -p rubhysant-core` 24 passed,
+`cargo test -p rubhysant-server` 82 passed; the official v0.4.43 binary with
+`--web-dir web` on 127.0.0.1:8996 (fresh data dir `/tmp/rcycle90/data`) →
+`node scripts/smoke-ui.mjs --room-flow` **`smoke-ui: 11 routes ok`, EXIT=0 first
+try**, including the two new checks `4D notation key: Notasi papan ini · Wajah:
+L R D U B F K A · Bidang: XY XZ XW YZ YW ZW — contoh R(YZ)` and `console error
+localized (id): Kurung tidak ditutup.`, beside `history all 43 moves + last 40
+toggle`, `4D algorithm copied (R(YZ) U(XZ)') and pasted back (+2 moves)` and
+every room/duo/solo step. The English string is covered by the dictionary test,
+not by a second browser pass.
+
+**Disk.** The cycle's own `cargo build --release` was abandoned twice with
+`could not parse/generate dep info` (another thread was rewriting the shared
+`target/release`), so no binary was rebuilt — no Rust file changed; the running
+v0.4.43 release binary served this worktree's `web/`. Temp server on `:8996` and
+`/tmp/rcycle90` removed after proof; the persistent server on `:8787` was not
+touched.
+
+Next: the notation card is read-only, so a player still has to type the example
+by hand — wiring a chip there that plays or inserts the named move (the hint's
+**Putar N** path already exists) is the natural follow-up. Per-move submission
+stays documented, not pretended. The owner inbox is at 0 open items again.

@@ -443,6 +443,10 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .alg-drop, .alg-copy { flex: none; width: 30px; border-radius: 8px; background: transparent; border: 1px solid var(--line); color: var(--muted); cursor: pointer; font-size: 11px; }
 .alg-drop:hover { border-color: rgba(255, 110, 130, 0.5); color: #ff6e82; }
 .alg-copy:hover { border-color: rgba(94, 242, 255, 0.4); color: var(--cyan); }
+.notation-help { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: rgba(140, 160, 255, 0.04); }
+.notation-help > summary { cursor: pointer; font-size: 11px; color: var(--text-2); }
+.notation-help[open] > summary { color: var(--cyan); margin-bottom: 4px; }
+.notation-help p { margin: 3px 0; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.5; }
 .rules-list { margin: 0; padding-left: 16px; display: grid; gap: 5px; }
 .rules-list li { font-size: 12px; line-height: 1.5; color: var(--text-2); }
 .rules-list li::marker { color: var(--green); }

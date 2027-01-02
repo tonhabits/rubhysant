@@ -1486,6 +1486,21 @@ async function main() {
                 })()`);
                 if (!repeat || repeat.after - repeat.before !== 4) a11yProblems.push('the console repeat group did not expand into four moves: ' + JSON.stringify(repeat));
                 else a11yNotes.push('console (R U)*2 → 4 moves');
+                // A mistyped command is a sentence the player reads, not a stack
+                // trace, and the page is bilingual: the parser throws a key and the
+                // toast prints it in the page's own language.
+                const badGroup = await evaluate(cdp, `(() => {
+                  const inp = document.querySelector('.move-console input');
+                  if (!inp) return null;
+                  const before = document.querySelectorAll('.history > span').length;
+                  inp.value = '(R U';
+                  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+                  const lang = document.documentElement.lang === 'en' ? 'en' : 'id';
+                  const want = lang === 'en' ? 'Bracket not closed' : 'Kurung tidak ditutup';
+                  return { lang, want, before, after: document.querySelectorAll('.history > span').length, toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText).join(' | ') };
+                })()`);
+                if (!badGroup || badGroup.after !== badGroup.before || !badGroup.toast.includes(badGroup.want) || /call stack/i.test(badGroup.toast)) a11yProblems.push('an unclosed console group did not answer in the page language: ' + JSON.stringify(badGroup));
+                else a11yNotes.push('console error localized (' + badGroup.lang + '): ' + badGroup.toast.split('\n').pop());
 const lowerBefore = await evaluate(cdp, `(() => {
                   const inp = document.querySelector('.move-console input');
                   const before = (document.querySelector('.history')?.innerText || '').split('R(YZ)').length;
@@ -1537,7 +1552,7 @@ const lowerBefore = await evaluate(cdp, `(() => {
                     return { items, before, stored: localStorage.getItem('rubhysant_algs_v1') || '' };
                   })()`);
                   const algReplayed = await waitForSolo(`document.querySelectorAll('.history > span').length >= ${(algSaved?.before || 0) + 2}`, 3000);
-                  if (!algTyped || !algSaved || !algSaved.items.some((i) => i.name === 'Sisi L') || !/R\(YZ\)/.test(algSaved.items[0]?.title || '') || !algSaved.stored.includes('Sisi L') || !algReplayed) a11yProblems.push('saving and replaying a 4D algorithm did not work: ' + JSON.stringify({ algTyped, algSaved, algReplayed }));
+                  if (!algTyped || !algSaved || !algSaved.items.some((i) => i.name === 'Sisi L') || !/R\(YZ\)/.test(algSaved.items[0]?.title || '') || /@/.test(algSaved.items[0]?.title || '') || !algSaved.stored.includes('Sisi L') || !algReplayed) a11yProblems.push('saving and replaying a 4D algorithm did not work: ' + JSON.stringify({ algTyped, algSaved, algReplayed }));
                   else {
                     // The library is on this device only, so the sequence has to be
                     // carryable: the copy button writes the friendly notation, and
@@ -1576,6 +1591,23 @@ const lowerBefore = await evaluate(cdp, `(() => {
                     else a11yNotes.push('4D algorithm saved, replayed (+2 moves), copied and deleted');
                   }
                 }
+                // A saved algorithm only helps a learner who can also write a new
+                // one, and the console takes a notation the page never spelled out
+                // anywhere on screen: `R(YZ) U(XW)'`, `(R U)*6`. The notation card
+                // has to read the board it sits on - the faces and the planes of
+                // this dimension - so it can never describe another puzzle.
+                const notationKey = await evaluate(cdp, `(() => {
+                  const card = document.querySelector('[data-notation-help]');
+                  if (!card) return { missing: true };
+                  card.open = true;
+                  const faces = card.querySelector('[data-notation-faces]')?.innerText || '';
+                  const planes = card.querySelector('[data-notation-planes]')?.innerText || '';
+                  const mods = card.querySelector('[data-notation-mods]')?.innerText || '';
+                  const repeat = card.querySelector('[data-notation-repeat]')?.innerText || '';
+                  return { faces, planes, mods, repeat, visible: card.getBoundingClientRect().height > 0, summary: card.querySelector('summary')?.innerText || '' };
+                })()`);
+                if (!notationKey || notationKey.missing || !notationKey.visible || !notationKey.faces.includes('L R D U B F K A') || !notationKey.planes.includes('XY XZ XW YZ YW ZW') || !notationKey.planes.includes('R(YZ)') || !/R'/.test(notationKey.mods) || !/\(R U\)\*6/.test(notationKey.repeat)) a11yProblems.push('the 4D notation key does not read this board: ' + JSON.stringify(notationKey));
+                else a11yNotes.push('4D notation key: ' + notationKey.summary + ' · ' + notationKey.faces + ' · ' + notationKey.planes);
                 // The B face on 4D is written B(XY), which the Rust parser would
                 // read as a block coordinate; the board still shows the friendly
                 // label while the streamed history carries the safe Z-(XY) token.

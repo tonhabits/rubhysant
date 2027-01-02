@@ -318,7 +318,7 @@ export async function renderPlay(view, param, query) {
     if (!list.length) { algListEl.appendChild(h('span', { class: 'muted small', 'data-alg-none': '1' }, t('play.algNone'))); return; }
     list.forEach((a, i) => {
       algListEl.appendChild(h('div', { class: 'alg-item' },
-        h('button', { class: 'alg-apply', 'data-alg': String(i), title: a.tokens.join(' '), 'aria-label': t('play.algPlaySay', { name: algLabelOf(a), n: a.tokens.length }), onClick: () => applyAlg(a) }, algLabelOf(a)),
+        h('button', { class: 'alg-apply', 'data-alg': String(i), title: algSeqOf(a), 'aria-label': t('play.algPlaySay', { name: algLabelOf(a), n: a.tokens.length }), onClick: () => applyAlg(a) }, algLabelOf(a)),
         h('button', { class: 'alg-copy', 'data-alg-copy': String(i), title: t('play.algCopy'), 'aria-label': t('play.algCopy') + ' ' + algLabelOf(a), onClick: () => copyAlg(a) }, '⧉'),
         h('button', { class: 'alg-drop', 'data-alg-drop': String(i), title: t('play.algDrop'), 'aria-label': t('play.algDrop') + ' ' + algLabelOf(a), onClick: () => dropAlg(i) }, '✕'),
       ));
@@ -359,9 +359,42 @@ export async function renderPlay(view, param, query) {
     lastConsoleTokens = [];
     doMacro(a.tokens);
   }
+  // ── notation key ──────────────────────────────────────────────────────
+  // Saving and copying an algorithm (A11/A13) only helps a learner who can also
+  // *write* one, and the console takes a notation the page never spelled out
+  // next to it: `R(YZ) U(XW)'`, `(R U)*6`, `2R(YZ)`, `M`. The card reads the board
+  // it sits on - its faces and the planes that exist in this dimension - so the
+  // key cannot describe a different puzzle than the one in front of the player.
+  function notationHelp() {
+    const body = [];
+    if (engine.family === 'mosaic') {
+      body.push(h('p', { class: 'small muted', 'data-notation-faces': '1' }, t('play.notationMosaic')));
+    } else {
+      const faces = [];
+      for (let a = 0; a < engine.dim; a++) for (const side of [0, 1]) faces.push(engine.faceLabel(a, side));
+      body.push(h('p', { class: 'small muted', 'data-notation-faces': '1' }, t('play.notationFaces', { list: faces.join(' ') })));
+      if (engine.family === 'hypercube' && engine.dim >= 4) {
+        const planes = [];
+        for (let b = 0; b < engine.dim; b++) for (let c = b + 1; c < engine.dim; c++) planes.push(axisLetter(b) + axisLetter(c));
+        const ex = engine.defaultPlaneForFace(0);
+        const exLabel = engine.faceLabel(0, 1) + '(' + axisLetter(ex[0]) + axisLetter(ex[1]) + ')';
+        body.push(h('p', { class: 'small muted', 'data-notation-planes': '1' }, t('play.notationPlanes', { list: planes.join(' '), ex: exLabel })));
+      }
+      body.push(h('p', { class: 'small muted', 'data-notation-mods': '1' }, t('play.notationMods')));
+      body.push(h('p', { class: 'small muted', 'data-notation-repeat': '1' }, t('play.notationRepeat')));
+    }
+    return h('details', { class: 'notation-help', 'data-notation-help': '1' },
+      h('summary', {}, t('play.notationHelp')),
+      ...body,
+    );
+  }
   const lensResetBtn = h('button', { class: 'btn btn-sm btn-ghost hidden', title: t('play.lensReset'), 'aria-label': t('play.lensReset'), onClick: () => resetLens() }, t('play.lensReset'));
   const cameraResetBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.cameraReset'), 'aria-label': t('play.cameraReset'), onClick: () => resetCamera() }, t('play.cameraReset'));
 
+  // The notation card reads the board (its faces and planes), and the board's
+  // engine only exists once the renderer is up - so the panel holds a slot and
+  // the card goes in after `renderer.engine`.
+  const notationSlot = h('div', { 'data-notation-slot': '1' });
   const rightPanel = h('aside', { class: 'play-panel card' },
     h('h4', {}, t('play.moves')),
     moveModeEl,
@@ -381,6 +414,7 @@ export async function renderPlay(view, param, query) {
     h('h4', {}, t('play.algs')),
     algRow,
     algListEl,
+    notationSlot,
     h('div', { class: 'divider' }),
     h('h4', {}, t('play.skin')),
     skinRowEl,
@@ -444,6 +478,7 @@ export async function renderPlay(view, param, query) {
   renderer.applySettings(settings);
   renderer.setPuzzle(puzzle, palette, app.activeSkinColors || null);
   const engine = renderer.engine;
+  notationSlot.appendChild(notationHelp());
   const offSettings = onSettings(() => { renderer.applySettings(settings); });
 
   // ── State ─────────────────────────────────────────────────────────────
@@ -2419,7 +2454,10 @@ export async function renderPlay(view, param, query) {
     consoleDraft = '';
     let tokens;
     try { tokens = expandConsoleTokens(raw); } catch (err) {
-      toast(t('toast.error'), err.message || String(err), 'error');
+      // notation.js throws a key (NOTATION_ERRORS) rather than a sentence, so a
+      // half-typed group answers in the player's own language like the rest of
+      // the Play Lab instead of a fixed Indonesian line.
+      toast(t('toast.error'), err.code ? t(err.code, err.vars) : (err.message || String(err)), 'error');
       sound.error();
       return;
     }
