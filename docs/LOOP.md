@@ -6596,3 +6596,33 @@ thread's primary worktree `/data/home/.capy/worktrees/jam_01MB0357K2F9EHHC6P20PC
 free immediately (8.2 GiB at report time after other cleanup). Temp smoke
 server on `:8998`, `/tmp/rcycle90` and cycle 90 worktree removed after proof;
 persistent server v0.4.43 pid `3344997` alive.
+
+### Rilis v0.4.44 — bump versi, tag, dan catatan rilis (2027-01-02)
+
+**Priority: main product release (expansive rubik simulation — official archives carry A11/A13/C8/C9/C10 and the result-time fix).**
+
+**What shipped.** Six post-0.4.43 increments had lived only on main: saved
+replayable algorithms (A11, `c3c1024`), copy a saved algorithm out (A13,
+`798fdb9`), the result-summary time fix (`c3c1024`), Esc cancel inspection
+(C8, `d94ed65`), touch cancel button + `I` shortcut (C9, `4c3a575`) and full
+history beyond 40 moves (C10, `386081a`). The v0.4.44 cut updates
+`Cargo.toml`, the five `rubhysant-*` packages in `Cargo.lock`, the
+`web/index.html` footer, the README current-release line, promotes
+`CHANGELOG.md` [Unreleased] to `[0.4.44] - 2027-01-02`, and adds
+`docs/RELEASE-v0.4.44.md` rolling up those commits. Tag `v0.4.44` and push to
+main start the CI and release workflows; downloaded-archive proof follows in
+the next cycle.
+
+**Verification.** `node --check web/js/pages/play.js web/js/i18n.js
+web/js/settings-ui.js scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs`
+1568 keys id/en, 1112 literal `t()`; `git diff --check` clean; full
+`smoke-ui --url http://127.0.0.1:8998 --room-flow` against official v0.4.43
+binary serving this worktree web on a fresh data dir passed on `386081a`:
+`smoke-ui: 11 routes ok`, `EXIT=0` (~168 s) with `history all 43 moves + last
+40 toggle`, `result card 4.78 TPS + share summary`, `inspection 15s + penalty
+2.29s`, `Cancel inspection button + touch`, `I starts + Esc cancels
+inspection`, `inspection calls 8s + 12s`. CI and release workflow proof are
+recorded by the following cycle.
+
+**Disk.** `/data` 7.3 GiB free at start; no local cargo builds; temp worktree
+and scratch cleaned after proof.
