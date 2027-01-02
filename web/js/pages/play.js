@@ -1383,7 +1383,13 @@ export async function renderPlay(view, param, query) {
     if (!nx) return '';
     if (nx.turn) return t('play.hintFace', { face: nx.label, turn: nx.turn, away: String(nx.away) });
     if (nx.pair) return t('play.hintFacePair', { face: nx.label, first: nx.pair.first, second: nx.pair.second, gain: hintGainText(nx.pair.gain) });
-    if (nx.plan) return t('play.hintFacePlan', { face: nx.label, first: nx.plan.tokens[0], second: nx.plan.tokens[1], third: nx.plan.tokens[2], gain: hintGainText(nx.plan.gain) });
+    if (nx.plan) {
+      // A three-move plan has its own sentence; the deeper search the learner
+      // asks for on a quiet board answers four (or two), and the panel has to
+      // name every move it is about to play, not the first three of four.
+      if (nx.plan.tokens.length === 3) return t('play.hintFacePlan', { face: nx.label, first: nx.plan.tokens[0], second: nx.plan.tokens[1], third: nx.plan.tokens[2], gain: hintGainText(nx.plan.gain) });
+      return t('play.hintFacePlanN', { face: nx.label, n: String(nx.plan.tokens.length), line: nx.plan.tokens.join(' → '), gain: hintGainText(nx.plan.gain) });
+    }
     return t('play.hintFaceNone', { face: nx.label, away: String(nx.away) });
   }
   // What the hint promised: the net gain the board verified when it named the
@@ -1673,16 +1679,59 @@ export async function renderPlay(view, param, query) {
     const fp = engine.faceProgress(state);
     if (!fp) return;
     if (engine.isSolved(state)) { toast(t('play.coachTitle'), t('play.alreadySolved'), 'info'); return; }
-    coach = { kind: 'hint', applied: 0, items: null, index: 0 };
+    coach = { kind: 'hint', applied: 0, items: null, index: 0, deep: null, searching: false };
     renderCoach();
     announce(hintLine(fp.next));
+  }
+  // What the guide is allowed to step on right now: the board's own hint, or -
+  // when the board has none at three plies - the deeper plan the learner asked
+  // for by name. The plan is kept with the state it was searched on, so a move
+  // of any kind throws it away and the guide goes back to asking the board.
+  function coachNext(fp) {
+    const nx = fp && fp.next;
+    if (!nx) return { nx: null, toks: [] };
+    const deep = coach && coach.deep;
+    if (!hintTokens(nx).length && deep && deep.state === state) {
+      const withPlan = { ...nx, plan: deep.plan };
+      return { nx: withPlan, toks: hintTokens(withPlan) };
+    }
+    return { nx, toks: hintTokens(nx) };
+  }
+  // The button the quiet guide gets: the board is not out of moves, it is out of
+  // cheap ones. One more ply, budgeted, and only when asked - the search costs up
+  // to half a second, which is too much to spend drawing a board.
+  async function coachDeepSearch() {
+    if (!coach || coach.kind !== 'hint' || coachBusy || finished || disposed) return;
+    const fp = engine.faceProgress(state);
+    if (!fp || !fp.next || hintTokens(fp.next).length) return;
+    coachBusy = true;
+    coach.searching = true;
+    renderCoach();
+    // Nothing may be painted while the search runs, so let the button show its
+    // busy label first.
+    await sleep(0);
+    const plan = engine.deepTurnPlan(state);
+    if (!coach || coach.kind !== 'hint') { coachBusy = false; return; }
+    coachBusy = false;
+    coach.searching = false;
+    coach.deep = plan ? { state, plan } : null;
+    if (plan) {
+      const shown = {
+        ...fp.next,
+        plan,
+      };
+      announce(t('play.ndCoachDeepSay', { line: hintLine(shown) }));
+    } else {
+      announce(t('play.ndCoachDeepNone'));
+    }
+    renderCoach();
   }
   // One guided step: the board is asked again, and the hinted tokens land.
   // Returns the counts the board is on after the step, or null when there was
   // nothing to play.
   async function coachHintStep() {
     const fp = engine.faceProgress(state);
-    const toks = hintTokens(fp && fp.next);
+    const toks = coachNext(fp).toks;
     if (!toks.length) return;
     coachBusy = true;
     renderCoach();
@@ -1721,7 +1770,7 @@ export async function renderPlay(view, param, query) {
       if (!coach || coach.kind !== 'hint' || !coach.auto) { why = 'manual'; break; }
       if (finished || disposed) { why = 'done'; break; }
       const fp = engine.faceProgress(state);
-      const toks = hintTokens(fp && fp.next);
+      const toks = coachNext(fp).toks;
       if (!toks.length) { why = 'quiet'; break; }
       await doMacro(toks, { fromCoach: true });
       if (!coach || coach.kind !== 'hint') { why = 'manual'; break; }
@@ -1770,8 +1819,9 @@ export async function renderPlay(view, param, query) {
     coachBox.appendChild(h('h4', {}, t('play.coachTitle')));
     if (coach.kind === 'hint') {
       const fp = engine.faceProgress(state);
-      const nx = fp && fp.next;
-      const toks = hintTokens(nx);
+      const picked = coachNext(fp);
+      const nx = picked.nx;
+      const toks = picked.toks;
       coachBox.appendChild(h('p', { class: 'small muted', style: { margin: '4px 0' } }, t('play.ndCoachIntro')));
       coachBox.appendChild(h('div', { class: 'small', 'data-coach': 'progress' }, t('play.ndCoachProgress', {
         n: String(coach.applied),
@@ -1794,6 +1844,15 @@ export async function renderPlay(view, param, query) {
         }, autoLabel));
       } else {
         coachBox.appendChild(h('div', { class: 'small muted' }, hintLine(nx)));
+        // Quiet is where every guided walk ends, so it is also where the learner
+        // needs a way out: ask the board one ply deeper, by hand.
+        const deepBtn = h('button', {
+          class: 'btn btn-sm btn-ghost', 'data-coach': 'deep',
+          'aria-label': t('play.ndCoachDeep'),
+          onClick: () => coachDeepSearch(),
+        }, coach.searching ? t('play.ndCoachDeepBusy') : t('play.ndCoachDeep'));
+        deepBtn.disabled = coachBusy;
+        coachBox.appendChild(deepBtn);
       }
       coachBox.appendChild(h('button', { class: 'btn btn-sm btn-ghost', 'aria-label': t('play.coachExit'), onClick: () => stopCoach() }, t('play.coachExit')));
       return;

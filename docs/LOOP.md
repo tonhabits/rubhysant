@@ -5750,3 +5750,72 @@ that says there is none — either a wider search budget there or the named
 face's own turn offered as a plain, un-counted practice turn. Per-move
 submission remains the real answer to client-side solving. The owner inbox is
 at 0 open items.
+
+### v0.4.39+4 cycle note (2027-01-02)
+
+**Critique of the previous cycle with evidence.** The previous cycle shipped the
+walk-itself button and predicted, from a probe over six boards per family, that
+"the walk almost always ends on a *quiet* board (0/6 solved on the 3×3, 1/6 on
+the 2⁴, 1/6 on the 3⁴, 0/6 on the 2⁵)". That prediction was measured again this
+cycle over 12 scrambled boards per family in
+`scripts/test-hint.mjs`: the guided walk went quiet on 12/12 of them, and the
+bench of the deeper search shows how many of those still have an answer one ply
+further down — 9/12 on the 3×3, 5/12 on the 2⁴. In other words the guide the
+last cycle called honest stopped exactly where the learner needed it. The
+worktree also arrived dirty with a half-finished deeper search (engine, i18n,
+play, test-hint, smoke), so the first job was to verify it rather than
+overwrite it — and that verification found the bug the note below fixes.
+
+**What shipped.** The deeper search is finished and its description is honest.
+A quiet board's coach panel carries **Cari langkah lebih dalam** / **Search
+deeper** (`data-coach="deep"`), which calls the new
+`PuzzleEngine.deepTurnPlan` — `bestTurnPlan` at four plies with a 15 000-node
+budget and its own 4 000 000-scan ceiling — announces the plan
+(`play.ndCoachDeepSay`, `play.ndCoachDeepNone`) and then plays it through the
+same step path. The plan is stored with the state it was searched on, so any
+move of the player's own throws it away. The real defect in the inherited work
+was in the words: a four-move deep plan was rendered by the *three-move*
+template `play.hintFacePlan`, which names `{first} lalu {second} lalu {third}`
+— the panel said "tiga langkah: A lalu B lalu C" and then played four moves.
+`hintLine()` now uses the new bilingual `play.hintFacePlanN`
+(`Berikutnya {face} — {n} langkah: {line} · {gain}`) whenever the plan is not
+three moves, naming every move it is about to play, and the announcement was
+simplified to `Pencarian lebih dalam: {line}` so it no longer says "4 langkah"
+twice.
+
+Two smoke fixes came out of the same run, both real flakes rather than new
+behaviour: the walk-itself assertion demanded a walk button after the *first*
+guided step, but a board can be out of cheap moves right there, which is the
+quiet end the deeper search answers — the check now treats that as a quiet end
+and routes to the same probe; and resuming the walk right after stopping it was
+ignored because `coachHintAuto()` returns early while `coachBusy`, so the probe
+now waits for the panel's buttons to be idle before it presses. That second
+race is why the same run failed twice in a row with `the quiet ND guide offers
+no way out of the plateau: {"solved":false,"next":true,"deep":false}`.
+
+**Verification.** `node scripts/test-hint.mjs` ok (deep search: 5/12 quiet
+tesseract boards and 9/12 quiet 3×3 boards answered, worst 190 ms and 112 ms,
+every plan keeps the hint's promise, a 3⁵ 243-sticker board skipped in under
+5 ms, mosaic has nothing to offer); `node scripts/check-i18n.mjs` **1513 keys
+in `id` and `en`, 1063 literal `t()`**; `node --check` on
+`scripts/smoke-ui.mjs` and `node --input-type=module --check` on play.js /
+i18n.js / engine.js; `node scripts/test-notation.mjs` ok;
+`cargo test -p rubhysant-core` **23 passed**; `cargo test -p rubhysant-server`
+**82 passed**; the 0.4.37 release binary serving this worktree's `web/` on a
+fresh data dir and port 9967 → `node scripts/smoke-ui.mjs --room-flow`
+**11 routes ok** with every lang step green, and `--routes play --room-flow`
+green three runs in a row, two of which found a deep plan:
+`deep search plan 4 moves: L(YZ)' U(XZ)' L(YZ) F(XY)'` and
+`deep search plan 4 moves: L(YZ)' B(XY) D(XZ) B(XY)'`. The gate was proved
+rather than assumed: running the smoke's own parse over the pre-fix line
+(`Berikutnya L — tiga langkah: … `) fails with
+`the deeper plan does not name every move it plays`, while the new line names
+4 of a declared 4. The probe server was killed by pid and its temp data dir
+removed; no Rust changed, so the persistent universe server stayed up.
+
+Next: the walk still climbs 4.5–7 steps to a plateau and the deeper search
+answers only about two thirds of them, so a board that is quiet at four plies
+still strands a learner — the honest follow-up is to offer the named face's own
+turn there as a plain, un-counted practice turn (or a fifth ply with a longer
+budget behind the same button). Per-move submission remains the real answer to
+client-side solving. The owner inbox is at 0 open items.

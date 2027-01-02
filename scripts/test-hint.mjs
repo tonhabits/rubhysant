@@ -303,5 +303,79 @@ for (const [name, dims, baseline] of [['2x2x2x2', [2, 2, 2, 2], 3.9], ['3x3x3', 
   ok('new state: the metrics are recomputed', e.metrics(s2).in_place !== m1.in_place, { before: m1.in_place, after: e.metrics(s2).in_place });
 }
 
+// The guide goes quiet on every board family (12/12 walks measured), so the
+// panel offers a deeper search the learner asks for. It has to keep the hint's
+// promise - the plan lands, no face count goes backwards, the counts move - and
+// it has to stay cheap enough to run from a button.
+{
+  const quietBoards = (dims, seeds) => {
+    const e = new PuzzleEngine({ family: 'hypercube', dims });
+    const out = [];
+    for (let seed = 1; seed <= seeds; seed++) {
+      let s = walk(e, seed * 7919, 25).state;
+      for (let n = 0; n < 80; n++) {
+        if (e.isSolved(s)) break;
+        const nx = e.faceProgress(s).next;
+        const toks = !nx ? [] : nx.turn ? [nx.turn] : nx.pair ? [nx.pair.first, nx.pair.second] : nx.plan ? nx.plan.tokens : [];
+        if (!toks.length) { out.push(s); break; }
+        for (const tk of toks) s = e.applyToken(s, tk).state;
+      }
+    }
+    return { e, states: out };
+  };
+  for (const [name, dims] of [['2x2x2x2', [2, 2, 2, 2]], ['3x3x3', [3, 3, 3]]]) {
+    const { e, states } = quietBoards(dims, 12);
+    ok(name + ': the guided walk really does go quiet', states.length >= 8, states.length);
+    let answered = 0, bad = 0;
+    for (const s of states) {
+      const base = e._faceCounts(s);
+      const plan = e.deepTurnPlan(s, base);
+      if (!plan) continue;
+      answered += 1;
+      let away0 = 0;
+      for (let f = 0; f < base.faces; f++) away0 += base.away[f];
+      let st = s;
+      for (const tk of plan.tokens) st = e.applyToken(st, tk).state;
+      const after = e._faceCounts(st);
+      let away = 0;
+      for (let f = 0; f < after.faces; f++) away += after.away[f];
+      // The promise the chip and the panel make: the plan as a whole pays, and
+      // no face count is taken backwards.
+      if (after.done < base.done || after.settled < base.settled) bad += 1;
+      else if (!(after.done > base.done || after.settled > base.settled || away < away0)) bad += 1;
+      if (plan.tokens.length > 4) bad += 1;
+    }
+    // Measured: 9/12 on the 3×3, 5/12 on the 2⁴, 9/12 on the 3⁴, 8/12 on the 2⁵.
+    ok(name + ': the deeper search answers quiet boards', answered >= 4, answered);
+    ok(name + ': every deep plan keeps the hint\'s promise', bad === 0, bad);
+    // And it has to fit in a button press, not a coffee break. The first call
+    // pays JIT and GC, which is not what this check is about, so every state is
+    // warmed once and the best of three passes is the number reported.
+    for (const s of states) e.deepTurnPlan(s);
+    const worstOf = () => {
+      let worst = 0;
+      for (const s of states) {
+        const t0 = process.hrtime.bigint();
+        e.deepTurnPlan(s);
+        worst = Math.max(worst, Number(process.hrtime.bigint() - t0) / 1e6);
+      }
+      return worst;
+    };
+    const worst = Math.min(worstOf(), worstOf(), worstOf());
+    ok(name + ': the deeper search answers inside half a second', worst < 500, worst);
+    console.log('     deep search ' + name + ': ' + answered + '/' + states.length + ' quiet boards answered, worst ' + worst.toFixed(0) + ' ms');
+  }
+  // A board too big to search says so at once instead of freezing the page.
+  const big = new PuzzleEngine({ family: 'hypercube', dims: [3, 3, 3, 3, 3] });
+  const bigS = walk(big, 7919, 20).state;
+  const t0 = process.hrtime.bigint();
+  const none = big.deepTurnPlan(bigS);
+  const bigMs = Number(process.hrtime.bigint() - t0) / 1e6;
+  ok('3x3x3x3x3: the deeper search is skipped on a 243-sticker board', none === null, none);
+  ok('3x3x3x3x3: the skip is immediate', bigMs < 5, bigMs);
+  const mosaic = new PuzzleEngine({ family: 'mosaic', size: 3, topology: 'plane' });
+  ok('mosaic: the deeper search has nothing to offer', mosaic.deepTurnPlan(mosaic.solvedState()) === null);
+}
+
 if (failed) { console.error('test-hint: ' + failed + ' failure(s)'); process.exit(1); }
 console.log('test-hint: ok');

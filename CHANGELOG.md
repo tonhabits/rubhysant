@@ -23,6 +23,28 @@ application archives plus the pinned WASM core and web bundle.
   manifest link, desktop entry, Rust wiring and packaging step; `smoke-desktop.sh`
   checks the new archive files. Priority: main product (expansive rubik
   simulation — true desktop app and identity).
+- **The guided walk has a way out of a quiet board**: following the 4D+
+  **Belajar** guide walks a learner into a position where no turn, no pair and
+  no three-move plan adds a face count — measured on 12 scrambled boards per
+  family, every walk ended that way (12/12 on the 3×3, the 2⁴, the 3⁴ and the
+  2⁵) — and the panel then only said the board had no move to offer. It now
+  carries **Cari langkah lebih dalam** / **Search deeper**
+  (`data-coach="deep"`): `PuzzleEngine.deepTurnPlan` searches one ply further
+  (four moves, 15 000 nodes, its own scan budget) when the learner asks for it,
+  announces the plan it found (`play.ndCoachDeepSay`) or that there is none
+  (`play.ndCoachDeepNone`), and the guide plays it through the same step path
+  as before. The plan is kept with the state it was searched on, so any move a
+  player makes throws it away. A plan longer or shorter than three moves is
+  described by the new `play.hintFacePlanN` line, which names every move it
+  will play, instead of the three-move sentence that dropped the fourth. On a
+  board too big to search (3⁵, the 2¹⁰ dekeract) the answer is immediate. The
+  guide is not a solver run: nothing is marked, scoring and the paced rule
+  apply as usual. `scripts/test-hint.mjs` checks the deep plan keeps the hint's
+  promise (no face count backwards, the counts move, ≤4 moves, <500 ms) and
+  that a 243-sticker board skips it in under 5 ms; `play-a11y` smoke lets the
+  walk run to its quiet end, presses the button and requires every move of the
+  plan to be named by the panel and spoken by the live region. Priority: main
+  product (expansive rubik simulation — 4D learnability).
 
 - **The N-dimensional guide starts the walk it describes**: `Panduan ND`
   named the face to work on next (`Langkah berikutnya: wajah L — 7 stikernya

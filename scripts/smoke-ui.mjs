@@ -1521,14 +1521,62 @@ const lowerBefore = await evaluate(cdp, `(() => {
                             // the guide walks itself: one press has to take the
                             // step count past the single step played above, and
                             // the button has to be the walk's own stop control.
+                            const deepProbe = async () => {
+                              // Every guided walk on every board family ends on a
+                              // quiet board (12/12 measured), which is where the
+                              // learner was stranded. Let the walk run to that
+                              // end and require the way out of it.
+                              // The walk ignores a press while a step is still
+                              // landing, so wait for it to be idle before resuming.
+                              await waitForSolo(`[...document.querySelectorAll('.coach-box button')].every((b) => !b.disabled)`, 15000);
+                              await evaluate(cdp, `document.querySelector('.coach-box [data-coach="auto"]')?.click()`);
+                              await waitForSolo(`!document.querySelector('.coach-box [data-coach="next"]') || /Selesai!|Done!/.test(document.querySelector('.coach-box')?.innerText || '')`, 25000);
+                              await waitForSolo(`[...document.querySelectorAll('.coach-box button')].every((b) => !b.disabled)`, 15000);
+                              const stuckEnd = await evaluate(cdp, `({ solved: /Selesai!|Done!/.test(document.querySelector('.coach-box')?.innerText || ''), next: !!document.querySelector('.coach-box [data-coach="next"]'), deep: !!document.querySelector('.coach-box [data-coach="deep"]'), label: document.querySelector('.coach-box [data-coach="deep"]')?.getAttribute('aria-label') || '' })`);
+                              if (!stuckEnd.solved && !stuckEnd.deep) a11yProblems.push('the quiet ND guide offers no way out of the plateau: ' + JSON.stringify(stuckEnd));
+                              else if (!stuckEnd.solved) {
+                                if (!/(Cari langkah lebih dalam|Search deeper)/.test(stuckEnd.label || '')) a11yProblems.push('the deeper-search button is not labelled: ' + JSON.stringify(stuckEnd));
+                                await evaluate(cdp, `document.querySelector('.coach-box [data-coach="deep"]')?.click()`);
+                                const deeped = await waitForSolo(`/Pencarian lebih dalam/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 15000);
+                                const deep = await evaluate(cdp, `({ next: document.querySelector('.coach-box [data-coach="next"]')?.innerText || '', said: document.querySelector('.play-stage [role="status"]')?.textContent || '', busy: !!document.querySelector('.coach-box [data-coach="deep"]')?.disabled })`);
+                                if (!deeped) a11yProblems.push('the deeper search said nothing: ' + JSON.stringify(deep));
+                                else if (deep.busy) a11yProblems.push('the deeper-search button stayed disabled: ' + JSON.stringify(deep));
+                                else if (deep.next) {
+                                  // A deep plan is up to four moves, so the panel has to
+                                  // name every one of them and the spoken line has to be
+                                  // the same plan, not the first three of four.
+                                  const m = /(\d+) (?:langkah|moves): ([^·]+) ·/.exec(deep.next);
+                                  const named = m ? m[2].split('→').map((s) => s.trim()).filter(Boolean) : [];
+                                  if (!m || named.length !== Number(m[1])) a11yProblems.push('the deeper plan does not name every move it plays: ' + JSON.stringify(deep.next));
+                                  else if (!named.every((tk) => (deep.said || '').includes(tk))) a11yProblems.push('the deeper search spoke a different plan than the panel: ' + JSON.stringify(deep.said));
+                                  else a11yNotes.push('deep search plan ' + named.length + ' moves: ' + named.join(' ') + ' · ' + deep.said);
+                                } else a11yNotes.push('deep search found none · ' + deep.said);
+                              }
+                            };
+                            const closeCoachBox = async () => {
+                              await evaluate(cdp, `document.querySelector('.coach-box button[aria-label="Keluar dari mode belajar"]')?.click()`);
+                              await sleep(120);
+                              const closed = await evaluate(cdp, `document.querySelector('.coach-box')?.classList.contains('hidden')`);
+                              if (!closed) a11yProblems.push('the ND guide panel did not close');
+                              return closed;
+                            };
                             const walk = await evaluate(cdp, `(() => {
+                              const box = document.querySelector('.coach-box');
                               const b = document.querySelector('.coach-box [data-coach="auto"]');
-                              if (!b) return { skipped: true };
+                              if (!b) return { skipped: true, solved: /Selesai!|Done!/.test(box?.innerText || ''), quiet: !!document.querySelector('.coach-box [data-coach="deep"]') };
                               const label = b.getAttribute('aria-label') || '';
                               b.click();
                               return { label, pressed: b.getAttribute('aria-pressed') };
                             })()`);
-                            if (walk && walk.skipped) a11yProblems.push('the ND guide has no walk-itself button');
+                            // Some boards are out of cheap moves right after the very
+                            // first guided step; that is the quiet end of the walk,
+                            // which is what the deeper-search probe answers, not a
+                            // missing walk button.
+                            if (walk && walk.skipped && (walk.quiet || walk.solved)) {
+                              a11yNotes.push('ND guide quiet after 1 step' + (walk.solved ? ' (solved)' : ''));
+                              await deepProbe();
+                              if (await closeCoachBox()) a11yNotes.push('ND guide step ' + played + ' move · ' + after.progress + ' · quiet end');
+                            } else if (walk && walk.skipped) a11yProblems.push('the ND guide has no walk-itself button');
                             else if (!/(Ikuti sampai selesai|Walk it to the end)/.test(walk.label || '')) a11yProblems.push('the ND walk button is not labelled: ' + JSON.stringify(walk));
                             else {
                               const walked = await waitForSolo(`(() => {
@@ -1541,18 +1589,17 @@ const lowerBefore = await evaluate(cdp, `(() => {
                                 a11yProblems.push('the ND walk button applied no further step: ' + JSON.stringify(stuck));
                               } else {
                                 // Stop it before reading the result, so the walk
-                                // cannot keep moving the board under the checks.
+                                // cannot keep moving the board under the checks,
+                                // and wait for the loop to let go of the button.
                                 await evaluate(cdp, `document.querySelector('.coach-box [data-coach="auto"]')?.click()`);
+                                await waitForSolo(`[...document.querySelectorAll('.coach-box button')].every((b) => !b.disabled)`, 15000);
                                 await sleep(300);
                                 const done = await evaluate(cdp, `({ progress: document.querySelector('.coach-box [data-coach="progress"]')?.innerText || '', moves: document.querySelectorAll('.history > span').length, said: document.querySelector('.play-stage [role="status"]')?.textContent || '' })`);
                                 const steps = Number((/Langkah (\d+) dari panduan/.exec(done.progress) || [])[1] || 0);
                                 if (steps < 2) a11yProblems.push('the ND walk did not count its steps: ' + JSON.stringify(done.progress));
                                 else {
-                                  await evaluate(cdp, `document.querySelector('.coach-box button[aria-label="Keluar dari mode belajar"]')?.click()`);
-                                  await sleep(120);
-                                  const closed = await evaluate(cdp, `document.querySelector('.coach-box')?.classList.contains('hidden')`);
-                                  if (!closed) a11yProblems.push('the ND guide panel did not close');
-                                  else a11yNotes.push('ND guide step ' + played + ' move · ' + after.progress + ' · walk-itself ' + steps + ' steps, ' + done.moves + ' moves');
+                                  await deepProbe();
+                                  if (await closeCoachBox()) a11yNotes.push('ND guide step ' + played + ' move · ' + after.progress + ' · walk-itself ' + steps + ' steps, ' + done.moves + ' moves');
                                 }
                               }
                             }

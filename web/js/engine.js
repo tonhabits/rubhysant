@@ -30,6 +30,16 @@ const TWO_PLY_BUDGET = 250000;
 const PLAN_NODES = 2500;
 const PLAN_SCAN_BUDGET = 1000000;
 
+// Following the guide walks a learner into a position where no single turn, no
+// pair and no three-move plan adds a face count: measured on 12 scrambled boards
+// per family, every walk went quiet that way (12/12 on the 3×3, the 2⁴, the 3⁴
+// and the 2⁵). One more ply answers most of those, so the panel offers a deeper
+// search the learner asks for by name - never on the frame that draws the
+// board, because 15 000 scans cost up to half a second.
+const DEEP_NODES = 15000;
+const DEEP_DEPTH = 4;
+const DEEP_SCAN_BUDGET = 4000000;
+
 // Stickers still away from home, summed over every face.
 function awaySum(fc) {
   let n = 0;
@@ -775,12 +785,12 @@ export class PuzzleEngine {
   // deep, and the intermediate moves are free to cost nothing while the plan as
   // a whole pays. Node-budgeted, so a board too big to search returns null in
   // one breath and the page keeps the plain line.
-  bestTurnPlan(state, base, depth = 3) {
+  bestTurnPlan(state, base, depth = 3, nodes = PLAN_NODES, scanBudget = PLAN_SCAN_BUDGET) {
     if (this.family === 'mosaic') return null;
-    if (PLAN_NODES * state.length > PLAN_SCAN_BUDGET) return null;
+    if (nodes * state.length > scanBudget) return null;
     const base_ = base ?? this._faceCounts(state);
     const away0 = awaySum(base_);
-    let budget = PLAN_NODES;
+    let budget = nodes;
     const find = (st, left) => {
       for (let a = 0; a < this.dim; a++) {
         for (const side of [0, 1]) {
@@ -808,6 +818,15 @@ export class PuzzleEngine {
       return null;
     };
     return find(state, depth);
+  }
+
+  // The answer a quiet board still has, one ply further down: the same net-gain
+  // promise as `bestTurnPlan`, a wider node budget and four plies instead of
+  // three. Bounded by a higher scan budget so a board too big to search (the 3⁵,
+  // the 2¹⁰ dekeract) returns null at once, and never called by the hint itself
+  // - the learner asks for it, because it may take half a second.
+  deepTurnPlan(state, base) {
+    return this.bestTurnPlan(state, base, DEEP_DEPTH, DEEP_NODES, DEEP_SCAN_BUDGET);
   }
 
   // The move that works one face: its own label, plus the plane it turns on for
