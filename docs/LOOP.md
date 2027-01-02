@@ -5644,3 +5644,34 @@ Next: release v0.4.40 rolling up `439205e` + `a6ab371` + `356c573` +
 `c3ff068` + this cycle so the Windows GUI subsystem, window icon, `.desktop`
 entry and archive checks are built and verified in official artifacts; then
 3×3 wide/slice parity + Rust `B(XY)` parser fix (Rust core + WASM rebuild).
+
+### Rilis v0.4.40 — bump versi, tag, dan catatan rilis (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — release roll-up of the
+Q3 play-quality sprint and true desktop packaging).**
+
+**What shipped.**
+- Version bump 0.4.39 → 0.4.40 in `Cargo.toml`, the five `rubhysant-*` package
+  blocks in `Cargo.lock`, the `web/index.html` footer and the README
+  current-release line and asset names.
+- `CHANGELOG.md` promotes `[Unreleased]` to `[0.4.40] - 2027-01-02`, rolling up
+  `439205e` (hover highlight, pointer drag-to-turn, layer-only animation,
+  inspection + penalty + TPS, visual README), `a6ab371` (how-to-play tour,
+  44 px touch targets, 4D B-face streaming via `Z-(XY)`), `356c573` (Belajar
+  walks 4D+ and the ND guide starts the walk), `c3ff068` (first-run guide) and
+  `2a98f56` (app icon + true desktop packaging).
+- New `docs/RELEASE-v0.4.40.md` records the roll-up and local gates; README
+  links it. Tag `v0.4.40` pushed to origin to trigger CI and the release
+  workflow building the Linux + Windows archives.
+
+**Verification.** `node scripts/test-desktop.mjs` ok;
+`node scripts/check-i18n.mjs` 1523 keys id/en, 1073 literal t();
+`node --check` on changed client modules (none changed this turn);
+`git diff --check` clean; `rg '0\.4\.39'` confirms no stale current-version
+references outside historical docs.
+
+Next: wait for the v0.4.40 release workflow, download and verify checksums, run
+`smoke-desktop.sh` and archive `smoke-ui --room-flow` from the tag, record proof
+in RELEASE-v0.4.40 and QUALITY E3, publish `web/releases.json`, and update the
+persistent server to v0.4.40; then 3×3 wide/slice parity + Rust `B(XY)` parser
+fix (Rust core + WASM rebuild).
