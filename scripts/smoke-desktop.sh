@@ -23,10 +23,13 @@ tar -xzf "$ARCHIVE" -C "$TMP"
 BIN="$(find "$TMP" -maxdepth 3 -type f -name rubhysant | head -1)"
 [ -n "$BIN" ] && [ -x "$BIN" ] || fail "rubhysant binary missing from Linux archive"
 DIR="$(dirname "$BIN")"
-for f in web/index.html web/js/pages/play.js web/assets/rubhysant_core.wasm README.md SHA256SUMS.txt; do
+for f in web/index.html web/js/pages/play.js web/assets/rubhysant_core.wasm web/assets/icon.svg web/assets/icon-192.png web/assets/icon-512.png web/assets/apple-touch-icon.png web/assets/favicon.ico web/assets/manifest.json rubhysant.desktop rubhysant.png rubhysant.ico README.md SHA256SUMS.txt; do
   [ -f "$DIR/$f" ] || fail "Linux archive missing $f"
 done
-echo "archive files ok: $(cd "$DIR" && find web -type f | wc -l) web files"
+grep -q '^Terminal=false$' "$DIR/rubhysant.desktop" || fail "Linux desktop entry opens a terminal"
+grep -q '^Icon=rubhysant$' "$DIR/rubhysant.desktop" || fail "Linux desktop entry has no app icon"
+grep -q '^Exec=rubhysant$' "$DIR/rubhysant.desktop" || fail "Linux desktop entry has no Exec"
+echo "archive files ok: $(cd "$DIR" && find web -type f | wc -l) web files + desktop entry + app icons"
 "$BIN" --version | tee "$TMP/version.txt"
 grep -q 'rubhysant ' "$TMP/version.txt" || fail "--version did not print a version"
 
@@ -34,7 +37,7 @@ if [ -n "$WINDOWS_ZIP" ]; then
   [ -f "$WINDOWS_ZIP" ] || fail "Windows archive not found: $WINDOWS_ZIP"
   if command -v unzip >/dev/null 2>&1; then
     LIST="$(unzip -Z1 "$WINDOWS_ZIP")"
-    for f in rubhysant.exe web/index.html web/js/pages/play.js web/assets/rubhysant_core.wasm README.md SHA256SUMS.txt; do
+    for f in rubhysant.exe rubhysant.ico rubhysant.png web/index.html web/js/pages/play.js web/assets/icon-192.png web/assets/favicon.ico web/assets/manifest.json web/assets/rubhysant_core.wasm README.md SHA256SUMS.txt; do
       printf '%s\n' "$LIST" | grep -q "/$f$" || fail "Windows archive missing $f"
     done
     echo "windows archive files ok"

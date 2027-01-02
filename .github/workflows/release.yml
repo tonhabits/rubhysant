@@ -75,7 +75,10 @@ jobs:
           cp target/release/rubhysant "$DIR/rubhysant"
           cp -r web/. "$DIR/web/"
           cp README.md "$DIR/README.md"
-          (cd "$DIR" && sha256sum rubhysant web/assets/rubhysant_core.wasm README.md > SHA256SUMS.txt)
+          cp packaging/rubhysant.desktop "$DIR/rubhysant.desktop"
+          cp docs/assets/rubhysant-icon.png "$DIR/rubhysant.png"
+          cp docs/assets/rubhysant-icon.ico "$DIR/rubhysant.ico"
+          (cd "$DIR" && sha256sum rubhysant rubhysant.desktop rubhysant.png rubhysant.ico web/assets/rubhysant_core.wasm README.md > SHA256SUMS.txt)
           tar -czf "dist/rubhysant-${TAG}-linux-x86_64.tar.gz" -C dist "rubhysant-${TAG}-linux-x86_64"
           ls -lh dist
 
@@ -94,8 +97,10 @@ jobs:
           Copy-Item target/release/rubhysant.exe "$dir/rubhysant.exe"
           Copy-Item web/* "$dir/web" -Recurse -Force
           Copy-Item README.md "$dir/README.md"
+          Copy-Item docs/assets/rubhysant-icon.ico "$dir/rubhysant.ico"
+          Copy-Item docs/assets/rubhysant-icon.png "$dir/rubhysant.png"
           $hashes = @()
-          foreach ($f in @("rubhysant.exe", "web/assets/rubhysant_core.wasm", "README.md")) {
+          foreach ($f in @("rubhysant.exe", "rubhysant.ico", "rubhysant.png", "web/assets/rubhysant_core.wasm", "README.md")) {
             $h = (Get-FileHash -Algorithm SHA256 (Join-Path $dir $f)).Hash.ToLower()
             $hashes += "$h  $f"
           }
@@ -115,7 +120,7 @@ jobs:
           $z = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
           $names = @($z.Entries | ForEach-Object { $_.FullName })
           $z.Dispose()
-          foreach ($need in @("rubhysant.exe", "web/index.html", "web/js/pages/play.js", "web/assets/rubhysant_core.wasm", "README.md", "SHA256SUMS.txt")) {
+          foreach ($need in @("rubhysant.exe", "rubhysant.ico", "rubhysant.png", "web/index.html", "web/js/pages/play.js", "web/assets/icon-192.png", "web/assets/favicon.ico", "web/assets/manifest.json", "web/assets/rubhysant_core.wasm", "README.md", "SHA256SUMS.txt")) {
             if (-not ($names | Where-Object { $_ -like "*/$need" })) { throw "Windows archive missing $need" }
           }
           Write-Host "windows archive contents ok"

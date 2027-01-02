@@ -6,6 +6,8 @@
 //! N-dimensional engine directly: catalog, scramble, solve, bench and
 //! export-fixtures.
 
+#![cfg_attr(all(target_os = "windows", not(debug_assertions)), windows_subsystem = "windows")]
+
 use clap::{Parser, Subcommand};
 use rubhysant_core::{
     basic_moves, catalog, find_puzzle, is_solved, metrics, parse_token, scramble_defs, scramble_tokens, solve_tokens,
@@ -135,7 +137,22 @@ enum ManagerCmd {
     },
 }
 
+#[cfg(target_os = "windows")]
+fn attach_console_for_cli() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn AttachConsole(dw_process_id: u32) -> i32;
+    }
+    let args: Vec<String> = std::env::args().collect();
+    let desktop_only = args.len() == 1 || (args.len() == 2 && args[1] == "desktop");
+    if !desktop_only {
+        let _ = unsafe { AttachConsole(u32::MAX) };
+    }
+}
+
 fn main() {
+    #[cfg(target_os = "windows")]
+    attach_console_for_cli();
     let cli = Cli::parse();
     let code = match cli.cmd {
         None => cmd_desktop_default(),

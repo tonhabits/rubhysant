@@ -11,9 +11,14 @@ use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoop},
-    window::WindowBuilder,
+    window::{Icon, WindowBuilder},
 };
 use wry::WebViewBuilder;
+
+/// 64x64 RGBA app icon rendered from `docs/assets/rubhysant-icon.svg`, embedded
+/// so the native window carries the same identity as the web tab and archives.
+const ICON_RGBA: &[u8] = include_bytes!("../assets/icon-64.rgba");
+const ICON_SIZE: u32 = 64;
 
 /// Open the RUBHYSANT desktop window pointed at `url`. Blocks until the
 /// window is closed. Returns a clear error when the display/GTK backend or the
@@ -29,8 +34,10 @@ pub fn run(url: &str, title: &str) -> Result<(), String> {
             )
         }
     };
+    let window_icon = Icon::from_rgba(ICON_RGBA.to_vec(), ICON_SIZE, ICON_SIZE).ok();
     let window = WindowBuilder::new()
         .with_title(title)
+        .with_window_icon(window_icon)
         .with_inner_size(LogicalSize::new(1440.0, 920.0))
         .with_min_inner_size(LogicalSize::new(960.0, 640.0))
         .build(&event_loop)

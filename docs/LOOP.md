@@ -5599,3 +5599,48 @@ Next: true desktop app with no console (Windows GUI subsystem, Linux .desktop,
 macOS .app), app icons (window icon + .ico/.png used in app/README/release
 assets), 3×3 wide/slice parity plus a Rust parser fix for `B(XY)`, and release
 v0.4.40 rolling up 439205e + a6ab371 + this cycle.
+
+### Ikon aplikasi + paket desktop sejati (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — true desktop app and
+app identity).**
+
+**What shipped.**
+- New vector **RUBHYSANT app icon** (`docs/assets/rubhysant-icon.svg`, 512
+  viewBox): rendered PNG 512/256, multi-size `.ico` (16–256), `.icns`, 64×64
+  raw RGBA; web copies `icon.svg`, `icon-192/512.png`,
+  `apple-touch-icon.png`, `favicon.ico`, `manifest.json`; `web/index.html`
+  links them and README embeds the icon.
+- Native window icon: `crates/rubhysant-desktop/src/lib.rs` embeds the 64×64
+  RGBA icon and sets it with `tao::window::Icon::from_rgba` +
+  `WindowBuilder::with_window_icon`.
+- True desktop launch: `crates/rubhysant-cli/src/main.rs` uses
+  `windows_subsystem = "windows"` for Windows release builds (no console on
+  double-click) while CLI subcommands call `AttachConsole` to keep terminal
+  output; `packaging/rubhysant.desktop` is the Linux entry (`Terminal=false`,
+  `Icon=rubhysant`, `Exec=rubhysant`).
+- Release packaging: `.github/workflows/release.yml` ships `rubhysant.desktop`
+  + `rubhysant.png`/`rubhysant.ico` in the Linux archive and the icon pair in
+  the Windows archive; `scripts/smoke-desktop.sh` checks those files and the
+  desktop entry fields. New `scripts/test-desktop.mjs` statically verifies
+  assets, dimensions, ICO sizes, manifest/index links, desktop entry, Rust
+  wiring and packaging steps.
+- `docs/QUALITY.md` marks E5 done and records E3 source complete (full
+  build/archive verification pending the v0.4.40 release); CHANGELOG/README
+  updated.
+
+**Verification.** `node scripts/test-desktop.mjs` ok; `rustfmt --edition
+2021 --emit stdout` parses both changed Rust files; `bash -n
+scripts/smoke-desktop.sh`; locally assembled Linux archive + Windows zip with
+new web/icons/desktop entry → `smoke-desktop.sh` **OK** (46 web files +
+desktop entry + app icons, windows archive files ok, noargs + desktop windows
+alive ≥ 8 s); `node scripts/check-i18n.mjs` 1523 keys id/en, 1073 literal t();
+full `smoke-ui --url http://127.0.0.1:8999 --room-flow` against the official
+v0.4.39 binary serving this worktree web passed (`smoke-ui: 11 routes ok`,
+`EXIT=0`, ~230.5 s) including first-run guide, tour, ND-guide walk, inspection
+and B-face checks.
+
+Next: release v0.4.40 rolling up `439205e` + `a6ab371` + `356c573` +
+`c3ff068` + this cycle so the Windows GUI subsystem, window icon, `.desktop`
+entry and archive checks are built and verified in official artifacts; then
+3×3 wide/slice parity + Rust `B(XY)` parser fix (Rust core + WASM rebuild).

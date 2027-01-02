@@ -1,0 +1,13 @@
+{
+  "name": "RUBHYSANT — Semesta Rubik yang Hidup",
+  "short_name": "RUBHYSANT",
+  "description": "Simulasi rubik N-dimensi dengan server semesta hidup, WebGL2, dan WASM.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#04050c",
+  "theme_color": "#04050c",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -91,10 +91,21 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   (GIF ≤5 MB, tanpa dependensi eksternal rapuh).
 - [ ] **E3. App desktop sejati** — dobel-klik tanpa jendela konsol (Windows GUI
   subsystem, Linux `.desktop`), aset ter-embed, error jelas di log/dialog.
+  **Source selesai siklus 73**: `windows_subsystem = "windows"` + `AttachConsole`
+  untuk subperintah CLI di `crates/rubhysant-cli/src/main.rs`, entri
+  `packaging/rubhysant.desktop` (`Terminal=false`, `Icon=rubhysant`), ikon
+  jendela tertanam di `crates/rubhysant-desktop`; build/verifikasi arsip resmi
+  dilakukan pada rilis v0.4.40 (CI) sebelum item dicentang penuh.
 - [x] **E4. Version manager/launcher** — halaman Manager dan CLI `manager`
   memilih/switch/reinstall versi dengan data pengguna aman (`docs/MANAGER.md`).
-- [ ] **E5. Ikon aplikasi menarik** — ikon jendela + `.ico`/`.png` dipakai di
-  app, README, dan aset rilis.
+- [x] **E5. Ikon aplikasi menarik** — `docs/assets/rubhysant-icon.svg`
+  (512 viewBox), PNG 512/256, `.ico` multi-ukuran 16–256, `.icns`; web
+  `icon.svg`, `icon-192/512.png`, `apple-touch-icon.png`, `favicon.ico`,
+  `manifest.json`; ikon jendela desktop tertanam (`with_window_icon` +
+  `icon-64.rgba`); README memuat ikon; arsip rilis Linux/Windows membawa
+  `rubhysant.png`/`rubhysant.ico` (Linux + `rubhysant.desktop`). Bukti:
+  `node scripts/test-desktop.mjs` ok; `smoke-desktop.sh` memeriksa file ikon,
+  manifest, dan entri desktop di arsip.
 
 ## Bukti siklus Q3 (1 Jan 2027)
 - `node scripts/test-notation.mjs`, `node scripts/test-hint.mjs` — determinisme

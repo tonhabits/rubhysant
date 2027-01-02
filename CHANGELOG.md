@@ -8,6 +8,22 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **App icon set + true desktop packaging (QUALITY E5, E3 source)**: a new
+  vector **RUBHYSANT app icon** (`docs/assets/rubhysant-icon.svg`, rendered
+  512/256 PNG, multi-size 16–256 `.ico`, `.icns` and 64×64 raw RGBA) is now
+  embedded in the native desktop window (`tao::window::Icon` via
+  `with_window_icon`) and linked from the web client (`icon.svg`, `icon-192`,
+  `icon-512`, `apple-touch-icon`, `favicon.ico`, `manifest.json`). Windows
+  release builds use the GUI subsystem (`windows_subsystem = "windows"`) so
+  double-clicking `rubhysant.exe` opens no console, while CLI subcommands call
+  `AttachConsole` to keep terminal output. The Linux archive now carries
+  `rubhysant.desktop` (`Terminal=false`, `Icon=rubhysant`), `rubhysant.png` and
+  `rubhysant.ico`; the Windows archive carries the same icon files. New
+  `scripts/test-desktop.mjs` statically verifies every asset, dimension,
+  manifest link, desktop entry, Rust wiring and packaging step; `smoke-desktop.sh`
+  checks the new archive files. Priority: main product (expansive rubik
+  simulation — true desktop app and identity).
+
 - **The N-dimensional guide starts the walk it describes**: `Panduan ND`
   named the face to work on next (`Langkah berikutnya: wajah L — 7 stikernya
   belum pulang ke tempatnya. Coba R(YZ)'`) and then left the learner to close

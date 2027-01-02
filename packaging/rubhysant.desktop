@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=RUBHYSANT
+Comment=Semesta rubik hidup N-dimensi
+Exec=rubhysant
+Icon=rubhysant
+Terminal=false
+Categories=Game;PuzzleGame;
+StartupNotify=true
+StartupWMClass=rubhysant
