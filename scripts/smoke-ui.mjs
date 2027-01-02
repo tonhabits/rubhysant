@@ -1963,6 +1963,30 @@ const lowerBefore = await evaluate(cdp, `(() => {
               }
             }
           }
+          // A long 4D solve passes the 40-chip history window; the panel keeps
+          // its compact tail by default but must expose every move on demand.
+          const historyAll = await evaluate(cdp, `(() => {
+            const inp = document.querySelector('.move-console input');
+            const btn = () => document.querySelector('[data-history-more]');
+            const chips = () => document.querySelectorAll('.history > span').length;
+            const before = { hidden: btn()?.classList.contains('hidden'), chips: chips() };
+            if (!inp) return null;
+            inp.value = '(R U)*21';
+            inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+            const after = { hidden: btn()?.classList.contains('hidden'), expanded: btn()?.getAttribute('aria-expanded'), label: btn()?.textContent || '', chips: chips() };
+            btn()?.click();
+            const open = { expanded: btn()?.getAttribute('aria-expanded'), chips: chips(), label: btn()?.textContent || '' };
+            btn()?.click();
+            const closed = { expanded: btn()?.getAttribute('aria-expanded'), chips: chips() };
+            [...document.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'Ulangi')?.click();
+            return { before, after, open, closed, resetChips: document.querySelectorAll('.history > span[role="button"]').length, resetHidden: btn()?.classList.contains('hidden') };
+          })()`);
+          if (!historyAll || !historyAll.before || !historyAll.before.hidden || historyAll.before.chips !== 1) a11yProblems.push('the history Show-all button should stay hidden at one move: ' + JSON.stringify(historyAll));
+          else if (historyAll.after.hidden || historyAll.after.expanded !== 'false' || historyAll.after.chips !== 40 || !historyAll.after.label.includes('43')) a11yProblems.push('43 moves should keep the 40-chip tail and show the Show-all button with the count: ' + JSON.stringify(historyAll.after));
+          else if (historyAll.open.expanded !== 'true' || historyAll.open.chips !== 43 || !/Ringkas|Show last/.test(historyAll.open.label)) a11yProblems.push('Show all did not reveal every history chip or switch its label: ' + JSON.stringify(historyAll.open));
+          else if (historyAll.closed.expanded !== 'false' || historyAll.closed.chips !== 40) a11yProblems.push('the history toggle did not return to the 40-chip tail: ' + JSON.stringify(historyAll.closed));
+          else if (historyAll.resetChips !== 0 || !historyAll.resetHidden) a11yProblems.push('Reset did not clear history and hide the Show-all button: ' + JSON.stringify({ resetChips: historyAll.resetChips, resetHidden: historyAll.resetHidden }));
+          else a11yNotes.push('history all 43 moves + last 40 toggle');
           a11yNotes.push('live region + Baca papan + ' + palette.total + ' palette buttons · filters ' + modes.pressed + '/' + modes.total);
         }
       }

@@ -247,6 +247,7 @@ export async function renderPlay(view, param, query) {
   const telemetryEl = h('div', { class: 'telemetry' });
   const coachBox = h('div', { class: 'coach-box hidden' });
   const historyEl = h('div', { class: 'history' });
+  let historyExpanded = false;
   const skinRowEl = h('div', { class: 'skin-row', role: 'group', 'aria-label': t('play.paletteAria') });
   const autoBtn = h('button', { class: 'btn btn-sm btn-ghost', onClick: () => toggleAuto() }, t('play.auto'));
   const historyCopyBtn = h('button', {
@@ -259,6 +260,15 @@ export async function renderPlay(view, param, query) {
     },
   }, t('play.historyCopy'));
   historyCopyBtn.disabled = true;
+  const historyMoreBtn = h('button', {
+    class: 'btn btn-sm btn-ghost hidden', 'data-history-more': '1',
+    onClick: () => {
+      historyExpanded = !historyExpanded;
+      updateHistory();
+      historyEl.scrollTop = historyExpanded ? 0 : historyEl.scrollHeight;
+      sound.click();
+    },
+  }, t('play.historyAll', { n: '0' }));
   // ── my algorithms ─────────────────────────────────────────────────────
   // A 4D+ solve is the same handful of sequences played over and over, and the
   // leader in this space (Magic Cube 4D) is the one with macros while the
@@ -365,7 +375,7 @@ export async function renderPlay(view, param, query) {
     telemetryEl,
     coachBox,
     h('div', { class: 'divider' }),
-    h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', alignItems: 'center' } }, h('h4', {}, t('play.history')), historyCopyBtn),
+    h('div', { class: 'row', style: { justifyContent: 'space-between', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } }, h('h4', {}, t('play.history')), h('div', { class: 'row', style: { gap: '6px' } }, historyMoreBtn, historyCopyBtn)),
     historyEl,
     h('div', { class: 'divider' }),
     h('h4', {}, t('play.algs')),
@@ -801,8 +811,14 @@ export async function renderPlay(view, param, query) {
   }
   function updateHistory() {
     clear(historyEl);
-    const tail = history.slice(-40);
+    if (history.length <= 40) historyExpanded = false;
+    const tail = historyExpanded ? history : history.slice(-40);
     const start = history.length - tail.length;
+    historyMoreBtn.classList.toggle('hidden', history.length <= 40);
+    historyMoreBtn.textContent = historyExpanded ? t('play.historyTail') : t('play.historyAll', { n: String(history.length) });
+    historyMoreBtn.setAttribute('aria-expanded', historyExpanded ? 'true' : 'false');
+    historyMoreBtn.title = historyMoreBtn.textContent;
+    historyMoreBtn.setAttribute('aria-label', historyMoreBtn.textContent);
     tail.forEach((it, i) => historyEl.appendChild(h('span', {
       class: i === tail.length - 1 ? 'last' : '',
       role: 'button',
@@ -814,7 +830,7 @@ export async function renderPlay(view, param, query) {
     }, playerLabelOf(it))));
     if (!tail.length) historyEl.appendChild(h('span', { class: 'muted' }, '—'));
     historyCopyBtn.disabled = !history.length;
-    historyEl.scrollTop = historyEl.scrollHeight;
+    if (!historyExpanded) historyEl.scrollTop = historyEl.scrollHeight;
   }
   function updateStatus() {
     const solved = engine.isSolved(state);

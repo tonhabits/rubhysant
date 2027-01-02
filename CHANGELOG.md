@@ -71,6 +71,19 @@ application archives plus the pinned WASM core and web bundle.
   `docs/INSIGHTS-Q3.md` section 5 and `docs/QUALITY.md` C9 updated. Priority:
   main product (expansive rubik simulation — inspection flow control).
 
+- **Full history beyond 40 moves (QUALITY C10, main product)**: a long 4D solve
+  passes 40 moves quickly, and the history panel silently showed only the last
+  40 chips — the earlier moves could be copied but not seen or rewound by
+  clicking. When history exceeds 40 moves the panel now shows **Tampilkan semua
+  (N)** / **Show all (N)** (`data-history-more="1"`, `aria-expanded`), expanding
+  to every chip with **Ringkas 40 terakhir** / **Show last 40** to return to the
+  compact tail; hidden at 40 moves or fewer and after Reset. Two new bilingual
+  keys; smoke plays 43 moves on the 2×2 and asserts hidden at one move, the
+  40-chip tail + count label, 43 chips when expanded, the toggle back, and Reset
+  clearing it. `docs/PLAYING.md`, `docs/INSIGHTS-Q3.md` section 5 and
+  `docs/QUALITY.md` C10 updated. Priority: main product (expansive rubik
+  simulation — reviewing long N-dimensional solves).
+
 ## [0.4.43] - 2027-01-02
 
 ### Added

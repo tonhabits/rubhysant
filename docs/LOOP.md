@@ -6556,3 +6556,43 @@ summary`, `4D algorithm copied (R(YZ) U(XZ)')` and `profile-lang` v0.4.43.
 
 **Disk.** Temp smoke server on `:8998`, `/tmp/rcycle89` and cycle 89
 worktree removed after proof; persistent server v0.4.43 pid `3344997` alive.
+
+### Riwayat penuh untuk solve panjang (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — reviewing long N-dimensional solves).**
+
+**What shipped.** A 4D solve passes 40 moves quickly and the history panel
+silently cut off at the last 40 chips, so earlier moves could be copied but
+not seen or clicked to rewind. `web/js/pages/play.js` now keeps the compact
+40-chip tail by default but shows a **Tampilkan semua (N)** / **Show all (N)**
+button in the history header once history passes 40 moves
+(`data-history-more="1"`, `aria-expanded`); expanding renders every chip and
+changes the button to **Ringkas 40 terakhir** / **Show last 40**, while it
+stays hidden at 40 moves or fewer and after Reset, and expanded history stops
+auto-scrolling to the bottom. `web/js/i18n.js` adds `play.historyAll` and
+`play.historyTail` (1568 keys id/en, 1112 literal `t()`). Smoke plays 43 moves
+on the 2×2 and asserts the button hidden at one move, the 40-chip tail plus
+count label, 43 chips when expanded, the toggle back to 40, and Reset clearing
+the chips and hiding the button (`history all 43 moves + last 40 toggle`).
+QUALITY C10, PLAYING, INSIGHTS-Q3 section 5, CHANGELOG `[Unreleased]`,
+LOOP/LOOP-LOG updated.
+
+**Verification.** `node --check web/js/pages/play.js web/js/i18n.js
+scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1568 keys id/en, 1112
+literal `t()`; `git diff --check` clean; full `smoke-ui --url
+http://127.0.0.1:8998 --room-flow` against the official v0.4.43 binary serving
+this worktree web on a fresh data dir passed: `smoke-ui: 11 routes ok`,
+`EXIT=0` (~168 s), with `history all 43 moves + last 40 toggle`, `result card
+4.78 TPS + share summary`, `inspection 15s + penalty 2.29s`, `Cancel
+inspection button + touch`, `I starts + Esc cancels inspection`, `inspection
+calls 8s + 12s`, `4D algorithm copied (R(YZ) U(XZ)')` and `profile-lang`
+v0.4.43. An earlier smoke run caught the initial button label touching `let
+history` before initialization (TDZ page error) and a placeholder span counted
+as a move chip after Reset; both were fixed before the green run.
+
+**Disk.** Per Captain escalation, removed 3.0 GB `target/release` from the
+thread's primary worktree `/data/home/.capy/worktrees/jam_01MB0357K2F9EHHC6P20PCA5MK/rubhysant`
+(no local release builds going forward): `/data` went from 2.7 GiB to 5.6 GiB
+free immediately (8.2 GiB at report time after other cleanup). Temp smoke
+server on `:8998`, `/tmp/rcycle90` and cycle 90 worktree removed after proof;
+persistent server v0.4.43 pid `3344997` alive.

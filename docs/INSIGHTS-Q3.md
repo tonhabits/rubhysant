@@ -76,6 +76,12 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
   mencantumkan tombol dan `I`/Esc. Smoke mengklik tombol untuk batal, memulai
   lagi dengan `I`, membatalkan dengan Esc, lalu tetap menuntut alur 15 detik
   penuh dengan panggilan 8/12 detik.
+- **Tindak lanjut (siklus 90)**: panel riwayat tidak lagi diam-diam memotong
+  solve panjang di 40 gerakan terakhir — saat gerakan lebih dari 40, tombol
+  **Tampilkan semua (N)** / **Show all (N)** (`data-history-more`,
+  `aria-expanded`) membentangkan semua chip dan berubah menjadi **Ringkas 40
+  terakhir** / **Show last 40**; tombol tersembunyi saat ≤40 gerakan dan setelah
+  Reset. Smoke memainkan 43 gerakan di 2×2 dan memeriksa semuanya.
 
 ## Keputusan sprint Q3 (bukti ada di docs/QUALITY.md)
 1. Hover/pick sticker menyorot lapisan + panah arah; drag memutar lapisan

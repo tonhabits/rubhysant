@@ -138,6 +138,12 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   membatalkannya saat berjalan; modal pintasan mencantumkan `I` dan Esc.
   Bukti: smoke `Cancel inspection button + touch` +
   `I starts + Esc cancels inspection` + `inspection calls 8s + 12s`.
+- [x] **C10. Riwayat penuh untuk solve panjang** — saat gerakan lebih dari 40,
+  panel riwayat menampilkan tombol **Tampilkan semua (N)** / **Show all (N)**
+  (`data-history-more`, `aria-expanded`) yang membentangkan semua chip dan
+  berubah menjadi **Ringkas 40 terakhir** / **Show last 40**; tombol tersembunyi
+  saat ≤40 gerakan dan setelah Reset. Bukti: smoke `history all 43 moves + last
+  40 toggle`.
 
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk
