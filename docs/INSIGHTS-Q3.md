@@ -137,3 +137,19 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
   ringkasnya (`B00+`) tidak bisa di-parse balik. Hal yang sama berlaku untuk
   **Salin riwayat**: chip riwayat menampilkan notasi pemain, jadi tombol salin
   harus menyalin teks yang terlihat, bukan token internal.
+
+## 10. Berbagi hasil run — angka yang layak dibagikan
+- **Sumber**: Speedsolving Timer announcement —
+  https://speedsolving.com/threads/new-speedsolving-timer.97451 (diakses 2 Jan
+  2027); csTimer confirm time tool via cubingcontent —
+  https://cubingcontent.com/2023/03/14/cstimer (diakses 2 Jan 2027).
+- **Temuan**: timer komunitas menampilkan hasil di profil publik/privat dan
+  alat `confirm time` menyalin waktu, DNF/+2, dan komentar; pemain berbagi
+  hasil bukan hanya tautan aplikasi, tetapi angka waktu, jumlah langkah, dan
+  konteks puzzle. Hasil yang bisa ditempel ke chat/forum membuat latihan
+  terasa tercatat dan mengundang pemain lain.
+- **Kebutuhan nyata**: tombol **Bagikan / Share** harus menyalin ringkasan
+  hasil setelah solve (nama puzzle, dimensi/ukuran, waktu, langkah, TPS,
+  tautan) dan menandai run yang dibantu solver; kartu hasil perlu chip TPS
+  agar angka yang dibagikan terlihat di layar. Sebelum solve, tombol tetap
+  menyalin tautan papan.

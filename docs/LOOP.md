@@ -6120,3 +6120,30 @@ L(YZ) + TPS 3.61`, `deep search plan 4 moves: L(YZ)' A(XY) L(YZ) R(YZ)'` and
 
 **Disk.** Temp smoke server on `:8998`, `/tmp/rcycle85` and cycle 85 worktree
 removed after proof; persistent server v0.4.42 pid `2758210` alive.
+
+### Bagikan hasil run + chip TPS (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — shareable solve results).**
+
+**What shipped.** `web/js/pages/play.js` adds `tpsFor(ms)`, a result-card TPS
+chip (`data-result="tps"`), and a richer `share()`: after a solve (non-replay)
+**Bagikan / Share** copies `RUBHYSANT — <name> (<dim>D · <size>) · <time> ·
+<moves> langkah · <tps> TPS · <url>` plus `dibantu solver` / `solver-assisted`
+for assisted runs; before a solve it still copies the board link. New
+bilingual `play.shareResult` / `play.shareAssisted` keys (1545 keys id/en, 1091
+literal `t()`). Smoke reads the TPS chip, clicks Share in the result modal and
+asserts the clipboard summary contains time, moves, TPS and Play link with no
+`@` (`result card 3.25 TPS + share summary`). QUALITY C7, PLAYING,
+INSIGHTS-Q3 section 10, CHANGELOG `[Unreleased]`, LOOP/LOOP-LOG updated.
+
+**Verification.** `node --check web/js/pages/play.js web/js/i18n.js
+scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1545 keys id/en, 1091
+literal `t()`; `git diff --check` clean; full `smoke-ui --url
+http://127.0.0.1:8998 --room-flow` against official v0.4.42 binary serving
+this worktree web on a fresh data dir passed first try: `smoke-ui: 11 routes
+ok`, `EXIT=0` (~220 s), with `result card 3.25 TPS + share summary`,
+`inspection calls 8s + 12s`, `history copy friendly labels + 11 chips`,
+`4D history copy L(YZ) plane label` and `profile-lang` v0.4.42.
+
+**Disk.** Temp smoke server on `:8998`, `/tmp/rcycle86` and cycle 86 worktree
+removed after proof; persistent server v0.4.42 pid `2967369` alive.

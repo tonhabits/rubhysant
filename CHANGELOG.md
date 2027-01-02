@@ -43,6 +43,19 @@ application archives plus the pinned WASM core and web bundle.
   `docs/QUALITY.md` C6 updated. Priority: main product (expansive rubik
   simulation — realistic inspection timing).
 
+- **Share result summary + TPS chip (QUALITY C7, main product)**: after a
+  solve, **Bagikan / Share** (Actions and result card) now copies a shareable
+  result line — `RUBHYSANT — <puzzle> (<dim>D · <size>) · <time> · <moves>
+  langkah · <tps> TPS · <link>`, plus `dibantu solver` / `solver-assisted` for
+  assisted runs — instead of only the board URL; before solving it still
+  copies the board link. The result card gains a TPS chip
+  (`data-result="tps"`) next to time and moves. Smoke reads the TPS chip,
+  clicks Share in the result modal and asserts the clipboard summary includes
+  time, moves, TPS and the Play link with no canonical `@`.
+  `docs/PLAYING.md`, `docs/INSIGHTS-Q3.md` section 10 and `docs/QUALITY.md`
+  C7 updated. Priority: main product (expansive rubik simulation — shareable
+  solve results).
+
 ## [0.4.42] - 2027-01-02
 
 ### Added

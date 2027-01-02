@@ -545,10 +545,11 @@ export async function renderPlay(view, param, query) {
   }
   function elapsed() { return startedAt ? Math.max(0, Math.round(performance.now() - startedAt)) : 0; }
   function effectiveElapsed() { return finalMs || (elapsed() + inspectionPenaltyMs); }
+  function tpsFor(ms) {
+    return ms > 0 ? (history.length / (ms / 1000)).toFixed(2) : '0.00';
+  }
   function updateTps() {
-    const ms = effectiveElapsed();
-    const tps = ms > 0 ? history.length / (ms / 1000) : 0;
-    tpsEl.textContent = tps.toFixed(2);
+    tpsEl.textContent = tpsFor(effectiveElapsed());
   }
   function stopInspectionTimer() {
     inspectionActive = false;
@@ -1911,7 +1912,13 @@ export async function renderPlay(view, param, query) {
 
   async function share() {
     const url = location.origin + '/#/play/' + puzzle.id;
-    const text = 'RUBHYSANT — ' + L(puzzle, 'name') + ' (' + puzzle.dim + 'D · ' + puzzle.size_label + ') ' + url;
+    let text = 'RUBHYSANT — ' + L(puzzle, 'name') + ' (' + puzzle.dim + 'D · ' + puzzle.size_label + ') ' + url;
+    if (finished && finalMs > 0 && mode !== 'replay') {
+      text = t('play.shareResult', {
+        name: L(puzzle, 'name'), dim: String(puzzle.dim), size: puzzle.size_label,
+        time: fmtTime(finalMs), moves: String(history.length), tps: tpsFor(finalMs), url,
+      }) + (assisted ? t('play.shareAssisted') : '');
+    }
     const ok = await copyText(text);
     toast(ok ? t('toast.copied') : t('play.share'), text, ok ? 'success' : 'info');
   }
@@ -2016,6 +2023,7 @@ export async function renderPlay(view, param, query) {
     parts.push('<div class="row wrap" style="gap:8px;margin-bottom:12px">' +
       '<span class="chip cyan">' + fmtTime(timeMs) + '</span>' +
       '<span class="chip">' + history.length + ' ' + t('common.moves') + '</span>' +
+      '<span class="chip" data-result="tps">' + tpsFor(timeMs) + ' TPS</span>' +
       (assisted ? '<span class="chip amber">' + t('play.assisted') + '</span>' : '') +
       (res.paced === false ? '<span class="chip amber">' + t('play.notPaced') + '</span>' : '') +
       (res.witnessed === false ? '<span class="chip amber">' + t('play.notWitnessed') + '</span>' : '') +

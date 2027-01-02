@@ -643,6 +643,26 @@ async function main() {
           // with the board summary.
           const firstDone = watch.complete?.body ? JSON.parse(watch.complete.body) : null;
           const firstSessionId = watch.session?.body ? JSON.parse(watch.session.body)?.session?.id : null;
+          const resultShare = await evaluate(cdp, `(async () => {
+            const modal = document.querySelector('.modal');
+            if (!modal) return { found: false };
+            const tpsEl = modal.querySelector('[data-result="tps"]');
+            const tps = tpsEl ? (tpsEl.textContent || '').trim() : '';
+            const btn = [...modal.querySelectorAll('button')].find((b) => /^(Bagikan|Share)$/.test((b.innerText || '').trim()));
+            if (!btn) return { found: false, tps };
+            let copied = null;
+            try {
+              Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { copied = text; } } });
+            } catch (e) { return { found: true, tps, error: String(e) }; }
+            btn.click();
+            for (let i = 0; i < 30 && copied === null; i++) await new Promise((r) => setTimeout(r, 20));
+            return { found: true, tps, copied };
+          })()`);
+          if (!resultShare || !resultShare.found) a11yProblems.push('the result card has no Share button: ' + JSON.stringify(resultShare));
+          else if (!/^\d+\.\d\d TPS$/.test(resultShare.tps || '')) a11yProblems.push('the result card has no TPS chip: ' + JSON.stringify(resultShare));
+          else if (resultShare.error || !resultShare.copied) a11yProblems.push('Share on the result card copied nothing: ' + JSON.stringify(resultShare));
+          else if (!resultShare.copied.includes('RUBHYSANT — ') || !resultShare.copied.includes(resultShare.tps) || !/\d+\.\d\ds/.test(resultShare.copied) || !/(langkah|moves)/.test(resultShare.copied) || !resultShare.copied.includes('/#/play/') || resultShare.copied.includes('@')) a11yProblems.push('Share on the result card did not copy the result summary: ' + JSON.stringify(resultShare));
+          else a11yNotes.push('result card ' + resultShare.tps + ' + share summary');
           const firstScrambleViews = watch.session?.body ? (JSON.parse(watch.session.body)?.session?.scramble || []) : [];
           const firstScramble = firstScrambleViews.map((mv) => (typeof mv === 'string' ? mv : (mv.label || mv.token))).filter(Boolean);
           const scrambleUi = await evaluate(cdp, `(() => {

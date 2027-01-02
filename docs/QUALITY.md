@@ -98,6 +98,11 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   3 detik tersisa (12 detik berlalu), sesuai WCA A3b; panggilan hilang saat
   solve dimulai, reset, atau waktu habis. Bukti: smoke `inspection calls 8s +
   12s` dan `inspection 15s + penalty ...`.
+- [x] **C7. Bagikan hasil run + chip TPS** — setelah solve, **Bagikan / Share**
+  menyalin `RUBHYSANT — nama (dimD · size) · waktu · langkah · TPS · tautan`
+  (plus penanda `dibantu solver` bila assisted); sebelum solve menyalin
+  tautan papan. Kartu hasil menampilkan chip TPS (`data-result="tps"`).
+  Bukti: smoke `result card N.NN TPS + share summary`.
 
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk
