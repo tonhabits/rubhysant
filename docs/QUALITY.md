@@ -92,6 +92,12 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   percobaan terakhir dengan label aksesibel; riwayat tetap 8 percobaan
   terakhir. Bukti: smoke `profile-lang` `practice N boards · cube-2 X TPS · N
   bars`.
+- [x] **C6. Panggilan inspeksi WCA 8 dan 12 detik** — selama hitung mundur
+  15 detik, HUD menampilkan dan live region mengumumkan `8 detik` / `8 seconds`
+  saat 7 detik tersisa (8 detik berlalu) dan `12 detik` / `12 seconds` saat
+  3 detik tersisa (12 detik berlalu), sesuai WCA A3b; panggilan hilang saat
+  solve dimulai, reset, atau waktu habis. Bukti: smoke `inspection calls 8s +
+  12s` dan `inspection 15s + penalty ...`.
 
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk

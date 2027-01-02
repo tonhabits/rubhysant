@@ -6092,3 +6092,31 @@ stabilizing the quiet-hint smoke check.
 **Disk.** Temp smoke server on `:8998`, `/tmp/rcycle84`, probe scripts and
 cycle 84 worktree removed after proof. Persistent server v0.4.42 restarted
 after the device sleep killed it (16 users intact, endpoints 200).
+
+### Panggilan inspeksi WCA 8 dan 12 detik (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — realistic inspection timing).**
+
+**What shipped.** `web/js/pages/play.js` now shows a visible HUD chip and
+announces through the live region `8 detik` / `8 seconds` when 7 s remain
+(8 s elapsed) and `12 detik` / `12 seconds` when 3 s remain (12 s elapsed)
+during the 15 s inspection countdown, matching WCA A3b judge calls; the
+callout clears on solve start, reset or timeout. New bilingual keys
+`play.inspectCall8` / `play.inspectCall12` (1543 keys id/en); smoke records
+the live region, visible callout and `data-inspection-call` and requires both
+calls (`inspection calls 8s + 12s`). QUALITY C6, PLAYING, INSIGHTS-Q3
+section 1, CHANGELOG `[Unreleased]`, LOOP/LOOP-LOG updated.
+
+**Verification.** `node --check web/js/pages/play.js web/js/i18n.js
+scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1543 keys id/en, 1089
+literal `t()`; `git diff --check` clean; full `smoke-ui --url
+http://127.0.0.1:8998 --room-flow` against official v0.4.42 binary serving
+this worktree web on a fresh data dir passed first try: `smoke-ui: 11 routes
+ok`, `EXIT=0` (~208 s), with `inspection calls 8s + 12s`, `inspection 15s +
+penalty 2.13s`, `history copy friendly labels + 11 chips`, `4D history copy
+L(YZ) plane label`, `4D hover layer 0:0 (L(YZ)) + arrow`, `4D drag turn →
+L(YZ) + TPS 3.61`, `deep search plan 4 moves: L(YZ)' A(XY) L(YZ) R(YZ)'` and
+`profile-lang` v0.4.42.
+
+**Disk.** Temp smoke server on `:8998`, `/tmp/rcycle85` and cycle 85 worktree
+removed after proof; persistent server v0.4.42 pid `2758210` alive.

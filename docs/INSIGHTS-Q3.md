@@ -13,6 +13,11 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
 - **Kebutuhan nyata**: timer inspeksi 15 detik yang terlihat, suara/teks
   pengingat, dan waktu solve yang jujur memasukkan penalti. Tanpa itu latihan
   tidak terasa seperti pertandingan.
+- **Tindak lanjut (siklus 85)**: HUD menampilkan chip `8 detik` / `8 seconds`
+  saat 7 detik tersisa (8 detik berlalu) dan `12 detik` / `12 seconds` saat
+  3 detik tersisa (12 detik berlalu), diumumkan lewat live region dan hilang
+  saat solve dimulai, reset, atau waktu habis — panggilan judge WCA A3b kini
+  terasa nyata, bukan hanya penalti +2 detik di ujung.
 
 ## 2. csTimer — timer, TPS, scramble, keyboard
 - **Sumber**: csTimer — https://cstimer.net/ (diakses 1 Jan 2027); pembanding

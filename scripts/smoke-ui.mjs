@@ -977,11 +977,41 @@ async function main() {
               await sleep(300);
               const inspectTick = await evaluate(cdp, `document.querySelector('.play-stage [role="timer"] b')?.textContent || ''`);
               if (!/^1[45]\.\d\ds$/.test(inspectTick) || inspectTick === inspectStart.timer) a11yProblems.push('inspection countdown did not tick from 15 s: ' + JSON.stringify({ start: inspectStart.timer, tick: inspectTick }));
-              const inspectEnded = await waitForSolo(`document.querySelector('.play-stage')?.dataset.inspection === 'over'`, 22000);
-              if (inspectEnded) await waitForSolo(`(document.querySelector('.play-stage [role="status"]')?.textContent || '').includes('+2') || (document.querySelector('.play-stage [role="status"]')?.textContent || '').includes('penalti')`, 2000);
-              const inspectOver = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', said: document.querySelector('.play-stage [role="status"]')?.textContent || '' })`);
-              if (!inspectEnded || inspectOver.state !== 'over') a11yProblems.push('inspection did not end after 15 s: ' + JSON.stringify(inspectOver));
+              const inspectLog = await evaluate(cdp, `(async () => {
+                const stage = document.querySelector('.play-stage');
+                const el = stage?.querySelector('[role="status"]');
+                const chip = document.querySelector('[data-inspection-callout]');
+                const log = [];
+                const seen = new Set();
+                const rec = () => {
+                  const said = (el?.textContent || '').trim();
+                  const call = stage?.dataset.inspectionCall || '';
+                  const chipText = chip && chip.style.display !== 'none' ? (chip.textContent || '').trim() : '';
+                  for (const [kind, val] of [['said', said], ['call', call], ['chip', chipText]]) {
+                    if (!val) continue;
+                    const k = kind + ':' + val;
+                    if (!seen.has(k)) { seen.add(k); log.push(k); }
+                  }
+                };
+                for (let i = 0; i < 80 && stage?.dataset.inspection !== 'over'; i++) {
+                  rec();
+                  await new Promise((r) => setTimeout(r, 250));
+                }
+                rec();
+                return { ended: stage?.dataset.inspection === 'over', log };
+              })()`);
+              if (!inspectLog || !inspectLog.ended) a11yProblems.push('inspection did not end after 15 s: ' + JSON.stringify(inspectLog));
+              else {
+                const saw8 = inspectLog.log.some((x) => x === 'call:8' || x === 'said:8 detik' || x === 'said:8 seconds' || x === 'chip:8 detik' || x === 'chip:8 seconds');
+                const saw12 = inspectLog.log.some((x) => x === 'call:12' || x === 'said:12 detik' || x === 'said:12 seconds' || x === 'chip:12 detik' || x === 'chip:12 seconds');
+                if (!saw8 || !saw12) a11yProblems.push('inspection did not call 8 s and 12 s: ' + JSON.stringify(inspectLog.log));
+                else a11yNotes.push('inspection calls 8s + 12s');
+              }
+              await waitForSolo(`(document.querySelector('.play-stage [role="status"]')?.textContent || '').includes('+2') || (document.querySelector('.play-stage [role="status"]')?.textContent || '').includes('penalti')`, 2000);
+              const inspectOver = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', said: document.querySelector('.play-stage [role="status"]')?.textContent || '', call: document.querySelector('.play-stage').dataset.inspectionCall || '', calloutShown: !!document.querySelector('[data-inspection-callout]') && document.querySelector('[data-inspection-callout]').style.display !== 'none' })`);
+              if (inspectOver.state !== 'over') a11yProblems.push('inspection did not reach the over state: ' + JSON.stringify(inspectOver));
               if (!/\+2|penalti/.test(inspectOver.said)) a11yProblems.push('inspection overrun did not announce the +2 s penalty: ' + JSON.stringify(inspectOver.said));
+              else if (inspectOver.call || inspectOver.calloutShown) a11yProblems.push('inspection callout stayed visible after time ran out: ' + JSON.stringify(inspectOver));
               await evaluate(cdp, `(() => { const inp = document.querySelector('.move-console input'); inp.value = 'R'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
               await sleep(220);
               const afterMove = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', tps: document.querySelector('[data-tps] b')?.textContent || '', hist: document.querySelectorAll('.history span').length })`);

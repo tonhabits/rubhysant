@@ -129,6 +129,7 @@ export async function renderPlay(view, param, query) {
   // way to take the step the board just verified. The button plays exactly what
   // the chip names, through the same `doToken` path as the console.
   const hintGoBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-hint-go': '1', style: { display: 'none' }, onClick: () => playHint() });
+  const inspectCallEl = h('span', { class: 'chip amber', 'data-inspection-callout': '1', style: { display: 'none' } });
   const timerEl = h('b', {}, '0.00s');
   const movesEl = h('b', {}, '0');
   const tpsEl = h('b', {}, '0.00');
@@ -142,6 +143,7 @@ export async function renderPlay(view, param, query) {
       h('div', { class: 'hud-box' }, movesEl, h('small', {}, t('play.movecount'))),
       h('div', { class: 'hud-box', 'data-tps': '1', 'aria-label': t('play.tps') }, tpsEl, h('small', {}, t('play.tps'))),
       statusBox,
+      inspectCallEl,
     ),
   );
 
@@ -349,6 +351,7 @@ export async function renderPlay(view, param, query) {
   let inspectionActive = false;
   let inspectionEndsAt = 0;
   let inspectionPenaltyMs = 0;
+  let inspectionCall = 0;
   let inspectionTimer = null;
   let inspectBtn = null;
   let tourBtn = null;
@@ -551,8 +554,14 @@ export async function renderPlay(view, param, query) {
     inspectionActive = false;
     if (inspectionTimer) { clearInterval(inspectionTimer); inspectionTimer = null; }
   }
+  function clearInspectionCall() {
+    inspectionCall = 0;
+    inspectCallEl.style.display = 'none';
+    stage.dataset.inspectionCall = '';
+  }
   function resetInspection() {
     stopInspectionTimer();
+    clearInspectionCall();
     inspectionPenaltyMs = 0;
     if (inspectBtn) inspectBtn.disabled = false;
     stage.dataset.inspection = 'idle';
@@ -564,6 +573,7 @@ export async function renderPlay(view, param, query) {
     inspectionPenaltyMs = 0;
     finalMs = 0;
     if (inspectBtn) inspectBtn.disabled = true;
+    clearInspectionCall();
     stage.dataset.inspection = 'running';
     timerEl.textContent = fmtTime(15000);
     announce(t('play.say.inspectionStart'));
@@ -572,11 +582,22 @@ export async function renderPlay(view, param, query) {
       const left = inspectionEndsAt - performance.now();
       if (left > 0) {
         timerEl.textContent = fmtTime(left);
+        // WCA A3b: call 8 seconds when 8 s have elapsed (7 s left) and
+        // 12 seconds when 12 s have elapsed (3 s left).
+        const call = left <= 3000 ? 12 : left <= 7000 ? 8 : 0;
+        if (call && call !== inspectionCall) {
+          inspectionCall = call;
+          inspectCallEl.textContent = t(call === 12 ? 'play.inspectCall12' : 'play.inspectCall8');
+          inspectCallEl.style.display = '';
+          stage.dataset.inspectionCall = String(call);
+          announce(inspectCallEl.textContent);
+        }
       } else {
         inspectionActive = false;
         if (inspectionTimer) { clearInterval(inspectionTimer); inspectionTimer = null; }
         inspectionPenaltyMs = 2000;
         timerEl.textContent = fmtTime(0);
+        clearInspectionCall();
         stage.dataset.inspection = 'over';
         announce(t('play.say.inspectionOver'));
       }
@@ -584,6 +605,7 @@ export async function renderPlay(view, param, query) {
   }
   function startTimer() {
     if (startedAt) return;
+    clearInspectionCall();
     if (inspectionActive) {
       stopInspectionTimer();
       if (performance.now() > inspectionEndsAt) {

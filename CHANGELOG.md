@@ -33,6 +33,16 @@ application archives plus the pinned WASM core and web bundle.
   updated. Priority: main product (expansive rubik simulation — readable move
   history).
 
+- **WCA inspection callouts (QUALITY C6, main product)**: during the 15 s
+  inspection countdown the HUD now shows and announces `8 detik` / `8 seconds`
+  when 7 s remain (8 s elapsed) and `12 detik` / `12 seconds` when 3 s remain
+  (12 s elapsed), matching the WCA A3b judge calls; the callout clears when
+  the first move starts the solve, inspection resets, or time runs out. Smoke
+  records the inspection live region, visible callout and state attribute and
+  requires both calls. `docs/PLAYING.md`, `docs/INSIGHTS-Q3.md` section 1 and
+  `docs/QUALITY.md` C6 updated. Priority: main product (expansive rubik
+  simulation — realistic inspection timing).
+
 ## [0.4.42] - 2027-01-02
 
 ### Added
