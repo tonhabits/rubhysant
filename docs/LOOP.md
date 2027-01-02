@@ -6470,3 +6470,55 @@ device and per board today, so an algorithm a player invents on the 2⁴ is gone
 on the next machine; a shareable/copyable sequence (or saving an algorithm as a
 Studio expedition) is the natural follow-up. Per-move submission stays
 documented, not pretended. The owner inbox is at 0 open items again this cycle.
+
+### v0.4.43+2 cycle note (2027-01-02)
+
+**Critique of the previous cycles with evidence.** This cycle opened on a
+worktree that was mid-rebase: the A11 algorithm library (`runsave`) had been
+rebased onto main and stopped on conflicts in `docs/LOOP.md`,
+`docs/LOOP-LOG.md` and `CHANGELOG.md` (main had meanwhile gained C8, cancel
+inspection with Esc). Both sides of every conflict were append-only log rows, so
+they were kept side by side rather than one thrown away, and the commit landed
+as `c3c1024`. Re-verifying it reproduced the numbers it claimed (core 24,
+server 82, `check-i18n`, `test-notation`) *and* its own open gap: the note it
+left said the library "is per device and per board today, so an algorithm a
+player invents on the 2⁴ is gone on the next machine". Reading `renderAlgs()`
+confirmed it — the chip's button played the sequence and its `title` attribute
+held the raw tokens, and nothing else: the player could not *see* what they had
+saved, let alone carry it anywhere. `localStorage` `rubhysant_algs_v1` is the
+only copy.
+
+**What shipped (QUALITY A13).** Each saved algorithm chip gains a `⧉` **Salin
+algoritma** / **Copy algorithm** button that copies the sequence in the same
+friendly notation the console already accepts (`R(YZ) U(XZ)'`, never a canonical
+`@` token — the A9/A10 rule). `algSeqOf` maps the stored tokens through the
+existing `playerLabelOf`, so what is copied is exactly what the history chips
+and the scramble panel show, and a copy that fails falls back to the existing
+`manualCopy` toast with the text on screen. Pasting the copied text into the
+move console and pressing Enter replays the same moves, because the console is
+the parser all along (`expandConsoleTokens`), which makes it the import path as
+well: an algorithm can now travel between machines and between players without
+an account or an upload. Three new bilingual keys, and `docs/PLAYING.md` states
+the paste-to-import path.
+
+**Verification.** `node --check` on `web/js/pages/play.js` and
+`scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1562 keys in `id` and `en`
+/ 1108 literal `t()` keys; `node scripts/test-notation.mjs` ok; `cargo test -p
+rubhysant-core` 24 passed and `cargo test -p rubhysant-server` 82 passed; and
+the 0.4.43 release binary serving this worktree's `web/` on 127.0.0.1:9989
+(fresh data dir) → `node scripts/smoke-ui.mjs --room-flow` green first try:
+`smoke-ui: 11 routes ok`, with the new check `4D algorithm copied (R(YZ)
+U(XZ)') and pasted back (+2 moves)` sitting beside the existing
+`4D algorithm saved, replayed (+2 moves), copied and deleted`, `result card
+4.39 TPS + share summary`, `inspection calls 8s + 12s`, `Esc cancels
+inspection` and the room-flow / room-duo / solo-witness steps.
+
+**Disk.** Temp smoke server on `:9989` and `/tmp/rcycle89` removed after proof;
+the persistent server on `:8787` was not touched.
+
+Next: the same "carry it" idea one step further — a saved algorithm is still
+keyed to one `puzzleId`, so the 2⁴ sequence does not follow the player to the 3⁴
+(where it would need re-planing), and a shared sequence has no way to say which
+board it came from; a board tag in the copied text, or an algorithm published as
+a Studio expedition, is the natural follow-up. Per-move submission stays
+documented, not pretended. The owner inbox is at 0 open items again this cycle.
