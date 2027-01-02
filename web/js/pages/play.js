@@ -509,10 +509,22 @@ export async function renderPlay(view, param, query) {
 
   function movesOf(item) {
     if (item && Array.isArray(item.moves) && item.moves.length) return item.moves;
+    if (typeof item === 'string') return engine.parseToken(item);
     return engine.parseToken(item.token);
   }
+  function scrambleLabelOf(item) {
+    const token = typeof item === 'string' ? item : (item.token || '');
+    if (puzzle.family === 'mosaic') return token;
+    if (item && typeof item !== 'string' && item.label) return item.label;
+    if (!token) return '';
+    try {
+      const moves = movesOf(item);
+      if (moves.length === 1) return engine.labelForMove(moves[0]);
+    } catch { /* keep the canonical token */ }
+    return token;
+  }
   function scrambleTokens() {
-    return scramble.map((mv) => (typeof mv === 'string' ? mv : (mv.token || ''))).filter(Boolean);
+    return scramble.map(scrambleLabelOf).filter(Boolean);
   }
   function renderScramble() {
     const seq = scrambleTokens().join(' ');

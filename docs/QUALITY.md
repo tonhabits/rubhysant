@@ -36,6 +36,12 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   dengan penalti +2 detik bila terlewat; timer solve mulai pada gerakan
   pertama; HUD menampilkan langkah dan TPS; undo/redo dan rewind chip riwayat.
   Bukti: smoke `inspection countdown + penalty + TPS`.
+- [x] **A9. Scramble ditampilkan dalam notasi pemain** — panel kiri dan
+  tombol **Salin scramble** menampilkan label ramah (`R`, `R'`, `R(YZ)`,
+  `U(XW)`) yang sama dengan riwayat/konsol, bukan token kanonik `@`; mosaik
+  tetap memakai token kanonik `B(0,0)+` yang round-trip. Bukti: smoke
+  `scramble sequence N friendly labels + copy` dan `4D scramble N plane
+  labels` (assert tidak ada `@` pada teks scramble 3D/4D).
 
 ## B. Aksesibilitas
 - [x] **B1. Colorblind palette** — pengaturan `colorblind` memakai palet

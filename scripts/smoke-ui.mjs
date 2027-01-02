@@ -643,7 +643,8 @@ async function main() {
           // with the board summary.
           const firstDone = watch.complete?.body ? JSON.parse(watch.complete.body) : null;
           const firstSessionId = watch.session?.body ? JSON.parse(watch.session.body)?.session?.id : null;
-          const firstScramble = watch.session?.body ? (JSON.parse(watch.session.body)?.session?.scramble || []).map((mv) => (typeof mv === 'string' ? mv : mv.token)).filter(Boolean) : [];
+          const firstScrambleViews = watch.session?.body ? (JSON.parse(watch.session.body)?.session?.scramble || []) : [];
+          const firstScramble = firstScrambleViews.map((mv) => (typeof mv === 'string' ? mv : (mv.label || mv.token))).filter(Boolean);
           const scrambleUi = await evaluate(cdp, `(() => {
             const box = document.querySelector('[data-scramble="sequence"]');
             if (!box) return null;
@@ -658,8 +659,9 @@ async function main() {
           })()`);
           if (!scrambleUi || !scrambleUi.visible) a11yProblems.push('the Play left panel does not show the current scramble sequence: ' + JSON.stringify(scrambleUi));
           else if (scrambleUi.tokens.join(' ') !== firstScramble.join(' ')) a11yProblems.push('the scramble sequence shown does not match the session scramble: ' + JSON.stringify({ shown: scrambleUi.tokens, session: firstScramble }));
+          else if (scrambleUi.tokens.some((tok) => tok.includes('@'))) a11yProblems.push('the scramble sequence still shows canonical engine tokens: ' + JSON.stringify(scrambleUi.tokens.slice(0, 4)));
           else if (!/Salin scramble/.test(scrambleUi.label) || !/Salin scramble/.test(scrambleUi.buttonText)) a11yProblems.push('the scramble copy button has no accessible name: ' + JSON.stringify(scrambleUi));
-          else a11yNotes.push('scramble sequence ' + scrambleUi.tokens.length + ' tokens + copy');
+          else a11yNotes.push('scramble sequence ' + scrambleUi.tokens.length + ' friendly labels + copy');
           const historyUi = await evaluate(cdp, `(() => {
             const btn = [...document.querySelectorAll('.play-panel button')].find((b) => (b.getAttribute('aria-label') || '') === 'Salin riwayat');
             const chips = document.querySelectorAll('.history span').length;
@@ -759,8 +761,10 @@ async function main() {
                   : /\+$/.test(tok) ? tok.slice(0, -1) + '-'
                     : /-$/.test(tok) ? tok.slice(0, -1) + '+'
                       : tok + "'");
-                const scramble2 = (secondOpened.session.scramble || []).map((mv) => (typeof mv === 'string' ? mv : mv.token)).filter(Boolean);
-                const scrambleShown2 = await waitForSolo(`document.querySelector('[data-scramble="sequence"] .scramble-tokens')?.textContent.trim() === ${JSON.stringify(scramble2.join(' '))}`, 3000);
+                const scramble2Views = secondOpened.session.scramble || [];
+                const scramble2 = scramble2Views.map((mv) => (typeof mv === 'string' ? mv : mv.token)).filter(Boolean);
+                const scramble2Labels = scramble2Views.map((mv) => (typeof mv === 'string' ? mv : (mv.label || mv.token))).filter(Boolean);
+                const scrambleShown2 = await waitForSolo(`document.querySelector('[data-scramble="sequence"] .scramble-tokens')?.textContent.trim() === ${JSON.stringify(scramble2Labels.join(' '))}`, 3000);
                 if (!scrambleShown2) a11yProblems.push('the scramble sequence did not update after Play Again: ' + JSON.stringify(await evaluate(cdp, `document.querySelector('[data-scramble="sequence"] .scramble-tokens')?.textContent || ''`)));
                 const tokens2 = scramble2.slice().reverse().map(invert2);
                 // The first run reads the live region and prize panel between moves,
@@ -1055,6 +1059,9 @@ async function main() {
           const ndDragReady = await waitForSolo(`document.querySelectorAll('.move-btn').length > 0 && !!document.querySelector('.play-stage canvas')`, 10000);
           if (!ndDragReady) a11yProblems.push('the 4D Play board did not render for drag-to-turn');
           else {
+            const ndScramble = await evaluate(cdp, `document.querySelector('[data-scramble="sequence"] .scramble-tokens')?.textContent || ''`);
+            if (!ndScramble.includes('(') || ndScramble.includes('@')) a11yProblems.push('the 4D scramble sequence does not use friendly plane labels: ' + JSON.stringify(ndScramble.slice(0, 100)));
+            else a11yNotes.push('4D scramble ' + ndScramble.trim().split(' ').length + ' plane labels');
             await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('.play-panel button')].find((x) => /Putar Otomatis|Auto.rotate/i.test(x.innerText || '')); if (b && b.getAttribute('aria-pressed') === 'true') b.click(); })()`);
             await sleep(200);
             const ndRect = await evaluate(cdp, `(() => { const r = document.querySelector('.play-stage canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);

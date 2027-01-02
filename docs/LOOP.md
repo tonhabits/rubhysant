@@ -6029,3 +6029,30 @@ binary, prepared `target/release/web-v0.4.42` from archive web + proof
 
 **Disk.** Temp smoke server on `:8998`, `/tmp/rcycle82`, archives and cycle 82
 worktree removed after proof.
+
+### Scramble ramah di Play Lab (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — readable scramble notation).**
+
+**What shipped.** `web/js/pages/play.js` now renders the left-panel scramble
+sequence and **Salin scramble / Copy scramble** in friendly player notation
+(`R`, `R'`, `R(YZ)`, `M`, `U(XW)`) instead of canonical engine tokens
+(`YZ@X=2+`), matching history and the move console. Mosaics keep the canonical
+token (`B(0,1)+`) because the compact block label does not round-trip; the
+board/room stream still sends canonical tokens. `scripts/smoke-ui.mjs` expects
+session labels, rejects `@` in displayed 3D/4D scrambles, and adds a 4D plane
+label check. `docs/PLAYING.md`, `docs/INSIGHTS-Q3.md` section 9 (csTimer + WCA
+Regulations), `docs/QUALITY.md` A9 and `CHANGELOG.md` `[Unreleased]` updated.
+
+**Verification.** `node --check web/js/pages/play.js scripts/smoke-ui.mjs`;
+`node scripts/check-i18n.mjs` 1541 keys id/en, 1089 literal `t()`;
+`node scripts/test-notation.mjs` ok (51 checks); `git diff --check` clean;
+label round-trip probe across cube-3, cube-4, hyper-24, hyper-25, torus-3,
+torus-4d all parseable (mosaic stays canonical `B(0,1)+`); full
+`smoke-ui --url http://127.0.0.1:8998 --room-flow` against the official
+v0.4.42 binary serving this worktree web on a fresh data dir passed
+`smoke-ui: 11 routes ok`, `EXIT=0` (~217 s), including `scramble sequence 11
+friendly labels + copy` and `4D scramble 20 plane labels` (no `@`).
+
+**Disk.** Temp smoke server on `:8998`, `/tmp/rcycle83`, probe scripts and
+cycle 83 worktree removed after proof.

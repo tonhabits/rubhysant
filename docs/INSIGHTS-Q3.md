@@ -114,3 +114,19 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
   lapisan sel dan panah bidang, dan arah seret harus memilih bidang rotasi
   yang tangent proyeksinya paling sejajar dengan pointer — bukan bidang tetap
   yang bisa edge-on.
+
+## 9. Notasi scramble yang dibaca pemain — bukan token internal
+- **Sumber**: csTimer — https://cstimer.net/ (diakses 2 Jan 2027); WCA
+  Regulations Art. 4 (scramble memakai notasi baku) —
+  https://regulations.worldcubeassociation.org/wca-regulations.pdf (diakses
+  2 Jan 2027); bagian 6 mencatat kosakata WCA `Rw`/`M/E/S`.
+- **Temuan**: timer dan pembangkit scramble menampilkan urutan dalam notasi
+  baku yang bisa dibaca dan diketik pemain (`R U R' U'`, `Rw`, `M`), dan
+  tombol salin menyalin teks yang sama; token internal seperti `YZ@X=2+`
+  tidak punya arti bagi pemain dan tidak bisa ditempel ke konsol atau
+  dibagikan ke teman.
+- **Kebutuhan nyata**: panel kiri Play Lab dan tombol **Salin scramble** harus
+  memakai notasi ramah yang sama dengan riwayat/konsol (`R`, `R'`,
+  `R(YZ)`, `M`, `U(XW)`), sementara papan dan stream room tetap memakai token
+  kanonik server. Mosaik mempertahankan token kanonik `B(0,0)+` karena label
+  ringkasnya (`B00+`) tidak bisa di-parse balik.

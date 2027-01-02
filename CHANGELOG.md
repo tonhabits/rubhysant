@@ -4,6 +4,22 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Changed
+
+- **Friendly scramble notation in Play Lab (QUALITY A9, main product)**:
+  the left-panel scramble sequence and **Salin scramble / Copy scramble** now
+  show the same friendly notation players use in history and the move console
+  — `R`, `R'`, `R(YZ)`, `M`, `U(XW)` — instead of canonical engine tokens
+  such as `YZ@X=2+`. Canonical tokens remain for mosaics (`B(0,1)+`) where the
+  compact block label does not round-trip, and the board/room stream still
+  sends canonical tokens to the server. Smoke now asserts no `@` in displayed
+  3D and 4D scrambles (`scramble sequence N friendly labels + copy`,
+  `4D scramble N plane labels`); `docs/PLAYING.md`, `docs/INSIGHTS-Q3.md`
+  section 9 and `docs/QUALITY.md` A9 updated. Priority: main product
+  (expansive rubik simulation — readable scramble notation).
+
 ## [0.4.42] - 2027-01-02
 
 ### Added
