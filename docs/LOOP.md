@@ -5847,10 +5847,13 @@ and server/CLI parser parity).**
 **Verification.** `node scripts/test-notation.mjs` ok (51 checks);
 `node --check` engine.js / play.js / i18n.js / test-notation.mjs / smoke-ui.mjs;
 `rustfmt --edition 2021 --emit stdout` parses `notation.rs` and `puzzle.rs`;
-`check-i18n` and full `smoke-ui --room-flow` against the official v0.4.40
-binary serving this worktree web recorded in the cycle report. CI builds the
-updated Rust/WASM and runs core/server tests on push; the next release ships
-the matching server parser.
+`node scripts/check-i18n.mjs` 1531 keys id/en, 1081 literal `t()`; full
+`smoke-ui --url http://127.0.0.1:8998 --room-flow` against the official
+v0.4.40 binary serving the merged worktree web passed (`smoke-ui: 11 routes
+ok`, `EXIT=0`, ~207 s, merged over freepi `18a0aae` + `c732d79`) with
+`3×3 wide/slice palette Rw/Rw' + M/M'`. CI builds the updated Rust/WASM and
+runs core/server tests on push; the next release ships the matching server
+parser.
 
 Next: C5 practice stats across sessions, then remaining QUALITY polish and
 release v0.4.41 rolling up 3×3 notation + Rust B(XY) parser.

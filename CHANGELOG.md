@@ -8,6 +8,46 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Belajar walks a 4D+ board by itself**: the guided walk was honest but it
+  cost one click per step — on a hypercube that is thirty presses to see where
+  the board is going. The panel now has **Ikuti sampai selesai** / **Walk it to
+  the end**, which plays the board's checked hint again and again (the board is
+  asked afresh every pass, so nothing is pre-computed and no solver is
+  involved), announcing each step's counts and stopping when the board is
+  solved, when the board has no checked move left (the panel then says
+  `Panduan berhenti: papan belum punya langkah yang menambah hitungan…`), when
+  the learner takes the board back — a manual move, undo, rewind or reset —
+  or at 80 steps. The same button turns into its own stop control
+  (`aria-pressed`). Nothing is marked: scoring, the paced rule and the record
+  rule are untouched. New bilingual keys `play.ndCoachAuto`,
+  `play.ndCoachAutoStop`, `play.ndCoachQuiet`; `play-a11y` smoke presses the
+  walk button on the 4D board and requires it to take the step count past a
+  single step. Priority: main product (expansive rubik simulation — 4D
+  learnability).
+
+- **The guided walk has a way out of a quiet board**: following the 4D+
+  **Belajar** guide walks a learner into a position where no turn, no pair and
+  no three-move plan adds a face count — measured on 12 scrambled boards per
+  family, every walk ended that way (12/12 on the 3×3, the 2⁴, the 3⁴ and the
+  2⁵) — and the panel then only said the board had no move to offer. It now
+  carries **Cari langkah lebih dalam** / **Search deeper**
+  (`data-coach="deep"`): `PuzzleEngine.deepTurnPlan` searches one ply further
+  (four moves, 15 000 nodes, its own scan budget) when the learner asks for it,
+  announces the plan it found (`play.ndCoachDeepSay`) or that there is none
+  (`play.ndCoachDeepNone`), and the guide plays it through the same step path
+  as before. The plan is kept with the state it was searched on, so any move a
+  player makes throws it away. A plan longer or shorter than three moves is
+  described by the new `play.hintFacePlanN` line, which names every move it
+  will play, instead of the three-move sentence that dropped the fourth. On a
+  board too big to search (3⁵, the 2¹⁰ dekeract) the answer is immediate. The
+  guide is not a solver run: nothing is marked, scoring and the paced rule
+  apply as usual. `scripts/test-hint.mjs` checks the deep plan keeps the hint's
+  promise (no face count backwards, the counts move, ≤4 moves, <500 ms) and
+  that a 243-sticker board skips it in under 5 ms; `play-a11y` smoke lets the
+  walk run to its quiet end, presses the button and requires every move of the
+  plan to be named by the panel and spoken by the live region. Priority: main
+  product (expansive rubik simulation — 4D learnability).
+
 - **3×3 wide and middle-slice notation (main product)**: standard WCA-style
   `Rw`/`Lw`/`Uw`/`Dw`/`Fw`/`Bw` (with `'`/`2`) and `M`/`E`/`S` (with `'`/`2`)
   now parse, play and label on the 3×3 cube; middle-slice turns keep the six
@@ -50,29 +90,6 @@ application archives plus the pinned WASM core and web bundle.
   manifest link, desktop entry, Rust wiring and packaging step; `smoke-desktop.sh`
   checks the new archive files. Priority: main product (expansive rubik
   simulation — true desktop app and identity).
-- **The guided walk has a way out of a quiet board**: following the 4D+
-  **Belajar** guide walks a learner into a position where no turn, no pair and
-  no three-move plan adds a face count — measured on 12 scrambled boards per
-  family, every walk ended that way (12/12 on the 3×3, the 2⁴, the 3⁴ and the
-  2⁵) — and the panel then only said the board had no move to offer. It now
-  carries **Cari langkah lebih dalam** / **Search deeper**
-  (`data-coach="deep"`): `PuzzleEngine.deepTurnPlan` searches one ply further
-  (four moves, 15 000 nodes, its own scan budget) when the learner asks for it,
-  announces the plan it found (`play.ndCoachDeepSay`) or that there is none
-  (`play.ndCoachDeepNone`), and the guide plays it through the same step path
-  as before. The plan is kept with the state it was searched on, so any move a
-  player makes throws it away. A plan longer or shorter than three moves is
-  described by the new `play.hintFacePlanN` line, which names every move it
-  will play, instead of the three-move sentence that dropped the fourth. On a
-  board too big to search (3⁵, the 2¹⁰ dekeract) the answer is immediate. The
-  guide is not a solver run: nothing is marked, scoring and the paced rule
-  apply as usual. `scripts/test-hint.mjs` checks the deep plan keeps the hint's
-  promise (no face count backwards, the counts move, ≤4 moves, <500 ms) and
-  that a 243-sticker board skips it in under 5 ms; `play-a11y` smoke lets the
-  walk run to its quiet end, presses the button and requires every move of the
-  plan to be named by the panel and spoken by the live region. Priority: main
-  product (expansive rubik simulation — 4D learnability).
-
 - **The N-dimensional guide starts the walk it describes**: `Panduan ND`
   named the face to work on next (`Langkah berikutnya: wajah L — 7 stikernya
   belum pulang ke tempatnya. Coba R(YZ)'`) and then left the learner to close
@@ -153,23 +170,6 @@ application archives plus the pinned WASM core and web bundle.
   `play.ndCoachProgress`, `play.ndCoachSay`; `play-a11y` smoke opens Belajar on
   the 4D board and requires the applied step, the step count and the spoken
   line. Priority: main product (expansive rubik simulation — 4D learnability).
-
-- **Belajar walks a 4D+ board by itself**: the guided walk was honest but it
-  cost one click per step — on a hypercube that is thirty presses to see where
-  the board is going. The panel now has **Ikuti sampai selesai** / **Walk it to
-  the end**, which plays the board's checked hint again and again (the board is
-  asked afresh every pass, so nothing is pre-computed and no solver is
-  involved), announcing each step's counts and stopping when the board is
-  solved, when the board has no checked move left (the panel then says
-  `Panduan berhenti: papan belum punya langkah yang menambah hitungan…`), when
-  the learner takes the board back — a manual move, undo, rewind or reset —
-  or at 80 steps. The same button turns into its own stop control
-  (`aria-pressed`). Nothing is marked: scoring, the paced rule and the record
-  rule are untouched. New bilingual keys `play.ndCoachAuto`,
-  `play.ndCoachAutoStop`, `play.ndCoachQuiet`; `play-a11y` smoke presses the
-  walk button on the 4D board and requires it to take the step count past a
-  single step. Priority: main product (expansive rubik simulation — 4D
-  learnability).
 
 - **The hint button now says what the plan came to**: the `Putar N` / `Play N`
   button plays the turn, the pair or the three-move plan the board checked, and
