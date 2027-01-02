@@ -454,6 +454,7 @@ export async function renderPlay(view, param, query) {
   let inspectionCall = 0;
   let inspectionTimer = null;
   let inspectBtn = null;
+  let inspectCancelBtn = null;
   let tourBtn = null;
   let tourOpen = false;
   let tourIndex = 0;
@@ -654,6 +655,7 @@ export async function renderPlay(view, param, query) {
   function stopInspectionTimer() {
     inspectionActive = false;
     if (inspectionTimer) { clearInterval(inspectionTimer); inspectionTimer = null; }
+    if (inspectCancelBtn) inspectCancelBtn.classList.add('hidden');
   }
   function clearInspectionCall() {
     inspectionCall = 0;
@@ -685,6 +687,7 @@ export async function renderPlay(view, param, query) {
     inspectionPenaltyMs = 0;
     finalMs = 0;
     if (inspectBtn) inspectBtn.disabled = true;
+    if (inspectCancelBtn) inspectCancelBtn.classList.remove('hidden');
     clearInspectionCall();
     stage.dataset.inspection = 'running';
     timerEl.textContent = fmtTime(15000);
@@ -707,6 +710,7 @@ export async function renderPlay(view, param, query) {
       } else {
         inspectionActive = false;
         if (inspectionTimer) { clearInterval(inspectionTimer); inspectionTimer = null; }
+        if (inspectCancelBtn) inspectCancelBtn.classList.add('hidden');
         inspectionPenaltyMs = 2000;
         timerEl.textContent = fmtTime(0);
         clearInspectionCall();
@@ -2332,6 +2336,7 @@ export async function renderPlay(view, param, query) {
     solverBtn = h('button', { class: 'btn btn-sm btn-soft', onClick: useSolver }, icon('solve') + '<span>' + t('play.solve') + '</span>');
     const coachBtn = h('button', { class: 'btn btn-sm btn-soft', 'aria-label': t('play.coach'), onClick: () => { sound.click(); startCoach(); } }, icon('book') + '<span>' + t('play.coach') + '</span>');
     inspectBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-inspection-start': '1', title: t('play.inspectAria'), 'aria-label': t('play.inspectAria'), onClick: startInspection }, t('play.inspect'));
+    inspectCancelBtn = h('button', { class: 'btn btn-sm btn-ghost hidden', 'data-inspection-cancel': '1', title: t('play.inspectCancelAria'), 'aria-label': t('play.inspectCancelAria'), onClick: () => { if (cancelInspection()) sound.click(); } }, t('play.inspectCancel'));
     const shareBtn = h('button', { class: 'btn btn-sm', onClick: share }, icon('share') + '<span>' + t('play.share') + '</span>');
     const setBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.settingsAria'), 'aria-label': t('play.settingsAria'), onClick: () => openSettingsModal('physics') }, icon('settings'));
     const keyBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.shortcutsTitle'), 'aria-label': t('play.shortcutsAria'), onClick: () => openShortcutsModal() }, icon('keyboard'));
@@ -2342,6 +2347,7 @@ export async function renderPlay(view, param, query) {
     tourBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-play-tour-open': '1', title: t('tour.openAria'), 'aria-label': t('tour.openAria'), onClick: () => startTour(0) }, icon('book') + '<span>' + t('tour.open') + '</span>');
     if (mode === 'free') actionsBox.appendChild(scrambleBtn);
     actionsBox.appendChild(inspectBtn);
+    actionsBox.appendChild(inspectCancelBtn);
     actionsBox.appendChild(undoBtn);
     actionsBox.appendChild(resetBtn);
     if (puzzle.solver) actionsBox.appendChild(solverBtn);
@@ -2453,6 +2459,7 @@ export async function renderPlay(view, param, query) {
     if (key === '-' || key === '_') { e.preventDefault(); renderer.zoom(1.1); return; }
     if (mod) return;
     if (lower === 'n' && mode === 'free') { e.preventDefault(); newSession(); return; }
+    if (lower === 'i' && mode !== 'replay') { e.preventDefault(); if (inspectionActive) cancelInspection(); else startInspection(); return; }
     if (lower === '0') { e.preventDefault(); reset(); return; }
     if ((lower === 'x' || lower === 'y' || lower === 'z') && engine.family === 'hypercube') {
       e.preventDefault();

@@ -996,12 +996,25 @@ async function main() {
             if (!inspectStart) a11yProblems.push('no 15-second inspection control on the Play board');
             else if (inspectStart.state !== 'running' || !inspectStart.disabled) a11yProblems.push('inspection did not start or lock the button: ' + JSON.stringify(inspectStart));
             else {
+              const cancelUi = await evaluate(cdp, `(() => { const b = document.querySelector('[data-inspection-cancel]'); return b ? { found: true, hidden: b.classList.contains('hidden') || b.offsetParent === null, label: b.getAttribute('aria-label') || '', text: (b.innerText || '').trim() } : { found: false }; })()`);
+              if (!cancelUi || !cancelUi.found || cancelUi.hidden || !/Batalkan inspeksi/.test(cancelUi.label) || !/Batalkan inspeksi/.test(cancelUi.text)) a11yProblems.push('the running inspection has no visible touch Cancel button: ' + JSON.stringify(cancelUi));
+              else {
+                await evaluate(cdp, `document.querySelector('[data-inspection-cancel]')?.click()`);
+                const cancelSaid = await waitForSolo(`/dibatalkan|cancelled/i.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 1500);
+                const inspectCancel = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, disabled: document.querySelector('[data-inspection-start]')?.disabled, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', call: document.querySelector('.play-stage').dataset.inspectionCall || '', cancelHidden: document.querySelector('[data-inspection-cancel]')?.classList.contains('hidden') ?? true })`);
+                if (!cancelSaid || inspectCancel.state !== 'idle' || inspectCancel.disabled || inspectCancel.call || !/^0\.00s$/.test(inspectCancel.timer) || !inspectCancel.cancelHidden) a11yProblems.push('Cancel inspection button did not cancel cleanly: ' + JSON.stringify({ cancelSaid, ...inspectCancel }));
+                else a11yNotes.push('Cancel inspection button + touch');
+              }
+              await evaluate(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', bubbles: true, cancelable: true }))`);
+              await sleep(150);
+              const iStart = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, disabled: document.querySelector('[data-inspection-start]')?.disabled, cancelHidden: document.querySelector('[data-inspection-cancel]')?.classList.contains('hidden') ?? true })`);
+              if (iStart.state !== 'running' || !iStart.disabled || iStart.cancelHidden) a11yProblems.push('I did not start inspection: ' + JSON.stringify(iStart));
               await evaluate(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
-              const cancelSaid = await waitForSolo(`/dibatalkan|cancelled/i.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 1500);
-              const inspectCancel = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, disabled: document.querySelector('[data-inspection-start]')?.disabled, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', call: document.querySelector('.play-stage').dataset.inspectionCall || '' })`);
-              if (!cancelSaid || inspectCancel.state !== 'idle' || inspectCancel.disabled || inspectCancel.call || !/^0\.00s$/.test(inspectCancel.timer)) a11yProblems.push('Escape did not cancel inspection cleanly: ' + JSON.stringify({ cancelSaid, ...inspectCancel }));
-              else a11yNotes.push('Esc cancels inspection');
-              await evaluate(cdp, `document.querySelector('[data-inspection-start]')?.click()`);
+              const escSaid = await waitForSolo(`/dibatalkan|cancelled/i.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 1500);
+              const escCancel = await evaluate(cdp, `({ state: document.querySelector('.play-stage').dataset.inspection, disabled: document.querySelector('[data-inspection-start]')?.disabled, timer: document.querySelector('.play-stage [role="timer"] b')?.textContent || '', call: document.querySelector('.play-stage').dataset.inspectionCall || '' })`);
+              if (!escSaid || escCancel.state !== 'idle' || escCancel.disabled || escCancel.call || !/^0\.00s$/.test(escCancel.timer)) a11yProblems.push('Escape did not cancel inspection cleanly: ' + JSON.stringify({ escSaid, ...escCancel }));
+              else a11yNotes.push('I starts + Esc cancels inspection');
+              await evaluate(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', bubbles: true, cancelable: true }))`);
               await sleep(300);
               const inspectTick = await evaluate(cdp, `document.querySelector('.play-stage [role="timer"] b')?.textContent || ''`);
               if (!/^1[45]\.\d\ds$/.test(inspectTick) || inspectTick === inspectStart.timer) a11yProblems.push('inspection countdown did not tick from 15 s: ' + JSON.stringify({ start: inspectStart.timer, tick: inspectTick }));

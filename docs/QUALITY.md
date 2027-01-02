@@ -131,6 +131,13 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   `Inspection cancelled.`; memulai lagi menjalankan alur 15 detik normal
   dengan panggilan 8/12 detik. Bukti: smoke `Esc cancels inspection` +
   `inspection calls 8s + 12s`.
+- [x] **C9. Kontrol inspeksi untuk sentuh & keyboard** — selama hitung mundur
+  berjalan, baris Actions menampilkan tombol **Batalkan inspeksi** /
+  **Cancel inspection** (`data-inspection-cancel`) yang tersembunyi saat idle
+  dan setelah batal/reset/timeout; `I` memulai inspeksi saat idle dan
+  membatalkannya saat berjalan; modal pintasan mencantumkan `I` dan Esc.
+  Bukti: smoke `Cancel inspection button + touch` +
+  `I starts + Esc cancels inspection` + `inspection calls 8s + 12s`.
 
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk

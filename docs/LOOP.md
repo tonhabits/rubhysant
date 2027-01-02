@@ -6522,3 +6522,37 @@ keyed to one `puzzleId`, so the 2⁴ sequence does not follow the player to the 
 board it came from; a board tag in the copied text, or an algorithm published as
 a Studio expedition, is the natural follow-up. Per-move submission stays
 documented, not pretended. The owner inbox is at 0 open items again this cycle.
+
+### Kontrol inspeksi sentuh + pintasan I (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — inspection flow control).**
+
+**What shipped.** C8 made Escape cancel a running 15 s inspection, but a
+touch player on a phone or tablet still had no way out of a mistapped
+countdown, and the shortcut list stopped at Ctrl+K. `web/js/pages/play.js`
+now renders a visible **Batalkan inspeksi** / **Cancel inspection** button in
+the Actions row while inspection runs (`data-inspection-cancel="1"`), hidden
+when idle and on cancel/reset/timeout, and `I` toggles inspection — starts
+it when idle, cancels it while running. `web/js/i18n.js` adds
+`play.inspectCancel`, `play.inspectCancelAria`, `shortcuts.quick.9` and
+`shortcuts.quick.10` (1566 keys id/en, 1110 literal `t()`), and
+`web/js/settings-ui.js` lists `I` and Esc in the shortcuts modal. Smoke
+clicks the cancel button and checks idle/0.00s/re-enabled/hidden/spoken
+(`Cancel inspection button + touch`), restarts with `I` and cancels with
+Escape (`I starts + Esc cancels inspection`), then restarts again and
+requires the full 15 s flow with 8 s/12 s calls (`inspection calls 8s + 12s`).
+QUALITY C9, PLAYING, INSIGHTS-Q3 section 5, CHANGELOG `[Unreleased]`,
+LOOP/LOOP-LOG updated.
+
+**Verification.** `node --check web/js/pages/play.js web/js/i18n.js
+web/js/settings-ui.js scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs`
+1566 keys id/en, 1110 literal `t()`; `git diff --check` clean; full
+`smoke-ui --url http://127.0.0.1:8998 --room-flow` against the official
+v0.4.43 binary serving this worktree web on a fresh data dir passed first
+try: `smoke-ui: 11 routes ok`, `EXIT=0` (~184 s), with `Cancel inspection
+button + touch`, `I starts + Esc cancels inspection`, `inspection calls 8s
++ 12s`, `inspection 15s + penalty 2.38s`, `result card 4.41 TPS + share
+summary`, `4D algorithm copied (R(YZ) U(XZ)')` and `profile-lang` v0.4.43.
+
+**Disk.** Temp smoke server on `:8998`, `/tmp/rcycle89` and cycle 89
+worktree removed after proof; persistent server v0.4.43 pid `3344997` alive.

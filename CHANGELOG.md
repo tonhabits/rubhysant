@@ -58,6 +58,19 @@ application archives plus the pinned WASM core and web bundle.
   `docs/INSIGHTS-Q3.md` section 5 and `docs/QUALITY.md` C8 updated. Priority:
   main product (expansive rubik simulation — inspection flow control).
 
+- **Inspection cancel on touch + `I` shortcut (QUALITY C9, main product)**:
+  the C8 Escape cancel only existed on a keyboard — a phone or tablet player
+  still had to watch a mistapped 15 s countdown, and the shortcut list stopped
+  at Ctrl+K. While a countdown runs the Actions row now shows a visible
+  **Batalkan inspeksi** / **Cancel inspection** button
+  (`data-inspection-cancel="1"`, hidden when idle and on cancel/reset/timeout)
+  and `I` toggles inspection — start when idle, cancel while running — with
+  the button and both shortcuts listed in the shortcuts modal. Smoke clicks the
+  button to cancel, restarts with `I`, cancels with Escape, and still requires
+  the full 15 s flow with 8 s / 12 s callouts. `docs/PLAYING.md`,
+  `docs/INSIGHTS-Q3.md` section 5 and `docs/QUALITY.md` C9 updated. Priority:
+  main product (expansive rubik simulation — inspection flow control).
+
 ## [0.4.43] - 2027-01-02
 
 ### Added

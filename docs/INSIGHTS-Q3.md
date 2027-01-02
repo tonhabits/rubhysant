@@ -69,6 +69,13 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
   berjalan — hitung mundur berhenti, timer kembali 0.00s, callout/penalti
   dibersihkan, tombol inspeksi aktif lagi, dan live region mengumumkan
   pembatalan; memulai lagi menjalankan alur 15 detik normal.
+- **Tindak lanjut (siklus 89)**: pembatalan inspeksi tidak lagi hanya untuk
+  keyboard — selama hitung mundur berjalan, baris Actions menampilkan tombol
+  **Batalkan inspeksi** / **Cancel inspection** (`data-inspection-cancel`) yang
+  bisa disentuh, dan `I` memulai atau membatalkan inspeksi; modal pintasan
+  mencantumkan tombol dan `I`/Esc. Smoke mengklik tombol untuk batal, memulai
+  lagi dengan `I`, membatalkan dengan Esc, lalu tetap menuntut alur 15 detik
+  penuh dengan panggilan 8/12 detik.
 
 ## Keputusan sprint Q3 (bukti ada di docs/QUALITY.md)
 1. Hover/pick sticker menyorot lapisan + panah arah; drag memutar lapisan

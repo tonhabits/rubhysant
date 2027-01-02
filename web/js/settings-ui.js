@@ -160,6 +160,8 @@ const SHORTCUT_GROUPS = [
     ['Enter', 'shortcuts.quick.6'],
     ['shortcuts.keys.help', 'shortcuts.quick.7'],
     ['Ctrl + K', 'shortcuts.quick.8'],
+    ['I', 'shortcuts.quick.9'],
+    ['Esc', 'shortcuts.quick.10'],
   ]],
 ];
 
