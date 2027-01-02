@@ -4,6 +4,26 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **Direct hover and drag on 4D–10D hypercubes (QUALITY D5, main product)**:
+  hovering a sticker on any hypercube now lights its whole cell layer and
+  draws the turn arrow with the rotation plane in the badge (e.g. `U(XW)`),
+  and dragging it rotates the layer live before snapping one 90° turn — the
+  same direct manipulation 3D has had since the Q3 sprint. A 4D+ face has
+  several valid rotation planes, so the drag direction selects the plane whose
+  projected tangent best matches the pointer (near-edge-on planes with tiny
+  tangents are avoided), the drag angle is clamped to 90° so one drag is one
+  quarter turn, and the live preview also works in the 7D–10D billboards
+  renderer. Release streams the canonical token the server already accepts.
+  New smoke check `4D hover layer 1:1 (U(XW)) + arrow` / `4D drag turn →
+  U(XW) + TPS …`; `docs/INSIGHTS-Q3.md` section 8 cites MagicCube4D,
+  CubeSimulator 4D and Hyperspeedcube; `docs/PLAYING.md` and `docs/QUALITY.md`
+  updated. Priority: main product (expansive rubik simulation — N-dimensional
+  direct manipulation).
+
 ## [0.4.41] - 2027-01-02
 
 ### Added

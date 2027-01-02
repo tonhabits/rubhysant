@@ -88,6 +88,15 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   kecil dinormalisasi, recall riwayat, dan view token `x/y/z`.
 - [x] **D4. Panduan ND + goal** — modal Panduan ND 4 grup/10 baris dan goal
   state 64 sticker diuji smoke.
+- [x] **D5. Hover + drag langsung 4D–10D** — `_pickSticker`, `_turnInfo`, dan
+  `_hoverAt` tidak lagi terkunci ke 3D: hover menyorot seluruh lapisan sel
+  dan panah menampilkan bidang (mis. `U(XW)`), seret memilih bidang rotasi
+  yang tangent proyeksinya paling sejajar dengan arah pointer (bidang edge-on
+  dihindari), pratinjau putar hidup di quads 3D–6D dan billboards 7D–10D,
+  sudut seret dibatasi 90° agar snap satu putaran, dan pelepasan mengalirkan
+  token kanonik yang diterima server. Bukti: smoke `4D hover layer 1:1
+  (U(XW)) + arrow`, `4D drag turn → U(XW) + TPS …`; uji headless 5D
+  `Y+(XW)` dan 7D `Y+(XW)`.
 
 ## E. Rilis, desktop, dan visual
 - [x] **E1. Rilis resmi Linux + Windows + checksum + smoke arsip** — setiap

@@ -5942,3 +5942,36 @@ parser fix and C5 practice stats).**
 
 Next: pick the next main-product improvement (e.g. 4D+/big-cube solver or WASM
 core rebuild), then continue the QUALITY polish loop.
+
+### Manipulasi langsung 4D–10D (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — N-dimensional direct
+manipulation).**
+
+**What shipped.** Hover and drag-to-turn used to stop at 3D: `_pickSticker`
+and `_hoverAt` returned early for `dim !== 3`, and `_turnInfo` hard-coded the
+single 3D plane. On 4D–10D boards a sticker hover now lights its whole cell
+layer and the turn arrow badge names the rotation plane (`U(XW)`, `Y+(XW)`,
+…); dragging rotates the layer live and snaps one 90° turn. Because a 4D face
+has several valid rotation planes (24 orientations vs 4 in 3D), the drag
+direction selects the plane whose projected tangent best matches the pointer,
+near-degenerate edge-on planes are skipped, and the drag angle is clamped to
+90° so one drag is one quarter turn. Live preview and hover highlight work in
+both the quads (3D–6D) and billboards (7D–10D) renderers; release streams the
+canonical token the server already accepts. `docs/INSIGHTS-Q3.md` section 8
+records the MagicCube4D / CubeSimulator 4D / Hyperspeedcube sources,
+`docs/QUALITY.md` D5 is closed, `docs/PLAYING.md` and CHANGELOG
+`[Unreleased]` updated.
+
+**Verification.** `node --check web/js/renderer.js scripts/smoke-ui.mjs`;
+`node scripts/check-i18n.mjs` 1541 keys id+en / 1089 literal `t()`;
+`node scripts/test-notation.mjs` ok (51 checks); `git diff --check` clean. Headless probes on the official v0.4.41 binary
+serving this worktree web: 4D hover `U(XW)` + drag `U(XW)` 1 chip,
+perpendicular drag selects `U(ZW)'`, 5D `Y+(XW)`, 7D billboards `Y+(XW)`.
+Full `smoke-ui --url http://127.0.0.1:8998 --room-flow` against the official
+v0.4.41 binary: `smoke-ui: 11 routes ok`, `EXIT=0` (~209 s), including
+`4D hover layer 1:1 (U(XW)) + arrow` and `4D drag turn → U(XW) + TPS 2.37`.
+
+Next: release v0.4.42 rolling up this 4D–10D direct-manipulation increment
+(or continue QUALITY main-product polish), then verify official archives and
+update the persistent server.

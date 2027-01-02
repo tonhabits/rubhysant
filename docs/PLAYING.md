@@ -16,7 +16,7 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 
 | Area | What it does |
 | --- | --- |
-| **Stage** | WebGL2 canvas. Hover a 3D sticker to light its whole layer and show the turn arrow; drag the sticker and the layer follows the pointer, then snaps 90° with 150 ms easing (moves queue when you turn quickly). Drag empty space to orbit with inertia; scroll to zoom. On 4D+ puzzles, right-drag or Shift + drag rotates lens planes. |
+| **Stage** | WebGL2 canvas. Hover a sticker (3D–10D) to light its whole layer and show the turn arrow; on 4D+ the badge names the rotation plane (e.g. `U(XW)`). Drag the sticker and the layer follows the pointer, then snaps 90° with 150 ms easing (moves queue when you turn quickly); on 4D+ the drag direction chooses the face's rotation plane whose projected tangent matches the pointer. Drag empty space to orbit with inertia; scroll to zoom. On 4D+ puzzles, right-drag or Shift + drag rotates lens planes. |
 | **HUD** | Mode chip, puzzle chip, par (for trials), timer (15 s inspection countdown + +2 s penalty when overrun, then solve time), move count, live TPS, FPS, solved status, WASM/JS engine badge. |
 | **Move console** | Type moves and press Enter: `R U R' U'`, `R(YZ) U(XW)'`, `B(0,0)+`. Multiple tokens separated by spaces run in order. A group in brackets takes a repeat count — `(R U R' U')*6`, `(R U)6`, `(R(YZ) U(XZ))*120` — and `(R U)'` plays the group backwards, so a long algorithm is one command instead of a hundred tokens (at most 512 moves per command); face and plane letters are case-insensitive (`r` = `R`, `r(yz)'` = `R(YZ)'`), while the wide suffix `w` stays lowercase. On hypercube boards, `x` / `y` / `z` (optionally with `'` or `2`, any case) turn the view from the console too. |
 | **Actions** | Scramble (free mode), **15s inspection**, Undo, Redo, Reset, Solver (when available), Share, **Cara bermain** / **How to play** (interactive 4-step tour; also opens automatically once on first visit), **Panduan ND** / **ND guide** (4D+ only: the board's goal — how many stickers go back in order, how many faces are already one colour, how many are really finished — one colour is not a solve — and how to start from one cell — plus faces and planes, lens and projection, turning the view, console repeats — and a **Mulai panduan** / **Start the guide** button that closes the dialog and starts the guided walk from the step it named), Settings, Shortcuts, Report feedback. |
@@ -39,8 +39,8 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 
 | Input | Action |
 | --- | --- |
-| Hover a 3D sticker | Highlight the whole layer that would turn and show the direction arrow + face badge |
-| Left drag on a 3D sticker | Rotate that layer live with the pointer; release snaps to the nearest 90° with 150 ms easing |
+| Hover a sticker (3D–10D) | Highlight the whole layer that would turn and show the direction arrow + face/plane badge (`R` on 3D, `U(XW)` on 4D+) |
+| Left drag on a sticker (3D–10D) | Rotate that layer live with the pointer; on 4D+ the drag direction selects the matching rotation plane; release snaps to one 90° turn with 150 ms easing |
 | Left drag on empty stage | Orbit camera (yaw / pitch) |
 | Right drag or Shift + drag (4D+) | Rotate lens planes |
 | Mouse wheel | Zoom |
@@ -55,8 +55,8 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 
 | Key | Action |
 | --- | --- |
-| `R L U D F B` | Face turns (3D); on 4D+ use the plane picker or typed tokens |
-| `A K` | 4D face turns on the W axis |
+| `R L U D F B` | Face turns; on 4D+ each letter uses that face's default plane (e.g. `R(YZ)`), while the palette and console expose every plane |
+| `A K` | Face turns on the W axis (4D+) |
 | `Shift` + face | Prime (inverse) turn, e.g. `Shift+R` = `R'` |
 | `Alt` + face | Double turn, e.g. `Alt+R` = `R2` |
 | `W` then face | Wide move (`W R` = `Rw`, cubes ≥ 3×3) |

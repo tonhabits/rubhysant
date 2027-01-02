@@ -95,3 +95,22 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
 - **Kebutuhan nyata**: Profil mengelompokkan percobaan per puzzle dengan
   terbaik, rata-rata 5 terakhir, TPS, tren vs 5 sebelumnya, dan sparkline 12
   percobaan terakhir; latihan (bukan hanya rekor) ikut dihitung.
+
+## 8. Manipulasi langsung 4D+ — hover dan seret adalah bahasa pemain hypercube
+- **Sumber**: MagicCube4D FAQ — https://superliminal.com/cube/faq.html ;
+  MagicCube4D port modern (Kyle Cranmer) —
+  https://theoryandpractice.org/cube4d/hypercube/ ; CubeSimulator 4D —
+  https://cubesimulator.com/4d-rubiks-cube/ ; Hyperspeedcube —
+  https://ajfarkas.dev/projects/hyperspeedcube/ (diakses 2 Jan 2027).
+- **Temuan**: di MagicCube4D, "stiker" 4D adalah kotak 3D dan satu wajah 4D
+  punya 24 orientasi putar (bukan 4 seperti 3D), sehingga satu wajah punya
+  beberapa bidang rotasi yang sah. Port modern MagicCube4D menyorot stiker
+  yang di-hover; CubeSimulator 4D menulis "Drag any sticker toward where it
+  should go — its cell turns so the sticker follows your drag"; Hyperspeedcube
+  menonjolkan kontrol mouse/keyboard yang dapat dikustomisasi.
+- **Kebutuhan nyata**: RUBHYSANT sudah punya hover/seret di 3D tetapi mengunci
+  pemilihan stiker dan bidang ke `dim === 3`, sehingga pemain 4D–10D hanya
+  bisa menekan tombol atau mengetik konsol. Hover harus menyorot seluruh
+  lapisan sel dan panah bidang, dan arah seret harus memilih bidang rotasi
+  yang tangent proyeksinya paling sejajar dengan pointer — bukan bidang tetap
+  yang bisa edge-on.

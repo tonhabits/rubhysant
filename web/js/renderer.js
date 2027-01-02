@@ -215,7 +215,7 @@ export class NdimRenderer {
       c.setPointerCapture?.(e.pointerId);
       this.velYaw = 0; this.velPitch = 0;
       const drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, shift: e.shiftKey, id: e.pointerId, t: performance.now(), mode: 'orbit', hit: null, info: null, angle: 0 };
-      if (this.dragTurn && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.altKey && this.engine?.family === 'hypercube' && this.engine.dim === 3) {
+      if (this.dragTurn && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.altKey && this.engine?.family === 'hypercube' && this.engine.dim >= 3) {
         const hit = this._pickSticker(e);
         const info = hit ? this._turnInfo(hit) : null;
         if (info) {
@@ -237,6 +237,10 @@ export class NdimRenderer {
       if (drag.mode === 'face') {
         const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
         if (Math.hypot(dx, dy) < 3) { drag.angle = 0; this.dragTurnState = null; return; }
+        if (this.engine.dim >= 4) {
+          const next = this._turnInfo(drag.hit, { dx, dy });
+          if (next) drag.info = next;
+        }
         const info = drag.info;
         const ang = this._dragAngle(info, dx, dy);
         drag.angle = ang;
@@ -703,7 +707,7 @@ export class NdimRenderer {
 
   _pickSticker(e) {
     const eng = this.engine;
-    if (!eng || eng.family !== 'hypercube' || eng.dim !== 3) return null;
+    if (!eng || eng.family !== 'hypercube' || eng.dim < 3) return null;
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     const px = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -711,13 +715,17 @@ export class NdimRenderer {
     const mvp = this._lastMvp;
     const eye = this._eye;
     const out = this._pickTmp || (this._pickTmp = new Float64Array(3));
-    let best = null, bestD = Infinity;
+    let best = null, bestD = Infinity, bestDepth = Infinity;
+    const minSide = Math.min(rect.width, rect.height);
+    const limit = minSide * (eng.dim === 3 ? 0.24 : 0.18);
     for (let i = 0; i < eng.stickerCount; i++) {
       const a = eng.axis[i], sd = eng.side[i];
-      const nx = a === 0 ? (sd === 1 ? 1 : -1) : 0;
-      const ny = a === 1 ? (sd === 1 ? 1 : -1) : 0;
-      const nz = a === 2 ? (sd === 1 ? 1 : -1) : 0;
-      if (nx * eye[0] + ny * eye[1] + nz * eye[2] <= 0.02) continue;
+      if (eng.dim === 3) {
+        const nx = a === 0 ? (sd === 1 ? 1 : -1) : 0;
+        const ny = a === 1 ? (sd === 1 ? 1 : -1) : 0;
+        const nz = a === 2 ? (sd === 1 ? 1 : -1) : 0;
+        if (nx * eye[0] + ny * eye[1] + nz * eye[2] <= 0.02) continue;
+      }
       const c = this._stickerCenter(eng, i);
       this._project(c, this._planes, this._angles, out);
       const x = out[0], y = out[1], z = out[2];
@@ -727,20 +735,44 @@ export class NdimRenderer {
       const sy = (mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13]) / w;
       const dx = (sx - px) * rect.width * 0.5, dy = (sy - py) * rect.height * 0.5;
       const d = dx * dx + dy * dy;
-      if (d < bestD) { bestD = d; best = { i, a, sd, p: eng.coords[i] }; }
+      if (d > limit * limit) continue;
+      const depth = Math.hypot(x - eye[0], y - eye[1], z - eye[2]);
+      // On 4D+ the board is translucent and projected stickers overlap; prefer
+      // the sticker nearest the camera when two centres sit almost on top of
+      // each other, while keeping screen distance the primary signal.
+      const near = eng.dim >= 4 ? 4 : 0;
+      if (d < bestD - near || (Math.abs(d - bestD) <= near && depth < bestDepth)) {
+        bestD = d; bestDepth = depth; best = { i, a, sd, p: eng.coords[i] };
+      }
     }
-    const limit = Math.min(rect.width, rect.height) * 0.24;
-    if (!best || bestD > limit * limit) return null;
+    if (!best) return null;
     return best;
   }
 
-  _turnInfo(hit) {
+  _turnInfo(hit, dragVec = null) {
     const eng = this.engine;
     if (!eng || !hit) return null;
     const a = hit.a, sd = hit.sd;
-    const others = [0, 1, 2].filter((x) => x !== a);
-    const b = others[0], c = others[1];
-    if (eng.dims[b] !== eng.dims[c]) return null;
+    const candidates = [];
+    if (eng.dim === 3) {
+      const others = [0, 1, 2].filter((x) => x !== a);
+      if (eng.dims[others[0]] !== eng.dims[others[1]]) return null;
+      candidates.push([others[0], others[1]]);
+    } else {
+      const others = [];
+      for (let j = 0; j < eng.dim; j++) if (j !== a) others.push(j);
+      for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) {
+        const b = others[i], c = others[j];
+        if (eng.dims[b] === eng.dims[c]) candidates.push([b, c]);
+      }
+      if (!candidates.length) return null;
+      const def = eng.defaultPlaneForFace(a);
+      candidates.sort((p, q) => {
+        const pd = p[0] === def[0] && p[1] === def[1] ? 0 : 1;
+        const qd = q[0] === def[0] && q[1] === def[1] ? 0 : 1;
+        return pd - qd;
+      });
+    }
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     const mvp = this._lastMvp;
@@ -756,27 +788,59 @@ export class NdimRenderer {
     };
     const c0 = projectToPx(center);
     if (!c0) return null;
-    const probe = center.slice();
-    if (Math.hypot(probe[b], probe[c]) < 0.18) probe[b] += 0.3;
-    const q0 = projectToPx(probe);
-    if (!q0) return null;
+    const fixedVal = sd === 1 ? eng.dims[a] - 1 : 0;
     const delta = 0.06;
     const cs = Math.cos(delta), sn = Math.sin(delta);
-    const xb = probe[b], xc = probe[c];
-    const pRot = probe.slice();
-    pRot[b] = xb * cs - xc * sn;
-    pRot[c] = xb * sn + xc * cs;
-    const q1 = projectToPx(pRot);
-    if (!q1) return null;
-    const tdx = q1[0] - q0[0], tdy = q1[1] - q0[1];
-    if (Math.hypot(tdx, tdy) < 1e-5) return null;
-    const fixedVal = sd === 1 ? eng.dims[a] - 1 : 0;
+    const dragLen = dragVec ? Math.hypot(dragVec.dx, dragVec.dy) : 0;
+    const minMag = Math.min(rect.width, rect.height) * 0.006;
+    const def = eng.dim === 3 ? candidates[0] : eng.defaultPlaneForFace(a);
+    const projected = [];
+    for (const [b, c] of candidates) {
+      const probe = center.slice();
+      if (Math.hypot(probe[b], probe[c]) < 0.18) probe[b] += 0.3;
+      const q0 = projectToPx(probe);
+      if (!q0) continue;
+      const xb = probe[b], xc = probe[c];
+      const pRot = probe.slice();
+      pRot[b] = xb * cs - xc * sn;
+      pRot[c] = xb * sn + xc * cs;
+      const q1 = projectToPx(pRot);
+      if (!q1) continue;
+      const tdx = q1[0] - q0[0], tdy = q1[1] - q0[1];
+      const mag = Math.hypot(tdx, tdy);
+      if (mag < 1e-5) continue;
+      const align = dragLen > 1e-6
+        ? Math.abs((dragVec.dx * tdx + (-dragVec.dy) * tdy) / (dragLen * mag))
+        : 0;
+      projected.push({ b, c, tdx, tdy, mag, align });
+    }
+    if (!projected.length) return null;
+    let pool = projected;
+    if (dragLen > 1e-6) {
+      const big = projected.filter((p) => p.mag >= minMag);
+      if (big.length) pool = big;
+    }
+    let chosen = null;
+    if (dragLen > 1e-6) {
+      for (const p of pool) {
+        if (!chosen || p.align > chosen.align + 1e-6 || (Math.abs(p.align - chosen.align) <= 1e-6 && p.mag > chosen.mag)) chosen = p;
+      }
+    } else {
+      chosen = pool.find((p) => p.b === def[0] && p.c === def[1] && p.mag >= minMag) || null;
+      if (!chosen) for (const p of pool) if (!chosen || p.mag > chosen.mag) chosen = p;
+    }
+    const [b, c] = [chosen.b, chosen.c];
     const move = { kind: 'slice', plane: [b, c], dir: 1, fixed: [[a, fixedVal]] };
     try { eng.permutation(move); } catch { return null; }
+    const best = {
+      hit, axis: a, fixedVal, plane: [b, c], move,
+      tangent: { dx: chosen.tdx, dy: chosen.tdy, delta },
+      screen: { x: c0[0] + rect.width / 2, y: rect.height / 2 - c0[1], angleDeg: Math.atan2(-chosen.tdy, chosen.tdx) * 180 / Math.PI },
+    };
     const mask = new Uint8Array(eng.stickerCount);
     for (let i = 0; i < eng.stickerCount; i++) if (eng.coords[i][a] === fixedVal) mask[i] = 1;
-    const screen = { x: c0[0] + rect.width / 2, y: rect.height / 2 - c0[1], angleDeg: Math.atan2(-tdy, tdx) * 180 / Math.PI };
-    return { hit, axis: a, fixedVal, plane: [b, c], move, mask, tangent: { dx: tdx, dy: tdy, delta }, screen };
+    best.mask = mask;
+    return best;
   }
 
   _dragAngle(info, dx, dy) {
@@ -784,11 +848,11 @@ export class NdimRenderer {
     const mag2 = tg.dx * tg.dx + tg.dy * tg.dy;
     if (mag2 < 1e-8) return 0;
     const dot = dx * tg.dx + (-dy) * tg.dy;
-    return clamp((dot / mag2) * tg.delta, -Math.PI * 1.5, Math.PI * 1.5);
+    return clamp((dot / mag2) * tg.delta, -Math.PI / 2, Math.PI / 2);
   }
 
   _hoverAt(e) {
-    if (!this.dragTurn || this.engine?.family !== 'hypercube' || this.engine.dim !== 3) return;
+    if (!this.dragTurn || this.engine?.family !== 'hypercube' || this.engine.dim < 3) return;
     const hit = this._pickSticker(e);
     if (!hit) { this._clearHover(); return; }
     if (this.hover && this.hover.i === hit.i && this.hover.a === hit.a && this.hover.sd === hit.sd) return;
@@ -817,6 +881,10 @@ export class NdimRenderer {
   _publishHover(info, dragging, angle) {
     if (!info) { this.opts.onHover?.(null); return; }
     const layer = `${info.axis}:${info.fixedVal}`;
+    const baseFace = this.engine.faceLabel(info.axis, info.hit.sd);
+    const face = this.engine.dim >= 4
+      ? baseFace + '(' + axisLetter(info.plane[0]) + axisLetter(info.plane[1]) + ')'
+      : baseFace;
     if (this.canvas.dataset) {
       this.canvas.dataset.hoverLayer = layer;
       this.canvas.dataset.hoverSticker = String(info.hit.i);
@@ -824,7 +892,7 @@ export class NdimRenderer {
     this.canvas.style.cursor = dragging ? 'grabbing' : 'pointer';
     this.opts.onHover?.({
       sticker: info.hit.i, axis: info.axis, side: info.hit.sd, fixedVal: info.fixedVal,
-      face: this.engine.faceLabel(info.axis, info.hit.sd), layer,
+      face, layer,
       x: info.screen.x, y: info.screen.y, angleDeg: info.screen.angleDeg,
       dragging: !!dragging, angle: angle || 0,
     });
@@ -1072,23 +1140,35 @@ export class NdimRenderer {
         this._drawArray(this.line, gl.LINES, lb, lo, false);
       }
       const pb = this.pointBuf; let po = 0;
+      const dragTurn = this.dragTurnState;
       const isAnim = !!animMove && animMove.kind === 'slice';
-      const mb = isAnim ? animMove.plane[0] : 0;
-      const mc = isAnim ? animMove.plane[1] : 0;
-      const theta = isAnim ? (startAngle + ((animMove.dir * Math.PI) / 2 - startAngle) * ease) : 0;
+      const isDrag = !isAnim && !!dragTurn;
+      const turnMove = isAnim ? animMove : isDrag ? dragTurn.move : null;
+      const turnMask = isAnim ? animMask : isDrag ? dragTurn.mask : null;
+      const mb = turnMove ? turnMove.plane[0] : 0;
+      const mc = turnMove ? turnMove.plane[1] : 0;
+      let theta = 0;
+      if (isAnim) theta = startAngle + ((animMove.dir * Math.PI) / 2 - startAngle) * ease;
+      else if (isDrag) theta = dragTurn.angle;
       const ct = Math.cos(theta), st = Math.sin(theta);
+      const hoverAxis = this.hover ? this.hover.a : -1;
+      const hoverVal = this.hover ? (this.hover.sd === 1 ? e.dims[this.hover.a] - 1 : 0) : -1;
       for (let i = 0; i < e.stickerCount; i++) {
         const prev = isAnim ? animInv[i] : i;
         for (let j = 0; j < D; j++) vtx[j] = centers[prev * D + j];
-        if (isAnim && animMask && animMask[prev]) {
+        const rotateThis = !!(turnMask && turnMask[prev]);
+        if (rotateThis) {
           const xb = vtx[mb], xc = vtx[mc];
           vtx[mb] = xb * ct - xc * st;
           vtx[mc] = xb * st + xc * ct;
         }
         this._project(vtx, planes, angles, q0);
         const home = isAnim ? animState[prev] : state[prev];
+        let r = colors[home * 3], g = colors[home * 3 + 1], b = colors[home * 3 + 2];
+        const hot = turnMask ? !!turnMask[prev] : (hoverAxis >= 0 && e.coords[prev][hoverAxis] === hoverVal);
+        if (hot) { r = Math.min(1, r * 1.22 + 0.06); g = Math.min(1, g * 1.22 + 0.06); b = Math.min(1, b * 1.22 + 0.06); }
         pb[po++] = q0[0]; pb[po++] = q0[1]; pb[po++] = q0[2];
-        pb[po++] = colors[home * 3]; pb[po++] = colors[home * 3 + 1]; pb[po++] = colors[home * 3 + 2];
+        pb[po++] = r; pb[po++] = g; pb[po++] = b;
         pb[po++] = 0; pb[po++] = 0; pb[po++] = 1; pb[po++] = 1;
       }
       this._drawArray(this.point, gl.POINTS, pb, po, false);

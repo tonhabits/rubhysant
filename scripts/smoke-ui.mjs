@@ -1046,6 +1046,52 @@ async function main() {
               }
             }
           }
+          // 4D+ boards use the same direct manipulation as 3D: hovering a sticker
+          // lights its whole cell layer and shows the rotation plane, and dragging
+          // picks the plane whose projected tangent matches the pointer.
+          const loadedNdDrag = waitLoad();
+          await cdp.send('Page.navigate', { url: base + '/?smoke=nddrag#/play/hyper-24' });
+          await loadedNdDrag;
+          const ndDragReady = await waitForSolo(`document.querySelectorAll('.move-btn').length > 0 && !!document.querySelector('.play-stage canvas')`, 10000);
+          if (!ndDragReady) a11yProblems.push('the 4D Play board did not render for drag-to-turn');
+          else {
+            await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('.play-panel button')].find((x) => /Putar Otomatis|Auto.rotate/i.test(x.innerText || '')); if (b && b.getAttribute('aria-pressed') === 'true') b.click(); })()`);
+            await sleep(200);
+            const ndRect = await evaluate(cdp, `(() => { const r = document.querySelector('.play-stage canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+            let ndHit = null;
+            const ncx = ndRect.x + ndRect.w * 0.5, ncy = ndRect.y + ndRect.h * 0.5;
+            for (let oy = -0.25; oy <= 0.25 && !ndHit; oy += 0.05) {
+              for (let ox = -0.25; ox <= 0.25 && !ndHit; ox += 0.05) {
+                const x = Math.round(ncx + ox * ndRect.w), y = Math.round(ncy + oy * ndRect.h);
+                await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+                await sleep(20);
+                const hov = await evaluate(cdp, `(() => { const c = document.querySelector('.play-stage canvas'); const h = document.querySelector('[data-turn-hint]'); return { layer: c.dataset.hoverLayer || '', sticker: c.dataset.hoverSticker || '', active: h?.dataset.active || '', face: h?.dataset.face || '', deg: parseFloat(h?.dataset.angleDeg || 'NaN') }; })()`);
+                if (hov.layer && hov.active === '1' && (hov.face || '').includes('(')) { ndHit = { x, y, ...hov }; break; }
+              }
+            }
+            if (!ndHit) a11yProblems.push('hovering a 4D sticker did not highlight its cell layer or draw the plane arrow');
+            else {
+              a11yNotes.push('4D hover layer ' + ndHit.layer + ' (' + ndHit.face + ') + arrow');
+              const ndRad = (ndHit.deg || 0) * Math.PI / 180;
+              const ndDist = 90;
+              const ndEx = ndHit.x + Math.cos(ndRad) * ndDist, ndEy = ndHit.y + Math.sin(ndRad) * ndDist;
+              await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: ndHit.x, y: ndHit.y, button: 'left', buttons: 1, clickCount: 1 });
+              let ndDragging = false;
+              for (let s = 1; s <= 6; s++) {
+                const x = Math.round(ndHit.x + (ndEx - ndHit.x) * s / 6), y = Math.round(ndHit.y + (ndEy - ndHit.y) * s / 6);
+                await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 });
+                await sleep(35);
+                const dr = await evaluate(cdp, `(() => { const h = document.querySelector('[data-turn-hint]'); return { drag: h?.dataset.dragging || '', ang: parseFloat(h?.dataset.angle || '0'), face: h?.dataset.face || '' }; })()`);
+                if (dr.drag === '1' && Math.abs(dr.ang) > 0.1 && (dr.face || '').includes('(')) ndDragging = true;
+              }
+              await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(ndEx), y: Math.round(ndEy), button: 'left', buttons: 0, clickCount: 1 });
+              await sleep(320);
+              const ndAfter = await evaluate(cdp, `({ chips: document.querySelectorAll('.history span').length, label: document.querySelector('.history span')?.innerText || '', tps: document.querySelector('[data-tps] b')?.textContent || '' })`);
+              if (!ndDragging) a11yProblems.push('dragging a 4D sticker did not rotate its cell layer with the pointer');
+              else if (ndAfter.chips !== 1 || !(ndAfter.label || '').includes('(')) a11yProblems.push('releasing the 4D drag did not snap one plane turn into history: ' + JSON.stringify(ndAfter));
+              else a11yNotes.push('4D drag turn → ' + ndAfter.label + ' + TPS ' + ndAfter.tps);
+            }
+          }
           // 4D puzzles expose rotation-lens sliders. Their range inputs used to have
           // only a sibling <label> with the axis letters and no for/id, so a screen
           // reader announced an unnamed slider with no degree value.
