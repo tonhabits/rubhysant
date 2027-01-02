@@ -6763,3 +6763,50 @@ valid with v0.4.44 at top; `git diff --check` clean.
 after proof; cycle 92 worktree removed; `/data` 5.9 GiB free at proof time; no
 local cargo builds. Persistent server on `:8787` still v0.4.43 pid `3344997`
 (16 users intact); safe update to official v0.4.44 is the next cycle.
+### v0.4.44+2 cycle note (2027-01-02)
+
+**Critique of the previous cycles with evidence.** The last cycle shipped the
+**Coba:** sample chips (C13) so the notation key could be pressed instead of
+transcribed, and its own note pointed at what it left open. Loading
+`#/play/mosaic-3` on the v0.4.43 release binary serving this worktree's `web/`
+(fresh data dir, guest token) and opening the card returned
+`{ faces: "Tile: B(0,0)+ or B(0,0)-", chips: [], tryRow: false }`: the chips
+were built inside `if (engine.family !== 'mosaic')`, so on every mosaic board
+(3×3, 4×4, torus, Klein) the tile line stayed exactly what C13 had just
+removed one board over — a key a player could only read.
+
+**What shipped (QUALITY C14).** The chip row is now one shared `tryRow(samples)`
+builder, and a mosaic board gets its own samples taken from the board it sits
+on: `B(0,0)+`, `B(0,0)-` and, when `engine.mosaicSize >= 3`, `B(1,1)+`, so the
+block always exists on that board (a plane board needs `x+1 < N`, a torus or
+Klein board `x < N`). Each chip writes the tile line into the move console and
+plays it through the same `doMacro` path as a saved algorithm, which is also the
+import path — paste the copied text into the console and Enter replays it.
+
+**Verification.** `node --check web/js/pages/play.js scripts/smoke-ui.mjs`;
+`node scripts/check-i18n.mjs` 1583 keys in `id` and `en` / 1120 literal `t()`
+(no new key: the row reuses `play.notationTry` / `play.notationTryAria`);
+`cargo test -p rubhysant-core` 24 passed and `cargo test -p rubhysant-server`
+82 passed; `git diff --check` clean. Live before/after on the same release
+binary and data dir: after the fix the card reports
+`chips ["B(0,0)+","B(0,0)-","B(1,1)+"]`, `tryRow true`, the click fills the
+console with `B(0,0)+` and the board reads `B(0,0)+. Mosaic 3×3: 1 moves, 1 of 9
+stickers in place`. Full `node scripts/smoke-ui.mjs --url
+http://127.0.0.1:8992 --room-flow` on a fresh data dir: **`smoke-ui: 11 routes
+ok`, EXIT=0** (~3 min), including the new step `mosaic notation chips B(0,0)+
+B(0,0)- B(1,1)+ · B(0,0)+ played (+1 move) and filled the console`, beside the
+C13 step `4D notation chips R(YZ) R(YZ)' R(YZ)2 (R(YZ) U(XZ))*2`, the notation
+key, history 43 moves + last 40 toggle and every room/duo/solo step. No Rust
+file changed this cycle. Shipped as `1190b80`.
+
+**Disk.** No local release build (the v0.4.43 binary served this worktree's
+`web/`); the temp server on `:8992` and `/tmp/rcycle91` were removed after the
+proof, and the persistent server on `:8787` was not touched.
+
+Next: the mosaic card now lists and plays its tiles, but a saved algorithm still
+cannot carry the board it came from — the copied text has no board tag, so a
+sequence sent to a friend says nothing about which 3×3 or 2⁴ it was recorded on
+(an algorithm published as a Studio expedition is the other half of that);
+and an edited console line still needs Enter before **Simpan algoritma** picks
+it up. Per-move submission stays documented, not pretended. The owner inbox is
+at 0 open items again this cycle.
