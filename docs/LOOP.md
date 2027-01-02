@@ -6837,3 +6837,52 @@ rubhysant-server` → `ActiveState=active`, `Restart=always`, `MainPID=676536`;
 
 **Disk.** `/data` 7.4 GiB free; duplicate `rubhysant.running-0.4.43` and
 `/tmp/rcycle93` removed after proof; backup `rubhysant.bak-0.4.43` kept.
+### v0.4.44+3 cycle note (2027-01-02)
+
+**Critique of the previous cycle with evidence.** C14 gave the mosaic board its
+pressable notation chips, and its own note left two gaps open. The one a player
+hits first is the save button. Reading `saveAlg()` before this cycle: it took
+its tokens from `lastConsoleTokens` alone, and that array is written in exactly
+one place - the console's Enter handler - and cleared by `applyAlg` and
+`tryNotation`. So a player who typed or edited an algorithm in the field and
+pressed **Simpan algoritma** without pressing Enter first got the *previous*
+sequence, or `Papan masih kosong` when nothing had run yet. Live proof: the new
+smoke step against the pre-fix `play.js` (a copy of `web/` with only
+`git show HEAD:web/js/pages/play.js`, served on `127.0.0.1:8997`) failed with
+`items: [{name: "Tanpa Enter", title: "R(YZ) U(XZ)'"}]` for a field that read
+`R' U2` - the line the player was looking at was silently replaced by the one
+that had been pasted a moment earlier.
+
+**What shipped (QUALITY C15).** `consoleTokensNow()` parses the live console
+text with the same path the Enter handler uses (`expandConsoleTokens` →
+`normalizeConsoleToken` → `expandFaceToken`, view rotations `x y z` skipped) and
+falls back to the played tokens when the field is empty or half-typed, so a
+parser error never eats a save. `saveAlg()` now reads it. The `play-a11y` smoke
+types `R' U2` on the 2⁴, names it, presses save *without* playing it, and
+requires the chip to be exactly `R(YZ)' U(XZ)2` - not the stale
+`R(YZ) U(XZ)'` - and to replay its two moves.
+
+**Verification.** `node --check web/js/pages/play.js scripts/smoke-ui.mjs`;
+`node scripts/check-i18n.mjs` 1583 keys in `id` and `en` / 1120 literal `t()`
+(no new key needed); `node scripts/test-notation.mjs` ok; `node
+scripts/test-hint.mjs` ok; `cargo test -p rubhysant-core` 24 passed and `cargo
+test -p rubhysant-server` 82 passed; `git diff --check` clean. Official v0.4.44
+release binary with `--web-dir <worktree>/web` on `127.0.0.1:8998` (fresh data
+dir under `/tmp/rcycle93b`) → `node scripts/smoke-ui.mjs --url
+http://127.0.0.1:8998 --room-flow` **`smoke-ui: 11 routes ok`, EXIT=0**, with
+`4D algorithm saved from an unplayed console line (R(YZ)' U(XZ)2) and replayed
+(+2 moves)` beside every older step; the same smoke against the pre-fix
+`play.js` on `127.0.0.1:8997` reports `smoke-ui: 1 failure(s)` naming that step,
+which is the before/after pair. No Rust file changed this cycle.
+
+**Disk.** No local release build (the official v0.4.44 binary served the
+worktree's `web/`); the temp servers on `:8995`, `:8997` and `:8998` and the
+`/tmp/rcycle93*` dirs were removed after the proof, and the persistent server on
+`:8787` was not touched. Shipped as `386c1f6`.
+
+Next: a saved algorithm still cannot say which board it came from - the copied
+text `R(YZ) U(XZ)'` carries no board tag, so a friend cannot tell a 3×3 sequence
+from a 2⁴ one, and pasting it into the wrong board either fails or plays
+something else; and the console is still the only import path, while a Studio
+expedition is the other half of publishing an algorithm. Per-move submission
+stays documented, not pretended. The owner inbox is at 0 open items again.
