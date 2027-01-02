@@ -4,6 +4,22 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **The notation key is pressable (QUALITY C13, main product)**: the
+  **Notasi papan ini** / **This board's notation** card explained the console's
+  spelling but could only be read, so a learner still copied `R(YZ) U(XW)'` out
+  by hand. A **Coba:** / **Try:** row now sits under the key with chips built
+  from the board in front of the player — `R(YZ)`, `R(YZ)'`, `R(YZ)2` and
+  `(R(YZ) U(XZ))*2` on the tesseract (`R`, `R'`, `R2`, `(R U)*2` on a 3×3) —
+  and tapping one writes that line into the move console and plays it through
+  the same macro path as a saved algorithm, so the notation can be watched and
+  then edited. Two new bilingual keys (`play.notationTry`,
+  `play.notationTryAria`); the `play-a11y` smoke opens the card, clicks the
+  `R(YZ)` chip and requires the move to land and the console to fill.
+
 ## [0.4.44] - 2027-01-02
 
 ### Added

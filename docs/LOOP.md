@@ -6683,3 +6683,44 @@ Next: the notation card is read-only, so a player still has to type the example
 by hand — wiring a chip there that plays or inserts the named move (the hint's
 **Putar N** path already exists) is the natural follow-up. Per-move submission
 stays documented, not pretended. The owner inbox is at 0 open items again.
+
+### v0.4.44+1 cycle note (2027-01-02)
+
+**Critique of the previous cycles with evidence.** This worktree opened in the
+middle of a parallel thread's rebase: `runsave` was replaying `067dd3f` (the
+notation key C11 + console localization C12) onto `fb530d3` with every conflict
+already resolved but no commit made, so the whole thing lived as staged changes
+and nothing in it was on main. Finishing the rebase and pushing it is this
+cycle's first job (`9797f95` on main, verified: 1581 i18n keys, `test-notation`
+ok). Then the critique: the C11 card the last cycle shipped is *read only*. It
+spells out `R(YZ) U(XW)'` and `(R U)*6`, and the player still has to retype the
+example into the console before they learn what it does — a key you can only
+read, next to a console that takes exactly that text.
+
+**What shipped.** The card now carries a **Coba:** / **Try:** row of chips built
+from the board it was opened on (`data-notation-try`, `data-notation-sample`):
+`R(YZ)`, `R(YZ)'`, `R(YZ)2` and `(R(YZ) U(XZ))*2` on a hypercube, `R`, `R'`,
+`R2` and `(R U)*2` on a 3×3 (both through `expandFaceToken`, so the label is the
+same canonical token the console would accept). A chip writes its line into the
+move console and plays it through the same `doMacro` path as a saved algorithm,
+so the notation can be watched, then edited and run again. Mosaic boards keep
+only their tile line, since a tile block has no group sample. Two new bilingual
+keys (`play.notationTry`, `play.notationTryAria` → 1583 in `id` and `en`,
+1120 literal `t()`).
+
+**Verification.** `node --check` on `web/js/pages/play.js`, `web/js/i18n.js`,
+`scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1583 keys id/en, 1120
+literal `t()`; `node scripts/test-notation.mjs` ok; `node scripts/test-hint.mjs`
+ok; the official v0.4.43 release binary with `--web-dir web` on
+`127.0.0.1:8994` (fresh data dir, so nothing touches the persistent server) →
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:8994 --room-flow`
+**`smoke-ui: 11 routes ok`, EXIT=0**, including the new step `4D notation chips
+R(YZ) R(YZ)' R(YZ)2 (R(YZ) U(XZ))*2 · R(YZ) played (+1 move) and filled the
+console`, beside the older `4D notation key: … — contoh R(YZ)` and every
+room/duo/solo step. No Rust file changed this cycle.
+
+Next: the same chips stop at the 4D example — a learner who edits the line in
+the console has no way to keep the *edited* version as a saved algorithm unless
+they press Enter first (the copy path already exists), and the mosaic boards now
+have a notation line with no pressable sample. Per-move submission stays
+documented, not pretended. The owner inbox is at 0 open items again.

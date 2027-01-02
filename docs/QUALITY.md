@@ -161,6 +161,16 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   exceeded`. Bukti: `scripts/test-notation.mjs` (kode + kunci id/en) dan smoke
   `console error localized (id)`.
 
+- [x] **C13. Contoh notasi bisa ditekan** — kartu **Notasi papan ini** hanya
+  bisa dibaca, jadi pemain masih harus menyalin contohnya dengan tangan. Kini
+  kartu itu membawa baris chip **Coba:** / **Try:** (`data-notation-try`,
+  `data-notation-sample`) berisi contoh papan itu sendiri: `R(YZ)`, `R(YZ)'`,
+  `R(YZ)2`, dan `(R(YZ) U(XZ))*2` (di 3×3: `R`, `R'`, `R2`, `(R U)*2`). Setiap
+  chip menulis notasi itu ke konsol lalu memutarnya lewat jalur `doMacro` yang
+  sama dengan algoritma tersimpan, jadi kunci notasi bisa disentuh dan
+  dibuktikan, bukan ditranskripsi. Bukti: smoke `4D notation chips R(YZ) R(YZ)'
+  R(YZ)2 (R(YZ) U(XZ))*2 · R(YZ) played (+1 move) and filled the console`.
+
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk
   hypercube 2D–10D, mosaik, torus, Klein; inverse dan tes hint deterministik.

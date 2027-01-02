@@ -1608,6 +1608,22 @@ const lowerBefore = await evaluate(cdp, `(() => {
                 })()`);
                 if (!notationKey || notationKey.missing || !notationKey.visible || !notationKey.faces.includes('L R D U B F K A') || !notationKey.planes.includes('XY XZ XW YZ YW ZW') || !notationKey.planes.includes('R(YZ)') || !/R'/.test(notationKey.mods) || !/\(R U\)\*6/.test(notationKey.repeat)) a11yProblems.push('the 4D notation key does not read this board: ' + JSON.stringify(notationKey));
                 else a11yNotes.push('4D notation key: ' + notationKey.summary + ' · ' + notationKey.faces + ' · ' + notationKey.planes);
+                // A key a learner can only read is a paragraph to transcribe by
+                // hand: each sample is a chip that writes its line into the
+                // console and plays it, so the notation is something to press.
+                const notationTry = await evaluate(cdp, `(() => {
+                  const card = document.querySelector('[data-notation-help]');
+                  if (!card) return { missing: true };
+                  const chips = [...card.querySelectorAll('[data-notation-sample]')].map((b) => b.innerText.trim());
+                  const before = document.querySelectorAll('.history > span').length;
+                  const chip = card.querySelector('[data-notation-sample]');
+                  if (!chip) return { missing: true, chips };
+                  chip.click();
+                  return { chips, before, input: document.querySelector('.move-console input')?.value || '', label: card.querySelector('[data-notation-try-label]')?.innerText || '' };
+                })()`);
+                const notationTried = await waitForSolo(`document.querySelectorAll('.history > span').length >= ${(notationTry?.before || 0) + 1}`, 3000);
+                if (!notationTry || notationTry.missing || !notationTry.chips.includes('R(YZ)') || !notationTry.chips.includes("R(YZ)'") || notationTry.chips.length < 4 || notationTry.input !== 'R(YZ)' || !notationTry.label || !notationTried) a11yProblems.push('the 4D notation card has no working sample chips: ' + JSON.stringify({ notationTry, notationTried }));
+                else a11yNotes.push('4D notation chips ' + notationTry.chips.join(' ') + ' · R(YZ) played (+1 move) and filled the console');
                 // The B face on 4D is written B(XY), which the Rust parser would
                 // read as a block coordinate; the board still shows the friendly
                 // label while the streamed history carries the safe Z-(XY) token.

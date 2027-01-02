@@ -383,10 +383,43 @@ export async function renderPlay(view, param, query) {
       body.push(h('p', { class: 'small muted', 'data-notation-mods': '1' }, t('play.notationMods')));
       body.push(h('p', { class: 'small muted', 'data-notation-repeat': '1' }, t('play.notationRepeat')));
     }
+    // The card told a learner how the console is spelled, so the next thing
+    // they want is to watch one of those lines move the board. Each chip writes
+    // its notation into the console and plays it through the same macro path as
+    // a saved algorithm, so the key is something a finger can press instead of
+    // a paragraph to transcribe by hand.
+    if (engine.family !== 'mosaic') {
+      const faceTok = expandFaceToken(engine.faceLabel(0, 1));
+      const otherTok = expandFaceToken(engine.faceLabel(1, 1));
+      const samples = [
+        { seq: faceTok, tokens: [faceTok] },
+        { seq: faceTok + "'", tokens: [faceTok + "'"] },
+        { seq: faceTok + '2', tokens: [faceTok + '2'] },
+        { seq: '(' + faceTok + ' ' + otherTok + ')*2', tokens: [faceTok, otherTok, faceTok, otherTok] },
+      ];
+      body.push(h('div', { class: 'notation-try', 'data-notation-try': '1' },
+        h('span', { class: 'small muted', 'data-notation-try-label': '1' }, t('play.notationTry')),
+        ...samples.map((s) => h('button', {
+          type: 'button',
+          class: 'btn btn-sm btn-soft notation-chip',
+          'data-notation-sample': s.seq,
+          title: t('play.notationTryAria', { seq: s.seq }),
+          'aria-label': t('play.notationTryAria', { seq: s.seq }),
+          onClick: () => tryNotation(s),
+        }, s.seq))));
+    }
     return h('details', { class: 'notation-help', 'data-notation-help': '1' },
       h('summary', {}, t('play.notationHelp')),
       ...body,
     );
+  }
+  // A sample from the key plays exactly what the console would play: the line is
+  // left in the input so it can be edited or run again.
+  function tryNotation(s) {
+    if (mode === 'replay' || finished || disposed || !s.tokens.length) return;
+    consoleInput.value = s.seq;
+    lastConsoleTokens = [];
+    doMacro(s.tokens);
   }
   const lensResetBtn = h('button', { class: 'btn btn-sm btn-ghost hidden', title: t('play.lensReset'), 'aria-label': t('play.lensReset'), onClick: () => resetLens() }, t('play.lensReset'));
   const cameraResetBtn = h('button', { class: 'btn btn-sm btn-ghost', title: t('play.cameraReset'), 'aria-label': t('play.cameraReset'), onClick: () => resetCamera() }, t('play.cameraReset'));

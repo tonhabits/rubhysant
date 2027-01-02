@@ -447,6 +447,8 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .notation-help > summary { cursor: pointer; font-size: 11px; color: var(--text-2); }
 .notation-help[open] > summary { color: var(--cyan); margin-bottom: 4px; }
 .notation-help p { margin: 3px 0; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.5; }
+.notation-try { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
+.notation-chip { font-family: var(--font-mono); font-size: 10.5px; padding: 2px 7px; min-height: 24px; }
 .rules-list { margin: 0; padding-left: 16px; display: grid; gap: 5px; }
 .rules-list li { font-size: 12px; line-height: 1.5; color: var(--text-2); }
 .rules-list li::marker { color: var(--green); }

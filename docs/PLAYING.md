@@ -244,6 +244,13 @@ half turn, `2R` inner slice, `Rw` wide (3×3+), `M E S` middle slices on an odd
 inverts, and `x y z` turns the view on a hypercube. Mosaic boards list their own
 tile notation (`B(0,0)+`) instead.
 
+You do not have to copy those examples out by hand: the **Coba:** / **Try:**
+row under the key is a set of chips built from the board itself — `R(YZ)`,
+`R(YZ)'`, `R(YZ)2` and `(R(YZ) U(XZ))*2` on the tesseract (`R`, `R'`, `R2`,
+`(R U)*2` on a 3×3). Tap one and the line is written into the move console and
+played, so you can watch what the notation means and then edit the same
+command yourself.
+
 ## Practice stats in Profile
 
 The Explorer Profile groups your last 50 attempts by puzzle in **Statistik Latihan / Practice Stats**: number of sessions, best time, average of the last five, live TPS (moves per second of solve time), a faster/slower trend against the previous five, and a sparkline of the last 12 attempts with an accessible label. Every completed run counts (practice laps included), while the History card still shows the eight most recent attempts with their record/practice verdict.
