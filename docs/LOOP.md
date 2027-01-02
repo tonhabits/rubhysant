@@ -6717,7 +6717,10 @@ ok; the official v0.4.43 release binary with `--web-dir web` on
 **`smoke-ui: 11 routes ok`, EXIT=0**, including the new step `4D notation chips
 R(YZ) R(YZ)' R(YZ)2 (R(YZ) U(XZ))*2 · R(YZ) played (+1 move) and filled the
 console`, beside the older `4D notation key: … — contoh R(YZ)` and every
-room/duo/solo step. No Rust file changed this cycle.
+room/duo/solo step. No Rust file changed this cycle; `cargo test -p
+rubhysant-core` 24 passed and `cargo test -p rubhysant-server` 82 passed on the
+same tree. Shipped as `3ee9529` (the leftover C11/C12 rebase went out first as
+`9797f95`).
 
 Next: the same chips stop at the 4D example — a learner who edits the line in
 the console has no way to keep the *edited* version as a saved algorithm unless
