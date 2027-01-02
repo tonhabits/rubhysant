@@ -129,4 +129,6 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
   memakai notasi ramah yang sama dengan riwayat/konsol (`R`, `R'`,
   `R(YZ)`, `M`, `U(XW)`), sementara papan dan stream room tetap memakai token
   kanonik server. Mosaik mempertahankan token kanonik `B(0,0)+` karena label
-  ringkasnya (`B00+`) tidak bisa di-parse balik.
+  ringkasnya (`B00+`) tidak bisa di-parse balik. Hal yang sama berlaku untuk
+  **Salin riwayat**: chip riwayat menampilkan notasi pemain, jadi tombol salin
+  harus menyalin teks yang terlihat, bukan token internal.

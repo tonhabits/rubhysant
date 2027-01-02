@@ -43,6 +43,14 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   `scramble sequence N friendly labels + copy` dan `4D scramble N plane
   labels` (assert tidak ada `@` pada teks scramble 3D/4D).
 
+- [x] **A10. Salin riwayat dalam notasi pemain** — tombol **Salin riwayat** /
+  **Copy history** menyalin label ramah yang sama dengan chip riwayat (`R`,
+  `R'`, `R(YZ)`, `M`, `U(XW)`), bukan token kanonik `@`; chip riwayat
+  menormalkan token kanonik solver/konsol menjadi label ramah dan pengumuman
+  gerakan memakai label yang sama; mosaik tetap kanonik. Bukti: smoke
+  `history copy friendly labels + N chips` dan `4D history copy … plane label`
+  (clipboard sama dengan chip, tanpa `@`).
+
 ## B. Aksesibilitas
 - [x] **B1. Colorblind palette** — pengaturan `colorblind` memakai palet
   Okabe–Ito (`COLORBLIND_PALETTE`) untuk semua sticker.

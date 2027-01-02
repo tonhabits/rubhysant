@@ -20,6 +20,19 @@ application archives plus the pinned WASM core and web bundle.
   section 9 and `docs/QUALITY.md` A9 updated. Priority: main product
   (expansive rubik simulation — readable scramble notation).
 
+- **Copy history in player notation (QUALITY A10, main product)**: the
+  **Salin riwayat / Copy history** button now copies the same friendly labels
+  shown on the history chips (`R`, `R'`, `R(YZ)`, `M`, `U(XW)`) instead of
+  canonical engine tokens (`YZ@X=2+`), so copied history pastes straight into
+  the move console or a chat; mosaics keep canonical `B(0,1)+`. History chips
+  themselves now normalize canonical solver/console tokens (`XZ@Y=1+`) through
+  `playerLabelOf`, and move announcements use the same friendly label. The
+  board, replay and server stream still use canonical tokens. Smoke clicks
+  Copy history and asserts the clipboard text equals the chips and has no
+  `@` for both 3D and 4D. `docs/PLAYING.md` and `docs/QUALITY.md` A10
+  updated. Priority: main product (expansive rubik simulation — readable move
+  history).
+
 ## [0.4.42] - 2027-01-02
 
 ### Added

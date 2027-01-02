@@ -6056,3 +6056,39 @@ friendly labels + copy` and `4D scramble 20 plane labels` (no `@`).
 
 **Disk.** Temp smoke server on `:8998`, `/tmp/rcycle83`, probe scripts and
 cycle 83 worktree removed after proof.
+
+### Salin riwayat dalam notasi pemain (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — readable move history).**
+
+**What shipped.** `web/js/pages/play.js` now routes history chips, **Salin
+riwayat / Copy history** and move announcements through `playerLabelOf`, so
+canonical tokens from the solver/console (`XZ@Y=1+`) display and copy as the
+same friendly labels players type (`R`, `R'`, `R(YZ)`, `M`, `U(XW)`);
+mosaics keep canonical `B(0,1)+`. `doToken` stores the friendly label with
+each history item while the board, replay and server stream continue to use
+canonical tokens. `scripts/smoke-ui.mjs` clicks Copy history and asserts the
+clipboard equals the history chips and contains no `@` for both 3D and 4D
+(`history copy friendly labels + 11 chips`, `4D history copy U(XW) plane
+label`), and its hint-button check now distinguishes a quiet face-only hint
+(button correctly hidden) from a move-bearing hint (button must show), removing
+a random-state false failure. QUALITY A10, PLAYING, INSIGHTS-Q3 section 9,
+CHANGELOG `[Unreleased]`, LOOP/LOOP-LOG updated.
+
+**Verification.** `node --check web/js/pages/play.js scripts/smoke-ui.mjs`;
+`node scripts/check-i18n.mjs` 1541 keys id/en, 1089 literal `t()`;
+`node scripts/test-notation.mjs` ok (51 checks); `git diff --check` clean;
+full `smoke-ui --url http://127.0.0.1:8998 --room-flow` against official
+v0.4.42 binary serving this worktree web on a fresh data dir passed
+`smoke-ui: 11 routes ok`, `EXIT=0` (~174 s), with `history copy friendly
+labels + 11 chips`, `4D history copy U(XW) plane label`, `scramble sequence
+11 friendly labels + copy`, `4D scramble 20 plane labels`, `hint button plays
+2 move — Putar langkah yang disarankan: L(YZ), K(XY)'`, 4D hover/drag and
+`profile-lang` v0.4.42. First run caught that canonical solver tokens were
+also displayed on history chips; fixed by comparing `label !== token` and
+routing chips/announcements through `playerLabelOf`; second run passed after
+stabilizing the quiet-hint smoke check.
+
+**Disk.** Temp smoke server on `:8998`, `/tmp/rcycle84`, probe scripts and
+cycle 84 worktree removed after proof. Persistent server v0.4.42 restarted
+after the device sleep killed it (16 users intact, endpoints 200).

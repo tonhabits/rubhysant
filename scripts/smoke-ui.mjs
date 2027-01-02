@@ -662,14 +662,25 @@ async function main() {
           else if (scrambleUi.tokens.some((tok) => tok.includes('@'))) a11yProblems.push('the scramble sequence still shows canonical engine tokens: ' + JSON.stringify(scrambleUi.tokens.slice(0, 4)));
           else if (!/Salin scramble/.test(scrambleUi.label) || !/Salin scramble/.test(scrambleUi.buttonText)) a11yProblems.push('the scramble copy button has no accessible name: ' + JSON.stringify(scrambleUi));
           else a11yNotes.push('scramble sequence ' + scrambleUi.tokens.length + ' friendly labels + copy');
-          const historyUi = await evaluate(cdp, `(() => {
+          const historyUi = await evaluate(cdp, `(async () => {
             const btn = [...document.querySelectorAll('.play-panel button')].find((b) => (b.getAttribute('aria-label') || '') === 'Salin riwayat');
-            const chips = document.querySelectorAll('.history span').length;
-            return btn ? { found: true, disabled: btn.disabled, text: (btn.innerText || '').trim(), chips } : { found: false, chips };
+            const labels = [...document.querySelectorAll('.history span')].map((s) => (s.textContent || '').trim()).filter(Boolean);
+            if (!btn) return { found: false, chips: labels.length };
+            let copied = null;
+            try {
+              Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { copied = text; } } });
+            } catch (e) {
+              return { found: true, disabled: btn.disabled, text: (btn.innerText || '').trim(), chips: labels.length, labels, copyError: String(e) };
+            }
+            btn.click();
+            for (let i = 0; i < 30 && copied === null; i++) await new Promise((r) => setTimeout(r, 20));
+            return { found: true, disabled: btn.disabled, text: (btn.innerText || '').trim(), chips: labels.length, labels, copied };
           })()`);
           if (!historyUi || !historyUi.found) a11yProblems.push('the Play history panel has no Salin riwayat button: ' + JSON.stringify(historyUi));
           else if (historyUi.disabled) a11yProblems.push('the Salin riwayat button is disabled after moves were played: ' + JSON.stringify(historyUi));
-          else a11yNotes.push('history copy button + ' + historyUi.chips + ' chips');
+          else if (historyUi.copyError || historyUi.copied !== historyUi.labels.join(' ')) a11yProblems.push('Copy history does not copy the friendly labels shown on the history chips: ' + JSON.stringify({ copied: historyUi.copied, labels: historyUi.labels, error: historyUi.copyError }));
+          else if (historyUi.copied.includes('@')) a11yProblems.push('Copy history still copies canonical engine tokens: ' + JSON.stringify(historyUi.copied.slice(0, 100)));
+          else a11yNotes.push('history copy friendly labels + ' + historyUi.chips + ' chips');
           if (firstDone?.personal_best?.time_ms && firstSessionId) {
             const lp = firstDone.leaderboard_place || null;
             if (!lp || !lp.rank || !lp.total) a11yProblems.push('the first clean run reported no board place: ' + JSON.stringify(lp));
@@ -1096,7 +1107,23 @@ async function main() {
               const ndAfter = await evaluate(cdp, `({ chips: document.querySelectorAll('.history span').length, label: document.querySelector('.history span')?.innerText || '', tps: document.querySelector('[data-tps] b')?.textContent || '' })`);
               if (!ndDragging) a11yProblems.push('dragging a 4D sticker did not rotate its cell layer with the pointer');
               else if (ndAfter.chips !== 1 || !(ndAfter.label || '').includes('(')) a11yProblems.push('releasing the 4D drag did not snap one plane turn into history: ' + JSON.stringify(ndAfter));
-              else a11yNotes.push('4D drag turn → ' + ndAfter.label + ' + TPS ' + ndAfter.tps);
+              else {
+                a11yNotes.push('4D drag turn → ' + ndAfter.label + ' + TPS ' + ndAfter.tps);
+                const ndCopy = await evaluate(cdp, `(async () => {
+                  const btn = [...document.querySelectorAll('.play-panel button')].find((b) => (b.getAttribute('aria-label') || '') === 'Salin riwayat');
+                  if (!btn) return { found: false };
+                  let copied = null;
+                  try {
+                    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { copied = text; } } });
+                  } catch (e) { return { found: true, error: String(e) }; }
+                  btn.click();
+                  for (let i = 0; i < 30 && copied === null; i++) await new Promise((r) => setTimeout(r, 20));
+                  return { found: true, copied };
+                })()`);
+                if (!ndCopy || !ndCopy.found) a11yProblems.push('the 4D Play history has no Salin riwayat button');
+                else if (!ndCopy.copied || !ndCopy.copied.includes('(') || ndCopy.copied.includes('@')) a11yProblems.push('4D Copy history does not copy the friendly plane label: ' + JSON.stringify(ndCopy));
+                else a11yNotes.push('4D history copy ' + ndCopy.copied + ' plane label');
+              }
             }
           }
           // 4D puzzles expose rotation-lens sliders. Their range inputs used to have
@@ -1495,14 +1522,19 @@ const lowerBefore = await evaluate(cdp, `(() => {
                 const hintGo = await evaluate(cdp, `(() => {
                   const btn = document.querySelector('[data-hint-go]');
                   if (!btn) return { skipped: 'no button' };
-                  if (btn.style.display === 'none') return { skipped: 'hidden' };
+                  const chip = (document.querySelector('[data-hint="face"]')?.textContent || '').trim();
+                  if (btn.style.display === 'none') {
+                    const namesMove = /(?:putar|turn)\s+[A-Z]|(?:langkah:|moves:)/i.test(chip);
+                    return namesMove ? { skipped: 'hidden', chip } : { skipped: 'quiet', chip };
+                  }
                   const before = document.querySelectorAll('.history > span').length;
                   const label = btn.getAttribute('aria-label') || '';
                   btn.click();
-                  return { before, label };
+                  return { before, label, chip };
                 })()`);
                 if (hintGo && hintGo.skipped === 'no button') a11yProblems.push('the Play HUD has no button to play the hinted moves');
-                else if (hintGo && hintGo.skipped === 'hidden') a11yProblems.push('the hint button stayed hidden while the hint chip was showing a move');
+                else if (hintGo && hintGo.skipped === 'hidden') a11yProblems.push('the hint button stayed hidden while the hint chip was showing a move: ' + JSON.stringify(hintGo));
+                else if (hintGo && hintGo.skipped === 'quiet') a11yNotes.push('hint quiet: ' + hintGo.chip);
                 else if (hintGo) {
                   // Wait for the plan result announcement first: the queue adds
                   // moves one at a time, so reading the history as soon as the

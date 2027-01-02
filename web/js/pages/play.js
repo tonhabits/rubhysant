@@ -250,7 +250,7 @@ export async function renderPlay(view, param, query) {
   const historyCopyBtn = h('button', {
     class: 'btn btn-sm btn-ghost', title: t('play.historyCopy'), 'aria-label': t('play.historyCopy'),
     onClick: async () => {
-      const seq = history.map((x) => x.token).join(' ');
+      const seq = history.map(playerLabelOf).filter(Boolean).join(' ');
       if (!seq) return;
       const ok = await copyText(seq);
       toast(ok ? t('play.historyCopy') : t('play.copyFailed'), ok ? t('play.historyCopied') : t('play.manualCopy', { code: seq }), ok ? 'success' : 'error');
@@ -512,10 +512,10 @@ export async function renderPlay(view, param, query) {
     if (typeof item === 'string') return engine.parseToken(item);
     return engine.parseToken(item.token);
   }
-  function scrambleLabelOf(item) {
+  function playerLabelOf(item) {
     const token = typeof item === 'string' ? item : (item.token || '');
     if (puzzle.family === 'mosaic') return token;
-    if (item && typeof item !== 'string' && item.label) return item.label;
+    if (item && typeof item !== 'string' && item.label && item.label !== item.token) return item.label;
     if (!token) return '';
     try {
       const moves = movesOf(item);
@@ -524,7 +524,7 @@ export async function renderPlay(view, param, query) {
     return token;
   }
   function scrambleTokens() {
-    return scramble.map(scrambleLabelOf).filter(Boolean);
+    return scramble.map(playerLabelOf).filter(Boolean);
   }
   function renderScramble() {
     const seq = scrambleTokens().join(' ');
@@ -673,7 +673,7 @@ export async function renderPlay(view, param, query) {
       'aria-label': t('play.rewindAria', { n: start + i + 1 }),
       onClick: () => rewindTo(start + i),
       onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rewindTo(start + i); } },
-    }, it.label || it.token)));
+    }, playerLabelOf(it))));
     if (!tail.length) historyEl.appendChild(h('span', { class: 'muted' }, '—'));
     historyCopyBtn.disabled = !history.length;
     historyEl.scrollTop = historyEl.scrollHeight;
@@ -1362,13 +1362,14 @@ export async function renderPlay(view, param, query) {
     const ms = opts.ms ?? animMs(moves.length > 1);
     renderer.animateMove(moves, prev, cur, ms, { fromAngle: opts.fromAngle || 0 });
     state = cur;
-    history.push({ token: serverSafeToken(token), label: opts.label || token });
+    const label = playerLabelOf({ token, label: opts.label || '' });
+    history.push({ token: serverSafeToken(token), label });
     redoStack = [];
     if (!startedAt) startTimer();
     sound.move(history.length);
     refreshAll();
     markFirstRun('turn');
-    announce(`${opts.label || token}. ${boardSummary()}`);
+    announce(`${label}. ${boardSummary()}`);
     if (mode === 'room') scheduleRoomProgress();
     scheduleStream();
     if (engine.isSolved(state)) onSolved();
