@@ -57,7 +57,15 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   biasa, di-stream dan di-pace, tidak ada yang ditandai), dan bisa dihapus;
   disimpan per papan di perangkat pemain (`localStorage`
   `rubhysant_algs_v1`, maksimal 12). Bukti: smoke `4D algorithm saved,
-  replayed (+2 moves) and deleted`.
+  replayed (+2 moves), copied and deleted`.
+- [x] **A13. Algoritma tersimpan bisa dibawa keluar** — pustaka algoritma hanya
+  hidup di satu perangkat dan satu papan, jadi tiap chip punya tombol `⧉`
+  (**Salin algoritma** / **Copy algorithm**) yang menulis urutannya dalam
+  notasi pemain yang sama dengan konsol (`R(YZ) U(XZ)'`, tanpa token kanonik
+  `@`); menempelkannya kembali ke konsol memutar gerakan yang sama, sehingga
+  algoritma bisa dibawa ke mesin lain atau pemain lain (dan konsol adalah
+  jalur masuk untuk urutan kiriman orang lain). Bukti: smoke `4D algorithm
+  copied (R(YZ) U(XZ)') and pasted back (+2 moves)`.
 - [x] **A12. Satu jam untuk kartu hasil dan ringkasan bersama** — kartu hasil
   memakai waktu yang disimpan server (`res.run.time_ms`), dan teks **Bagikan**
   kini memakai angka yang sama (`resultMs`), bukan stopwatch halaman sendiri;

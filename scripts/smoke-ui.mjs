@@ -1526,6 +1526,33 @@ const lowerBefore = await evaluate(cdp, `(() => {
                   const algReplayed = await waitForSolo(`document.querySelectorAll('.history > span').length >= ${(algSaved?.before || 0) + 2}`, 3000);
                   if (!algTyped || !algSaved || !algSaved.items.some((i) => i.name === 'Sisi L') || !/R\(YZ\)/.test(algSaved.items[0]?.title || '') || !algSaved.stored.includes('Sisi L') || !algReplayed) a11yProblems.push('saving and replaying a 4D algorithm did not work: ' + JSON.stringify({ algTyped, algSaved, algReplayed }));
                   else {
+                    // The library is on this device only, so the sequence has to be
+                    // carryable: the copy button writes the friendly notation, and
+                    // pasting that text straight back into the console plays the
+                    // same two moves again.
+                    const algCopyClick = await evaluate(cdp, `(() => {
+                      const btn = document.querySelector('[data-alg-copy]');
+                      if (!btn) return { missing: true };
+                      window.__algClip = null;
+                      try {
+                        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.__algClip = text; } } });
+                      } catch (e) { return { error: String(e) }; }
+                      btn.click();
+                      return { clicked: true };
+                    })()`);
+                    await new Promise((r) => setTimeout(r, 150));
+                    const algClip = await evaluate(cdp, `window.__algClip || ''`);
+                    const algPasteBefore = await evaluate(cdp, `(() => {
+                      const inp = document.querySelector('.move-console input');
+                      if (!inp) return null;
+                      const before = document.querySelectorAll('.history > span').length;
+                      inp.value = ${JSON.stringify(algClip)};
+                      inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                      return { before };
+                    })()`);
+                    const algPasted = await waitForSolo(`document.querySelectorAll('.history > span').length >= ${(algPasteBefore?.before || 0) + 2}`, 3000);
+                    if (!algCopyClick || algCopyClick.missing || !algClip || algClip.includes('@') || algClip.split(/\s+/).filter(Boolean).length !== 2 || !algPasted) a11yProblems.push('copying a saved algorithm did not round-trip into the console: ' + JSON.stringify({ algCopyClick, algClip, algPasteBefore, algPasted }));
+                    else a11yNotes.push('4D algorithm copied (' + algClip + ') and pasted back (+2 moves)');
                     const algDropped = await evaluate(cdp, `(() => {
                       const drop = document.querySelector('[data-alg-drop]');
                       if (!drop) return null;
@@ -1533,7 +1560,7 @@ const lowerBefore = await evaluate(cdp, `(() => {
                       return { left: document.querySelectorAll('[data-alg]').length, stored: localStorage.getItem('rubhysant_algs_v1') || '' };
                     })()`);
                     if (!algDropped || algDropped.left !== 0 || algDropped.stored.includes('Sisi L')) a11yProblems.push('deleting a saved algorithm did not clear it: ' + JSON.stringify(algDropped));
-                    else a11yNotes.push('4D algorithm saved, replayed (+2 moves) and deleted');
+                    else a11yNotes.push('4D algorithm saved, replayed (+2 moves), copied and deleted');
                   }
                 }
                 // The B face on 4D is written B(XY), which the Rust parser would

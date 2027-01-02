@@ -32,6 +32,20 @@ application archives plus the pinned WASM core and web bundle.
   result and the shared summary; the `play-a11y` smoke asserts the copied time
   and TPS match the card's chips.
 
+### Added
+
+- **A saved algorithm can now leave the device (QUALITY A13, main product)**:
+  the **Algoritma Saya** / **My Algorithms** library lived on one board in one
+  browser, with the sequence hidden behind a tooltip — an algorithm a player
+  invented on the 2⁴ was gone on the next machine, and there was no way to show
+  or send it. Each saved chip now carries a `⧉` (**Salin algoritma** / **Copy
+  algorithm**) button that copies the sequence in the friendly notation the
+  console already accepts (`R(YZ) U(XZ)'`, never a canonical `@` token);
+  pasting it back into the move console and pressing Enter replays the same
+  moves, so an algorithm travels between machines and players, and the console
+  is the import path for a sequence someone sent you. Three new bilingual keys;
+  `docs/PLAYING.md`, `docs/QUALITY.md` A13.
+
 ### Changed
 
 - **Cancel inspection with Esc (QUALITY C8, main product)**: pressing Escape

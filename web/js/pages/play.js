@@ -290,6 +290,18 @@ export async function renderPlay(view, param, query) {
   const algSaveBtn = h('button', { class: 'btn btn-sm btn-ghost', 'data-alg-save': '1', title: t('play.algSave'), 'aria-label': t('play.algSave'), onClick: () => saveAlg() }, t('play.algSave'));
   const algRow = h('div', { class: 'alg-row' }, algNameInput, algSaveBtn);
   const algLabelOf = (a) => a.name || (a.tokens.length + '×');
+  // A saved algorithm only lives on this device, in this browser, for this
+  // board - so the one thing a player needs is a way to carry it out: the
+  // sequence in the same friendly notation the console takes, so pasting it
+  // back into the console (or a friend's console) replays it move for move.
+  const algSeqOf = (a) => a.tokens.map((tok) => playerLabelOf(tok)).filter(Boolean).join(' ');
+  async function copyAlg(a) {
+    const seq = algSeqOf(a);
+    if (!seq) return;
+    const ok = await copyText(seq);
+    toast(ok ? t('play.algCopied', { name: algLabelOf(a) }) : t('play.copyFailed'), ok ? t('play.algCopiedSay') : t('play.manualCopy', { code: seq }), ok ? 'success' : 'error');
+    if (ok) announce(t('play.algCopiedSay'));
+  }
   function renderAlgs() {
     clear(algListEl);
     const list = readAlgs();
@@ -297,6 +309,7 @@ export async function renderPlay(view, param, query) {
     list.forEach((a, i) => {
       algListEl.appendChild(h('div', { class: 'alg-item' },
         h('button', { class: 'alg-apply', 'data-alg': String(i), title: a.tokens.join(' '), 'aria-label': t('play.algPlaySay', { name: algLabelOf(a), n: a.tokens.length }), onClick: () => applyAlg(a) }, algLabelOf(a)),
+        h('button', { class: 'alg-copy', 'data-alg-copy': String(i), title: t('play.algCopy'), 'aria-label': t('play.algCopy') + ' ' + algLabelOf(a), onClick: () => copyAlg(a) }, '⧉'),
         h('button', { class: 'alg-drop', 'data-alg-drop': String(i), title: t('play.algDrop'), 'aria-label': t('play.algDrop') + ' ' + algLabelOf(a), onClick: () => dropAlg(i) }, '✕'),
       ));
     });

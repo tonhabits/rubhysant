@@ -225,6 +225,14 @@ A replayed algorithm is an ordinary move: it goes through the same move path as
 the palette, so it is streamed and paced like any other turn and marks nothing
 — only the server's solver can make a run assisted.
 
+Because the library lives on one device, `⧉` (**Salin algoritma** / **Copy
+algorithm**) writes the sequence out in the friendly notation the console
+already takes (`R(YZ) U(XZ)'`, never a canonical `@` token). Paste that text
+into the move console and press Enter and the same moves play again — so an
+algorithm you invented on the 2⁴ can travel to another machine, or to another
+player, and be saved there with the same button. Pasting into the console is
+also the way in for a sequence someone sent you.
+
 ## Practice stats in Profile
 
 The Explorer Profile groups your last 50 attempts by puzzle in **Statistik Latihan / Practice Stats**: number of sessions, best time, average of the last five, live TPS (moves per second of solve time), a faster/slower trend against the previous five, and a sparkline of the last 12 attempts with an accessible label. Every completed run counts (practice laps included), while the History card still shows the eight most recent attempts with their record/practice verdict.
