@@ -5975,3 +5975,27 @@ v0.4.41 binary: `smoke-ui: 11 routes ok`, `EXIT=0` (~209 s), including
 Next: release v0.4.42 rolling up this 4D–10D direct-manipulation increment
 (or continue QUALITY main-product polish), then verify official archives and
 update the persistent server.
+
+### v0.4.42 release bump (2027-01-02)
+
+**Priority: main product release (expansive rubik simulation — 4D–10D direct
+manipulation).**
+
+**What shipped.** Bumped workspace version 0.4.41 → 0.4.42 in `Cargo.toml`,
+the five `rubhysant-*` package blocks in `Cargo.lock`, `web/index.html`
+footer and `README.md` current-release line + Linux/Windows asset names;
+promoted `CHANGELOG.md` `[Unreleased]` to `[0.4.42] - 2027-01-02`; added
+`docs/RELEASE-v0.4.42.md` rolling up `5027bbf` (hover/drag on 4D–10D,
+QUALITY D5); updated `docs/LOOP.md` and `docs/LOOP-LOG.md`. CI
+`53241290867` on `5027bbf` succeeded on ubuntu, windows and macOS.
+
+**Verification.** `node scripts/test-notation.mjs` ok (51 checks);
+`node scripts/check-i18n.mjs` 1541 keys id/en, 1089 literal `t()`;
+`git diff --check` clean; `rg '0\.4\.41'` only historical release
+notes/README history; merged main full smoke was green against the official
+v0.4.41 binary serving worktree web (`smoke-ui: 11 routes ok`, `EXIT=0`,
+~209 s). Official checksum/archive-smoke proof is queued for the next turn.
+
+**Disk.** `/data` free 3.3 GiB at report time (other threads' artifacts; no
+local cargo build; `target/release` untouched; persistent server v0.4.41 pid
+`2121536`, 16 users intact).
