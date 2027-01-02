@@ -8,6 +8,22 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **A copied algorithm names the board it was written for (QUALITY C16, main
+  product)**: `⧉` (**Salin algoritma** / **Copy algorithm**) wrote a bare
+  sequence — `R(YZ) U(XZ)'` — with nothing in the text saying which puzzle it
+  came from, so a friend who pasted a tesseract line into a 3×3 console got a
+  move list that could not play (the pre-fix page played the foreign line and
+  left the board half turned: 2 moves landed on the wrong board). The copy now
+  carries its board as a console comment — `R(YZ) U(XZ)'  # hyper-24` — the move
+  console splits a `#` comment off before parsing
+  (`splitConsoleComment` / `consoleBoardTag` in `web/js/notation.js`), and a line
+  tagged for another board is refused with the board's own name (`Algoritma ini
+  untuk papan Tesseract 3⁴`) and no move instead of a broken play. Two new
+  bilingual keys (`play.algWrongBoard`, `play.algWrongBoardSay`); the
+  `play-a11y` smoke copies a saved algorithm, requires the `# hyper-24` tag, pastes
+  it back (+2 moves) and requires a line tagged `# hyper-34` to be refused with
+  no move.
+
 - **Saving an algorithm reads the line in the console, not the last one that ran
   (QUALITY C15, main product)**: **Simpan algoritma** / **Save algorithm** only
   ever saved the tokens of the last *executed* console entry, so an algorithm a

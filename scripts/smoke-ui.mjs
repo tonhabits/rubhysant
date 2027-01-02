@@ -1579,8 +1579,24 @@ const lowerBefore = await evaluate(cdp, `(() => {
                       return { before };
                     })()`);
                     const algPasted = await waitForSolo(`document.querySelectorAll('.history > span').length >= ${(algPasteBefore?.before || 0) + 2}`, 3000);
-                    if (!algCopyClick || algCopyClick.missing || !algClip || algClip.includes('@') || algClip.split(/\s+/).filter(Boolean).length !== 2 || !algPasted) a11yProblems.push('copying a saved algorithm did not round-trip into the console: ' + JSON.stringify({ algCopyClick, algClip, algPasteBefore, algPasted }));
+                    // The copied line has to name the board it was written for - a
+                    // 4D sequence in a 3x3 console is a broken move - so the clip is
+                    // `<moves>  # <puzzle id>` and the moves are what the console plays.
+                    const algClipMoves = algClip.split('#')[0].trim().split(/\s+/).filter(Boolean);
+                    if (!algCopyClick || algCopyClick.missing || !algClip || algClip.includes('@') || algClipMoves.length !== 2 || !/# hyper-24$/.test(algClip) || !algPasted) a11yProblems.push('copying a saved algorithm did not round-trip into the console: ' + JSON.stringify({ algCopyClick, algClip, algClipMoves, algPasteBefore, algPasted }));
                     else a11yNotes.push('4D algorithm copied (' + algClip + ') and pasted back (+2 moves)');
+                    // A line that says it belongs to another board is refused with
+                    // that board's name instead of being half-played here.
+                    const foreignBoard = await evaluate(cdp, `(() => {
+                      const inp = document.querySelector('.move-console input');
+                      if (!inp) return null;
+                      const before = document.querySelectorAll('.history > span').length;
+                      inp.value = "R(YZ) U(XZ)'  # hyper-34";
+                      inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                      return { before, after: document.querySelectorAll('.history > span').length, toast: [...document.querySelectorAll('.toast')].map((x) => x.innerText).join(' | '), field: inp.value };
+                    })()`);
+                    if (!foreignBoard || foreignBoard.after !== foreignBoard.before || !/Tesseract 3/.test(foreignBoard.toast)) a11yProblems.push('a sequence tagged for another board was not refused: ' + JSON.stringify(foreignBoard));
+                    else a11yNotes.push('a sequence tagged for another board was refused (no move) · ' + (foreignBoard.toast.split('|').find((x) => /Tesseract 3/.test(x)) || foreignBoard.toast).trim());
                     const algDropped = await evaluate(cdp, `(() => {
                       const drop = document.querySelector('[data-alg-drop]');
                       if (!drop) return null;

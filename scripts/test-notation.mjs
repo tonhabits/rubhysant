@@ -1,7 +1,7 @@
 // Unit checks for the move console's repeat groups (web/js/notation.js).
 // Run with: node scripts/test-notation.mjs
 import fs from 'node:fs';
-import { expandConsoleTokens, invertToken, MAX_CONSOLE_MOVES, NOTATION_ERRORS, NotationError } from '../web/js/notation.js';
+import { expandConsoleTokens, consoleBoardTag, splitConsoleComment, invertToken, MAX_CONSOLE_MOVES, NOTATION_ERRORS, NotationError } from '../web/js/notation.js';
 import { PuzzleEngine } from '../web/js/engine.js';
 
 let failed = 0;
@@ -130,6 +130,16 @@ eq(cube4.parseToken('B(XY)').length, 1, '4D B(XY) parses as the B face');
 eq(cube4.parseToken('B(XY)2').length, 2, '4D B(XY)2 parses as a half turn');
 eq(cube4.labelForMove(cube4.parseToken('B(XY)')[0]), 'B(XY)', '4D B(XY) round-trips its label');
 throws(() => cube4.parseToken('B(0,1)+'), '4D B(0,1)+ is still a mosaic block');
+
+// A copied algorithm carries the board it was written for as a `#` comment, so
+// the same line pasted into another console cannot silently turn a 3x3 into a
+// half-played tesseract step. The comment is never a move.
+eq(expandConsoleTokens("R(YZ) U(XZ)'  # hyper-24"), ['R(YZ)', "U(XZ)'"], 'board tag is not a move');
+eq(consoleBoardTag("R(YZ) U(XZ)'  # hyper-24"), 'hyper-24', 'board tag is read back');
+eq(consoleBoardTag('R U'), '', 'a plain line carries no board tag');
+eq(expandConsoleTokens('# just a note'), [], 'a comment-only line plays nothing');
+eq(expandConsoleTokens('(R U)*2 # tag'), ['R', 'U', 'R', 'U'], 'a comment after a group');
+eq(splitConsoleComment('R # a # b').comment, 'a # b', 'only the first # starts the comment');
 
 if (failed) { console.error('test-notation: ' + failed + ' failure(s)'); process.exit(1); }
 console.log('test-notation: ok');

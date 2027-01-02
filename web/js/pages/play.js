@@ -11,7 +11,7 @@ import { h, icon, toast, openModal, fmtTime, fmtNum, clear, copyText, esc, stars
 import { sound } from '../audio.js';
 import { NdimRenderer } from '../renderer.js';
 import { axisLetter } from '../engine.js';
-import { expandConsoleTokens } from '../notation.js';
+import { expandConsoleTokens, consoleBoardTag } from '../notation.js';
 import { settings, onSettings } from '../settings.js';
 import { openSettingsModal, openShortcutsModal, openNdimGuideModal } from '../settings-ui.js';
 import { openFeedbackModal } from './feedback.js';
@@ -305,10 +305,15 @@ export async function renderPlay(view, param, query) {
   // sequence in the same friendly notation the console takes, so pasting it
   // back into the console (or a friend's console) replays it move for move.
   const algSeqOf = (a) => a.tokens.map((tok) => playerLabelOf(tok)).filter(Boolean).join(' ');
+  // A saved sequence only lives on this device for this board, so the copy that
+  // leaves the library has to carry the board with it: `R(YZ) U(XZ)'` is a
+  // tesseract line and nothing in the text says so, so a friend who pasted it
+  // into a 3x3 got a broken move list. The tag rides as a console comment.
+  const algShareText = (a) => algSeqOf(a) + '  # ' + puzzleId;
   async function copyAlg(a) {
     const seq = algSeqOf(a);
     if (!seq) return;
-    const ok = await copyText(seq);
+    const ok = await copyText(algShareText(a));
     toast(ok ? t('play.algCopied', { name: algLabelOf(a) }) : t('play.copyFailed'), ok ? t('play.algCopiedSay') : t('play.manualCopy', { code: seq }), ok ? 'success' : 'error');
     if (ok) announce(t('play.algCopiedSay'));
   }
@@ -2508,6 +2513,17 @@ export async function renderPlay(view, param, query) {
     e.preventDefault();
     const raw = consoleInput.value.trim();
     if (!raw) return;
+    // A line copied out of another board's library names that board in a `#`
+    // comment. Playing it here would push a plane token into a 3x3 and leave the
+    // board half turned, so the console says which board it belongs to instead.
+    const pastedTag = consoleBoardTag(raw);
+    if (pastedTag && pastedTag !== puzzleId) {
+      const from = puzzleById(pastedTag);
+      const fromName = from ? L(from, 'name') : pastedTag;
+      toast(t('play.algWrongBoard', { board: fromName }), t('play.algWrongBoardSay', { board: fromName }), 'warn');
+      sound.error();
+      return;
+    }
     consoleInput.value = '';
     if (consoleHistory[consoleHistory.length - 1] !== raw) consoleHistory.push(raw);
     consoleCursor = consoleHistory.length;

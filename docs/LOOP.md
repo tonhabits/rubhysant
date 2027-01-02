@@ -6886,3 +6886,57 @@ from a 2⁴ one, and pasting it into the wrong board either fails or plays
 something else; and the console is still the only import path, while a Studio
 expedition is the other half of publishing an algorithm. Per-move submission
 stays documented, not pretended. The owner inbox is at 0 open items again.
+
+### v0.4.44+4 cycle note (2027-01-02)
+
+**Critique of the previous cycle with evidence.** C15 made **Simpan algoritma**
+read the live console line, and its own note named the next gap: a copied
+sequence does not carry the board it came from. Reading `copyAlg()` before this
+cycle: it wrote `algSeqOf(a)` alone, so a 2⁴ sequence left the library as
+`R(YZ) U(XZ)'` - nothing in the text says tesseract, and a 3×3 console has no
+`(YZ)` plane. Live proof against the pre-fix page served on `127.0.0.1:8997`:
+the clip came back `"R(YZ) U(XZ)'"` with no tag, and a line tagged for another
+board (`# hyper-34`) was **played anyway** - `{before: 13, after: 15}`, two
+foreign moves landing on the board before the parse gave up.
+
+**What shipped (QUALITY C16).** A copied algorithm now names its board as a
+console comment: `R(YZ) U(XZ)'  # hyper-24`. `web/js/notation.js` gained
+`splitConsoleComment` / `consoleBoardTag` and `expandConsoleTokens` strips the
+comment before parsing, so the tag is never a move and a hand-typed line without
+one still works. The console's Enter path reads the tag: a line written for a
+different board is refused with that board's own name
+(`Algoritma ini untuk papan Tesseract 3⁴`) and no move played, instead of a 4D
+line half-played on a 3×3. Two new bilingual keys (`play.algWrongBoard`,
+`play.algWrongBoardSay`) and `docs/PLAYING.md` state the rule.
+
+**Verification.** `node --check web/js/notation.js scripts/smoke-ui.mjs`,
+`node --input-type=module --check < web/js/pages/play.js`;
+`node scripts/check-i18n.mjs` 1585 keys in `id` and `en` / 1122 literal `t()`;
+`node scripts/test-notation.mjs` (six new comment cases: tag is not a move, tag
+read back, plain line has none, comment-only line plays nothing, comment after a
+group, first `#` only) and `node scripts/test-hint.mjs` ok;
+`cargo test -p rubhysant-core` 24 passed, `cargo test -p rubhysant-server` 82
+passed; `git diff --check` clean. Official v0.4.44 binary with `--web-dir
+<worktree>/web` on `127.0.0.1:8999` (fresh data dir `/data/tmp-rcycle94`) →
+`node scripts/smoke-ui.mjs --url http://127.0.0.1:8999 --room-flow`
+**`smoke-ui: 11 routes ok`, EXIT=0** twice, with
+`4D algorithm copied (R(YZ) U(XZ)'  # hyper-24) and pasted back (+2 moves)` and
+`a sequence tagged for another board was refused (no move) · Algoritma ini untuk
+papan Tesseract 3⁴` beside every older step; the same smoke against the pre-fix
+`play.js` on `127.0.0.1:8997` reports `smoke-ui: 1 failure(s)` naming exactly
+those two steps (`algClip: "R(YZ) U(XZ)'"`, `before: 13, after: 15`). No Rust
+file changed this cycle.
+
+**Disk.** No local release build (the official v0.4.44 binary served this
+worktree's `web/`); the temp servers on `:8999` and `:8997` and
+`/data/tmp-rcycle94*` were removed after the proof, and the persistent server on
+`:8787` was not touched.
+
+Next: the copied text is self-describing now, but the library is still per
+device - there is no way to open someone else's algorithm as a link, and the
+other half of sharing a sequence (publishing it as a Studio expedition) is
+still only a scramble, not an algorithm. Also open: the console is the only
+import path, and a line refused for the wrong board is left in the field for
+the player to edit rather than offering the board it names as a link.
+Per-move submission stays documented, not pretended. The owner inbox is at 0
+open items again this cycle.

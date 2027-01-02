@@ -40,8 +40,31 @@ export function invertToken(tok) {
   return tok + "'";
 }
 
+/**
+ * Split off a `# …` comment.
+ *
+ * A saved algorithm travels as text - copied out of the library and pasted
+ * into another console - and the sequence alone cannot say which board it was
+ * written for: `R(YZ) U(XZ)'` means a tesseract, and on a 3x3 the same line is
+ * a broken move. The copy therefore carries its board as a trailing comment
+ * (`R(YZ) U(XZ)'  # hyper-24`), which is a comment here and not a move.
+ */
+export function splitConsoleComment(src) {
+  const text = String(src ?? '');
+  const at = text.indexOf('#');
+  if (at < 0) return { body: text, comment: '' };
+  return { body: text.slice(0, at), comment: text.slice(at + 1).trim() };
+}
+
+/** The board tag a pasted line carries, or '' when it carries none. */
+export function consoleBoardTag(src) {
+  return splitConsoleComment(src).comment;
+}
+
 /** Split a console line into the flat list of tokens it plays. */
 export function expandConsoleTokens(src) {
+  // Everything from `#` on is a note about the line, never a move.
+  src = splitConsoleComment(src).body;
   let i = 0;
   const isWs = (c) => /\s/.test(c);
   const skipWs = () => { while (i < src.length && isWs(src[i])) i += 1; };

@@ -228,11 +228,15 @@ the palette, so it is streamed and paced like any other turn and marks nothing
 
 Because the library lives on one device, `⧉` (**Salin algoritma** / **Copy
 algorithm**) writes the sequence out in the friendly notation the console
-already takes (`R(YZ) U(XZ)'`, never a canonical `@` token). Paste that text
-into the move console and press Enter and the same moves play again — so an
-algorithm you invented on the 2⁴ can travel to another machine, or to another
-player, and be saved there with the same button. Pasting into the console is
-also the way in for a sequence someone sent you.
+already takes (`R(YZ) U(XZ)'`, never a canonical `@` token) followed by the
+board it was written for as a console comment — `R(YZ) U(XZ)'  # hyper-24`, so a
+sequence you send a friend says which puzzle it belongs to. The comment is never
+a move: paste that text into the console of the same board, press Enter, and the
+same moves play again. Paste it into a *different* board and the console refuses
+it and names the board it belongs to (`Algoritma ini untuk papan Tesseract 3⁴`)
+instead of half-playing a 4D line on a 3×3. Pasting into the console is also the
+way in for a sequence someone sent you; the `#` note is optional when you type a
+line by hand.
 
 Under the library sits **Notasi papan ini** / **This board's notation**, and it
 reads the board it was opened on rather than a generic key: the face letters
