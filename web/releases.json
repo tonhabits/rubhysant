@@ -3,6 +3,22 @@
   "api": "https://api.github.com/repos/tonhabits/rubhysant/releases",
   "versions": [
     {
+      "tag": "v0.4.42",
+      "version": "0.4.42",
+      "date": "2027-01-02",
+      "notes": "docs/RELEASE-v0.4.42.md",
+      "assets": {
+        "linux-x86_64": {
+          "file": "rubhysant-v0.4.42-linux-x86_64.tar.gz",
+          "sha256": "e61f8ffb36d09783f63359e51d76a1f990663594fad820d9519c49445f978179"
+        },
+        "windows-x86_64": {
+          "file": "rubhysant-v0.4.42-windows-x86_64.zip",
+          "sha256": "f3d2ac417b6d37655faff9130581eac76940b58c49367ee8636b685b3285681e"
+        }
+      }
+    },
+    {
       "tag": "v0.4.41",
       "version": "0.4.41",
       "date": "2027-01-02",

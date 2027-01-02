@@ -41,5 +41,20 @@ increment into the official Linux and Windows archives.
 - CI run `53241290867` on `5027bbf` succeeded on ubuntu, windows and macOS
   (core/server tests, WASM build, JS syntax, i18n, headless UI smoke, engine
   fixture cross-check, CLI smoke).
-- Official Linux/Windows archives, checksums and archive smoke for tag
-  `v0.4.42` are verified on the following cycle and recorded here.
+- CI run `53243870734` (ubuntu, windows, macOS) and release workflow run
+  `53243876336` on tag `v0.4.42` (`cf06fff`) succeeded; the release workflow
+  packaged and attached the Linux and Windows archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `e61f8ffb36d09783f63359e51d76a1f990663594fad820d9519c49445f978179`, windows
+  `f3d2ac417b6d37655faff9130581eac76940b58c49367ee8636b685b3285681e`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: `archive files ok: 46 web files + desktop entry + app
+  icons`, `rubhysant 0.4.42`, `windows archive files ok`, noargs + desktop
+  window on `:99` alive ≥ 8 s with internal servers ok.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8998 --room-flow` (script
+  from tag `v0.4.42`) against the downloaded official v0.4.42 Linux binary on
+  a fresh data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`, ~260 s):
+  `4D hover layer 1:1 (U(XW)) + arrow`, `4D drag turn → U(XW) + TPS 2.50`,
+  `practice 2 boards · cube-2 2.37 TPS · 3 bars`, and `profile-lang` version
+  `"Version RUBHYSANT v0.4.42"`.

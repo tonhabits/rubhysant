@@ -5999,3 +5999,33 @@ v0.4.41 binary serving worktree web (`smoke-ui: 11 routes ok`, `EXIT=0`,
 **Disk.** `/data` free 3.3 GiB at report time (other threads' artifacts; no
 local cargo build; `target/release` untouched; persistent server v0.4.41 pid
 `2121536`, 16 users intact).
+
+### v0.4.42 terbit dan terverifikasi (2027-01-02)
+
+**Priority: main product release proof (expansive rubik simulation — 4D–10D
+direct hover/drag in official archives).**
+
+**What shipped.** CI run `53243870734` (ubuntu/windows/macOS) and release
+workflow run `53243876336` on tag `v0.4.42` (`cf06fff`) succeeded. Downloaded
+Linux/Windows archives matched `SHA256SUMS-packages` and per-archive
+`.sha256` (linux `e61f8ffb36d0…`, windows `f3d2ac417b6d…`).
+`smoke-desktop.sh` reported `smoke-desktop: OK`: 46 web files + desktop entry
++ app icons, `rubhysant 0.4.42`, noargs + desktop window on `:99` alive ≥ 8 s,
+windows archive files ok. Tag-`v0.4.42` `smoke-ui --room-flow` against the
+downloaded official Linux binary on a fresh data dir reported
+`smoke-ui: 11 routes ok`, `EXIT=0` (~260 s), including
+`4D hover layer 1:1 (U(XW)) + arrow`, `4D drag turn → U(XW) + TPS 2.50`,
+`practice 2 boards · cube-2 2.37 TPS · 3 bars` and `profile-lang` version
+`v0.4.42`. Recorded proof in `docs/RELEASE-v0.4.42.md`, added v0.4.42 to
+`web/releases.json`, updated `docs/LOOP.md`/`docs/LOOP-LOG.md`.
+
+**Persistent server.** Backed up v0.4.41 to
+`target/release/rubhysant.v0.4.41.bak`, swapped in the downloaded v0.4.42
+binary, prepared `target/release/web-v0.4.42` from archive web + proof
+`releases.json`, restarted detached with `--web-dir target/release/web-v0.4.42`
+(pid `2562678`); `/api/version` 0.4.42 ok, `/api/manager` 200,
+`/api/rules` 200, `/api/health` 200, `/releases.json` top tag v0.4.42,
+16 users intact in `data/universe.json`.
+
+**Disk.** Temp smoke server on `:8998`, `/tmp/rcycle82`, archives and cycle 82
+worktree removed after proof.
