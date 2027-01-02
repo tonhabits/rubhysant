@@ -324,10 +324,29 @@ export async function renderPlay(view, param, query) {
       ));
     });
   }
+  // A player who types or edits a line in the console and then presses **Simpan
+  // algoritma** means the line they can see, not the one that last ran: the
+  // button used to read only the tokens of the last executed entry, so an edited
+  // line saved the old sequence, and a freshly typed one saved nothing at all
+  // until Enter had played it. The live field is parsed with the same
+  // normalisation the Enter path uses; an empty or half-typed field leaves the
+  // played tokens as the answer.
+  function consoleTokensNow() {
+    const raw = consoleInput.value.trim();
+    if (!raw) return lastConsoleTokens;
+    try {
+      const out = [];
+      for (const tok of expandConsoleTokens(raw)) {
+        if (/^[xyzXYZ]('|2)?$/.test(tok) && engine.family === 'hypercube') continue;
+        out.push(expandFaceToken(normalizeConsoleToken(tok)));
+      }
+      return out.length ? out : lastConsoleTokens;
+    } catch { return lastConsoleTokens; }
+  }
   function saveAlg() {
-    // The sequence the player typed into the console is the algorithm they mean;
-    // with no console entry to take, the moves on the board are what there is.
-    const source = (lastConsoleTokens.length ? lastConsoleTokens : history.map((x) => x.token)).slice();
+    // The console line in front of the player comes first; with no console entry
+    // to take, the moves on the board are what there is.
+    const source = consoleTokensNow().slice();
     if (!source.length) {
       toast(t('play.algEmpty'), t('play.algEmptySay'), 'warn');
       sound.error();

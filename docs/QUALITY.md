@@ -181,6 +181,18 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   `mosaic notation chips B(0,0)+ B(0,0)- B(1,1)+ · B(0,0)+ played (+1 move) and
   filled the console`.
 
+- [x] **C15. Simpan algoritma membaca baris di konsol** — tombol **Simpan
+  algoritma** hanya membaca token entri konsol yang terakhir *dijalankan*
+  (`lastConsoleTokens`), jadi baris yang diketik atau disunting lalu langsung
+  disimpan hilang (`Papan masih kosong`) atau diganti baris sebelumnya. Bukti
+  pada halaman pra-perbaikan: `R' U2` yang diketik tanpa Enter tersimpan
+  sebagai `R(YZ) U(XZ)'`. Kini teks konsol yang hidup diurai dengan normalisasi
+  yang sama seperti jalur Enter (`consoleTokensNow()`), dan token yang sudah
+  dimainkan tetap menjadi cadangan saat kolom kosong atau setengah ditulis.
+  Bukti: `play-a11y` mengetik baris, menyimpannya tanpa memutar, dan meminta
+  chip berjudul tepat `R(YZ)' U(XZ)2` lalu memutar ulang (+2 langkah); smoke
+  yang sama gagal pada `play.js` pra-perbaikan.
+
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk
   hypercube 2D–10D, mosaik, torus, Klein; inverse dan tes hint deterministik.

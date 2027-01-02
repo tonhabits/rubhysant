@@ -1589,6 +1589,49 @@ const lowerBefore = await evaluate(cdp, `(() => {
                     })()`);
                     if (!algDropped || algDropped.left !== 0 || algDropped.stored.includes('Sisi L')) a11yProblems.push('deleting a saved algorithm did not clear it: ' + JSON.stringify(algDropped));
                     else a11yNotes.push('4D algorithm saved, replayed (+2 moves), copied and deleted');
+                    // The library reads the line the player is looking at, not only
+                    // the one that last ran: typing an algorithm into the console and
+                    // pressing Simpan without Enter used to save nothing at all, and
+                    // an edited line used to save the previous sequence.
+                    const liveTyped = await evaluate(cdp, `(() => {
+                      const inp = document.querySelector('.move-console input');
+                      const nameInput = document.querySelector('.alg-name');
+                      if (!inp || !nameInput || !document.querySelector('[data-alg-save]')) return { missing: true };
+                      inp.value = "R' U2";
+                      nameInput.value = 'Tanpa Enter';
+                      const before = document.querySelectorAll('.history > span').length;
+                      document.querySelector('[data-alg-save]').click();
+                      return {
+                        before,
+                        items: [...document.querySelectorAll('[data-alg]')].map((b) => ({ name: b.innerText.trim(), title: b.getAttribute('title') || '' })),
+                        stored: localStorage.getItem('rubhysant_algs_v1') || '',
+                        toasts: [...document.querySelectorAll('.toast')].map((x) => x.innerText).join(' | '),
+                      };
+                    })()`);
+                    const liveChip = (liveTyped?.items || []).find((i) => i.name === 'Tanpa Enter');
+                    // The sequence has to be the one in the field, not the one that
+                    // last ran: `R' U2` on the 2⁴ is `R(YZ)' U(XZ)2`, and the line
+                    // that had just been pasted and played was `R(YZ) U(XZ)'`.
+                    const wantTyped = "R(YZ)' U(XZ)2";
+                    if (!liveTyped || liveTyped.missing || !liveChip || liveChip.title !== wantTyped || /@/.test(liveChip.title || '') || !liveTyped.stored.includes('Tanpa Enter') || (liveTyped.items || []).length !== 1) a11yProblems.push('a console line that was typed but not played did not save what the field said (want ' + wantTyped + '): ' + JSON.stringify(liveTyped));
+                    else {
+                      // The saved chip plays what the field said, so the line the
+                      // player typed is the algorithm they get back.
+                      const liveBefore = await evaluate(cdp, `(() => {
+                        const n = document.querySelectorAll('.history > span').length;
+                        const chip = document.querySelector('[data-alg]');
+                        if (chip) chip.click();
+                        return n;
+                      })()`);
+                      const livePlayed = await waitForSolo(`document.querySelectorAll('.history > span').length >= ${liveBefore + 2}`, 3000);
+                      const liveDropped = await evaluate(cdp, `(() => {
+                        const drop = document.querySelector('[data-alg-drop]');
+                        if (drop) drop.click();
+                        return { left: document.querySelectorAll('[data-alg]').length, stored: localStorage.getItem('rubhysant_algs_v1') || '' };
+                      })()`);
+                      if (!livePlayed || !liveDropped || liveDropped.left !== 0 || liveDropped.stored.includes('Tanpa Enter')) a11yProblems.push('the algorithm saved from an unplayed console line did not replay: ' + JSON.stringify({ liveBefore, livePlayed, liveDropped }));
+                      else a11yNotes.push('4D algorithm saved from an unplayed console line (' + liveChip.title + ') and replayed (+2 moves)');
+                    }
                   }
                 }
                 // A saved algorithm only helps a learner who can also write a new

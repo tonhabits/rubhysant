@@ -8,6 +8,18 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **Saving an algorithm reads the line in the console, not the last one that ran
+  (QUALITY C15, main product)**: **Simpan algoritma** / **Save algorithm** only
+  ever saved the tokens of the last *executed* console entry, so an algorithm a
+  player typed or edited in the field and pressed save on was either lost
+  (`Papan masih kosong`) or replaced by the previous sequence — proof against the
+  pre-fix page: typing `R' U2` into the 2⁴ console without Enter came back as
+  `R(YZ) U(XZ)'`, the line that had been pasted before it. The live console text
+  is now parsed with the same normalisation the Enter path uses
+  (`consoleTokensNow()`), and the played tokens stay the fallback for an empty
+  or half-typed field; `play-a11y` types a line, saves it without playing it and
+  requires the chip to be exactly that line (`R(YZ)' U(XZ)2`) and to replay.
+
 - **The notation key is pressable on a mosaic too (QUALITY C14, main product)**:
   the sample chips added in C13 existed only on 3D and 4D boards, so a mosaic
   board still showed the tile line (`Ubin: B(0,0)+ atau B(0,0)-`) with nothing
