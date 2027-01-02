@@ -94,3 +94,11 @@ time fix) into the official Linux and Windows archives.
   commits `9797f95` (C11/C12) and `3ee9529` (C13) are not part of v0.4.44; the
   archive smoke used the tag's own `scripts/smoke-ui.mjs` so post-tag checks do
   not run against the release artifact.
+- Persistent server: `:8787` now runs official v0.4.44 (pid `676536`) as
+  systemd user unit `rubhysant-server.service` with `Restart=always` and
+  `RestartSec=2`, serving `target/release/web-v0.4.44` (official archive web +
+  proof `releases.json` with v0.4.44 at the top) from `data`. `/api/version`
+  reports `0.4.44`; `/api/manager`, `/api/rules` and `/api/health` return 200;
+  `/releases.json` top is `v0.4.44`; data is intact (17 users). The v0.4.43
+  binary is backed up as `target/release/rubhysant.bak-0.4.43`; the old pid
+  `3344997` was stopped gracefully.

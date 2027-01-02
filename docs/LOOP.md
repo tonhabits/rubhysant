@@ -6810,3 +6810,30 @@ sequence sent to a friend says nothing about which 3×3 or 2⁴ it was recorded 
 and an edited console line still needs Enter before **Simpan algoritma** picks
 it up. Per-move submission stays documented, not pretended. The owner inbox is
 at 0 open items again this cycle.
+
+### Server persisten naik ke official v0.4.44 (2027-01-02)
+
+**Priority: main product release completion (expansive rubik simulation — official v0.4.44 live on the persistent server).**
+
+**What shipped.** Prepared `target/release/web-v0.4.44` from the downloaded
+official archive web + proof `releases.json` (v0.4.44 at the top), backed up
+the running v0.4.43 binary as `target/release/rubhysant.bak-0.4.43`, swapped
+`target/release/rubhysant` to the extracted official v0.4.44 binary, stopped
+old pid `3344997` gracefully, and started official v0.4.44 under systemd user
+unit `rubhysant-server.service` with `Restart=always`, `RestartSec=2`,
+`--addr 127.0.0.1:8787 --data-dir /data/home/capy/tonhabits/rubhysant/data
+--web-dir /data/home/capy/tonhabits/rubhysant/target/release/web-v0.4.44`.
+Verified `/api/version` `0.4.44`, `/api/manager`/`/api/rules`/`/api/health`
+200, `/releases.json` top `v0.4.44`, and data intact (17 users; one new
+registration since cycle 92). `docs/RELEASE-v0.4.44.md` records the live
+server state; LOOP/LOOP-LOG updated.
+
+**Verification.** Downloaded archive matched
+`6c126f5372aac6880d04117c90bf262175b8597a1da253cc7ebb2c6f601bf1af`; extracted
+binary `--version` `rubhysant 0.4.44`; `systemctl --user show
+rubhysant-server` → `ActiveState=active`, `Restart=always`, `MainPID=676536`;
+`curl /api/version` → `0.4.44`; endpoints 200; `releases.json` top v0.4.44;
+`python3` universe users 17; `git diff --check` clean.
+
+**Disk.** `/data` 7.4 GiB free; duplicate `rubhysant.running-0.4.43` and
+`/tmp/rcycle93` removed after proof; backup `rubhysant.bak-0.4.43` kept.
