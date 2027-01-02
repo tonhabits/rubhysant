@@ -5887,3 +5887,33 @@ v0.4.40 binary serving the worktree web passed (`smoke-ui: 11 routes ok`,
 Next: release v0.4.41 rolling up freepi's 4D guide walk/deep search, 3×3
 wide/slice notation, the Rust `B(XY)` parser fix and C5 practice stats, then
 remaining polish and the next main-product cycle.
+
+### Rilis v0.4.41 — bump versi, tag, dan catatan rilis (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — release roll-up of the
+4D guide walk/deep search, 3×3 wide/slice notation, Rust B(XY) parser fix and
+C5 practice stats).**
+
+**What shipped.**
+- Version bump 0.4.40 → 0.4.41 in `Cargo.toml`, the five `rubhysant-*` package
+  blocks in `Cargo.lock`, the `web/index.html` footer and the README
+  current-release line and asset names.
+- `CHANGELOG.md` promotes `[Unreleased]` to `[0.4.41] - 2027-01-02`, rolling up
+  `18a0aae` + `c732d79` (Belajar 4D+ auto-walk and deeper search), `5754eef` +
+  `871bdd4` + `6ade9ec` + `2bd7fd9` (3×3 wide/slice notation and Rust B(XY)
+  parser fix) and `db27301` (C5 practice stats).
+- New `docs/RELEASE-v0.4.41.md` records the roll-up, local gates and merged
+  smoke evidence; README links it. Tag `v0.4.41` pushed to origin to trigger
+  CI and the release workflow building the Linux + Windows archives.
+
+**Verification.** `node scripts/test-notation.mjs` ok (51 checks);
+`node scripts/check-i18n.mjs` 1541 keys id/en, 1089 literal t();
+`rustfmt --edition 2021 --emit stdout` parses notation.rs and puzzle.rs;
+`git diff --check` clean; merged main full smoke was green (`smoke-ui: 11
+routes ok`, `EXIT=0`, ~247 s) with 3×3 wide/slice palette, practice stats and
+deeper search. CI `53230744583` and `53233157493` succeeded on all platforms.
+
+Next: wait for the v0.4.41 release workflow, download and verify checksums, run
+`smoke-desktop.sh` and archive `smoke-ui --room-flow` from the tag, record proof
+in RELEASE-v0.4.41 and `web/releases.json`, and update the persistent server to
+v0.4.41; then pick the next main-product improvement.
