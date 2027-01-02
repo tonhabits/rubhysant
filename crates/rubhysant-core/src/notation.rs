@@ -274,9 +274,6 @@ pub fn parse_friendly(puzzle: &Puzzle, token: &str) -> Result<Vec<Move>, String>
     if puzzle.dim == 3 && puzzle.is_uniform_cube() && na == 3 && k > 1 && k < na {
         return Err("irisan tengah kubus 3×3 tidak valid — center bersifat tetap".into());
     }
-    if wide && puzzle.dim == 3 && puzzle.is_uniform_cube() && na == 3 {
-        return Err("gerakan lebar pada 3×3 memerlukan irisan tengah — gunakan R/L/U/D/F/B".into());
-    }
     let base = base_dir(a as u8, s, b, c);
     let make = |kk: usize| -> Result<Move, String> {
         let (val, dir) = if kk == 1 {
@@ -322,12 +319,30 @@ pub fn parse_friendly(puzzle: &Puzzle, token: &str) -> Result<Vec<Move>, String>
     Ok(seq)
 }
 
+fn is_coord(s: &str) -> bool {
+    let s = s.trim();
+    let s = s.strip_prefix('-').unwrap_or(s);
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
+}
+
+/// `B(0,1)+` is a mosaic block; `B(XY)` on 4D+ is the B face on the XY plane.
+fn is_block_token(t: &str) -> bool {
+    let Some(rest) = t.strip_prefix("B(") else {
+        return false;
+    };
+    let Some(close) = rest.find(')') else {
+        return false;
+    };
+    let mut it = rest[..close].split(',');
+    matches!((it.next(), it.next(), it.next()), (Some(x), Some(y), None) if is_coord(x) && is_coord(y))
+}
+
 pub fn parse_token(puzzle: &Puzzle, token: &str) -> Result<Vec<Move>, String> {
     let t = token.trim();
     if t.is_empty() {
         return Err("token kosong".into());
     }
-    if t.starts_with("B(") || t.contains('@') {
+    if is_block_token(t) || t.contains('@') {
         return parse_canonical(puzzle, t);
     }
     if puzzle.dim == 3 && !puzzle.is_mosaic() {
@@ -345,18 +360,36 @@ pub fn parse_token(puzzle: &Puzzle, token: &str) -> Result<Vec<Move>, String> {
                 if puzzle.dims.iter().any(|&x| x != n) {
                     return Err("M/E/S hanya untuk kubus seragam".into());
                 }
-                if n.is_multiple_of(2) || n < 5 {
-                    return Err("M/E/S memerlukan kubus ganjil >= 5×5".into());
+                if n.is_multiple_of(2) || n < 3 {
+                    return Err("M/E/S memerlukan kubus ganjil >= 3×3".into());
                 }
-                let k = n.div_ceil(2);
-                let face = match chars[0] {
-                    'M' => "L",
-                    'E' => "D",
-                    'S' => "F",
-                    _ => unreachable!(),
+                let mut seq = if n == 3 {
+                    let (a, side) = match chars[0] {
+                        'M' => (0u8, 0u8),
+                        'E' => (1u8, 0u8),
+                        'S' => (2u8, 1u8),
+                        _ => unreachable!(),
+                    };
+                    let others: Vec<usize> = (0..3).filter(|&x| x != a as usize).collect();
+                    let (b, c) = (others[0], others[1]);
+                    let mv = Move::Slice {
+                        plane: [b as u8, c as u8],
+                        dir: base_dir(a, side, b, c),
+                        fixed: vec![(a, 1)],
+                    };
+                    puzzle.permutation(&mv)?;
+                    vec![mv]
+                } else {
+                    let k = n.div_ceil(2);
+                    let face = match chars[0] {
+                        'M' => "L",
+                        'E' => "D",
+                        'S' => "F",
+                        _ => unreachable!(),
+                    };
+                    let base = format!("{}{}", k, face);
+                    parse_friendly(puzzle, &base)?
                 };
-                let base = format!("{}{}", k, face);
-                let mut seq = parse_friendly(puzzle, &base)?;
                 match modifier {
                     1 => {
                         seq.reverse();
@@ -403,6 +436,21 @@ pub fn label_for_move(puzzle: &Puzzle, mv: &Move) -> String {
                         && c != a
                         && puzzle.dims[b] == puzzle.dims[c]
                     {
+                        if puzzle.dim == 3
+                            && matches!(puzzle.kind, PuzzleKind::Hypercube { .. })
+                            && puzzle.dims.iter().all(|&d| d == 3)
+                            && v == 1
+                        {
+                            let name = match a {
+                                0 => "M",
+                                1 => "E",
+                                _ => "S",
+                            };
+                            let side_m = if a == 2 { 1 } else { 0 };
+                            let base_m = base_dir(a as u8, side_m, b, c);
+                            let dir_s = if *dir == base_m { "" } else { "'" };
+                            return format!("{}{}", name, dir_s);
+                        }
                         let (side, k) = if v as usize == dim - 1 {
                             (1u8, 1usize)
                         } else if v == 0 {
@@ -596,6 +644,57 @@ mod tests {
         }
         let r = parse_token(&p, "R(YZ)").unwrap();
         assert_eq!(label_for_move(&p, &r[0]), "R(YZ)");
+        for tok in ["B(XY)", "B(XY)'", "B(XY)2"] {
+            let moves = parse_token(&p, tok).unwrap_or_else(|e| panic!("{}: {}", tok, e));
+            assert!(!moves.is_empty(), "{}", tok);
+        }
+        let b = parse_token(&p, "B(XY)").unwrap();
+        assert_eq!(label_for_move(&p, &b[0]), "B(XY)");
+        let b2 = parse_token(&p, "B(XY)2").unwrap();
+        assert_eq!(b2.len(), 2);
+    }
+
+    #[test]
+    fn cube3_wide_and_slices_keep_centers() {
+        let p = cube3();
+        for tok in ["Rw", "Rw'", "Rw2", "Lw", "M", "M'", "M2", "E", "E'", "E2", "S", "S'", "S2"] {
+            let moves = parse_token(&p, tok).unwrap_or_else(|e| panic!("{}: {}", tok, e));
+            assert!(!moves.is_empty(), "{}", tok);
+            assert!(moves.len() <= 2, "{}", tok);
+        }
+        assert!(parse_token(&p, "2R").is_err());
+        let m = parse_token(&p, "M").unwrap();
+        assert_eq!(label_for_move(&p, &m[0]), "M");
+        let mp = parse_token(&p, "M'").unwrap();
+        assert_eq!(label_for_move(&p, &mp[0]), "M'");
+        let mut s = p.solved_state();
+        p.apply_move(&mut s, &m[0]).unwrap();
+        for i in 0..p.sticker_count {
+            let ax = p.axis[i] as usize;
+            if (0..p.dim).all(|j| j == ax || p.coords[i][j] == 1) {
+                assert_eq!(s[i], i as u32, "center {} moved", i);
+            }
+        }
+        p.apply_move(&mut s, &mp[0]).unwrap();
+        assert!(crate::puzzle::is_solved(&s));
+        for tok in ["Rw", "M", "E", "S"] {
+            let mut s = p.solved_state();
+            for mv in parse_token(&p, tok).unwrap() {
+                p.apply_move(&mut s, &mv).unwrap();
+            }
+            for mv in parse_token(&p, &format!("{}'", tok)).unwrap() {
+                p.apply_move(&mut s, &mv).unwrap();
+            }
+            assert!(crate::puzzle::is_solved(&s), "{} + {} not solved", tok, tok);
+            let mut s2 = p.solved_state();
+            for mv in parse_token(&p, &format!("{}2", tok)).unwrap() {
+                p.apply_move(&mut s2, &mv).unwrap();
+            }
+            for mv in parse_token(&p, &format!("{}2", tok)).unwrap() {
+                p.apply_move(&mut s2, &mv).unwrap();
+            }
+            assert!(crate::puzzle::is_solved(&s2), "{}2 twice not solved", tok);
+        }
     }
 
     #[test]

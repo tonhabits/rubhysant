@@ -271,11 +271,18 @@ export class PuzzleEngine {
     }
     if (this.family === 'hypercube' && this.dims[b] !== this.dims[c]) throw new Error('Bidang tidak persegi pada kuboid ini');
     const nb = this.dims[b], nc = this.dims[c];
+    const middle3 = this.family === 'hypercube' && this.dim === 3 && this.dims.every((x) => x === 3) && fixed.length === 1 && fixed[0][1] === 1;
     for (let i = 0; i < n; i++) {
       const p = this.coords[i];
       let ok = true;
       for (const [a, v] of fixed) if (p[a] !== v) { ok = false; break; }
       if (!ok) continue;
+      if (middle3) {
+        const ax = this.axis[i];
+        let center = true;
+        for (let j = 0; j < this.dim; j++) if (j !== ax && p[j] !== 1) { center = false; break; }
+        if (center) continue;
+      }
       const q = p.slice();
       const u = 2 * p[b] - (nb - 1);
       const v = 2 * p[c] - (nc - 1);
@@ -304,7 +311,7 @@ export class PuzzleEngine {
   }
 
   applyMove(state, mv) {
-    if (this._wasm) {
+    if (this._wasm && !this.isMiddleSlice3(mv)) {
       const out = this._wasmApply(state, this.canonicalToken(mv));
       if (out) return out;
     }
@@ -347,6 +354,12 @@ export class PuzzleEngine {
         else {
           const k1 = dim - v, k0 = v + 1;
           if (k1 < k0) { side = 1; k = k1; } else { side = 0; k = k0; }
+        }
+        if (this.family === 'hypercube' && this.dim === 3 && this.dims.every((x) => x === 3) && v === 1) {
+          const names = { 0: 'M', 1: 'E', 2: 'S' };
+          const sideM = a === 2 ? 1 : 0;
+          const baseM = baseDir(a, sideM, b, c);
+          return names[a] + (mv.dir === baseM ? '' : "'");
         }
         const base = baseDir(a, side, b, c);
         const dirS = mv.dir === base ? '' : "'";
@@ -461,7 +474,6 @@ export class PuzzleEngine {
     const na = this.dims[a];
     if (k > na) throw new Error(`Lapisan ${k} melebihi ukuran sumbu (${na})`);
     if (this.family === 'hypercube' && d === 3 && this.dims.every((x) => x === 3) && k > 1 && k < na) throw new Error('Irisan tengah kubus 3×3 tidak valid — center bersifat tetap');
-    if (wide && d === 3 && this.family === 'hypercube' && this.dims.every((x) => x === 3)) throw new Error('Gerakan lebar pada 3×3 memerlukan irisan tengah');
     const base = baseDir(a, s, b, c);
     const make = (kk) => {
       let val, dir;
@@ -508,11 +520,20 @@ export class PuzzleEngine {
         if (ok) {
           const n = this.dims[0];
           if (this.dims.some((x) => x !== n)) throw new Error('M/E/S hanya untuk kubus seragam');
-          if (n % 2 === 0 || n < 5) throw new Error('M/E/S memerlukan kubus ganjil >= 5×5');
-          const k = (n + 1) / 2;
-          const face = { M: 'L', E: 'D', S: 'F' }[chars[0]];
-          let seq = this.parseFriendly(`${k}${face}`);
+          if (n % 2 === 0 || n < 3) throw new Error('M/E/S memerlukan kubus ganjil >= 3×3');
           const modifier = rest.length ? (rest[0] === "'" ? 1 : 2) : 0;
+          let seq;
+          if (n === 3) {
+            const [a, s] = { M: [0, 0], E: [1, 0], S: [2, 1] }[chars[0]];
+            const others = [0, 1, 2].filter((x) => x !== a);
+            const mv = { kind: 'slice', plane: [others[0], others[1]], dir: baseDir(a, s, others[0], others[1]), fixed: [[a, 1]] };
+            this.permutation(mv);
+            seq = [mv];
+          } else {
+            const k = (n + 1) / 2;
+            const face = { M: 'L', E: 'D', S: 'F' }[chars[0]];
+            seq = this.parseFriendly(`${k}${face}`);
+          }
           if (modifier === 1) seq = seq.reverse().map((m) => this.inverseMove(m));
           else if (modifier === 2) seq = seq.concat(seq.map((m) => ({ ...m, fixed: m.fixed.map((f) => f.slice()), plane: m.plane.slice() })));
           return seq;
@@ -522,9 +543,16 @@ export class PuzzleEngine {
     return this.parseFriendly(t);
   }
 
+  isMiddleSlice3(mv) {
+    if (this.family !== 'hypercube' || this.dim !== 3 || !this.dims.every((x) => x === 3)) return false;
+    if (!mv || mv.kind !== 'slice') return false;
+    const fixed = mv.fixed ?? [];
+    return fixed.length === 1 && fixed[0][1] === 1;
+  }
+
   applyToken(state, token) {
     const moves = this.parseToken(token);
-    if (this._wasm) {
+    if (this._wasm && !moves.some((mv) => this.isMiddleSlice3(mv))) {
       const out = this._wasmApply(state, token);
       if (out) return { state: out, moves };
     }

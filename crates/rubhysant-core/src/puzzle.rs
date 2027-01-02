@@ -383,6 +383,10 @@ impl Puzzle {
                         }
                         let nb = dims[b] as i32;
                         let nc = dims[c] as i32;
+                        let skip_centers = self.dim == 3
+                            && dims.iter().all(|&d| d == 3)
+                            && fixed.len() == 1
+                            && fixed[0].1 == 1;
                         for (i, p) in self.coords.iter().enumerate().take(n) {
                             let mut ok = true;
                             for &(a, v) in fixed {
@@ -393,6 +397,12 @@ impl Puzzle {
                             }
                             if !ok {
                                 continue;
+                            }
+                            if skip_centers {
+                                let ax = self.axis[i] as usize;
+                                if (0..self.dim).all(|j| j == ax || p[j] == 1) {
+                                    continue;
+                                }
                             }
                             let mut q = p.clone();
                             let u = 2 * p[b] as i32 - (nb - 1);

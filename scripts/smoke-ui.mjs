@@ -1027,6 +1027,22 @@ async function main() {
                 if (!(qBusy >= 1)) a11yProblems.push('a rapid second move was not queued behind the first: queue=' + qBusy);
                 else if (qDone.queue !== 0 || qDone.chips !== 3) a11yProblems.push('the move queue did not drain into three history moves: ' + JSON.stringify(qDone));
                 else a11yNotes.push('move queue drained → 3 moves');
+                // Standard 3×3 notation: the palette exposes Wide/Slices groups
+                // with Rw and M buttons on the 3×3 board.
+                const sliceParity = await evaluate(cdp, `(() => {
+                  const strip = document.querySelector('.move-groups');
+                  const tabs = strip ? [...strip.querySelectorAll('button')] : [];
+                  const labels = tabs.map((b) => (b.innerText || '').trim());
+                  const wideTab = tabs.find((b) => /Lebar|Wide/.test(b.innerText || ''));
+                  const sliceTab = tabs.find((b) => /Irisan|Slices/.test(b.innerText || ''));
+                  if (wideTab) wideTab.click();
+                  const wideBtns = [...document.querySelectorAll('#play-move-grid .move-btn')].map((b) => (b.innerText || '').trim());
+                  if (sliceTab) sliceTab.click();
+                  const sliceBtns = [...document.querySelectorAll('#play-move-grid .move-btn')].map((b) => (b.innerText || '').trim());
+                  return { labels, wideBtns, sliceBtns };
+                })()`);
+                if (!sliceParity.wideBtns.includes('Rw') || !sliceParity.wideBtns.includes("Rw'") || !sliceParity.sliceBtns.includes('M') || !sliceParity.sliceBtns.includes("M'")) a11yProblems.push('the 3×3 move palette is missing its wide/slice groups: ' + JSON.stringify(sliceParity));
+                else a11yNotes.push("3×3 wide/slice palette Rw/Rw' + M/M'");
               }
             }
           }

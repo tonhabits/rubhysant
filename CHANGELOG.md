@@ -4,6 +4,33 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Added
+
+- **3×3 wide and middle-slice notation (main product)**: standard WCA-style
+  `Rw`/`Lw`/`Uw`/`Dw`/`Fw`/`Bw` (with `'`/`2`) and `M`/`E`/`S` (with `'`/`2`)
+  now parse, play and label on the 3×3 cube; middle-slice turns keep the six
+  centers fixed like a real cube, while the outer layer of a wide turn moves
+  normally. The Play palette gains **Lebar/Wide** and **Irisan/Slices** groups
+  on 3×3, the `W`+face and `M`/`E`/`S` keyboard shortcuts work there, and
+  `labelForMove` returns `M`/`E`/`S`. `scripts/test-notation.mjs` pins center
+  preservation, inverse/half-turn identities, labels and rejected `2R`/2×2/4×4
+  cases; Rust `parse_token`/`parse_friendly`/`permutation`/`label_for_move`
+  implement the same semantics for the server and CLI. The JS engine bypasses
+  the pinned WASM path for 3×3 middle-slice moves so the client stays correct
+  until the core WASM is rebuilt. `docs/PLAYING.md`, `docs/QUALITY.md` A7 and
+  the shortcut overlay strings updated.
+
+### Fixed
+
+- **Typed `B(XY)` / `B(XY)2` tokens reach the B face in the Rust parser**: the
+  Rust `parse_token` sent every token starting with `B(` to the mosaic block
+  reader, so a typed or replayed 4D B-face turn was rejected by the server/CLI.
+  It now treats `B(...)` as a block only when the parentheses hold two numeric
+  coordinates, so `B(XY)`, `B(XY)'` and `B(XY)2` parse as 4D B-face plane turns
+  (matching the JS engine), while `B(0,1)+` stays a mosaic block.
+
 ## [0.4.40] - 2027-01-02
 
 ### Added

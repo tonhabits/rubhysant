@@ -932,7 +932,7 @@ export async function renderPlay(view, param, query) {
         ] });
       }
       const uniform = dims.length === 3 && dims.every((d) => d === dims[0]);
-      if (uniform && dims[0] >= 4) {
+      if (uniform && dims[0] >= 3) {
         const wide = [];
         for (const f of ['R', 'L', 'U', 'D', 'F', 'B']) {
           wide.push({ label: f + 'w', action: () => doToken(f + 'w') });
@@ -940,7 +940,7 @@ export async function renderPlay(view, param, query) {
         }
         extras.push({ key: t('play.wideGroup'), items: wide });
       }
-      if (uniform && dims[0] >= 5 && dims[0] % 2 === 1) {
+      if (uniform && dims[0] >= 3 && dims[0] % 2 === 1) {
         const slices = [];
         for (const f of ['M', 'E', 'S']) {
           slices.push({ label: f, action: () => doToken(f) });

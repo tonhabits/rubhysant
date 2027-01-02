@@ -28,8 +28,9 @@ riset domain di `docs/INSIGHTS-Q3.md`.
 - [x] **A6. Kamera orbit dengan inertia** — drag latar memutar kamera dengan
   inersia dan `Home` mengembalikan pose; drag stiker tidak mengganggu orbit.
 - [x] **A7. Notasi + keyboard penuh** — U/D/L/R/F/B (+Shift = prime), M/E/S
-  pada kubus yang didukung, W+face untuk wide, x/y/z rotasi kamera, panah
-  orbit, `[`/`]` lensa 4D+, Ctrl+Z/Ctrl+Y, console dengan grup berulang.
+  pada kubus ganjil ≥ 3×3, W+face untuk wide termasuk 3×3 (center tetap),
+  x/y/z rotasi kamera, panah orbit, `[`/`]` lensa 4D+, Ctrl+Z/Ctrl+Y, console
+  dengan grup berulang.
 - [x] **A8. Scramble, timer inspeksi 15 dtk, timer solve, move count, TPS,
   undo/redo** — tombol `Inspeksi 15 dtk` menjalankan hitung mundur 15 detik
   dengan penalti +2 detik bila terlewat; timer solve mulai pada gerakan

@@ -59,8 +59,8 @@ The auth screen shows a live tesseract 3⁴ rotating behind the form.
 | `A K` | 4D face turns on the W axis |
 | `Shift` + face | Prime (inverse) turn, e.g. `Shift+R` = `R'` |
 | `Alt` + face | Double turn, e.g. `Alt+R` = `R2` |
-| `W` then face | Wide move (`W R` = `Rw`, cubes ≥ 4×4) |
-| `M E S` | Middle slices (odd cubes ≥ 5×5) |
+| `W` then face | Wide move (`W R` = `Rw`, cubes ≥ 3×3) |
+| `M E S` | Middle slices (odd cubes ≥ 3×3; centers stay fixed) |
 | `X` / `Y` / `Z` | Rotate the view around the X / Y / Z axis (every dimension; `Z` rolls the 4D+ projection) |
 | Arrow keys | Orbit camera |
 | `[` / `]` | Rotate the active lens plane (focus or move a lens slider to pick it; works while a lens slider is focused; defaults to the first plane) |
@@ -135,8 +135,8 @@ Open **Masukan** in the left rail (or the topbar feedback button, or **Laporkan*
 | `R'` | Inverse (counter-clockwise) |
 | `R2` | Half turn |
 | `2R` | Second layer from the R face |
-| `Rw` | Wide move: `R` + `2R` (cubes ≥ 4×4; not on 3×3) |
-| `M E S` | Middle slices (odd cubes ≥ 5×5 only; 3×3 centers are fixed) |
+| `Rw` | Wide move: `R` + middle slice (cubes ≥ 3×3; centers stay fixed on 3×3) |
+| `M E S` | Middle slices (odd cubes ≥ 3×3; 3×3 centers stay fixed) |
 
 ### 4D hypercubes
 

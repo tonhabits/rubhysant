@@ -70,3 +70,16 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
    stiker untuk kesan kubus fisik.
 4. Bukti visual: screenshot, GIF/APNG, dan klip pendek di `docs/assets/`
    ditampilkan langsung di README.
+
+## 6. Notasi WCA 3×3 — Rw dan M/E/S adalah kosakata pemain
+- **Sumber**: J Perm, "Rubik's Cube: Finger Tricks Tutorial" dan panduan
+  notasi WCA (diakses 1 Jan 2027); `docs/PLAYING.md` sendiri mencantumkan
+  `Rw`, `M/E/S` untuk kubus besar.
+- **Temuan**: pemain 3×3 menulis `Rw` (dua lapis kanan) dan `M`/`E`/`S`
+  (irisan tengah) sebagai notasi sehari-hari, terutama untuk algoritma
+  edge-only seperti H-perm (`M2 U M2 U2 M2 U M2`). Menolak token itu di 3×3
+  membuat konsol terasa bukan rubik sungguhan, padahal pusat 3×3 tetap di
+  tempat pada gerakan irisan.
+- **Kebutuhan nyata**: dukung `Rw` dan `M/E/S` pada 3×3 dengan center tetap,
+  tampilkan di palet dan pintasan keyboard, dan samakan parser Rust + JS agar
+  riwayat yang diketik ulang atau dialirkan ke server diterima.

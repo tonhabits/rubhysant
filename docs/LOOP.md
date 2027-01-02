@@ -5819,3 +5819,38 @@ still strands a learner — the honest follow-up is to offer the named face's ow
 turn there as a plain, un-counted practice turn (or a fifth ply with a longer
 budget behind the same button). Per-move submission remains the real answer to
 client-side solving. The owner inbox is at 0 open items.
+
+### Paritas notasi 3×3 wide/slice + parser Rust B(XY) (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — realistic 3×3 notation
+and server/CLI parser parity).**
+
+**What shipped.**
+- 3×3 supports `Rw`/`Lw`/`Uw`/`Dw`/`Fw`/`Bw` (with `'`/`2`) and `M`/`E`/`S`
+  (with `'`/`2`); middle-slice turns keep the six centers fixed while wide
+  turns rotate the outer face plus the middle slice.
+- `web/js/engine.js`: center-skip permutation for 3×3 middle slices, WASM
+  bypass for those moves (pinned WASM still moves centers), `M`/`E`/`S` labels,
+  parser guards relaxed for wide and odd ≥ 3×3 slices (`2R` on 3×3 stays
+  rejected). `web/js/pages/play.js` adds **Lebar/Wide** and **Irisan/Slices**
+  palette groups on 3×3; `W`+face and `M`/`E`/`S` shortcuts now work there.
+- `crates/rubhysant-core`: `permutation` skips centers for 3×3 middle slices,
+  `parse_friendly` allows 3×3 wide, `parse_token` handles 3×3 `M`/`E`/`S`,
+  `label_for_move` names `M`/`E`/`S`; `parse_token` routes only numeric
+  `B(x,y)` to the mosaic block parser so typed `B(XY)` / `B(XY)2` reach the
+  4D B face. Rust unit tests cover both.
+- `scripts/test-notation.mjs` adds 3×3 wide/slice center-preservation,
+  inverse/half-turn, label and rejection checks plus 4D `B(XY)`/`B(XY)2`
+  round-trips; `docs/PLAYING.md`, `docs/QUALITY.md` A7, `docs/INSIGHTS-Q3.md`,
+  shortcut i18n strings and CHANGELOG updated.
+
+**Verification.** `node scripts/test-notation.mjs` ok (51 checks);
+`node --check` engine.js / play.js / i18n.js / test-notation.mjs / smoke-ui.mjs;
+`rustfmt --edition 2021 --emit stdout` parses `notation.rs` and `puzzle.rs`;
+`check-i18n` and full `smoke-ui --room-flow` against the official v0.4.40
+binary serving this worktree web recorded in the cycle report. CI builds the
+updated Rust/WASM and runs core/server tests on push; the next release ships
+the matching server parser.
+
+Next: C5 practice stats across sessions, then remaining QUALITY polish and
+release v0.4.41 rolling up 3×3 notation + Rust B(XY) parser.
