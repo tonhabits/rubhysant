@@ -171,6 +171,16 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   dibuktikan, bukan ditranskripsi. Bukti: smoke `4D notation chips R(YZ) R(YZ)'
   R(YZ)2 (R(YZ) U(XZ))*2 · R(YZ) played (+1 move) and filled the console`.
 
+- [x] **C14. Contoh notasi untuk papan mosaik** — C13 hanya memberi chip
+  **Coba:** pada papan 3D/4D (`if (engine.family !== 'mosaic')`), jadi papan
+  mosaik hanya menampilkan baris ubin `B(0,0)+` yang tetap tidak bisa ditekan —
+  kunci yang sama-sama hanya bisa dibaca. Kini papan mosaik mendapat baris chip
+  sendiri: `B(0,0)+`, `B(0,0)-`, dan `B(1,1)+` bila ukuran papan ≥ 3 (dibaca
+  dari `engine.mosaicSize`, jadi bloknya selalu ada di papan itu), semuanya
+  menulis ke konsol lalu memutar lewat jalur `doMacro` yang sama. Bukti: smoke
+  `mosaic notation chips B(0,0)+ B(0,0)- B(1,1)+ · B(0,0)+ played (+1 move) and
+  filled the console`.
+
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk
   hypercube 2D–10D, mosaik, torus, Klein; inverse dan tes hint deterministik.

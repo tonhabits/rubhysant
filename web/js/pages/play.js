@@ -388,7 +388,24 @@ export async function renderPlay(view, param, query) {
     // its notation into the console and plays it through the same macro path as
     // a saved algorithm, so the key is something a finger can press instead of
     // a paragraph to transcribe by hand.
-    if (engine.family !== 'mosaic') {
+    const tryRow = (samples) => h('div', { class: 'notation-try', 'data-notation-try': '1' },
+      h('span', { class: 'small muted', 'data-notation-try-label': '1' }, t('play.notationTry')),
+      ...samples.map((s) => h('button', {
+        type: 'button',
+        class: 'btn btn-sm btn-soft notation-chip',
+        'data-notation-sample': s.seq,
+        title: t('play.notationTryAria', { seq: s.seq }),
+        'aria-label': t('play.notationTryAria', { seq: s.seq }),
+        onClick: () => tryNotation(s),
+      }, s.seq)));
+    if (engine.family === 'mosaic') {
+      // A mosaic board spells its moves as tile blocks (`B(0,0)+`), so its
+      // samples are tile blocks: the same pressable key the 3D and 4D boards
+      // get, built from the board's own size so the block always exists on it.
+      const tiles = [{ seq: 'B(0,0)+', tokens: ['B(0,0)+'] }, { seq: 'B(0,0)-', tokens: ['B(0,0)-'] }];
+      if (engine.mosaicSize >= 3) tiles.push({ seq: 'B(1,1)+', tokens: ['B(1,1)+'] });
+      body.push(tryRow(tiles));
+    } else {
       const faceTok = expandFaceToken(engine.faceLabel(0, 1));
       const otherTok = expandFaceToken(engine.faceLabel(1, 1));
       const samples = [
@@ -397,16 +414,7 @@ export async function renderPlay(view, param, query) {
         { seq: faceTok + '2', tokens: [faceTok + '2'] },
         { seq: '(' + faceTok + ' ' + otherTok + ')*2', tokens: [faceTok, otherTok, faceTok, otherTok] },
       ];
-      body.push(h('div', { class: 'notation-try', 'data-notation-try': '1' },
-        h('span', { class: 'small muted', 'data-notation-try-label': '1' }, t('play.notationTry')),
-        ...samples.map((s) => h('button', {
-          type: 'button',
-          class: 'btn btn-sm btn-soft notation-chip',
-          'data-notation-sample': s.seq,
-          title: t('play.notationTryAria', { seq: s.seq }),
-          'aria-label': t('play.notationTryAria', { seq: s.seq }),
-          onClick: () => tryNotation(s),
-        }, s.seq))));
+      body.push(tryRow(samples));
     }
     return h('details', { class: 'notation-help', 'data-notation-help': '1' },
       h('summary', {}, t('play.notationHelp')),

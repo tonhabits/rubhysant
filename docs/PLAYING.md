@@ -247,9 +247,11 @@ tile notation (`B(0,0)+`) instead.
 You do not have to copy those examples out by hand: the **Coba:** / **Try:**
 row under the key is a set of chips built from the board itself — `R(YZ)`,
 `R(YZ)'`, `R(YZ)2` and `(R(YZ) U(XZ))*2` on the tesseract (`R`, `R'`, `R2`,
-`(R U)*2` on a 3×3). Tap one and the line is written into the move console and
-played, so you can watch what the notation means and then edit the same
-command yourself.
+`(R U)*2` on a 3×3). Mosaic boards get tile chips instead — `B(0,0)+`,
+`B(0,0)-` and, on a board of 3×3 or larger, `B(1,1)+` — so the tile key is
+pressable on every board family. Tap one and the line is written into the move
+console and played, so you can watch what the notation means and then edit the
+same command yourself.
 
 ## Practice stats in Profile
 

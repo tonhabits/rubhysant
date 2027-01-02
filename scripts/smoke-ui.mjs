@@ -2036,6 +2036,27 @@ const lowerBefore = await evaluate(cdp, `(() => {
           else if (historyAll.resetChips !== 0 || !historyAll.resetHidden) a11yProblems.push('Reset did not clear history and hide the Show-all button: ' + JSON.stringify({ resetChips: historyAll.resetChips, resetHidden: historyAll.resetHidden }));
           else a11yNotes.push('history all 43 moves + last 40 toggle');
           a11yNotes.push('live region + Baca papan + ' + palette.total + ' palette buttons · filters ' + modes.pressed + '/' + modes.total);
+          // The notation key has to work on every board family: a mosaic spells
+          // its moves as tile blocks (`B(0,0)+`), so its card needs the same
+          // pressable sample row the 3D and 4D boards carry - the tile line on
+          // its own was a key a player could only read.
+          const loadedMosaic = waitLoad();
+          await cdp.send('Page.navigate', { url: base + '/?smoke=mosaic#/play/mosaic-3' });
+          await loadedMosaic;
+          const mosaicReady = await waitForSolo(`!!document.querySelector('[data-notation-help]')`, 10000);
+          const mosaicTry = await evaluate(cdp, `(() => {
+            const card = document.querySelector('[data-notation-help]');
+            if (!card) return { missing: true };
+            card.open = true;
+            const chips = [...card.querySelectorAll('[data-notation-sample]')].map((b) => b.innerText.trim());
+            const chip = card.querySelector('[data-notation-sample]');
+            if (!chip) return { missing: true, chips, tile: card.querySelector('[data-notation-faces]')?.innerText || '' };
+            chip.click();
+            return { chips, input: document.querySelector('.move-console input')?.value || '', tile: card.querySelector('[data-notation-faces]')?.innerText || '', label: card.querySelector('[data-notation-try-label]')?.innerText || '' };
+          })()`);
+          const mosaicTried = await waitForSolo(`[...document.querySelectorAll('.history > span')].some((x) => /^B\\(/.test(x.innerText.trim()))`, 4000);
+          if (!mosaicReady || !mosaicTry || mosaicTry.missing || !mosaicTry.chips.includes('B(0,0)+') || !mosaicTry.chips.includes('B(0,0)-') || !mosaicTry.tile.includes('B(0,0)+') || mosaicTry.input !== 'B(0,0)+' || !mosaicTried) a11yProblems.push('the mosaic notation card has no working tile sample chips: ' + JSON.stringify({ mosaicReady, mosaicTry, mosaicTried }));
+          else a11yNotes.push('mosaic notation chips ' + mosaicTry.chips.join(' ') + ' · ' + mosaicTry.input + ' played (+1 move) and filled the console');
         }
       }
     } catch (err) {

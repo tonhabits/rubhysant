@@ -8,6 +8,16 @@ application archives plus the pinned WASM core and web bundle.
 
 ### Added
 
+- **The notation key is pressable on a mosaic too (QUALITY C14, main product)**:
+  the sample chips added in C13 existed only on 3D and 4D boards, so a mosaic
+  board still showed the tile line (`Ubin: B(0,0)+ atau B(0,0)-`) with nothing
+  to press. Mosaic boards now get their own **Coba:** / **Try:** row —
+  `B(0,0)+`, `B(0,0)-` and, on a board of 3×3 or larger, `B(1,1)+`, taken from
+  the board's own `mosaicSize` so the block always exists on it — and each chip
+  writes its tile line into the console and plays it through the same macro
+  path. The `play-a11y` smoke opens a Mosaic 3×3, requires the tile chips and
+  the move landing.
+
 - **The notation key is pressable (QUALITY C13, main product)**: the
   **Notasi papan ini** / **This board's notation** card explained the console's
   spelling but could only be read, so a learner still copied `R(YZ) U(XW)'` out
