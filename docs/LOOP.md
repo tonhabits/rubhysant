@@ -6256,3 +6256,57 @@ the same time; a cleanup pattern must exclude port 8787.
 Next: the walk still cannot get a stuck board unstuck by itself, and per-move
 submission remains the real answer to client-side solving. The owner inbox is
 at 0 open items.
+
+### v0.4.40+3 cycle note (2027-01-02)
+
+**Critique of the previous cycle with evidence.** Two things were wrong with
+what the last cycles left behind, and neither was a missing feature. First, the
+worktree arrived **mid-rebase** on a branch named `runsave` with an interactive
+`pick` still in flight and four conflicted files (`CHANGELOG.md`,
+`docs/LOOP-LOG.md`, `docs/LOOP.md`, `web/js/i18n.js`), so the previous cycle's
+own commit — `git merge-base --is-ancestor 6ad7aa6 origin/main` → **NO** — was
+never on main at all, and `git ls-remote origin | grep runsave` found no remote
+branch: the walk fix and the practice-turn price it wrote about were invisible
+to every consumer and to the release pipeline. Second, five increments that
+*are* on main since v0.4.42 (A9 friendly scramble notation `93d4b82`, A10 copy
+history `f8b9bcb`, C6 WCA 8 s/12 s inspection callouts `42c5182`, C7 shareable
+result summary `b0c94df`, and the 4D+ practice turn `0d1481b`) had never been
+released: `README.md`, `Cargo.toml`, `web/index.html` and the newest
+`docs/RELEASE-*.md` all still said **v0.4.42**, so the archives a player
+downloads contain none of them.
+
+**What shipped.** The leftover rebase was finished first rather than
+overwritten: the three-way conflicts were resolved by keeping **both** sides of
+every append-only doc (the union check found 0 unique lines lost from either
+side), and `web/js/i18n.js` was resolved by keeping the surviving `en` block —
+which had lost the practice-turn keys — and merging `play.ndCoachOwn` /
+`play.ndCoachOwnSay` back into it; the commit was then rebased onto the current
+`origin/main` (`b0c94df`, which arrived while the Rust gates were running) and
+pushed as `0d1481b`. On top of that, **v0.4.43** was cut: version in
+`Cargo.toml`, the five `rubhysant-*` entries in `Cargo.lock`, the footer in
+`web/index.html`, the README current-release line and archive names,
+`CHANGELOG.md` [Unreleased] → `[0.4.43] - 2027-01-02`, and a new
+`docs/RELEASE-v0.4.43.md` rolling up the five commits above.
+
+**Verification.** `node scripts/check-i18n.mjs` 1547 keys in `id` and `en`,
+1093 literal `t()` keys resolve (1545 before — the two merged keys);
+`node scripts/test-notation.mjs` ok; `node scripts/test-hint.mjs` ok (practice
+turn reopens the guide 14/14 2⁴, 9/9 3×3, 6/6 3⁴, 9/9 2⁵, 0 boards gain a face
+and 0 cost nothing, walk ends quiet 6/6 per family); `node --check` on
+`scripts/smoke-ui.mjs`, `web/js/pages/play.js` and `web/js/i18n.js`;
+`cargo test -p rubhysant-core` 24 passed, `cargo test -p rubhysant-server` 82
+passed; `cargo build --release -p rubhysant-cli` → `rubhysant 0.4.43`;
+`git diff --check` clean; `node scripts/smoke-ui.mjs --routes play` against the
+fresh 0.4.43 binary serving this worktree's `web/` green (room-flow, room-duo,
+solo-witness, play-a11y with `scramble sequence 11 friendly labels + copy`,
+`history copy friendly labels + 11 chips`, `result card 4.42 TPS + share
+summary`, `inspection calls 8s + 12s`, `3×3 wide/slice palette Rw/Rw' + M/M'`,
+`4D hover layer 1:1 (U(XW)) + arrow`, `walk stopped on a quiet board after 4
+steps · deep search plan 4 moves`), and the full `--room-flow` run over all
+eleven routes.
+
+Next: the official v0.4.43 artifact proof (tag, archives, `SHA256SUMS-packages`,
+`smoke-desktop.sh`, `web/releases.json`), which is the same two-step pattern
+v0.4.41 and v0.4.42 used; then the walk still cannot get a stuck board unstuck
+by itself, and per-move submission remains the real answer to client-side
+solving. The owner inbox is at 0 open items again this cycle.
