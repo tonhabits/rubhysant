@@ -437,7 +437,7 @@ pub fn label_for_move(puzzle: &Puzzle, mv: &Move) -> String {
                         && puzzle.dims[b] == puzzle.dims[c]
                     {
                         if puzzle.dim == 3
-                            && matches!(puzzle.kind, PuzzleKind::Hypercube { .. })
+                            && matches!(puzzle.kind, crate::puzzle::PuzzleKind::Hypercube { .. })
                             && puzzle.dims.iter().all(|&d| d == 3)
                             && v == 1
                         {
