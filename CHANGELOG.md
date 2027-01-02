@@ -4,6 +4,20 @@ All notable changes to RUBHYSANT are recorded here. Versions follow
 `MAJOR.MINOR.PATCH`; releases ship Linux (`.tar.gz`) and Windows (`.zip`)
 application archives plus the pinned WASM core and web bundle.
 
+## [Unreleased]
+
+### Changed
+
+- **Cancel inspection with Esc (QUALITY C8, main product)**: pressing Escape
+  during the 15 s inspection countdown now cancels it cleanly — the countdown
+  stops, timer resets to 0.00s, callout and penalty clear, the inspection
+  button re-enables, and the live region announces `Inspeksi dibatalkan.` /
+  `Inspection cancelled.`; starting again runs the normal 15 s flow with the
+  8 s / 12 s callouts. Smoke starts inspection, cancels via Escape, then
+  restarts and requires the full countdown calls. `docs/PLAYING.md`,
+  `docs/INSIGHTS-Q3.md` section 5 and `docs/QUALITY.md` C8 updated. Priority:
+  main product (expansive rubik simulation — inspection flow control).
+
 ## [0.4.43] - 2027-01-02
 
 ### Added

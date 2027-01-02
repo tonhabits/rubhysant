@@ -103,6 +103,12 @@ riset domain di `docs/INSIGHTS-Q3.md`.
   (plus penanda `dibantu solver` bila assisted); sebelum solve menyalin
   tautan papan. Kartu hasil menampilkan chip TPS (`data-result="tps"`).
   Bukti: smoke `result card N.NN TPS + share summary`.
+- [x] **C8. Batalkan inspeksi dengan Esc** — Esc saat hitung mundur 15 detik
+  menghentikan timer, mereset tampilan ke 0.00s, menghapus callout/penalti,
+  mengaktifkan kembali tombol inspeksi, dan mengumumkan `Inspeksi dibatalkan.` /
+  `Inspection cancelled.`; memulai lagi menjalankan alur 15 detik normal
+  dengan panggilan 8/12 detik. Bukti: smoke `Esc cancels inspection` +
+  `inspection calls 8s + 12s`.
 
 ## D. Produk utama N-dimensi
 - [x] **D1. Engine N-dimensi deterministik** — mirror JS + WASM core untuk

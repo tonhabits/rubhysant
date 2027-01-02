@@ -567,6 +567,17 @@ export async function renderPlay(view, param, query) {
     if (inspectBtn) inspectBtn.disabled = false;
     stage.dataset.inspection = 'idle';
   }
+  function cancelInspection() {
+    if (!inspectionActive) return false;
+    stopInspectionTimer();
+    clearInspectionCall();
+    inspectionPenaltyMs = 0;
+    if (inspectBtn) inspectBtn.disabled = false;
+    stage.dataset.inspection = 'idle';
+    timerEl.textContent = fmtTime(0);
+    announce(t('play.say.inspectionCancel'));
+    return true;
+  }
   function startInspection() {
     if (finished || disposed || mode === 'replay' || startedAt || inspectionActive) return;
     inspectionActive = true;
@@ -2320,7 +2331,11 @@ export async function renderPlay(view, param, query) {
     if (key === '?' || (lower === 'h' && !mod)) { e.preventDefault(); openShortcutsModal(); return; }
     if (key === ' ') { if (onControl) return; e.preventDefault(); toggleAuto(); return; }
     if (key === 'Enter') { if (onControl) return; e.preventDefault(); consoleInput.focus(); return; }
-    if (key === 'Escape') { consoleInput.blur(); return; }
+    if (key === 'Escape') {
+      if (cancelInspection()) { e.preventDefault(); return; }
+      consoleInput.blur();
+      return;
+    }
     if (key === 'Home') { e.preventDefault(); if (e.shiftKey) { if (engine.dim >= 4) resetLens(); } else resetCamera(); return; }
     if (key === 'ArrowLeft') { e.preventDefault(); renderer.rotateView(1, -1); return; }
     if (key === 'ArrowRight') { e.preventDefault(); renderer.rotateView(1, 1); return; }

@@ -6381,3 +6381,33 @@ next restart. Docs: `docs/RELEASE-v0.4.43.md`, `docs/LOOP.md`,
 
 **Disk.** Temp archive smoke server on `:8998`, `/tmp/rcycle87`, archives and
 cycle 87 worktree removed after proof.
+
+### Batalkan inspeksi dengan Esc (2027-01-02)
+
+**Priority: main product (expansive rubik simulation — inspection flow control).**
+
+**What shipped.** `web/js/pages/play.js` adds `cancelInspection()`: pressing
+Escape during the 15 s inspection countdown stops the timer, resets the HUD to
+0.00s, clears the 8 s/12 s callout and penalty, re-enables the inspection
+button, returns `data-inspection` to `idle`, and announces `Inspeksi
+dibatalkan.` / `Inspection cancelled.` through the live region; starting again
+runs the normal 15 s countdown with 8 s/12 s calls. New bilingual key
+`play.say.inspectionCancel` (1548 keys id/en, 1094 literal `t()`). Smoke
+starts inspection, presses Escape, verifies idle state/0.00s/re-enabled button
+and the spoken cancel, then restarts and requires the full 8 s/12 s calls
+(`Esc cancels inspection` + `inspection calls 8s + 12s`). QUALITY C8,
+PLAYING, INSIGHTS-Q3 section 5, CHANGELOG `[Unreleased]`, LOOP/LOOP-LOG
+updated.
+
+**Verification.** `node --check web/js/pages/play.js web/js/i18n.js
+scripts/smoke-ui.mjs`; `node scripts/check-i18n.mjs` 1548 keys id/en, 1094
+literal `t()`; `git diff --check` clean; full `smoke-ui --url
+http://127.0.0.1:8998 --room-flow` against official v0.4.43 binary serving
+this worktree web on a fresh data dir passed first try: `smoke-ui: 11 routes
+ok`, `EXIT=0` (~153 s), with `Esc cancels inspection`, `inspection calls 8s +
+12s`, `inspection 15s + penalty 2.39s`, `result card 5.22 TPS + share
+summary`, `practice turn Putar wajah L sendiri (latihan)` and `profile-lang`
+v0.4.43.
+
+**Disk.** Temp smoke server on `:8998`, `/tmp/rcycle88` and cycle 88 worktree
+removed after proof; persistent server v0.4.43 pid `3344997` alive.

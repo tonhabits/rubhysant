@@ -65,6 +65,10 @@ yang membuat aplikasi rubik terasa nyata, bukan sekadar kumpulan tombol.
 - **Kebutuhan nyata**: onboarding singkat + petunjuk visual di kanvas, kontrol
   keyboard lengkap, dan pengaturan aksesibilitas (colorblind, reduced motion,
   target sentuh besar) yang benar-benar mengubah pengalaman.
+- **Tindak lanjut (siklus 88)**: Esc kini membatalkan inspeksi yang sedang
+  berjalan — hitung mundur berhenti, timer kembali 0.00s, callout/penalti
+  dibersihkan, tombol inspeksi aktif lagi, dan live region mengumumkan
+  pembatalan; memulai lagi menjalankan alur 15 detik normal.
 
 ## Keputusan sprint Q3 (bukti ada di docs/QUALITY.md)
 1. Hover/pick sticker menyorot lapisan + panah arah; drag memutar lapisan
