@@ -72,7 +72,27 @@ load unchanged.
   steps + targets + reopen/Esc`, `ND guide starts the walk`, `inspection 15s +
   penalty`, `TPS`, `hinted turn B(XY)' improves`, `4D console b → B(XY) label +
   server-safe stream token`.
-- Official release artifacts: tag `v0.4.40` triggers CI and the release
-  workflow; the published Linux/Windows archives, per-archive `.sha256` and
-  `SHA256SUMS-packages`, `smoke-desktop.sh` on the downloaded archives and the
-  archive `smoke-ui --room-flow` proof are recorded in the release-proof cycle.
+- CI run `53223604365` (ubuntu, windows, macOS: core/server tests, CLI build,
+  JS syntax, `check-i18n`, headless UI smoke) and release workflow run
+  `53223604694` on tag `v0.4.40` (`822b45b`) succeeded, building the Windows
+  GUI-subsystem binary and the Linux/Windows archives.
+- Downloaded assets verified against `SHA256SUMS-packages` and each
+  per-archive `.sha256`: linux
+  `65ab67dead570edf0c872c767ad7d7a2bcedb387ccdff7ab2bdbead910277ba7`, windows
+  `bd221bfcc668544ea36041545a21c4a4538b5daa1ca8f9f5febc85f3e28a2680`.
+- `bash scripts/smoke-desktop.sh` on the downloaded archives reported
+  `smoke-desktop: OK`: `archive files ok: 46 web files + desktop entry + app
+  icons`, `rubhysant 0.4.40`, `windows archive files ok`, `noargs: window
+  present on :99` + `alive >= 8s, server ok`, `desktop: window present on :99`
+  + `alive >= 8s, server ok`.
+- `node scripts/smoke-ui.mjs --url http://127.0.0.1:8998 --room-flow` (script
+  from tag `v0.4.40`) against the downloaded official v0.4.40 Linux binary on
+  a fresh data dir reported `smoke-ui: 11 routes ok` (`EXIT=0`, ~254 s):
+  `first-run guide 4 steps + progress + hide/persist`, `how-to-play guide 4
+  steps + targets + reopen/Esc`, `ND guide starts the walk · Berikutnya L —
+  putar L(YZ)' · 8 stiker`, `inspection 15s + penalty 2.10s`, `TPS 0.48`,
+  `hover layer 0:2 (R) + arrow`, `drag turn follows pointer → 1 move + TPS
+  2.03`, `move queue drained → 3 moves`, `4D console b → B(XY) label +
+  server-safe stream token`, `hinted turn U(XZ) improves`, `history chip
+  rewind → 1 move + spoken + Ctrl+Y`, and `profile-lang` version
+  `"Version RUBHYSANT v0.4.40"`.

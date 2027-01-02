@@ -89,13 +89,16 @@ riset domain di `docs/INSIGHTS-Q3.md`.
 - [x] **E2. Dokumentasi visual README** — screenshot, GIF/APNG/SVG animasi, dan
   klip WebM/MP4 pendek di `docs/assets/`, ditampilkan langsung di README
   (GIF ≤5 MB, tanpa dependensi eksternal rapuh).
-- [ ] **E3. App desktop sejati** — dobel-klik tanpa jendela konsol (Windows GUI
+- [x] **E3. App desktop sejati** — dobel-klik tanpa jendela konsol (Windows GUI
   subsystem, Linux `.desktop`), aset ter-embed, error jelas di log/dialog.
-  **Source selesai siklus 73**: `windows_subsystem = "windows"` + `AttachConsole`
-  untuk subperintah CLI di `crates/rubhysant-cli/src/main.rs`, entri
-  `packaging/rubhysant.desktop` (`Terminal=false`, `Icon=rubhysant`), ikon
-  jendela tertanam di `crates/rubhysant-desktop`; build/verifikasi arsip resmi
-  dilakukan pada rilis v0.4.40 (CI) sebelum item dicentang penuh.
+  `windows_subsystem = "windows"` + `AttachConsole` untuk subperintah CLI di
+  `crates/rubhysant-cli/src/main.rs`, entri `packaging/rubhysant.desktop`
+  (`Terminal=false`, `Icon=rubhysant`), ikon jendela tertanam di
+  `crates/rubhysant-desktop`. **Terbukti di rilis v0.4.40**: CI run
+  `53223604365` (ubuntu/windows/macos) dan release workflow `53223604694`
+  sukses; arsip resmi Linux + Windows lolos `smoke-desktop.sh` (46 web files +
+  desktop entry + app icons, `rubhysant 0.4.40`, noargs + desktop window on
+  `:99` alive ≥ 8 s, windows archive files ok).
 - [x] **E4. Version manager/launcher** — halaman Manager dan CLI `manager`
   memilih/switch/reinstall versi dengan data pengguna aman (`docs/MANAGER.md`).
 - [x] **E5. Ikon aplikasi menarik** — `docs/assets/rubhysant-icon.svg`

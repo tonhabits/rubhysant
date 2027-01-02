@@ -5675,3 +5675,29 @@ Next: wait for the v0.4.40 release workflow, download and verify checksums, run
 in RELEASE-v0.4.40 and QUALITY E3, publish `web/releases.json`, and update the
 persistent server to v0.4.40; then 3×3 wide/slice parity + Rust `B(XY)` parser
 fix (Rust core + WASM rebuild).
+
+### v0.4.40 terbit dan terverifikasi (2027-01-02)
+
+**Priority: main product release (expansive rubik simulation — official archive
+with the Q3 play-quality sprint, onboarding/touch/4D play, first-run guide,
+app icon and true desktop packaging).**
+
+**What shipped.**
+- CI run `53223604365` and release workflow run `53223604694` on tag `v0.4.40`
+  (`822b45b`) succeeded, including the Windows GUI-subsystem build.
+- Downloaded Linux/Windows archives matched `SHA256SUMS-packages` and
+  per-archive `.sha256` (linux `65ab67dead…`, windows `bd221bfc…`).
+- `smoke-desktop.sh` on the downloaded archives: `smoke-desktop: OK` — 46 web
+  files + desktop entry + app icons, `rubhysant 0.4.40`, noargs + desktop
+  window on `:99` alive ≥ 8 s, Windows archive files ok.
+- Tag-`v0.4.40` `smoke-ui --room-flow` against the downloaded official Linux
+  binary on a fresh data dir: `smoke-ui: 11 routes ok`, `EXIT=0` (~254 s),
+  including first-run guide, how-to-play tour, ND-guide walk, inspection +
+  penalty + TPS, hover/drag/queue, B-face stream token, history rewind and
+  `profile-lang` version `v0.4.40`.
+- `docs/RELEASE-v0.4.40.md` records the published hashes and archive proof;
+  `web/releases.json` gains v0.4.40; `docs/QUALITY.md` closes E3; proof commit
+  pushed to `main`.
+
+Next: 3×3 wide/slice parity (`Rw`, `M/E/S`) plus the Rust parser fix for typed
+`B(XY)`/`B(XY)2` tokens (Rust core + WASM rebuild), then C5 practice stats.
