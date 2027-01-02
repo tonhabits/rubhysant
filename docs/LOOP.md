@@ -6147,3 +6147,112 @@ ok`, `EXIT=0` (~220 s), with `result card 3.25 TPS + share summary`,
 
 **Disk.** Temp smoke server on `:8998`, `/tmp/rcycle86` and cycle 86 worktree
 removed after proof; persistent server v0.4.42 pid `2967369` alive.
+### v0.4.40+1 cycle note (2027-01-02)
+
+**Critique of the previous cycle with evidence.** The previous cycle shipped the
+deeper search and ended with a prediction: "a board that is quiet at four plies
+still strands a learner". Measured this cycle in `scripts/test-hint.mjs` over 24
+scrambled boards per family, the walk went quiet on 24/24 of them and the
+four-ply search answered **nothing** on 14 of those 24 on the 2⁴, 9 on the 3×3,
+6 on the 3⁴ and 9 on the 2⁵ — 38 stranded boards in 96. On those the panel had
+literally nothing left to offer: a sentence (`play.ndCoachDeepNone`) and a
+button that had already answered. Pressing it again just said the same thing.
+
+**What shipped.** The panel now remembers that the search came back empty
+(`coach.deep = { state, plan: null, empty: true }`, one search per board, thrown
+away by any move because it is keyed on the state) and swaps the button for
+**Putar wajah L sendiri (latihan)** / **Turn face L yourself (practice)**
+(`data-coach="own"`, `play.ndCoachOwn`) — the named face's own turn that
+`faceProgress` already carried as `next.ownTurn` and no surface had ever used.
+`coachOwnTurn()` plays it through the same `doMacro` path, clears the stale deep
+answer, re-renders the panel so the guide asks the board again, and announces
+`play.ndCoachOwnSay` (`Latihan: L(YZ) · panduan bertanya lagi ke papan setelah
+putaran ini`).
+
+It is deliberately **not** a hint. It promises nothing: on the 38 stuck boards
+measured the turn left the counts unchanged on 32 and took one backwards on 6
+(all six on the 2⁴), and `docs/PLAYING.md` says exactly that. What it does is
+reopen the guide — the board had a turn, a pair or a plan again right after it on
+**38 of 38**. It is not a solver run either: nothing is marked, the run keeps its
+pace and record rules.
+
+**Verification.** `node scripts/test-hint.mjs` ok (new per-family checks: the
+named face has a playable own turn, and the practice turn reopens the guide on
+every stuck board — 14/14 on the 2⁴, 9/9 on the 3×3, 6/6 on the 3⁴, 9/9 on the
+2⁵), `node scripts/check-i18n.mjs` **1533 keys in `id` and `en`, 1083 literal
+`t()`**, `node --check` on `scripts/smoke-ui.mjs`, `node --input-type=module
+--check` on `web/js/pages/play.js`, `node scripts/test-notation.mjs` ok,
+`cargo test -p rubhysant-core` **23 passed**, `cargo test -p rubhysant-server`
+**82 passed**, and the 0.4.40 release binary serving this worktree's `web/` on a
+fresh data dir and port 9991 → `node scripts/smoke-ui.mjs --routes play
+--room-flow` green three runs in a row, one of them reaching the new branch:
+`deep search found none · practice turn Putar wajah L sendiri (latihan) ·
+Latihan: L(YZ) · panduan bertanya lagi ke papan setelah putaran ini`. The first
+run of that branch failed as `the practice turn was not announced:
+{"said":"","next":true}` — a real race in the *check*, not the product: the live
+region is written a frame after the call (`announce` clears, then speaks 40 ms
+later), so the smoke now waits for the words instead of reading once.
+
+Next: the practice turn reopens the guide on every stuck board, but nothing
+measures how *long* the reopened guide keeps going — the walk can fall into the
+same plateau again. A second candidate is the per-move submission that remains
+the real answer to client-side solving. The owner inbox is at 0 open items.
+
+### v0.4.40+2 cycle note (2027-01-02)
+
+**Critique of the previous cycle with evidence.** The worktree arrived dirty
+with the previous cycle's work (the practice turn) already written but
+uncommitted, so the first job was to verify it rather than overwrite it — and
+verification found that the same diff had also changed the **guided walk**
+(`ND_WALK_BREAKS = 6`): on a quiet board the walk itself now ran the deeper
+search and, when that was empty, played the named face's practice turn, up to
+six plateaus per walk. Nothing documented it, and measuring it showed it was a
+no-op. Over 12 scrambled boards per family, plain versus six-break walk:
+
+- 2⁴: 5.9 → 11.3 steps, 5.4 practice turns, same board (done 2.00, settled 0.5, away 36.3)
+- 3³: 7.3 → 12.3 steps, 4.9 practice turns, same board (done 0.00, away 28.7)
+- 3⁴: 12.2 → 16.3 steps, 4.2 practice turns, same board (done 2.00, away 135.8)
+- 2⁵: 8.6 → 13.6 steps, 5.0 practice turns, same board (done 4.00, away 100.3)
+
+Every metric the guide cares about is identical; only the step counter grew.
+The smoke gate had been rewritten to assert exactly that (`steps >= 8`), so the
+verifier was enforcing the useless behaviour. A second measurement was wrong in
+the docs too: the previous note said the practice turn "takes one backwards" on
+6 of 14 stuck 2⁴ boards, but scored on misplaced stickers it is worse than
+that — on 38 of 38 stuck boards across the four families **no face turn at all
+avoids making the board worse**, so the named turn always costs at least one
+sticker while the one-colour count may stay put or drop.
+
+**What shipped.** The walk is back to stopping on the quiet board (with a
+comment recording the measurement, so the experiment is not repeated), the
+smoke asserts the quiet end again instead of a step count, and the panel keeps
+the practice turn the previous cycle built — verified, not replaced. The docs
+now state the measured cost (`docs/PLAYING.md`, `CHANGELOG.md`), and
+`scripts/test-hint.mjs` pins both halves of the promise: the practice turn
+reopens the guide on 38/38 stuck boards, and it never claims a one-colour gain
+it does not have, nor costs nothing (14/14 2⁴ and 9/9 3³ stuck boards checked
+this way), plus the walk still ends quiet on 6/6 boards per family.
+
+**Verification.** `node scripts/test-hint.mjs` ok (practice turn: 14/14 2⁴,
+9/9 3³, 6/6 3⁴, 9/9 2⁵ reopened; 0 boards gain a face, 0 cost nothing),
+`node scripts/check-i18n.mjs` 1533 keys id+en / 1083 literal `t()`,
+`node --check` on play.js, i18n.js, smoke-ui.mjs and test-hint.mjs,
+`cargo test -p rubhysant-core` 23 passed, `cargo test -p rubhysant-server` 82
+passed, and the 0.4.37 release binary serving this worktree's `web/` on
+127.0.0.1:9971 (fresh data dir) → `node scripts/smoke-ui.mjs --routes play
+--room-flow` green with `walk stopped on a quiet board after 5 steps · deep
+search plan 4 moves: L(YZ) K(XY) D(XZ)' K(XY)' · … 1 stiker pulang` — and a
+second run reached the practice-turn branch this time (`deep search found none
+· practice turn Putar wajah L sendiri (latihan) · Latihan: L(YZ)`).
+
+One accident to be honest about: the probe cleanup ran
+`pkill -f 'rubhysant serve --addr 127.0.0.1:'`, which also matched the
+persistent universe server in `/data/home/capy/tonhabits/rubhysant`, and it was
+restarted from that checkout a moment later (`./target/release/rubhysant serve
+--addr 127.0.0.1:8787 --data-dir data`) with `data/universe.json` intact (16
+users, api ok, v0.4.42). Probe servers from earlier cycles were cleaned up at
+the same time; a cleanup pattern must exclude port 8787.
+
+Next: the walk still cannot get a stuck board unstuck by itself, and per-move
+submission remains the real answer to client-side solving. The owner inbox is
+at 0 open items.

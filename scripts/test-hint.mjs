@@ -365,6 +365,81 @@ for (const [name, dims, baseline] of [['2x2x2x2', [2, 2, 2, 2], 3.9], ['3x3x3', 
     ok(name + ': the deeper search answers inside half a second', worst < 500, worst);
     console.log('     deep search ' + name + ': ' + answered + '/' + states.length + ' quiet boards answered, worst ' + worst.toFixed(0) + ' ms');
   }
+  // The bottom of the guide: a board that is quiet after a walk and empty at
+  // four plies too. The panel offers the named face's own turn as a plain
+  // practice turn, so the one thing it has to do is reopen the guide - and it
+  // must be a token the console can actually play.
+  for (const [name, dims] of [['2x2x2x2', [2, 2, 2, 2]], ['3x3x3', [3, 3, 3]], ['3x3x3x3', [3, 3, 3, 3]], ['2x2x2x2x2', [2, 2, 2, 2, 2]]]) {
+    const { e, states } = quietBoards(dims, 24);
+    let stuck = 0, reopened = 0, unplayable = 0, noTurn = 0;
+    for (const s of states) {
+      if (e.deepTurnPlan(s, e._faceCounts(s))) continue;
+      stuck += 1;
+      const nx = e.faceProgress(s).next;
+      if (!nx || !nx.ownTurn) { noTurn += 1; continue; }
+      let after;
+      try { after = e.applyToken(s, nx.ownTurn).state; } catch { unplayable += 1; continue; }
+      if (e.isSolved(after)) { reopened += 1; continue; }
+      const nx2 = e.faceProgress(after).next;
+      const tks = !nx2 ? [] : nx2.turn ? [nx2.turn] : nx2.pair ? [nx2.pair.first, nx2.pair.second] : nx2.plan ? nx2.plan.tokens : [];
+      if (tks.length) reopened += 1;
+    }
+    ok(name + ': the named face has a playable own turn', noTurn === 0 && unplayable === 0, { noTurn, unplayable });
+    // Measured: 14/14 on the 2^4, 9/9 on the 3x3, 6/6 on the 3^4, 9/9 on the 2^5.
+    ok(name + ': the practice turn reopens the guide on a stuck board', stuck > 0 && reopened === stuck, { stuck, reopened });
+    console.log('     practice turn ' + name + ': ' + reopened + '/' + stuck + ' stuck boards reopened');
+  }
+  // The practice turn is the one thing on the panel that does not promise a
+  // gain, so it has to be honest about what it costs. It reopens the guide (the
+  // check above) and it must never look like the guide's own promise: on a
+  // board that is quiet *and* empty at four plies, measured over the same 24
+  // boards per family, no face turn at all avoids making the board worse, and
+  // the turn the panel names always costs at least one misplaced sticker. The
+  // guide may not credit it as a step.
+  const awayOf = (e, st) => { const c = e._faceCounts(st); let n = 0; for (let f = 0; f < c.faces; f++) n += c.away[f]; return n; };
+  for (const [name, dims] of [['2x2x2x2', [2, 2, 2, 2]], ['3x3x3', [3, 3, 3]], ['3x3x3x3', [3, 3, 3, 3]], ['2x2x2x2x2', [2, 2, 2, 2, 2]]]) {
+    const { e, states } = quietBoards(dims, 24);
+    let stuck = 0, cheaper = 0, betterDone = 0;
+    for (const s of states) {
+      if (e.deepTurnPlan(s, e._faceCounts(s))) continue;
+      stuck += 1;
+      const before = e._faceCounts(s);
+      const nx = e.faceProgress(s).next;
+      if (!nx || !nx.ownTurn) continue;
+      const after = e._faceCounts(e.applyToken(s, nx.ownTurn).state);
+      if (awayOf(e, s) === awayOf(e, e.applyToken(s, nx.ownTurn).state)) cheaper += 1;
+      if (after.done > before.done) betterDone += 1;
+    }
+    // Measured: 0 of 38 stuck boards had a non-worsening face turn open to them.
+    ok(name + ': the practice turn never claims a gain it does not have', betterDone === 0, { stuck, betterDone });
+    ok(name + ': the practice turn’s cost is a misplaced sticker', cheaper === 0, { stuck, cheaper });
+    console.log('     practice turn ' + name + ': ' + stuck + ' stuck boards, ' + betterDone + ' gain a one-colour face, ' + cheaper + ' cost nothing');
+  }
+  // Why the guided walk stops on the first plateau instead of breaking out of
+  // it: measured over 12 scrambled boards per family, a walk that took the
+  // panel's way out itself (one ply deeper, then the practice turn, six
+  // plateaus per walk) played 4.2-5.4 practice turns more and ended on exactly
+  // the same board on the 2⁴, 3³, 3⁴ and 2⁵ - same one-colour faces, same
+  // settled faces, same misplaced stickers. The walk therefore stops and the
+  // panel offers the way out to the learner.
+  const hintToks = (nx) => (!nx ? [] : nx.turn ? [nx.turn] : nx.pair ? [nx.pair.first, nx.pair.second] : nx.plan ? nx.plan.tokens : []);
+  for (const [name, dims] of [['2x2x2x2', [2, 2, 2, 2]], ['3x3x3', [3, 3, 3]]]) {
+    const e = new PuzzleEngine({ family: 'hypercube', dims });
+    let boards = 0, quiet = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      let st = walk(e, seed * 7919, 25).state;
+      boards += 1;
+      for (let i = 0; i < 80; i++) {
+        const toks = hintToks(e.faceProgress(st).next);
+        if (!toks.length) break;
+        for (const tk of toks) st = e.applyToken(st, tk).state;
+        if (e.isSolved(st)) break;
+      }
+      if (!e.isSolved(st) && !hintToks(e.faceProgress(st).next).length) quiet += 1;
+    }
+    ok(name + ': the guided walk still ends on a quiet board', quiet === boards, { boards, quiet });
+    console.log('     walk end ' + name + ': ' + quiet + '/' + boards + ' boards stop quiet');
+  }
   // A board too big to search says so at once instead of freezing the page.
   const big = new PuzzleEngine({ family: 'hypercube', dims: [3, 3, 3, 3, 3] });
   const bigS = walk(big, 7919, 20).state;

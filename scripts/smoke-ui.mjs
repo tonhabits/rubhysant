@@ -1683,7 +1683,13 @@ const lowerBefore = await evaluate(cdp, `(() => {
                               await evaluate(cdp, `document.querySelector('.coach-box [data-coach="auto"]')?.click()`);
                               await waitForSolo(`!document.querySelector('.coach-box [data-coach="next"]') || /Selesai!|Done!/.test(document.querySelector('.coach-box')?.innerText || '')`, 25000);
                               await waitForSolo(`[...document.querySelectorAll('.coach-box button')].every((b) => !b.disabled)`, 15000);
-                              const stuckEnd = await evaluate(cdp, `({ solved: /Selesai!|Done!/.test(document.querySelector('.coach-box')?.innerText || ''), next: !!document.querySelector('.coach-box [data-coach="next"]'), deep: !!document.querySelector('.coach-box [data-coach="deep"]'), label: document.querySelector('.coach-box [data-coach="deep"]')?.getAttribute('aria-label') || '' })`);
+                              const stuckEnd = await evaluate(cdp, `({ solved: /Selesai!|Done!/.test(document.querySelector('.coach-box')?.innerText || ''), next: !!document.querySelector('.coach-box [data-coach="next"]'), deep: !!document.querySelector('.coach-box [data-coach="deep"]'), label: document.querySelector('.coach-box [data-coach="deep"]')?.getAttribute('aria-label') || '', steps: Number((/Langkah (\\d+) dari panduan/.exec(document.querySelector('.coach-box [data-coach="progress"]')?.innerText || '') || [])[1] || 0) })`);
+                              // A quiet end is a legitimate end of the walk and the
+                              // step count is not the measure of it: a walk that
+                              // broke its own plateaus was measured to end on the
+                              // same board (identical counts and misplaced
+                              // stickers), so the walk stops here and the panel
+                              // has to offer the way out instead.
                               if (!stuckEnd.solved && !stuckEnd.deep) a11yProblems.push('the quiet ND guide offers no way out of the plateau: ' + JSON.stringify(stuckEnd));
                               else if (!stuckEnd.solved) {
                                 if (!/(Cari langkah lebih dalam|Search deeper)/.test(stuckEnd.label || '')) a11yProblems.push('the deeper-search button is not labelled: ' + JSON.stringify(stuckEnd));
@@ -1700,8 +1706,31 @@ const lowerBefore = await evaluate(cdp, `(() => {
                                   const named = m ? m[2].split('→').map((s) => s.trim()).filter(Boolean) : [];
                                   if (!m || named.length !== Number(m[1])) a11yProblems.push('the deeper plan does not name every move it plays: ' + JSON.stringify(deep.next));
                                   else if (!named.every((tk) => (deep.said || '').includes(tk))) a11yProblems.push('the deeper search spoke a different plan than the panel: ' + JSON.stringify(deep.said));
-                                  else a11yNotes.push('deep search plan ' + named.length + ' moves: ' + named.join(' ') + ' · ' + deep.said);
-                                } else a11yNotes.push('deep search found none · ' + deep.said);
+                                  else a11yNotes.push('walk stopped on a quiet board after ' + stuckEnd.steps + ' steps · deep search plan ' + named.length + ' moves: ' + named.join(' ') + ' · ' + deep.said);
+                                } else {
+                                  // Empty at four plies too, which is the bottom of
+                                  // the guide: the panel has to offer the named
+                                  // face's own turn as a practice turn, and that
+                                  // turn has to reopen the guide.
+                                  await waitForSolo(`[...document.querySelectorAll('.coach-box button')].every((b) => !b.disabled)`, 15000);
+                                  const own = await evaluate(cdp, `({ own: !!document.querySelector('.coach-box [data-coach="own"]'), label: document.querySelector('.coach-box [data-coach="own"]')?.getAttribute('aria-label') || '', moves: document.querySelectorAll('.history > span').length })`);
+                                  if (!own.own) a11yProblems.push('the empty deeper search offered no practice turn: ' + JSON.stringify(own));
+                                  else if (!/(Putar wajah|Turn face)/.test(own.label)) a11yProblems.push('the practice-turn button is not labelled: ' + JSON.stringify(own));
+                                  else {
+                                    await evaluate(cdp, `document.querySelector('.coach-box [data-coach="own"]')?.click()`);
+                                    const turned = await waitForSolo(`document.querySelectorAll('.history > span').length > ${own.moves}`, 15000);
+                                    // The live region is written a frame after the
+                                    // call (announce clears, then speaks), so wait
+                                    // for the words instead of reading once.
+                                    const spoken = await waitForSolo(`/Latihan|Practice/.test(document.querySelector('.play-stage [role="status"]')?.textContent || '')`, 3000);
+                                    await waitForSolo(`[...document.querySelectorAll('.coach-box button')].every((b) => !b.disabled)`, 15000);
+                                    const back = await evaluate(cdp, `({ said: document.querySelector('.play-stage [role="status"]')?.textContent || '', next: !!document.querySelector('.coach-box [data-coach="next"]'), deep: !!document.querySelector('.coach-box [data-coach="deep"]'), solved: /Selesai!|Done!/.test(document.querySelector('.coach-box')?.innerText || '') })`);
+                                    if (!turned) a11yProblems.push('the practice turn played nothing: ' + JSON.stringify(own));
+                                    else if (!spoken) a11yProblems.push('the practice turn was not announced: ' + JSON.stringify(back));
+                                    else if (back.next || back.deep || back.solved) a11yNotes.push('deep search found none · practice turn ' + own.label + ' · ' + back.said);
+                                    else a11yProblems.push('the practice turn did not reopen the guide: ' + JSON.stringify(back));
+                                  }
+                                }
                               }
                             };
                             const closeCoachBox = async () => {

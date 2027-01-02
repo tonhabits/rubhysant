@@ -1727,7 +1727,7 @@ export async function renderPlay(view, param, query) {
     const nx = fp && fp.next;
     if (!nx) return { nx: null, toks: [] };
     const deep = coach && coach.deep;
-    if (!hintTokens(nx).length && deep && deep.state === state) {
+    if (!hintTokens(nx).length && deep && deep.plan && deep.state === state) {
       const withPlan = { ...nx, plan: deep.plan };
       return { nx: withPlan, toks: hintTokens(withPlan) };
     }
@@ -1750,7 +1750,10 @@ export async function renderPlay(view, param, query) {
     if (!coach || coach.kind !== 'hint') { coachBusy = false; return; }
     coachBusy = false;
     coach.searching = false;
-    coach.deep = plan ? { state, plan } : null;
+    // A search that came back empty is remembered too: the panel only has to
+    // ask once per board, and the answer is what unlocks the practice turn
+    // below instead of offering the same search again.
+    coach.deep = { state, plan: plan || null, empty: !plan };
     if (plan) {
       const shown = {
         ...fp.next,
@@ -1761,6 +1764,27 @@ export async function renderPlay(view, param, query) {
       announce(t('play.ndCoachDeepNone'));
     }
     renderCoach();
+  }
+  // The bottom of the guide: the board has no turn, no pair, no three-move plan
+  // and no four-move one either. Measured on stuck boards - quiet after a walk
+  // and empty at four plies - the named face's own turn reopened the guide in
+  // 38 of 38 cases, so that is what the panel offers. It makes no promise: it
+  // is a plain practice turn the learner plays by hand, un-counted by the guide
+  // and marked by nothing - it can leave the counts where they were, and on a
+  // few 2^4 boards it even takes one backwards.
+  async function coachOwnTurn() {
+    if (!coach || coach.kind !== 'hint' || coachBusy || finished || disposed) return;
+    const fp = engine.faceProgress(state);
+    const nx = fp && fp.next;
+    if (!nx || !nx.ownTurn || hintTokens(nx).length) return;
+    coachBusy = true;
+    renderCoach();
+    await doMacro([nx.ownTurn], { fromCoach: true });
+    coachBusy = false;
+    if (!coach || coach.kind !== 'hint' || finished || disposed) return;
+    coach.deep = null;
+    renderCoach();
+    announce(t('play.ndCoachOwnSay', { move: nx.ownTurn }));
   }
   // One guided step: the board is asked again, and the hinted tokens land.
   // Returns the counts the board is on after the step, or null when there was
@@ -1794,6 +1818,16 @@ export async function renderPlay(view, param, query) {
   // or at ND_WALK_STEPS so a walk can never run away. The same button stops it:
   // the loop reads `coach.auto` on every pass.
   const ND_WALK_STEPS = 80;
+  // Why the walk still stops on the first plateau instead of breaking out of it
+  // on its own: an experimental version took the panel's way out here (one ply
+  // deeper, then the named face's practice turn, six plateaus per walk).
+  // Measured over 12 scrambled boards per family, that walk played 4.2-5.4
+  // practice turns and 0.6-1.8 deeper searches more and ended on exactly the
+  // same board: identical one-colour faces, identical settled faces and
+  // identical misplaced stickers on the 2⁴ (36.3), 3³ (28.7), 3⁴ (135.8) and
+  // 2⁵ (100.3). It only made the counter longer. So the walk stops, says the
+  // counts are frozen, and leaves the way out to the learner: the panel offers
+  // both buttons (deep search, then the practice turn) and the learner presses.
   async function coachHintAuto() {
     if (!coach || coach.kind !== 'hint') return;
     if (coach.auto) { coach.auto = false; return; }
@@ -1881,14 +1915,27 @@ export async function renderPlay(view, param, query) {
       } else {
         coachBox.appendChild(h('div', { class: 'small muted' }, hintLine(nx)));
         // Quiet is where every guided walk ends, so it is also where the learner
-        // needs a way out: ask the board one ply deeper, by hand.
-        const deepBtn = h('button', {
-          class: 'btn btn-sm btn-ghost', 'data-coach': 'deep',
-          'aria-label': t('play.ndCoachDeep'),
-          onClick: () => coachDeepSearch(),
-        }, coach.searching ? t('play.ndCoachDeepBusy') : t('play.ndCoachDeep'));
-        deepBtn.disabled = coachBusy;
-        coachBox.appendChild(deepBtn);
+        // needs a way out: ask the board one ply deeper, by hand, and when that
+        // is empty too, offer the named face's own turn as a practice turn.
+        const deep = coach.deep;
+        if (deep && deep.empty && deep.state === state && nx.ownTurn) {
+          const ownLabel = t('play.ndCoachOwn', { face: nx.label });
+          const ownBtn = h('button', {
+            class: 'btn btn-sm btn-ghost', 'data-coach': 'own',
+            'aria-label': ownLabel,
+            onClick: () => coachOwnTurn(),
+          }, ownLabel);
+          ownBtn.disabled = coachBusy;
+          coachBox.appendChild(ownBtn);
+        } else {
+          const deepBtn = h('button', {
+            class: 'btn btn-sm btn-ghost', 'data-coach': 'deep',
+            'aria-label': t('play.ndCoachDeep'),
+            onClick: () => coachDeepSearch(),
+          }, coach.searching ? t('play.ndCoachDeepBusy') : t('play.ndCoachDeep'));
+          deepBtn.disabled = coachBusy;
+          coachBox.appendChild(deepBtn);
+        }
       }
       coachBox.appendChild(h('button', { class: 'btn btn-sm btn-ghost', 'aria-label': t('play.coachExit'), onClick: () => stopCoach() }, t('play.coachExit')));
       return;

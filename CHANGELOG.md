@@ -6,6 +6,37 @@ application archives plus the pinned WASM core and web bundle.
 
 ## [Unreleased]
 
+### Added
+
+- **The 4D+ guide's last resort is the named face's own turn (main product)**:
+  when the guided **Belajar** walk went quiet the panel offered only
+  **Cari langkah lebih dalam** / **Search deeper**, and that search is empty on
+  many boards too — measured on 24 scrambled boards per family, the walk went
+  quiet on all of them and four plies answered nothing on 14 of those 24 on the
+  2⁴, 9 on the 3×3, 6 on the 3⁴ and 9 on the 2⁵. Those boards were then truly
+  stranded: a sentence and a search button that had already answered. The panel
+  now remembers that the search came back empty (`coach.deep.empty`, one search
+  per board) and swaps the button for **Putar wajah L sendiri (latihan)** /
+  **Turn face L yourself (practice)** (`data-coach="own"`), which plays the
+  named face's own turn through the same move path and announces
+  `play.ndCoachOwnSay`. It is a plain practice turn and the guide does not count
+  it: it promises nothing and it has a price — measured on 38 stuck boards
+  across the four families, no face turn at all avoids making the board worse,
+  so the named turn always costs at least one misplaced sticker and the
+  one-colour face count can stay put or drop — and it marks nothing: scoring,
+  the pace rule and the record rule are untouched. What it does is reopen the
+  guide: on every stuck board measured the board had a turn, a pair or a plan
+  again right after it (38 of 38 across 3×3, 2⁴, 3⁴ and 2⁵), which
+  `scripts/test-hint.mjs` now asserts for each family (along with the price: no
+  practice turn may claim a one-colour gain it does not have) and the
+  `play-a11y` smoke checks in the browser. `docs/PLAYING.md` says all of that,
+  including the cost. The guided walk itself still stops on the quiet board
+  rather than breaking out of it: a walk that took the panel's way out on its
+  own (six plateaus per walk) was measured to play 4.2–5.4 extra practice turns
+  and end on exactly the same board on the 2⁴, 3³, 3⁴ and 2⁵. Priority: main
+  product (expansive rubik simulation — 4D learnability).
+
+
 ### Changed
 
 - **Friendly scramble notation in Play Lab (QUALITY A9, main product)**:
